@@ -16,16 +16,19 @@ from boundaries import check_boundaries
 from fakes import FakeS3Client
 from synthetic import EAST, WEST, Metres
 
-from cursus_pipeline import classes, config, identity, vectors
+from cursus_pipeline import classes, config, identity, tables, vectors, way_profiles
 from cursus_pipeline.authored import Authored
 from cursus_pipeline.cli import main
 from cursus_pipeline.heights import TileId
 from cursus_pipeline.identity import IdentityError, mint
 from cursus_pipeline.publish import Directory, Published, publish_release
+from cursus_pipeline.rasters import Box, Mosaic
 from cursus_pipeline.store import LayeredStore, LocalStore, S3Store
 from cursus_pipeline.tasks import Result, code_digests
 from cursus_pipeline.terrain import Reconstruction, ground_key
+from cursus_pipeline.terrain_edits import shaped_key
 from cursus_pipeline.tiles import Tile
+from cursus_pipeline.versions import feature_key
 from cursus_pipeline.world import World, WorldError
 
 COTTAGE, BARROW, STONE = (
@@ -360,6 +363,46 @@ def test_one_tile_at_a_time_is_the_same_as_together(
     together, _, _ = publish(fresh, "present")
     assert alone.manifest != together.manifest
     assert together.manifest == Reader(built, "present").path
+
+
+def test_a_junction_at_the_edge_of_a_tile(
+    fresh: LayeredStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The track and the road meet 0.4 m from the edge, and each tile owns some of their edges. The
+    ground of the two tiles, each built alone, is that of both worked out in one piece."""
+    monkeypatch.setitem(synthetic.NODES, 4, (200.4, 105))
+    monkeypatch.setitem(synthetic.NODES, 21, (196, 160))
+    for tile, body in synthetic.responses().items():
+        synthetic.put(fresh.local, synthetic.osm_key(tile), json.dumps(body).encode())
+    tiles = (WEST, EAST)
+    for tile in tiles:
+        World(fresh, AUTHORED, "present", Log(), tiles=[tile]).ground(tile)
+    keys = {
+        "lines": [way_profiles.centreline_key("present", tile) for tile in tiles],
+        "sites": [feature_key("present", "site", tile, "touches") for tile in tiles],
+        "shaped": [shaped_key("present", tile) for tile in tiles],
+        "ground": [ground_key(Reconstruction("present", edited=True), tile) for tile in tiles],
+    }
+    paths = {
+        what: {tile: fresh.local_path(key) for tile, key in zip(tiles, each, strict=True)}
+        for what, each in keys.items()
+    }
+    lines = tables.read_all(paths["lines"].values(), tables.Centreline)
+    assert {line.owner_tile for line in lines if line.shapes_terrain} == {"SU1040", "SU1540"}
+    lines.sort(key=lambda line: (line.way, line.part))
+    (patch,) = way_profiles.patches(lines, way_profiles.PROFILES)
+    assert (patch.easting, patch.northing) == pytest.approx((415_000.4, 142_155), abs=0.1)
+    sites = {
+        site.feature: site for site in tables.read_all(paths["sites"].values(), tables.Version)
+    }
+    shapes = [shape for site in sites.values() for shape in tables.polygons(site.geometry)]
+    box = Box.around((414_800, 142_050, 415_200, 142_290))
+    with Mosaic(paths["shaped"]) as shaped, Mosaic(paths["ground"]) as ground:
+        surface, apart = shaped.read(box).astype(np.float64), ground.read(box)
+    found = way_profiles.Smoothed()
+    whole = way_profiles.along_ways(surface, box, lines, shapes, way_profiles.PROFILES, found)
+    assert found.changed > 1000
+    assert np.array_equal(whole.astype(np.float32), apart, equal_nan=True)
 
 
 def fewer_trees(x: Metres, y: Metres) -> Metres:

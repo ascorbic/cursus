@@ -392,17 +392,17 @@ The first two give the **shaped** terrain, at `work/reconstruct/reconstruction=<
 
 Authored edits live as GeoJSON under `authored/terrain-edits/`. The geometry is the edit's shape, and the properties are:
 
-| Property          | Meaning                                                                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`            | A name, unique among the edits of a reconstruction.                                                                                           |
-| `class`           | `restoration` or `landform`.                                                                                                                  |
-| `operation`       | `fill` or `mound`.                                                                                                                            |
-| `params`          | The operation's parameters, in metres.                                                                                                        |
-| `samples_from`    | The surface that it starts from: `measured`, or `edited` by everything before it.                                                             |
-| `precedence`      | Optional whole number, `0` by default. Among edits of a class, the higher goes later. Two that overlap with the same precedence are an error. |
-| `reconstructions` | Names of the reconstructions that it applies to. In its place, `valid_from` and `valid_to` apply it wherever the target date is in between.   |
-| `confidence`      | As for versions.                                                                                                                              |
-| `evidence`        | Optional list of strings.                                                                                                                     |
+| Property          | Meaning                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | A name, unique among the edits of a reconstruction.                                                                                                       |
+| `class`           | `restoration` or `landform`.                                                                                                                              |
+| `operation`       | `fill` or `mound`.                                                                                                                                        |
+| `params`          | The operation's parameters, in metres.                                                                                                                    |
+| `samples_from`    | The surface that it starts from: `measured`, or `edited` by everything before it.                                                                         |
+| `precedence`      | Optional whole number, `0` by default. Among edits of a class, the higher goes later. Two that overlap with the same precedence are an error (see below). |
+| `reconstructions` | Names of the reconstructions that it applies to. In its place, `valid_from` and `valid_to` apply it wherever the target date is in between.               |
+| `confidence`      | As for versions.                                                                                                                                          |
+| `evidence`        | Optional list of strings.                                                                                                                                 |
 
 | Operation                                                | Shape   | Parameters         | What it does                                                                                                        |
 | -------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
@@ -412,37 +412,62 @@ Authored edits live as GeoJSON under `authored/terrain-edits/`. The geometry is 
 
 Each edit is worked out over its whole reach, whichever tile is being built, so the tiles that it crosses agree.
 
+- **Overlap** is between what the edits change or read, so the `margin` of a fill counts. Edits of different classes never need a precedence, because every restoration goes before every landform.
+- **Where two edits change the same ground**, the later one decides. A mound `edited` by what came before is added to it. A mound or fill from `measured` ground takes its place, which leaves a step at the edge of the later edit unless it covers the earlier one.
+- **A fill reads earlier edits** in its margin only if it starts from `edited` ground. Nothing ever reads a later one.
+- **Where there is no terrain**, a fill closes the gap inside its polygon, and a mound does nothing. A fill with no ground in its margin is an error.
+- **A fill with more than `4000` samples in its margin** takes every second one, or every third, and so on.
+
 ### Way profiles
 
 Way profiles are generated, not authored, in four steps that keep every task local and leave no seams:
 
 1. Build the way graph (see [The way graph](#the-way-graph)).
 2. Per tile, compute the terrain after restorations and landforms, as its own output.
-3. Per owner tile, compute a height for each node as a fixed function of that terrain within a set radius, then smooth each edge between its two fixed ends so that no result depends on the whole network. The result is a three-dimensional centreline for each way, at `centrelines/tile=<tile>/centrelines.parquet`.
-4. Per tile, apply every centreline whose buffer touches the tile, including those owned by neighbouring tiles: flatten the cross-section across a width taken from the way's class (no width data exists), and blend back to the ground over a shoulder.
+3. Per owner tile, compute a height for each node as a fixed function of that terrain within a set radius, then smooth each edge between its two fixed ends so that no result depends on the whole network (see [Along a way](#along-a-way)). The result is a three-dimensional centreline for each way, at `centrelines/tile=<tile>/centrelines.parquet`.
+4. Per tile, apply every centreline whose buffer touches the tile, including those owned by neighbouring tiles: flatten the cross-section across a width taken from the way's class (no width data exists), and blend back to the ground over a shoulder (see [Across a way](#across-a-way)).
 
 `centrelines.parquet` has a row for each graph edge: `way`, `part`, `class`, `width`, `shapes_terrain` (false for what is not smoothed), `stations` (a list of `{easting, northing, height, node}`, where `height` is null without terrain and `node` is null for a point put in between two vertices), `geometry` and `owner_tile`. Ways that are not smoothed are there too, because the published world needs their heights. A bridge or tunnel runs straight from one end to the other.
 
+#### Along a way
+
+- The height at a point is the plain mean of the terrain within the radius. That is the height of a node, and it is the same for every edge that ends there.
+- Other points are smoothed along their edge. Each takes a weighted mean over the window on both sides, with weights `(1 - (d / window)^2)^2`. The window is in metres, so the result does not depend on how many vertices the way was drawn with.
+- Near an end the window is cut short, alike on both sides. So the ends stay fixed, and a steady gradient comes through unchanged. With the default window, a wave `12` m long is all but gone, and one of `100` m keeps over `90%` of its height.
+- Missing terrain is treated as an end, and so is ground steeper than the steepest gradient along the way. Such a place is a bank, or a gap where the lidar survey has removed a bridge that the map does not show. The ground there is not shaped, and the record of the centrelines task lists it under `too_steep`.
+
+#### Across a way
+
+- Each straight piece of a way puts forward a surface that slopes along the way and is level across it. A sample takes the mean of the surfaces in reach, and the change is the difference from the ground. This one rule serves bends, ends, and ways that join or run side by side.
+- The weights are by distance: `(1 - (d / reach)^2)^2`, integrated along the piece, where the reach is half the width plus the shoulder. Pieces are always added in the same order, so there is no last writer.
+- The change applies in full across the width, and fades over the shoulder along a curve that is level at both ends. Where several ways are in reach, the largest share counts.
+- A sample depends only on its own position, so a tile built alone is the same as one built with its neighbours.
+
+**Junctions.** Where three or more edges that shape the terrain end at a node, there is also a patch: a disc as wide as the widest way there plus the corner distance on each side. It goes through the height of the node, and slopes as near as possible to the ways that meet there, each counted by its width. It joins the mean like a piece of a way.
+
 Limits that keep way smoothing honest:
 
-- The height change is capped, starting at `0.3` m (a provisional first guess, to be tuned).
-- The edit fades to zero inside `site` polygons, so that banks and ditches of earthworks survive a track crossing them.
-- Where two ways run side by side, each counts in proportion to its share of the blend at that distance, in a fixed order, not last writer wins.
-- The gradient that a shoulder adds is limited to `1.5` times the cap over the shoulder's width. The ways that reach the cap are reported.
-- Bridges, tunnels and any way on a non-zero layer are skipped.
-- Footpaths are not smoothed.
+- **Cap.** The height change is capped.
+- **Shoulders.** A shoulder may add only so much to the gradient of the ground. As it is steepest in the middle, at `1.5` times the change over its width, this limits the change too: to the gradient times the width over `1.5`. The lower of this and the cap applies. With the defaults that is the cap, at `0.3` m.
+- **Report.** The record of the ground task lists under `capped` each way that asked for more, with the number of samples across its width and on its shoulders, the most it asked for across its width, and where.
+- **Sites.** Nothing changes inside a `site` polygon, so that banks and ditches of earthworks survive a track crossing them. The change fades out over a distance before the edge.
+- **Bridges, tunnels and any way on a non-zero layer** are skipped. The ground under a bridge is left as the survey has it, apart from what ways at ground level do there. An approach road shapes the ground past its end only within its own reach.
+- **Footpaths** are not smoothed.
 
 The defaults, which are all provisional and are parameters of the tasks:
 
 | Parameter                             | Default                                                                               |
 | ------------------------------------- | ------------------------------------------------------------------------------------- |
 | Width by class                        | Major road `7.5` m, minor road `5.5` m, service road `4` m, track `3` m, path `1.5` m |
-| Radius for the height at a point      | `3` m, as a plain mean                                                                |
+| Radius for the height at a point      | `2` m, as a plain mean                                                                |
 | Longest gap between stations          | `5` m                                                                                 |
-| Smoothing                             | `10` passes, each moving every point half way to the line between its neighbours      |
-| Shoulder                              | `2` m                                                                                 |
+| Smoothing window                      | `15` m each way                                                                       |
+| Steepest gradient along a way         | `0.3`                                                                                 |
+| Shoulder                              | `2.5` m                                                                               |
 | Cap                                   | `0.3` m                                                                               |
-| Distance over which it fades in sites | `5` m in from the edge                                                                |
+| Most that a shoulder adds to gradient | `0.2`                                                                                 |
+| Corner of a junction patch            | `1` m beyond the widest way                                                           |
+| Distance over which it fades at sites | `5` m before the edge                                                                 |
 
 Phase 2 needs one convincing track and adversarial seam tests, not a general road-engineering solver.
 
@@ -575,4 +600,5 @@ To be settled before the model is frozen in phase 3:
 
 - Whether to group `way` mapping segments into named roads (for example, The Packway in Larkhill is 32 OpenStreetMap ways on the first tile).
 - At full extent the identity ledger holds tens of thousands of rows: whether it stays in git or moves to an object whose hash is pinned in git.
-- Tuning the way-profile height-change cap (starting at `0.3` m) and whether anything else can find bare chalk away from mapped tracks, as lidar cannot.
+- Whether ways should keep some of their crossfall and camber, and be moved onto the track that the lidar shows where the map is a metre or two out. On the three ways looked at on the first tile, levelling them changes the ground more than smoothing along the way does.
+- Whether anything can find bare chalk away from mapped tracks, as lidar cannot.
