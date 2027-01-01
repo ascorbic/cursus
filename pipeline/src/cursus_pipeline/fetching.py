@@ -1,5 +1,6 @@
 """Downloading from services that are not ours: retries, limits, and telling data from errors."""
 
+import hashlib
 import html
 import json
 import re
@@ -83,6 +84,10 @@ class Fetcher:
                 raise ServiceError(f"could not {action}: {error}") from error
         raise AssertionError("unreachable")
 
+    def pause(self, seconds: float) -> None:
+        """Leave a service alone for a while."""
+        self._sleep(seconds)
+
     def receive(
         self, response: httpx.Response, target: BinaryIO, limit: int, deadline: float
     ) -> None:
@@ -139,6 +144,12 @@ def check_status(response: httpx.Response, not_ready: int | None = None) -> None
         after = response.headers.get("retry-after", "")
         raise TransientError(message, float(after) if after.isdecimal() else None)
     raise ServiceError(message)
+
+
+def md5_of(path: Path) -> str:
+    """The checksum that services publish beside their files."""
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
 
 
 def read_json(path: Path) -> dict[str, Any]:

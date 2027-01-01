@@ -41,7 +41,7 @@ def test_all(sources: FakeSources, local: LocalStore, lidar: list[argparse.Names
         "ne/living_england",
         "ne/priority_habitats_inventory",
         "os/openmap_local",
-        "osm/overpass",
+        "osm/geofabrik",
         "rpa/crop_map_of_england",
     }
 
@@ -49,11 +49,11 @@ def test_all(sources: FakeSources, local: LocalStore, lidar: list[argparse.Names
 def test_all_except(
     sources: FakeSources, local: LocalStore, lidar: list[argparse.Namespace]
 ) -> None:
-    excluded = [name for name in SOURCES if name != "openstreetmap"]
+    excluded = [name for name, source in SOURCES.items() if source.bulk and name != "openstreetmap"]
     command = ["ingest", "all", "--tile", "SU14SW", "--except", "ea-lidar", *excluded]
     assert cli.main(command) == 0
     assert lidar == []
-    assert products(local) == {"osm/overpass"}
+    assert products(local) == {"osm/geofabrik"}
 
 
 def test_one_failure_does_not_stop_the_rest(
@@ -67,7 +67,7 @@ def test_one_failure_does_not_stop_the_rest(
     assert products(local) == {
         "fc/national_forest_inventory_england",
         "os/openmap_local",
-        "osm/overpass",
+        "osm/geofabrik",
     }
 
 

@@ -1,6 +1,5 @@
 """Mirror Ordnance Survey OS OpenMap Local, one ZIP of shapefiles per 100 km square."""
 
-import hashlib
 import re
 import struct
 import zipfile
@@ -14,8 +13,8 @@ import httpx
 
 from cursus_pipeline.errors import IngestError
 from cursus_pipeline.features import OGL
-from cursus_pipeline.fetching import Fetcher, ServiceError, TransientError
-from cursus_pipeline.store import CHUNK_SIZE, LayeredStore
+from cursus_pipeline.fetching import Fetcher, ServiceError, TransientError, md5_of
+from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tasks import Ingest, Json, Result, run_ingest
 from cursus_pipeline.tiles import SQUARE_SIZE, Tile
 
@@ -78,7 +77,7 @@ def _fetch(square: str, fetcher: Fetcher, path: Path) -> dict[str, Json]:
         )
         if (actual := path.stat().st_size) != size:
             raise TransientError(f"got {actual} bytes of {size}")
-        if (digest := _md5(path)) != md5:
+        if (digest := md5_of(path)) != md5:
             raise TransientError(f"the download is damaged: its MD5 is {digest}, not {md5}")
         return {**retrieval, "published_md5": md5}
 
@@ -111,14 +110,6 @@ def _find_download(entries: Any, square: str) -> tuple[int, str, str]:  # noqa: 
             f"({type(error).__name__}: {error})"
         ) from error
     return size, md5, url
-
-
-def _md5(path: Path) -> str:
-    digest = hashlib.md5(usedforsecurity=False)
-    with path.open("rb") as stream:
-        while chunk := stream.read(CHUNK_SIZE):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def validate(square: str, corner: tuple[int, int], path: Path) -> dict[str, Json]:

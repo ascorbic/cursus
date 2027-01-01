@@ -4,6 +4,7 @@ import copy
 import hashlib
 import io
 import json
+import re
 import struct
 import zipfile
 from collections.abc import Callable
@@ -12,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import httpx
+from extracts import Region, boundary, plain
 
 FIXTURES = Path(__file__).parent / "fixtures"
 WFS = {
@@ -94,6 +96,12 @@ class FakeSources:
             for name in (*WFS.values(), "forest-inventory", "forest-inventory-layer")
         }
         self.openstreetmap = load("openstreetmap")
+        # What Overpass says of its slots. These requests are only counted.
+        self.slots = "Rate limit: 2\n2 slots available now.\n"
+        self.slot_requests = 0
+        self.extracts = {
+            region: Region(plain(), boundary()) for region in ("wiltshire", "hampshire")
+        }
         self.product = load("openmap-product")
         self.downloads = load("openmap-downloads")
         self.set_zip(openmap_zip())
@@ -116,6 +124,9 @@ class FakeSources:
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         request.read()
+        if request.url.path == "/api/status":
+            self.slot_requests += 1
+            return httpx.Response(200, text=self.slots)
         self.requests.append(request)
         if request.url.host in self.down:
             return httpx.Response(403)
@@ -132,6 +143,8 @@ class FakeSources:
             case "overpass-api.de":
                 assert parse_qs(request.content.decode())["data"]
                 return self._answer(copy.deepcopy(self.openstreetmap))
+            case "download.geofabrik.de":
+                return self._extract(request.url)
             case "api.os.uk":
                 return self._openmap(request.url)
             case "blob.test":
@@ -174,6 +187,23 @@ class FakeSources:
         if end < len(body["features"]):
             answer["properties"] = {"exceededTransferLimit": True}
         return copy.deepcopy(answer)
+
+    def _extract(self, url: httpx.URL) -> httpx.Response:
+        *_, folder, name = url.path.split("/")
+        region = self.extracts.get(folder) or self.extracts[name.split("-")[0]]
+        dated = f"{folder}-{region.latest[2:].replace('-', '')}.osm.pbf"
+        if name.endswith("-latest.osm.pbf"):
+            # Two steps, as the service takes: into the folder, and then to the dated file.
+            inner = name.split("-")[0]
+            there = f"/{inner}/{name}" if folder != inner else f"/{inner}/{dated}"
+            where = url.path[: url.path.index("/england") + len("/england")] + there
+            return httpx.Response(307, headers={"location": where})
+        if name == f"{folder}.poly":
+            return httpx.Response(200, content=region.boundary)
+        if name == f"{dated}.md5":
+            return httpx.Response(200, text=f"{region.md5}  {dated}\n")
+        assert re.fullmatch(rf"{folder}-\d{{6}}\.osm\.pbf(\.md5)?", name), name
+        return httpx.Response(200, content=region.content) if name == dated else httpx.Response(404)
 
     def _openmap(self, url: httpx.URL) -> httpx.Response:
         if "redirect" in url.params:

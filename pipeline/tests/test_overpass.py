@@ -15,6 +15,8 @@ from cursus_pipeline.tiles import area_tiles, parse_tile
 
 TILE = parse_tile("SU14SW")
 PREFIX = "source/osm/overpass/features-v1"
+# The wait before every request.
+PAUSE = 15.0
 
 
 def today() -> str:
@@ -22,7 +24,7 @@ def today() -> str:
 
 
 def ingest(*extra: str) -> int:
-    return cli.main(["ingest", "openstreetmap", "--tile", "SU14SW", *extra])
+    return cli.main(["ingest", "overpass", "--tile", "SU14SW", *extra])
 
 
 def stored(local: LocalStore) -> list[str]:
@@ -39,6 +41,7 @@ def waits(sources: FakeSources, monkeypatch: pytest.MonkeyPatch) -> list[float]:
         original(self, client, sleep=waits.append)
 
     monkeypatch.setattr(fetching.Fetcher, "__init__", patched)
+    monkeypatch.setattr(overpass, "PAUSE", PAUSE)
     return waits
 
 
@@ -126,7 +129,7 @@ def test_busy_service_is_given_time(sources: FakeSources, waits: list[float]) ->
         httpx.Response(200, text=OVERPASS_ERROR.format(busy)),
     ]
     assert ingest() == 0
-    assert waits == [30.0, 90.0, 120.0, 240.0]
+    assert waits == [PAUSE, 30.0, PAUSE, 90.0, PAUSE, 120.0, PAUSE, 240.0, PAUSE]
 
 
 def test_service_that_stays_busy_is_left_alone(
@@ -149,14 +152,52 @@ def test_partial_result_with_a_remark_is_refused(
     sources.change = lambda body: body.update(remark=remark)
     assert ingest() == 1
     assert "run out of memory" in capsys.readouterr().err
-    assert (stored(local), waits) == ([], [])
+    assert (stored(local), waits) == ([], [PAUSE])
 
 
 def test_query_that_timed_out_is_tried_again(sources: FakeSources, waits: list[float]) -> None:
     remark = 'runtime error: Query timed out in "query" at line 1 after 181 seconds.'
     sources.failures = [httpx.Response(200, json={**sources.openstreetmap, "remark": remark})]
     assert ingest() == 0
-    assert waits == [30.0]
+    assert waits == [PAUSE, 30.0, PAUSE]
+
+
+def test_requests_are_spread_out(sources: FakeSources, waits: list[float]) -> None:
+    """The pause comes first, so running the command again and again is no way around it."""
+    sources.change = lambda body: body.update(elements=body["elements"][:1])
+    for _ in range(2):
+        ingest("--refresh", "--tile", "SU14SW", "SU04SW", "SU04SE")
+    assert len(sources.requests) == sources.slot_requests == waits.count(PAUSE) == 5
+    assert set(waits) == {PAUSE}
+
+
+def test_nothing_is_asked_without_a_free_slot(
+    sources: FakeSources, waits: list[float], capsys: pytest.CaptureFixture[str]
+) -> None:
+    sources.slots = (
+        "Connected as: 1\nRate limit: 2\n"
+        "Slot available after: 2027-01-01T12:01:30Z, in 90 seconds.\n"
+        "Slot available after: 2027-01-01T12:00:45Z, in 45 seconds.\n"
+    )
+    assert ingest() == 1
+    assert "no free slot (6 attempts)" in capsys.readouterr().err
+    assert not sources.requests
+    assert waits == [*[PAUSE, 46.0] * 5, PAUSE]
+
+
+@pytest.mark.parametrize("slots", ["Rate limit: 0\n", "Rate limit: 2\n1 slot available now.\n"])
+def test_a_free_slot(sources: FakeSources, slots: str) -> None:
+    sources.slots = slots
+    assert ingest() == 0
+
+
+@pytest.mark.parametrize("slots", ["0 slots available now.\n", "<html>down for repairs</html>"])
+def test_a_service_that_does_not_say_is_left_alone(
+    sources: FakeSources, waits: list[float], slots: str
+) -> None:
+    sources.slots = slots
+    assert ingest() == 1
+    assert not sources.requests
 
 
 def test_error_document_with_status_200(

@@ -15,7 +15,7 @@ from typing import Any
 
 import brotli
 
-from cursus_pipeline import classes, heights, identity, solids, tables, trees, vectors
+from cursus_pipeline import classes, geofabrik, heights, identity, solids, tables, trees, vectors
 from cursus_pipeline.authored import Authored, Cover, Plan, TerrainEdit
 from cursus_pipeline.canopy import canopy_task, surface_surveys
 from cursus_pipeline.ea_lidar import Survey
@@ -24,7 +24,8 @@ from cursus_pipeline.heights import TileId
 from cursus_pipeline.identity import IdentityError, Known, Ledger, read_ledger
 from cursus_pipeline.observe_cover import COVER_LAYERS, mirrored_pages
 from cursus_pipeline.observe_cover import observe_task as cover_task
-from cursus_pipeline.observe_osm import LAYER, mirrored, observe_task, source_key, table_key
+from cursus_pipeline.observe_osm import LAYER, absence, mirrored, observe_task, table_key
+from cursus_pipeline.osm_elements import elements_task
 from cursus_pipeline.publish import BLOB, CLASS_BLOB, JSON_BLOB, TREE_BLOB, Release, lay_out
 from cursus_pipeline.review import Review, compare
 from cursus_pipeline.store import LayeredStore
@@ -158,9 +159,11 @@ class World:
             which = ", which sources.json pins," if pinned else ""
             raise WorldError(
                 f"OpenStreetMap as of {snapshot}{which} is not mirrored "
-                f"for {', '.join(tile.os_name for tile in missing)}: there is no "
-                f"{source_key(snapshot, missing[0])}"
+                f"for {', '.join(tile.os_name for tile in missing)}: "
+                f"{absence(self.store, snapshot, missing[0])}"
             )
+        if geofabrik.is_extract(snapshot):
+            self._run(f"cut OpenStreetMap extracts of {snapshot}", elements_task(snapshot))
         names = {tile.ea_name for tile in mapped}
         for tile in mapped:
             label = f"observe osm {tile.os_name}" + ("" if pinned else f" as of {snapshot}")

@@ -1,8 +1,9 @@
-"""Observe OpenStreetMap: from Overpass responses to rows of elements and the roles they play.
+"""Observe OpenStreetMap: from its elements to rows for each of the roles that they play.
 
-A tile's response has every element that touches the tile, whole. An element in the margin around
-the tile may touch only a neighbour, so the task for a tile reads the responses of its neighbours
-too, and writes two tables: what the tile owns, and everything that touches it or its margin.
+The task for a tile writes two tables: what the tile owns, and everything that touches it or the
+margin around it. A snapshot is made of regional extracts, which have been cut into a file for each
+tile with its margin, or else of Overpass responses. Those have only what touches the tile itself,
+so the task reads the responses of the neighbours too.
 """
 
 import re
@@ -12,10 +13,11 @@ from typing import Any
 import shapely
 from shapely.geometry.base import BaseGeometry
 
-from cursus_pipeline import osgb, tables
+from cursus_pipeline import geofabrik, osgb, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.fetching import read_json
 from cursus_pipeline.osgb import to_national_grid
+from cursus_pipeline.osm_elements import elements_key, read_elements
 from cursus_pipeline.overpass import KEYS, QUERY_VERSION
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tables import Attributes, Node, Notes, Observation, owner_of, touches
@@ -38,6 +40,7 @@ NOT_LAND = frozenset({"wood", "water", "stone", "tree", "tree_row", "cliff", "pe
 
 
 def source_key(snapshot: str, tile: Tile) -> str:
+    """Where a tile's response from Overpass is."""
     return f"source/osm/overpass/{QUERY_VERSION}/{snapshot}/{tile.os_name}.json"
 
 
@@ -47,17 +50,35 @@ def table_key(layer: str, snapshot: str, tile: Tile, table: str) -> str:
 
 
 def mirrored(store: LayeredStore, snapshot: str, tiles: Collection[Tile]) -> list[Tile]:
-    """The tiles, of some, that the pinned snapshot has."""
+    """The tiles, of some, that a snapshot has."""
+    if geofabrik.is_extract(snapshot):
+        return geofabrik.covered(snapshot, store, tiles)
     return [tile for tile in tiles if store.exists(source_key(snapshot, tile))]
+
+
+def absence(store: LayeredStore, snapshot: str, tile: Tile) -> str:
+    """Why a snapshot does not have a tile."""
+    keys = [source_key(snapshot, tile)]
+    if geofabrik.is_extract(snapshot):
+        regions = geofabrik.source_keys(snapshot), geofabrik.boundary_keys(snapshot)
+        keys = [key for each in regions for key in each.values()]
+    for key in keys:
+        if not store.exists(key):
+            return f"there is no {key}"
+    return f"the extracts of {' and '.join(geofabrik.REGIONS)} do not cover all of {tile.os_name}"
 
 
 def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task:
     """The task for a tile, given every tile that the snapshot has."""
-    near = [
-        each
-        for each in sorted(available)
-        if max(abs(each.easting - tile.easting), abs(each.northing - tile.northing)) <= TILE_SIZE
-    ]
+    if extract := geofabrik.is_extract(snapshot):
+        inputs = {"elements": elements_key(snapshot, tile)}
+    else:
+        inputs = {
+            each.ea_name.lower(): source_key(snapshot, each)
+            for each in sorted(available)
+            if max(abs(each.easting - tile.easting), abs(each.northing - tile.northing))
+            <= TILE_SIZE
+        }
     owned, touching = (
         table_key(LAYER, snapshot, tile, table) for table in ("observations", "touches")
     )
@@ -67,8 +88,9 @@ def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task
         # Responses for neighbours may be from different moments of the day, so the same element
         # can be there twice. The latest version of it counts.
         elements: dict[str, dict[str, Any]] = {}
-        for each in near:
-            for element in read_json(context.input(each.ea_name.lower()))["elements"]:
+        for each in inputs:
+            path = context.input(each)
+            for element in read_elements(path) if extract else read_json(path)["elements"]:
                 name = f"{element['type']}/{element['id']}"
                 if name not in elements or element["version"] > elements[name]["version"]:
                     elements[name] = element
@@ -93,7 +115,7 @@ def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task
         name="observe-osm",
         version="2",
         scope={"tile": tile.ea_name, "snapshot": snapshot},
-        inputs={each.ea_name.lower(): source_key(snapshot, each) for each in near},
+        inputs=inputs,
         outputs=[owned, touching],
         run=run,
         modules=[tables, osgb, tile_grid],
@@ -130,7 +152,8 @@ def observations(
                 role=role,
                 source=LAYER,
                 source_version=snapshot,
-                retrieved=snapshot,
+                # An extract has a date of its own, which is as good.
+                retrieved=snapshot.removeprefix(geofabrik.PREFIX),
                 # An edit's time says when the map changed, not when anyone saw the place.
                 observed_from=None,
                 observed_to=None,

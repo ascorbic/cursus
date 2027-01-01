@@ -6,7 +6,7 @@ import pytest
 from fake_sources import FakeSources
 from fakes import FakeS3Client
 
-from cursus_pipeline import fetching
+from cursus_pipeline import fetching, overpass
 from cursus_pipeline.store import LayeredStore, LocalStore, S3Store
 
 
@@ -61,4 +61,5 @@ def sources(monkeypatch: pytest.MonkeyPatch) -> FakeSources:
 
     monkeypatch.setattr(fetching, "http_client", client)
     monkeypatch.setattr(fetching, "FIRST_DELAY", 0.0)
+    monkeypatch.setattr(overpass, "PAUSE", 0.0)
     return fake

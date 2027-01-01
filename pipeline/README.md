@@ -19,7 +19,8 @@ uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` list
 | ---------------------------------------------------- | -------------------------------------------------------------------- |
 | `cursus tiles`                                       | Lists the 45 tiles of the area, with both names and their bounds.    |
 | `cursus ingest ea-lidar --product dtm --tile SU14SW` | Mirrors lidar rasters. Takes several products and several tiles.     |
-| `cursus ingest openstreetmap --tile SU14SW`          | Mirrors another source. `cursus ingest --help` lists them.           |
+| `cursus ingest crop-map --tile SU14SW`               | Mirrors another source. `cursus ingest --help` lists them.           |
+| `cursus ingest openstreetmap`                        | Mirrors OpenStreetMap for the whole area, as of one day.             |
 | `cursus ingest all --tile SU14SW`                    | Mirrors every source, lidar included. `--except` leaves some out.    |
 | `cursus status`                                      | Counts what is in each layer, locally and remotely.                  |
 | `cursus store push source/ea`                        | Copies local objects to the remote, skipping those that match.       |
@@ -68,14 +69,17 @@ The share of missing pixels and the lowest and highest values of each raster go 
 | `trees-outside-woodland` | `source/fr/trees_outside_woodland/v2/<layer>/<tile>/<start>.json`                     |
 | `forest-inventory`       | `source/fc/national_forest_inventory_england/2025-20260909/<tile>/<start>.json`       |
 | `os-openmap-local`       | `source/os/openmap_local/2026-10/shapefile/<square>.zip`, for the whole 100 km square |
-| `openstreetmap`          | `source/osm/overpass/features-v1/<date>/<tile>.json`, in longitude and latitude       |
+| `openstreetmap`          | `source/osm/geofabrik/<date>/<region>.osm.pbf`, with its boundary in `<region>.poly`  |
+| `overpass`               | `source/osm/overpass/features-v1/<date>/<tile>.json`, in longitude and latitude       |
 
-Each object is a response exactly as it arrived. It holds every feature that touches the tile, whole, so a feature on an edge is in both tiles. The services match by bounding box, so a few features are just outside the tile.
+Each object is a response exactly as it arrived. For a source that is fetched by tile, it holds every feature that touches the tile, whole, so a feature on an edge is in both tiles. The services match by bounding box, so a few features are just outside the tile.
 
 - **Pages.** `<start>` is the position of a page's first feature. Each page starts where the last one ended, until the service's own total is reached, so a service that cuts an answer short is still read to the end. Pages that overlap, or a total that changes part of the way, are errors.
 - **Empty answers are kept.** All 13 zones of Living England and both regions of Trees Outside Woodland are asked about each tile. An answer of no features is stored too, which shows that the layer was asked.
 - **Releases are fixed in the code.** Where a response names its release, a different one is refused. To take a new release, add it to the code. It gets new keys, and the old objects stay.
-- **OpenStreetMap has no releases**, so its key has the retrieval date, and the record has the timestamp of the data. A tile keeps the snapshot it has unless `--refresh` is given. `features-v1` names the query, which selects by tag and leaves out routes and administrative areas. Proposed roads are included, for a later stage to drop. This data is under the Open Database Licence.
+- **OpenStreetMap comes from regional extracts**, one file for each county, whatever the tiles. They are stored under the date in their names, never as "latest", and both are always of the same day. Extracts already in the store are used unless `--refresh` asks for the latest, or `--date` for those of a certain day, such as the one that is pinned. Geofabrik deletes most daily files after about a week.
+- **The counties do not quite meet.** Each is cut along a simplified boundary, which is mirrored with it. A tile that the boundaries leave part of uncovered, margin included, counts as not mirrored, and building it is refused. With Wiltshire and Hampshire that is `SU24SW`, `SU24NW` and `SU24NE`: see the [source register](../docs/sources.md#openstreetmap).
+- **`overpass` is for a look at one tile** as it is today, and `cursus ingest all` leaves it out. Overpass is a shared service for small queries. Each request waits 15 seconds and then asks the service for a free slot, so a loop cannot hammer it. The key has the retrieval date, and a tile keeps the snapshot it has unless `--refresh` is given. `features-v1` names the query, which selects by tag.
 
 ### Terrain
 
@@ -112,7 +116,9 @@ cursus world --tile SU14SW           # every layer, into public/ in the data dir
 cursus world --to-bucket             # for every tile whose terrain is mirrored, to the bucket
 ```
 
-It needs, for each tile, terrain and surface lidar of the same year, and the OpenStreetMap snapshot that `authored/sources.json` pins.
+It needs, for each tile, terrain and surface lidar of the same year, and the OpenStreetMap snapshot that `authored/sources.json` pins. A snapshot made of extracts is named `geofabrik-<date>`, and one from Overpass is only a date.
+
+To observe extracts, one task (`osm_elements.py`) first cuts them into a file of elements for each tile. It reads them as a stream with [pyosmium](https://osmcode.org/pyosmium/) and keeps only node positions and the members of relations in memory: about 0.7 GB and half a minute for the two counties. It runs once for a snapshot, and its output is in the `work` layer, so other machines need not have the extracts.
 
 Any part can be run alone. Each command first runs whatever it needs, and skips what is up to date:
 

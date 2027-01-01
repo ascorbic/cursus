@@ -1,5 +1,8 @@
 """Mirror OpenStreetMap features, one snapshot per tile, through the Overpass API.
 
+This is for a look at a tile as it is today. The service is shared and meant for small queries, so
+the whole area comes from extracts instead: see `geofabrik.py`.
+
 OpenStreetMap has no releases, so a snapshot is named by the day it was taken. A tile that already
 has one keeps it until a new one is asked for.
 """
@@ -19,8 +22,11 @@ from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tasks import Ingest, Json, Result, run_ingest
 from cursus_pipeline.tiles import Tile
 
-TASK_NAME = "openstreetmap"
+TASK_NAME = "overpass"
+# The name that records have always had.
+RECORD_NAME = "openstreetmap"
 SERVICE = "https://overpass-api.de/api/interpreter"
+STATUS = "https://overpass-api.de/api/status"
 LICENCE = "ODbL-1.0"
 ATTRIBUTION = "© OpenStreetMap contributors"
 
@@ -46,26 +52,31 @@ KEYS = (
 # Part of every key and identity. Raise it with any change to the query.
 QUERY_VERSION = "features-v1"
 
-# The service asks clients to back off when it is busy. Requests are only ever made one at a time.
+# The service asks clients to back off when it is busy. Requests are only ever made one at a time,
+# and each waits this long first, so that even separate runs in a loop are spread out.
+PAUSE = 15.0
 ATTEMPTS = 6
 FIRST_DELAY = 30.0
 LONGEST_DELAY = 600.0
 SERVER_SECONDS = 180
 # Every feature of the first tile, including bus routes, is 17 MB.
 MAX_BYTES = 100_000_000
+MAX_STATUS_BYTES = 100_000
 BUSY = re.compile(r"timed out|too busy|rate_limited|Dispatcher_Client", re.IGNORECASE)
 
 
 @cache
-def tile_box(tile: Tile) -> tuple[float, float, float, float]:
-    """South, west, north and east in degrees of the smallest box that holds a tile.
+def tile_box(tile: Tile, margin: int = 0) -> tuple[float, float, float, float]:
+    """South, west, north and east in degrees of the smallest box that holds a tile, and a margin
+    of some metres around it.
 
     Grid lines are not quite parallels and meridians, so the box reaches slightly outside the
     tile. Points along the edges are included because the edges curve, and the result is rounded
     outwards to about a metre.
     """
     west, south, east, north = tile.bounds
-    steps = range(0, east - west + 1, 250)
+    west, south, east, north = west - margin, south - margin, east + margin, north + margin
+    steps = (*range(0, east - west, 250), east - west)
     edge = [
         *((west + step, south) for step in steps),
         *((west + step, north) for step in steps),
@@ -106,7 +117,7 @@ def ingest(
     tile: Tile, date: str, fetcher: Fetcher, store: LayeredStore, *, verify: bool = False
 ) -> Result:
     task = Ingest(
-        name=TASK_NAME,
+        name=RECORD_NAME,
         identity={
             "source": "osm",
             "service": "overpass",
@@ -125,6 +136,7 @@ def _fetch(tile: Tile, fetcher: Fetcher, path: Path) -> dict[str, Json]:
     text = query(tile)
 
     def request(deadline: float) -> dict[str, Json]:
+        _wait_for_a_turn(fetcher, path, deadline)
         retrieval = fetcher.download(
             SERVICE, path, limit=MAX_BYTES, deadline=deadline, form={"data": text}
         )
@@ -145,6 +157,19 @@ def _fetch(tile: Tile, fetcher: Fetcher, path: Path) -> dict[str, Json]:
         first_delay=FIRST_DELAY,
         longest_delay=LONGEST_DELAY,
     )
+
+
+def _wait_for_a_turn(fetcher: Fetcher, path: Path, deadline: float) -> None:
+    """Pause, and then go on only if the service has a slot free for this address."""
+    fetcher.pause(PAUSE)
+    fetcher.download(STATUS, path, limit=MAX_STATUS_BYTES, deadline=deadline)
+    text = path.read_text("utf-8", "replace")
+    if re.search(r"^Rate limit: 0$|^[1-9]\d* slots? available now", text, re.MULTILINE):
+        return
+    if waits := re.findall(r"^Slot available after: .*, in (-?\d+) seconds", text, re.MULTILINE):
+        # The service counts in whole seconds.
+        raise TransientError("the service has no free slot", max(1.0, min(map(float, waits)) + 1))
+    raise TransientError(f"the service does not say that it has a free slot: {text[:200]!r}")
 
 
 def _read(path: Path) -> dict[str, Any]:

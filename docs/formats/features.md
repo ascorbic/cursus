@@ -14,7 +14,7 @@ A build reads only pinned source snapshots. `authored/sources.json` names, for e
 { "snapshots": { "osm": "2027-01-01", "habitat": "2026-09", "crops": "2025" } }
 ```
 
-For OpenStreetMap the snapshot is the retrieval date. Snapshots of one source are never mixed across tiles. A tile that does not have the pinned snapshot counts as not mirrored, even if it has another one.
+For OpenStreetMap the snapshot is `geofabrik-<date>`, after the date of the regional extracts that it is made of, or only a date: the day that it was retrieved through Overpass. Snapshots of one source are never mixed across tiles. A tile that does not have the pinned snapshot counts as not mirrored, even if it has another one.
 
 Lidar is the exception. Each tile was flown in its own year, so there is no one snapshot to name: a tile uses the most recent mirrored terrain survey, and the surface model of that same year.
 
@@ -55,22 +55,22 @@ The other four layers are read by `observe_cover.py` from the pages that `wfs.py
 
 `observations.parquet` holds one row per source element and role. A single OpenStreetMap element can play more than one role (for example, a barrow that is also mapped as grass, or a building that is also military land), so it yields one row per role rather than being forced into one kind.
 
-| Column           | Meaning                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `obs_id`         | Source name plus the source's own identifier, such as `osm:way/123`.                                                                 |
-| `role`           | The part the element plays: `way`, `building`, `wood`, `site`, `water`, `landuse`, `cover`, or `crop`.                               |
-| `source`         | Source name.                                                                                                                         |
-| `source_version` | Release or snapshot identifier of the source.                                                                                        |
-| `retrieved`      | When the source data was fetched, or null if the response does not say, as for `woods_nfi`.                                          |
-| `observed_from`  | Start of the period in which the source actually observed the feature, or null when unknown.                                         |
-| `observed_to`    | End of the period in which the source actually observed the feature, or null when unknown.                                           |
-| `observed_basis` | Where `observed_from` and `observed_to` come from.                                                                                   |
-| `class`          | Feature class from a fixed vocabulary, for example `way.track`, `way.road.minor`, `building`, `wood`, or `site.barrow`.              |
-| `attrs`          | Normalised attributes, as a JSON object in a string. Names are listed below; any may be absent.                                      |
-| `tags`           | The source's raw properties, as a JSON object in a string.                                                                           |
-| `nodes`          | For ways only: a list of `{id, easting, northing}` for every vertex, which distinguishes a junction from two ways that merely cross. |
-| `geometry`       | Geometry as well-known binary in `EPSG:27700`.                                                                                       |
-| `owner_tile`     | The source tile that owns this observation.                                                                                          |
+| Column           | Meaning                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `obs_id`         | Source name plus the source's own identifier, such as `osm:way/123`.                                                                              |
+| `role`           | The part the element plays: `way`, `building`, `wood`, `site`, `water`, `landuse`, `cover`, or `crop`.                                            |
+| `source`         | Source name.                                                                                                                                      |
+| `source_version` | Release or snapshot identifier of the source.                                                                                                     |
+| `retrieved`      | When the source data was fetched, or null if the response does not say, as for `woods_nfi`. For OpenStreetMap extracts, the date of the extracts. |
+| `observed_from`  | Start of the period in which the source actually observed the feature, or null when unknown.                                                      |
+| `observed_to`    | End of the period in which the source actually observed the feature, or null when unknown.                                                        |
+| `observed_basis` | Where `observed_from` and `observed_to` come from.                                                                                                |
+| `class`          | Feature class from a fixed vocabulary, for example `way.track`, `way.road.minor`, `building`, `wood`, or `site.barrow`.                           |
+| `attrs`          | Normalised attributes, as a JSON object in a string. Names are listed below; any may be absent.                                                   |
+| `tags`           | The source's raw properties, as a JSON object in a string.                                                                                        |
+| `nodes`          | For ways only: a list of `{id, easting, northing}` for every vertex, which distinguishes a junction from two ways that merely cross.              |
+| `geometry`       | Geometry as well-known binary in `EPSG:27700`.                                                                                                    |
+| `owner_tile`     | The source tile that owns this observation.                                                                                                       |
 
 All other columns are strings. Dates are ISO 8601, and may be a year, a year and month, or a full date.
 

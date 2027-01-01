@@ -4,16 +4,25 @@ import argparse
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from datetime import date
 from functools import partial
 from typing import Any
 
-from cursus_pipeline import ea_lidar, fetching, forest_inventory, os_openmap, overpass, wfs
+from cursus_pipeline import (
+    ea_lidar,
+    fetching,
+    forest_inventory,
+    geofabrik,
+    os_openmap,
+    overpass,
+    wfs,
+)
 from cursus_pipeline.config import open_store
 from cursus_pipeline.errors import IngestError, ObjectError
 from cursus_pipeline.fetching import Fetcher
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tasks import Result
-from cursus_pipeline.tiles import Tile
+from cursus_pipeline.tiles import Tile, area_tiles
 
 LIDAR = "ea-lidar"
 
@@ -24,6 +33,8 @@ class Session:
     store: LayeredStore
     verify: bool
     refresh: bool
+    # The day of the OpenStreetMap extracts to mirror, if a certain one is wanted.
+    day: str | None = None
 
 
 @dataclass(frozen=True)
@@ -38,6 +49,8 @@ class Job:
 class Source:
     summary: str
     jobs: Callable[[Tile], Iterable[Job]]
+    # Whether `cursus ingest all` takes it.
+    bulk: bool = True
 
 
 def _wfs_jobs(dataset: wfs.Dataset, tile: Tile) -> Iterable[Job]:
@@ -65,7 +78,21 @@ def _openmap_jobs(tile: Tile) -> Iterable[Job]:
     yield Job(f"{os_openmap.square_of(tile)} {os_openmap.TASK_NAME}", run)
 
 
-def _openstreetmap_jobs(tile: Tile) -> Iterable[Job]:
+def _openstreetmap_jobs(_: Tile) -> Iterable[Job]:
+    def run(session: Session) -> list[Result]:
+        fetcher, store = session.fetcher, session.store
+        day = session.day or geofabrik.choose_date(fetcher, store, refresh=session.refresh)
+        return [
+            ingest(region, day, fetcher, store, verify=session.verify)
+            for region in geofabrik.REGIONS
+            for ingest in (geofabrik.ingest, geofabrik.ingest_boundary)
+        ]
+
+    # The same for every tile.
+    yield Job(geofabrik.TASK_NAME, run)
+
+
+def _overpass_jobs(tile: Tile) -> Iterable[Job]:
     def run(session: Session) -> list[Result]:
         date = overpass.choose_date(tile, session.store, refresh=session.refresh)
         return [overpass.ingest(tile, date, session.fetcher, session.store, verify=session.verify)]
@@ -98,9 +125,16 @@ SOURCES = {
         "square that holds the tile",
         _openmap_jobs,
     ),
-    overpass.TASK_NAME: Source(
-        "OpenStreetMap features, as they are on the day (Open Database Licence)",
+    geofabrik.TASK_NAME: Source(
+        "OpenStreetMap for the whole area, from the extracts of one day: about 100 MB for the two "
+        "counties, whatever the tiles (Open Database Licence)",
         _openstreetmap_jobs,
+    ),
+    overpass.TASK_NAME: Source(
+        "OpenStreetMap features of a single tile as they are today, from a service for small "
+        "queries: for a quick look, and not part of `ingest all`",
+        _overpass_jobs,
+        bulk=False,
     ),
 }
 
@@ -121,7 +155,8 @@ def register(
         parser.add_argument(
             "--tile",
             nargs="+",
-            required=True,
+            required=name != geofabrik.TASK_NAME,
+            default=area_tiles(),
             type=tile_type,
             help="tile names, either Ordnance Survey (SU14SW) or Environment Agency (SU1040)",
         )
@@ -135,30 +170,48 @@ def register(
     for name, source in SOURCES.items():
         summary = source.summary.split(":")[0]
         parser = add(name, summary, f"Mirror {source.summary}.")
-        parser.set_defaults(command=_ingest, sources=[name], refresh=False)
+        parser.set_defaults(command=_ingest, sources=[name], refresh=False, date=None)
         if name == overpass.TASK_NAME:
-            _add_refresh(parser)
+            _add_refresh(parser, "take a new snapshot today, even if a tile has an older one")
+        if name == geofabrik.TASK_NAME:
+            _add_extract_options(parser)
 
+    bulk = (LIDAR, *(name for name, source in SOURCES.items() if source.bulk))
     parser = add("all", "every source", "Mirror every source, lidar included, for each tile.")
-    _add_refresh(parser)
+    _add_extract_options(parser)
     parser.add_argument(
         "--except",
         dest="excluded",
         nargs="+",
         default=[],
-        choices=(LIDAR, *SOURCES),
+        choices=bulk,
         metavar="SOURCE",
-        help=f"sources to leave out: {', '.join((LIDAR, *SOURCES))}",
+        help=f"sources to leave out: {', '.join(bulk)}",
     )
     parser.set_defaults(command=partial(_ingest_all, ingest_lidar))
 
 
-def _add_refresh(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--refresh",
-        action="store_true",
-        help="take a new OpenStreetMap snapshot today, even if a tile has an older one",
+def _add_refresh(parser: Any, summary: str) -> None:  # noqa: ANN401 (nor the type of a group)
+    parser.add_argument("--refresh", action="store_true", help=summary)
+
+
+def _add_extract_options(parser: argparse.ArgumentParser) -> None:
+    which = parser.add_mutually_exclusive_group()
+    _add_refresh(which, "take the latest OpenStreetMap extracts, even if there are older ones")
+    which.add_argument(
+        "--date",
+        type=_date,
+        metavar="YYYY-MM-DD",
+        help="take the OpenStreetMap extracts of this day, such as the one that is pinned "
+        "(default: the latest there are in the store, or else the latest published)",
     )
+
+
+def _date(text: str) -> str:
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a date such as 2026-12-31") from error
 
 
 def _ingest_all(
@@ -168,7 +221,9 @@ def _ingest_all(
     if LIDAR not in options.excluded:
         lidar = {"product": list(ea_lidar.PRODUCTS), "year": None}
         status = ingest_lidar(argparse.Namespace(**{**vars(options), **lidar}))
-    options.sources = [name for name in SOURCES if name not in options.excluded]
+    options.sources = [
+        name for name, source in SOURCES.items() if source.bulk and name not in options.excluded
+    ]
     return _ingest(options) or status
 
 
@@ -184,7 +239,7 @@ def _ingest(options: argparse.Namespace) -> int:
     }
     failures = 0
     with fetching.http_client() as client:
-        session = Session(Fetcher(client), store, options.verify, options.refresh)
+        session = Session(Fetcher(client), store, options.verify, options.refresh, options.date)
         for job in jobs.values():
             try:
                 _report(job.label, job.run(session))
