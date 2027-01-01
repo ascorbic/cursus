@@ -7,11 +7,13 @@ Nothing is implemented yet. The repository has been created with its TypeScript 
 ## Principles
 
 - **Real data decides placement; procedural generation decides close-up detail.** Airborne lidar at 1 m resolution captures the landform but nothing a player sees within ten metres of their feet, so close-up detail is synthesised, driven by data for placement.
-- **Faithful in layout, plausible in appearance.** Landform and feature placement (roads, buildings, woods, hedges, monuments) are exact; appearance is plausible rather than surveyed; a few dozen landmarks are modelled by hand. Matching the real appearance of every building does not scale and is out of scope.
-- **Retained semantics.** The world is stored as data with its meaning kept, not only as finished art. The source of truth is a layered world database (heights, material classes, road and track graph, building footprints with attributes, tree points with species and height). Each game is a separate bake of that data at its own extent, resolution and visual style.
-- **Persistent IDs for stateful features.** Features that carry game state or hand edits (buildings, roads and tracks, fields, woods, landmarks) have persistent IDs that survive re-runs of the pipeline, so a game can attach its own state without forking the map. Mass-generated objects such as individual trees and grass do not get that guarantee and are only addressable within one bake.
+- **Faithful in layout, plausible in appearance.** Faithful means faithful to evidence: landform and feature placement (roads, buildings, woods, hedges, monuments) follow the best available evidence, every feature version carries a confidence class, and conjecture is labelled as conjecture. Appearance is plausible rather than surveyed; a few dozen landmarks are modelled by hand. Matching the real appearance of every building does not scale and is out of scope.
+- **Retained semantics.** The world is stored as data with its meaning kept, not only as finished art. The source of truth is a layered world database (heights, material classes, road and track graph, building footprints with attributes, tree points with species and height). Each game is a separate bake of that data for a chosen reconstruction, at its own extent, resolution and visual style.
+- **Time is part of the data.** The world database records when each feature existed and on what evidence. A reconstruction is a named, reproducible input to the pipeline, and the present day is one reconstruction among others. The browser still just loads an ordinary static world.
+- **Persistent IDs for stateful features.** Features that carry game state or hand edits (buildings, roads and tracks, fields, woods, landmarks) have persistent IDs that survive pipeline re-runs and reconstructions, so a game can attach its own state without forking the map. Mass-generated objects such as individual trees and grass do not get that guarantee and are only addressable within one bake.
+- **The Plain itself.** Full detail and play are limited to a core zone; the towns and surroundings are scenery seen from it.
 - **Static files only.** Everything the browser loads is a static file on a CDN. No application server is needed to serve the world.
-- **A playable game early, expensive choices right from the start.** A small playable game exists from phase 2 and grows with the world, so the architecture is frozen only after a game has used it. At the same time, get the expensive-to-change decisions right early: coordinates and tile scheme, retained semantics, and persistent IDs.
+- **A playable game early, expensive choices right from the start.** A small playable game exists from phase 2 and grows with the world, so the architecture is frozen only after a game has used it. At the same time, get the expensive-to-change decisions right early: coordinates and tile scheme, retained semantics, versioned features and reconstructions, and persistent IDs.
 - **Scripted, re-runnable pipeline with separate overrides.** The pipeline is scripted end to end and re-runnable. Hand corrections live in separate override files that the pipeline applies on top, so a re-bake never destroys manual work.
 - **Measured against samples, not judged from screenshots.** Each layer is checked against hand-annotated samples and numerical measures rather than judged from screenshots alone.
 
@@ -19,7 +21,25 @@ Nothing is implemented yet. The repository has been created with its TypeScript 
 
 - **Area of interest (provisional, to be confirmed in phase 0):** British National Grid (EPSG:27700, the Ordnance Survey's metric, planar national coordinate system) eastings 385000–430000, northings 135000–160000. That is 45 km by 25 km, covering 45 of the Environment Agency's 5 km lidar tiles. It runs from Warminster and Westbury in the west to Tidworth and Ludgershall in the east, and from the Wylye valley and Amesbury in the south to the scarp above the Vale of Pewsey in the north. The Plain itself is about 780 square kilometres; the box includes a margin.
 - **Coordinates:** Everything stays in British National Grid (EPSG:27700). Because it is metric and planar, its coordinates are used directly as game coordinates.
-- **First tile:** Ordnance Survey 5 km square `SU14SW` (eastings 410000–415000, northings 140000–145000), which the Environment Agency's download service calls `SU1040`. It contains Stonehenge, the Cursus itself, and Larkhill garrison, giving monuments, military housing, tree belts, arable land and chalk grassland in one tile. Phases 1 and 2 work on this tile only, and every detail layer is developed here first.
+- **First tile:** Ordnance Survey 5 km square `SU14SW` (eastings 410000–415000, northings 140000–145000), which the Environment Agency's download service calls `SU1040`. It lies in the core zone and contains Stonehenge, the Cursus itself, and Larkhill garrison, giving monuments, military housing, tree belts, arable land and chalk grassland in one tile. Phases 1 and 2 work on this tile only, and every detail layer is developed here first.
+
+### Detail zones
+
+Zones are areas with a detail tier, stored as polygons in the `work` layer:
+
+| Zone     | Area                                                       | Detail                                                                                                                               | Playable                                |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| Core     | The Plain itself, including the villages and camps on it.  | Full detail: ground, individual buildings, trees and hedges.                                                                         | Yes.                                    |
+| Fringe   | The rest of the area-of-interest box, including the towns. | Terrain on the same grid, coarse ground classes including an urban class, woodland as massed canopy, roads as surface. No buildings. | No (scenery only in the first release). |
+| Backdrop | Outside the area-of-interest box.                          | Low-resolution terrain only.                                                                                                         | No.                                     |
+
+Zone rules:
+
+- The core boundary is a hand-drawn, editable polygon following the chalk scarp (the steep edge of the chalk plateau) in the north and west and the valleys in the south and east. It states production scope, not a claim about geography, which is why it is not taken from an official dataset.
+- Villages and camps on the Plain are core. Towns such as Westbury, Warminster and Amesbury are fringe even where they touch the Plain.
+- Terrain and road geometry are continuous across a zone boundary. Vegetation representations blend across a buffer. Each building belongs wholly to one zone.
+- The pipeline reads the tier from the zone, so moving a boundary is a data change, not a code change.
+- The fringe exists for the view: from the scarp you look out over the vale (the surrounding lowland valley) and its towns. If distant views prove to need more than an urban ground class, a coarse settlement silhouette can be added later; individual town buildings are out of scope.
 
 ## Architecture
 
@@ -29,7 +49,7 @@ The system is organised into three data layers, followed by the browser clients:
 | --------- | -------------------------------------------------------------------------------------------------------------- |
 | `source`  | Raw downloads, mirrored once and never modified.                                                               |
 | `work`    | Source-of-truth world database, in GIS formats readable by both the pipeline and desktop GIS tools (QGIS).     |
-| `runtime` | Baked tiles for the browser, one set per game and style.                                                       |
+| `runtime` | Baked tiles for the browser, one set per game, style and reconstruction.                                       |
 | `clients` | Shared TypeScript package that streams and renders the runtime tiles, plus the games and demos that import it. |
 
 ### Data sources
@@ -49,7 +69,7 @@ The full register, with licences, attribution, coverage, download methods and wh
 | Woodland type                       | Forestry Commission National Forest Inventory                                                     | Broadleaf, conifer or mixed, for woods of 0.5 hectares and over.                                                                                 |
 | Tree cross-checks                   | Environment Agency Vegetation Object Model; Forest Research Trees Outside Woodland map, version 2 | Ready-made canopy products to compare against. Both come from the same lidar, so they are not independent evidence, and neither includes hedges. |
 | Aerial imagery                      | Environment Agency Vertical Aerial Photography                                                    | Covers at most about a third of the area and almost none of the first tile. Not relied on.                                                       |
-| Historic layers (later)             | Historic Ordnance Survey maps                                                                     | Reference for period settings. Terms vary by layer.                                                                                              |
+| Historic layers (later)             | Historic Ordnance Survey maps                                                                     | Evidence for historic reconstructions. Reuse terms of the scans are unverified and vary by layer.                                                |
 
 Four things the verification changed:
 
@@ -68,24 +88,24 @@ Four things the verification changed:
 
 ### Formats
 
-**Work layer** (source of truth, British National Grid throughout):
+**Work layer** (source of truth, British National Grid throughout; holds both reconstruction-independent observations and each reconstruction's derived outputs):
 
-| Data                                     | Format                        | Notes                                                                                          |
-| ---------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
-| Heights, canopy height, material classes | Cloud-optimised GeoTIFF (COG) | A GeoTIFF laid out so tools can read parts of it over HTTP without downloading the whole file. |
-| Roads, buildings, fields, tree points    | GeoParquet                    | A columnar file format for geographic features. Stateful features carry persistent IDs.        |
+| Data                                                       | Format                        | Notes                                                                                                                                                                                                       |
+| ---------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Heights, canopy height, material classes                   | Cloud-optimised GeoTIFF (COG) | A GeoTIFF laid out so tools can read parts of it over HTTP without downloading the whole file. Covers both measured observations and each reconstruction's derived rasters.                                 |
+| Roads, buildings, fields, terrain edits, zones, placements | GeoParquet                    | A columnar file format for geographic features. Persistent features are stored as versions with a validity interval, observation date, source and confidence class; stateful features carry persistent IDs. |
 
 **Runtime layer** (one quadtree tile scheme shared by everything — a nested grid where each tile splits into four at finer detail):
 
-| Data                              | Format                                          | Notes                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Terrain heights                   | Raw 16-bit binary tiles, Brotli-compressed      | Browser image decoding does not reliably return exact 16-bit values, so raw arrays are simpler and exact.                                                                                                                                                                                                                                                                                                            |
-| Material classes                  | Raw 8-bit binary tiles, Brotli-compressed       | Same container as heights. Browsers decoding an indexed PNG expose colours rather than palette indices, so class IDs cannot be read back reliably.                                                                                                                                                                                                                                                                   |
-| Textures and tree impostors       | KTX2 with Basis compression                     | Stays compressed on the GPU. Impostors are flat stand-ins for distant trees.                                                                                                                                                                                                                                                                                                                                         |
-| Building kit, trees, landmarks    | Binary glTF with meshopt compression            | Compact runtime geometry.                                                                                                                                                                                                                                                                                                                                                                                            |
-| Tree and building placements      | Versioned binary transport records per tile     | Position, rotation, scale, type, and the persistent ID where the feature has one. The client builds its own GPU buffers from them; the file layout is not the GPU layout.                                                                                                                                                                                                                                            |
-| Roads, fields and other semantics | Per-tile vector files, plus one PMTiles archive | Vector files for game logic; one PMTiles archive for the in-game 2D map.                                                                                                                                                                                                                                                                                                                                             |
-| Tile index and release metadata   | Immutable JSON manifest and release pointer     | Each release is an immutable manifest pointing at content-hashed files, describing the tile scheme, origin, height quantisation and versions. Files are uploaded before the manifest that references them, and a small pointer file names the current release. A running session stays on the release it started with, and old releases are kept so existing sessions keep working and a release can be rolled back. |
+| Data                              | Format                                          | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Terrain heights                   | Raw 16-bit binary tiles, Brotli-compressed      | Browser image decoding does not reliably return exact 16-bit values, so raw arrays are simpler and exact.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Material classes                  | Raw 8-bit binary tiles, Brotli-compressed       | Same container as heights. Browsers decoding an indexed PNG expose colours rather than palette indices, so class IDs cannot be read back reliably.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Textures and tree impostors       | KTX2 with Basis compression                     | Stays compressed on the GPU. Impostors are flat stand-ins for distant trees.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Building kit, trees, landmarks    | Binary glTF with meshopt compression            | Compact runtime geometry.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Tree and building placements      | Versioned binary transport records per tile     | Position, rotation, scale, type, and the persistent ID where the feature has one. The client builds its own GPU buffers from them; the file layout is not the GPU layout.                                                                                                                                                                                                                                                                                                                                                                                 |
+| Roads, fields and other semantics | Per-tile vector files, plus one PMTiles archive | Vector files for game logic; one PMTiles archive for the in-game 2D map.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Tile index and release metadata   | Immutable JSON manifest and release pointer     | Manifests are keyed by game, style and reconstruction. Each release is an immutable manifest pointing at content-hashed files, describing the tile scheme, origin, height quantisation and versions; byte-for-byte identical files are shared across reconstructions. Files are uploaded before the manifest that references them, and a small pointer file names the current release for each key. A running session stays on the release it started with, and old releases are kept so existing sessions keep working and a release can be rolled back. |
 
 3D Tiles (the formal standard for streamed 3D worlds) was considered and rejected: it is built around globe-scale geospatial viewers, and a custom quadtree is simpler when the project owns the terrain renderer.
 
@@ -99,35 +119,117 @@ Raw 16-bit heights are only exact if every tile agrees on what a sample means. T
 - The vertical datum (the reference surface from which heights are measured): Ordnance Datum Newlyn, as the source data is supplied.
 - How missing data is filled.
 - Quantisation into 16 bits (mapping continuous heights onto discrete integer steps, with the offset and step recorded in the manifest).
-- The extra border needed to compute surface normals.
+- The extra border needed to compute surface normals (surface directions used for lighting).
 - How coarser levels of detail are downsampled (reduced in resolution) from finer ones.
 - How adjacent tiles at different levels of detail are stitched.
 - How the 5 km source tiles map onto the runtime quadtree.
 
 The specification comes with automated boundary tests checking that neighbouring tiles agree exactly along shared edges, at corners where four tiles meet, and between mixed levels of detail.
 
+### Time and reconstructions
+
+Historic versions of the world are supported natively: time is part of the `work` database and a reconstruction is an input to the pipeline, not something bolted on afterwards. A reconstruction is one named version of the world at a target date; the present day is the first reconstruction, and historic ones come later.
+
+#### Features and versions
+
+A persistent feature has an identity and one or more versions. Each version carries:
+
+- A validity interval, half-open (from a start date up to, but not including, an end date, so consecutive versions do not overlap; either bound may be approximate).
+- Geometry.
+- Attributes, including state.
+- A source.
+- A confidence class: surveyed, mapped, inferred or conjectural.
+
+A change of state without a change of shape, such as a house becoming a ruin, is recorded as a new version with the same geometry.
+
+#### Observed is not the same as always existed
+
+The date at which a source observed a feature is recorded separately from the period the feature is asserted to have existed. An unknown construction date does not mean the feature has always been there.
+
+Features ingested from present-day data are observed at their survey date and belong to the present-day reconstruction only. They appear in another reconstruction only where evidence, or an explicit rule, carries them there.
+
+Source revisions and immutable releases provide the audit trail. Full querying by both "when it was true" and "when it was recorded" is not built.
+
+#### Reconstructions
+
+A reconstruction specifies a target date, the evidence admitted, and a rule set (for example, which tree species and building materials are allowed). It also fixes a deterministic rule for deciding whether features whose dates are uncertain are included. The present day is the first reconstruction.
+
+#### Identity across reconstructions
+
+A small identity registry in the `work` layer maps persistent IDs to features. The registry is keyed by feature, not by version, so a building or a standing stone keeps one ID across reconstructions. On each run, features are matched to existing IDs using the source's own identifiers and geometry fingerprints as evidence; deleted features, replacements, splits and merges are explicit decisions rather than the result of re-hashing geometry. A later building on the same footprint is a different feature unless the registry says otherwise.
+
+An ID may be absent in a given reconstruction, and queries must allow for that.
+
+Override files (hand fixes made in QGIS) refer to persistent IDs, are scoped to a version (so correcting a modern roof cannot alter its predecessor), and record the revision of the data they were made against. When the underlying data changes, the pipeline produces a conflict report instead of silently applying or dropping an override.
+
+Game saves are scoped to a game and a reconstruction. Carrying state from one reconstruction to another is the game's business.
+
+#### Terrain
+
+The measured terrain model is immutable, and every reconstruction starts from it. It has modern cuttings, embankments, quarries and shell craters in it.
+
+A terrain edit is a feature: a shape, an operation (fill to the surrounding surface, cut to a profile, add a mound, smooth along a line), parameters and a validity interval. Road smoothing is one kind of edit.
+
+Edits apply in a fixed order of classes:
+
+1. Broad restorations that undo modern works.
+2. Reconstructed landforms, such as a ploughed-down barrow (a prehistoric burial mound).
+3. Road and track profiles and final smoothing.
+
+Overlapping edits need an explicit precedence or dependency; an unresolved overlap is reported as an error. Each edit records which surface its interpolation samples come from. Where a parametric edit cannot do the job, an authored height patch replaces the area. Edits are re-validated when the source data changes.
+
+Local restoration is workable, but the ground surface of remote periods cannot be recovered from modern lidar. Anything that far back is conjectural and labelled so.
+
+#### Vegetation and cover
+
+Two producers write one output format. For the present day, vegetation is detected from lidar; canopy measurements stay tied to the measured surface and terrain models from the same flight, even where the reconstructed ground differs. Other reconstructions have no lidar, so vegetation is generated from evidence polygons (woods and hedges drawn from historic maps) plus the reconstruction's rules.
+
+Both producers write the same placement records and ground class map, and both give identity within one bake only. Generated vegetation is validated against the extent, density and exclusions of its evidence, not against individual-tree accuracy.
+
+#### Sharing between reconstructions
+
+All reconstructions share one coordinate frame and one terrain grid. Runtime files are content-hashed, so files that are byte-for-byte identical between reconstructions are stored once.
+
+Sharing only happens if output is deterministic:
+
+- The same height quantisation across reconstructions.
+- Stable asset identifiers.
+- Randomness seeded from position.
+- A canonical order for records.
+- Reconstruction metadata kept out of tile payloads.
+- Each layer hashed separately.
+
+A local terrain edit legitimately changes neighbouring borders, normals and the coarser levels of detail above it. Reuse is measured, not assumed.
+
+#### Not built yet
+
+- Switching reconstruction within a running session.
+- A full library of terrain operations.
+- Production-quality historic vegetation.
+- A full historic reconstruction of the Plain.
+
 ### Pipeline
 
-The pipeline has six stages:
+Selecting features by date only at bake time would leave present-day road smoothing, building masks and crop patterns underneath a historic world, so the reconstruction is chosen before dependent layers are derived. The pipeline has six stages:
 
 1. **Ingest:** Fetch each source once into the `source` layer, clipped to the area of interest plus a margin. The Environment Agency's download endpoint is scriptable but undocumented, so everything is mirrored once and later runs never depend on it.
-2. **Derive:** Process each tile in windows with a margin sized for each operation, computing terrain modifications, building heights, material classes, canopy height and tree points into the `work` layer. A height difference needs no margin, surface normals need one sample, and tree crown segmentation needs tens of metres. A full border of neighbouring tiles would make each job a 15 km square (about 900 MB per raster held in memory), which does not fit an 8 GB machine once several rasters are loaded.
-3. **Override:** Apply hand fixes (made in QGIS, stored as separate override files) on top.
-4. **Bake:** Per game and style, produce quadtree heights, class maps, placement records, vector semantics and the manifest into the `runtime` layer.
+2. **Observe:** Per tile, compute measurements that do not depend on any reconstruction: the canopy height model, measured heights within building outlines, and source vectors normalised into the `work` layer. Tree detection is not done here: it runs in Reconstruct, because it needs that reconstruction's buildings and roads masked out first. In this stage and the next, each tile is processed in windows with a margin sized for each operation: a height difference needs no margin, surface normals need one sample, and tree crown segmentation needs tens of metres. A full border of neighbouring tiles would make each job a 15 km square (about 900 MB per raster held in memory), which does not fit an 8 GB machine once several rasters are loaded.
+3. **Reconstruct:** For one reconstruction, resolve which feature versions and overrides apply; apply terrain edits to the measured terrain; build the road and track graph once for the whole area; derive ground classes; and place vegetation, detected or generated. Detail tier rules are read from the zone polygons in the `work` layer.
+4. **Bake:** Per game and style, from one reconstruction, produce quadtree heights, class maps, placement records, vector semantics and the manifest into the `runtime` layer.
 5. **Assets:** Convert the hand-made building kit and landmarks (authored in Blender) to glTF and KTX2.
-6. **Publish:** Upload content-hashed files, then the immutable manifest that references them, then update the current-release pointer file.
+6. **Publish:** Upload content-hashed files, then the immutable manifest that references them (keyed by game, style and reconstruction), then update the current-release pointer file for that key.
 
-**Order of derivation and boundary ownership:** Within a tile, derivation runs in a fixed order: terrain modification (such as road smoothing) first, then built features, then material classes, then vegetation. Building and road outlines come straight from the source data, so the material map in phase 4 can use them before building heights and roofs are generated in phase 5. The canopy height model includes buildings as well as trees, so building footprints must be masked before trees are detected, and trees must not be placed on roads or buildings. Every feature belongs to exactly one tile by a fixed rule (the tile containing its representative point, a single fixed point inside the feature's geometry) and is processed whole by that tile. The road and track graph is built once for the whole area, not per tile.
+**Order of derivation and boundary ownership:** Within a tile during Reconstruct, derivation runs in a fixed order: terrain modification (such as terrain restorations and road smoothing) first, then built features, then material classes, then vegetation. Building and road outlines come straight from the source data, so the material map in phase 4 can use them before building heights and roofs are generated in phase 5. The canopy height model includes buildings as well as trees, so building footprints must be masked before trees are detected or placed, and trees must not be placed on roads or buildings. Every feature belongs to exactly one tile by a fixed rule (the tile containing its representative point, a single fixed point inside the feature's geometry) and is processed whole by that tile. The road and track graph is built once for the whole area, not per tile.
 
-**Identity and overrides:** A small identity registry in the `work` layer maps persistent IDs to features. On each run, features are matched to existing IDs using the source's own identifiers and geometry fingerprints as evidence; replaced, split, merged and deleted features are handled explicitly rather than by re-hashing geometry. Override files refer to persistent IDs and record the revision of the data they were made against. When the underlying data changes, the pipeline produces a conflict report instead of silently applying or dropping an override.
+**Identity and overrides:** Persistent IDs, feature matching across runs and version-scoped overrides are described under [Identity across reconstructions](#identity-across-reconstructions) and resolved at the start of Reconstruct.
 
-**Implementation:** A plain Python command-line tool rather than a workflow framework. Intended libraries are `rasterio` (which bundles GDAL), DuckDB with its spatial extension, `Shapely` for geometry validation and matching, and `scikit-image` for tree detection. Each task is keyed by a hash covering every real input (including the neighbouring windows a task reads, override files, the asset catalogue, parameters and code version) and skipped if its output already exists in storage, so runs are incremental and the same command works locally and in the cloud. An automated test checks that an incremental build gives identical output to a clean rebuild. The Python environment is locked (`uv` is proposed) and lives in `pipeline/`, outside the pnpm workspace. Point-cloud tooling (`PDAL`) is not pip-installable in the same way and is deferred along with point clouds.
+**Implementation:** A plain Python command-line tool rather than a workflow framework. Intended libraries are `rasterio` (which bundles GDAL), DuckDB with its spatial extension, `Shapely` for geometry validation and matching, and `scikit-image` for tree detection. Each task is keyed by a hash covering every real input (including the reconstruction, the neighbouring windows a task reads, override files, the asset catalogue, parameters and code version) and skipped if its output already exists in storage, so runs are incremental and the same command works locally and in the cloud. An automated test checks that an incremental build gives identical output to a clean rebuild. The Python environment is locked (`uv` is proposed) and lives in `pipeline/`, outside the pnpm workspace. Point-cloud tooling (`PDAL`) is not pip-installable in the same way and is deferred along with point clouds.
 
 **How derived layers are made:**
 
-- **Ground material map:** Each square metre is classified into classes such as chalk grassland, improved pasture, arable by crop, bare chalk, scrub, woodland floor and tarmac, using the habitat, crop and road layers. Bare chalk matters because the white tank-track scars are the Plain's signature. With no aerial imagery to classify from, the candidates for finding it are the mapped track network, the lidar intensity raster and the small-scale relief of ruts in the terrain model; which combination works is an open decision, tested in phase 2. In the client, each class gets a tiling material, with grass and flowers GPU-instanced from a density map.
-- **Trees and hedges:** Local maxima in the canopy height model and watershed segmentation (splitting the canopy surface into individual crowns) give position, height and crown width per tree. Hedges are the long, narrow, low features in the same model. Broadleaf versus conifer comes from the forest inventory for woods of 0.5 hectares and over; smaller woods and lone trees are typed by local rules (hilltop beech clumps, hawthorn and juniper scrub, pine shelterbelts). The two ready-made canopy products are used to cross-check the result. Trees are rendered from a small library of procedural species, instanced, with impostors at distance.
-- **Buildings:** Footprints come from either OS OpenMap Local or OpenStreetMap, whichever is chosen for buildings in phase 0, and heights from the canopy height model. The first pass is simple extruded footprints (building outlines raised vertically to their roof height) with a handful of roof types and wall materials. After the first release, a procedural generator will dress buildings from a local vernacular kit (modular parts matching local building styles): flint-and-brick banding, thatch, thatch-capped cob walls, and red-brick garrison housing for Larkhill, Bulford and Tidworth.
+- **Ground material map:** In the core zone, each square metre is classified into classes such as chalk grassland, improved pasture, arable by crop, bare chalk, scrub, woodland floor and tarmac, using the habitat, crop and road layers. Bare chalk matters because the white tank-track scars are the Plain's signature. With no aerial imagery to classify from, the candidates for finding it are the mapped track network, the lidar intensity raster and the small-scale relief of ruts in the terrain model; which combination works is an open decision, tested in phase 2. In the fringe, coarse ground classes including an urban class are used. In the client, each class gets a tiling material, with grass and flowers GPU-instanced from a density map.
+- **Trees and hedges:** This describes the present-day producer; other reconstructions generate vegetation from evidence polygons and rules (see [Vegetation and cover](#vegetation-and-cover)). Local maxima in the canopy height model and watershed segmentation (splitting the canopy surface into individual crowns) give position, height and crown width per tree. Hedges are the long, narrow, low features in the same model. Broadleaf versus conifer comes from the forest inventory for woods of 0.5 hectares and over; smaller woods and lone trees are typed by local rules (hilltop beech clumps, hawthorn and juniper scrub, pine shelterbelts). The two ready-made canopy products are used to cross-check the result. Trees are rendered from a small library of procedural species, instanced, with impostors at distance; in the fringe, woodland is represented as massed canopy.
+- **Buildings:** In the core zone, footprints come from either OS OpenMap Local or OpenStreetMap, whichever is chosen for buildings in phase 0, and heights from the canopy height model. The first pass is simple extruded footprints (building outlines raised vertically to their roof height) with a handful of roof types and wall materials. After the first release, a procedural generator will dress buildings from a local vernacular kit (modular parts matching local building styles): flint-and-brick banding, thatch, thatch-capped cob walls, and red-brick garrison housing (such as Larkhill, and Bulford and Tidworth if included in the core). Individual town buildings in the fringe are out of scope.
 - **Landmarks:** Hand-modelled landmarks start with Stonehenge for the first release; Imber church, Copehill Down (the Army's training village) and the Westbury White Horse follow after the first release.
 
 ### Infrastructure
@@ -157,7 +259,7 @@ The client uses three.js with its WebGPU renderer (falling back to WebGL2) and R
 
 British National Grid coordinates are in the hundreds of thousands of metres, which 32-bit floats cannot hold precisely: at an easting of 410,000, neighbouring representable values are 3.125 cm apart. World positions are kept in 64-bit numbers, rendering is camera-relative, and physics runs in a local frame whose origin moves with the player.
 
-Collision uses its own full-resolution height surface near the player, independent of the level of detail being drawn, so a change in rendered detail never moves the ground under a stationary player, and height queries agree with the collision surface. Buildings, trees and hedges get simplified colliders. The player cannot move into an area whose collision is not loaded. Overlapping walkable surfaces such as bridges need a decision before roads are generated.
+Collision uses its own full-resolution height surface near the player, independent of the level of detail being drawn, so a change in rendered detail never moves the ground under a stationary player, and height queries agree with the collision surface. Buildings, trees and hedges get simplified colliders. Collision exists in the core zone only, so the playable area is the core; the rule that the player cannot move into an area whose collision is not loaded enforces this. Overlapping walkable surfaces such as bridges need a decision before roads are generated.
 
 #### Streaming
 
@@ -167,7 +269,7 @@ Performance is measured as frame-time percentiles, peak memory, cold-start time 
 
 #### Package boundary
 
-One package, `@ascorbic/cursus` (in `packages/cursus`), exposes separate entry points for world data and queries (with no rendering or physics dependency), streaming, rendering, and physics, so a game that only needs to query a field does not have to load a renderer. Games own their save state, objectives, audio and navigation. Games and demos are separate apps that import it; the first is `demos/viewer`, a walkable viewer.
+One package, `@ascorbic/cursus` (in `packages/cursus`), exposes separate entry points for world data and queries (with no rendering or physics dependency), streaming, rendering, and physics, so a game that only needs to query a field does not have to load a renderer. The world API takes a reconstruction, and switching reconstruction means loading a different manifest; switching within a running session is possible in principle because reconstructions share one grid, and is not built yet. Games own their save state (scoped to a game and a reconstruction), objectives, audio and navigation. Games and demos are separate apps that import it; the first is `demos/viewer`, a walkable viewer.
 
 ## Repository layout
 
@@ -181,37 +283,42 @@ One package, `@ascorbic/cursus` (in `packages/cursus`), exposes separate entry p
 
 ## Validation
 
-Five validation patches, each one square kilometre, are chosen in phase 3 for being difficult: a village, a river crossing, dense woodland, open downland and military training terrain. Samples in each are annotated by hand from site visits, the author's photographs and the lidar itself. Where possible the patches are chosen inside the area that the September 2020 aerial photography covers, so that there is a photograph to annotate from. Fixed camera positions give repeatable views for visual comparison between runs.
+Five validation patches, each one square kilometre and all in the core zone, are chosen in phase 3 for being difficult: a village, a river crossing, dense woodland, open downland and military training terrain. Samples in each are annotated by hand from site visits, the author's photographs and the lidar itself. Where possible the patches are chosen inside the area that the September 2020 aerial photography covers, so that there is a photograph to annotate from. Fixed camera positions give repeatable views for visual comparison between runs.
+
+One further check covers a stretch of the core boundary, checking for seams in terrain, roads and vegetation where the core meets the fringe.
 
 The measures are ground class accuracy, feature displacement, false detections, omissions, hedge continuity, and buildings intersecting the ground. Targets for each measure are set at the start of the phase that introduces the layer. Every detail layer must pass on the validation patches as well as on the first tile before it is rolled out, because one tile cannot show that the rules generalise.
 
 ## Phases
 
-The order is chosen to test the expensive-to-change decisions early. A small game is playable in phase 2, before anything is frozen; bare terrain covers the whole Plain in phase 3; detail layers are developed on the first tile and the validation patches, then rolled out.
+The order is chosen to test the expensive-to-change decisions early. A small game is playable in phase 2, before anything is frozen; bare terrain covers the whole area-of-interest box in phase 3; detail layers are developed on the first tile and the validation patches, then rolled out across the core.
 
 ### Phase 0: foundations
 
 - **Goal:** Verified sources, storage and pipeline scaffolding.
-- **Tasks:** Close the items listed as not yet verified in the [source register](sources.md) and write the attribution file; mirror the first tile's lidar products into the `source` layer; confirm the area-of-interest box; create the R2 bucket and prefixes; create the pipeline skeleton with a locked Python environment and the hash-keyed task runner; settle the open decisions marked phase 0.
+- **Tasks:** Close the items listed as not yet verified in the [source register](sources.md) and write the attribution file; mirror the first tile's lidar products into the `source` layer; confirm the area-of-interest box; draw a first draft of the core zone boundary; create the R2 bucket and prefixes; create the pipeline skeleton with a locked Python environment and the hash-keyed task runner; settle the open decisions marked phase 0.
 - **Exit criterion:** The source register has no unverified items that the first tile depends on, the attribution file exists, and the DTM and DSM for `SU14SW` are in the `source` layer.
 
 ### Phase 1: a walkable tile
 
 - **Goal:** Stream and walk across the bare terrain of `SU14SW`.
-- **Tasks:** Run the `SU14SW` DTM through ingest, derive and bake; write the provisional terrain grid specification and its boundary tests; build the viewer with level of detail, a first-person walk, the local physics frame and collision surface, and a sky.
+- **Tasks:** Run the `SU14SW` DTM through ingest, observe, reconstruct and bake; write the provisional terrain grid specification and its boundary tests; build the viewer with level of detail, a first-person walk, the local physics frame and collision surface, and a sky.
 - **Exit criterion:** On a walk across the whole tile on the development laptop, 95% of frames take no longer than 16.7 ms (60 frames per second) and none takes longer than 50 ms, and the boundary tests pass.
 
 ### Phase 2: a playable patch
 
 - **Goal:** A fifteen-minute exploration game on about one square kilometre of the first tile, with a crude version of every layer.
-- **Tasks:** Add crude ground classes, including a first test of how to find bare chalk without aerial imagery; add extruded buildings, a track with terrain smoothing, simple trees and a placeholder landmark; add collision against terrain, buildings and trees; build an objective, an interaction with a feature, and a save file; create the first version of the identity registry and override files.
-- **Exit criterion:** Someone other than the author can play it from start to finish in a browser, and after the pipeline is re-run with a changed parameter the save file still loads with its state attached to the right features.
+- **Tasks:** Define the feature schema with versions, validity intervals, observation dates, sources and confidence classes; wire reconstruction as a pipeline input; implement the terrain edit stack; add crude ground classes, including a first test of how to find bare chalk without aerial imagery; add extruded buildings, a track with terrain smoothing, simple trees and a placeholder landmark; add collision against terrain, buildings and trees; build an objective, an interaction with a feature, and a save file; create the first version of the identity registry and override files; build a synthetic historical fixture.
+
+  The fixture is invented test data, clearly labelled as such. It lives in a separate test copy of the patch's `work` layer, never in the real one. It contains a road crossing a tile boundary and a zone boundary, a terrain restoration that overlaps another edit, a building that survives with a changed state, and a former building site now under vegetation. It is synthetic and deliberately awkward because two features and one isolated edit would pass with a superficial layer swap and test none of the dependencies.
+
+- **Exit criterion:** Someone other than the author can play it from start to finish in a browser, and after the pipeline is re-run with a changed parameter the save file still loads with its state attached to the right features. In addition, the patch bakes for both the present day and the fixture reconstruction from that one test `work` layer; automated checks agree across geometry, ground classes, placement exclusions, collision, road graph connectivity and saved identity; after an override is changed, an incremental rebuild gives the same output as a clean bake; and the share of files reused between the two reconstructions is measured.
 
 ### Phase 3: the whole Plain as bare terrain
 
 - **Goal:** Prove the pipeline, the terrain grid and streaming at full extent.
-- **Tasks:** Run the DTM for all 45 tiles in the cloud; add the OS Terrain 50 backdrop so the horizon does not end in a cliff; build the streaming design described under Client; set performance targets, then stress-test with synthetic dense vegetation and buildings; freeze the terrain grid specification and the manifest and release format and write them up in `docs/`; choose the five validation patches.
-- **Exit criterion:** You can travel from one side of the area to the other without a loading break, the stress test meets its targets on both renderers, and the specifications are frozen.
+- **Tasks:** Run the DTM for all 45 tiles (the whole area-of-interest box) in the cloud; add the OS Terrain 50 backdrop so the horizon does not end in a cliff; build the streaming design described under Client; set performance targets, then stress-test with synthetic dense vegetation and buildings; freeze the terrain grid specification, the feature and version schema, the reconstruction key, and the manifest and release format, and write them up in `docs/`; choose the five validation patches in the core zone and the stretch of core boundary for validation.
+- **Exit criterion:** You can fly a free camera from one side of the box to the other, and walk across the first tile, without a loading break, the stress test meets its targets on both renderers, and the specifications are frozen.
 
 ### Phase 4: ground and ways
 
@@ -231,16 +338,16 @@ The order is chosen to test the expensive-to-change decisions early. A small gam
 - **Tasks:** Compute the canopy height model with buildings masked; run tree detection; apply species rules; create tree models and distant impostors.
 - **Exit criterion:** Omission rate, false detection rate and hedge continuity against the annotated samples meet their targets.
 
-### Phase 7: detail across the Plain
+### Phase 7: detail across the core
 
-- **Goal:** Roll the ground, building and tree layers out to all 45 tiles.
-- **Tasks:** Run the full pipeline over every tile in the cloud; fix what breaks in terrain the first tile does not have.
-- **Exit criterion:** Every tile has ground, buildings and trees, the validation measures still hold, and the phase 3 travel test still passes with full content.
+- **Goal:** Roll the ground, building and tree layers out to every tile that touches the core zone, and give the fringe its coarse treatment.
+- **Tasks:** Finalise the core zone boundary; run the full pipeline over every tile in the cloud, giving core tiles full detail and fringe tiles their coarse treatment (terrain, coarse ground classes, massed woodland, roads as surface); fix what breaks in terrain the first tile does not have.
+- **Exit criterion:** Every core tile has ground, buildings and trees, the fringe has its coarse layers, the validation measures and the boundary check hold, the phase 3 camera flight still passes with full content, and you can walk from one side of the core to the other without a loading break.
 
 ### Phase 8: first release
 
-- **Goal:** The playable patch grown into a small finished game over the whole area.
-- **Tasks:** Extend the game from phase 2 across the Plain and finish it.
+- **Goal:** The playable patch grown into a small finished game over the core zone, which is the playable area.
+- **Tasks:** Extend the game from phase 2 across the core zone and finish it.
 - **Exit criterion:** It is at a public URL and a stranger can play it.
 
 ## After the first release
@@ -252,42 +359,54 @@ Work deferred until after the first game ships:
 - **Driving-quality roads:** Surface tracks and basic smoothing suffice for walking; driving-grade road geometry waits until a driving game needs it.
 - **Further landmarks:** Imber church, Copehill Down (the Army's training village) and the Westbury White Horse; Stonehenge is enough for the first release, so further hand-modelling waits.
 - **Point clouds and roof-shape fitting:** The point cloud is about 2.6 points per square metre, which is thin for fitting roof shapes, and it needs `PDAL` (which is not pip-installable in the same way), so this waits until extruded roofs are not enough.
-- **Historical settings:** Historical settings need the most work because the lidar has modern road cuttings, embankments and shell craters baked in, so a period version means swapping feature layers and patching the terrain.
+- **A first full historic reconstruction:** Digitising evidence from historic Ordnance Survey maps, georeferenced (aligned to British National Grid coordinates) and traced locally. The natural target is the Plain before military use. The War Office began buying land in 1897 and training was under way by 1899, so "about 1900" and "before the Army" are different targets; the target date is set from the actual survey and revision dates of the map sheets, recorded sheet by sheet. It must not be assumed that every boundary was surveyed or that a feature missing from a sheet was absent. The reuse terms of the map scans are still unverified in the [source register](sources.md) and must be settled first.
+- **Switching reconstruction within a running session:** Possible in principle because reconstructions share one terrain grid, but deferred until a game needs it.
+- **Settlement silhouettes for the fringe:** Coarse silhouettes for the fringe towns if distant views from the scarp prove to need more than an urban ground class.
+- **Making the fringe playable:** Extending full detail and collision beyond the core zone; the first release treats the fringe as scenery only.
 - **Navigation meshes:** Walkable surfaces for AI pathfinding; games own navigation, and the first exploration game does not need them.
 - **Machine-learning classification:** Rule-based classification is tried first; machine learning (and rented GPUs) wait unless rules prove insufficient.
 - **Publishing `@ascorbic/cursus` to npm:** Deferred until a second project outside this repository needs to import the package.
 
 ## Open decisions
 
-| Decision                                      | Notes                                                                                                                                                                                                                                          | Recommendation                                                                                                                                    | Settle by        |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Area-of-interest box                          | Confirm the provisional 45 km by 25 km box (eastings 385000–430000, northings 135000–160000).                                                                                                                                                  | Confirm the provisional box.                                                                                                                      | Phase 0          |
-| Python environment tool                       | Tooling to lock the `pipeline/` Python environment.                                                                                                                                                                                            | `uv`.                                                                                                                                             | Phase 0          |
-| First game                                    | Candidates: walking or exploration; driving on the byways and tank tracks; tactics or strategy; gliding or flight; farming or management; historical settings.                                                                                 | Walking and exploration, starting as the phase 2 playable patch; it needs the least beyond the base plan and gives the world a real client early. | Phase 0          |
-| Source for each feature type                  | Roads, tracks and buildings each come wholly from the Ordnance Survey products or wholly from OpenStreetMap. Ordnance Survey buildings are generalised; how well OpenStreetMap maps tracks and individual buildings here has not been checked. | Compare both over the first tile, then choose per feature type. Layers from OpenStreetMap are published under ODbL.                               | Phase 0          |
-| Which feature types get persistent IDs        | Which features are tracked across pipeline re-runs and source updates versus objects addressable only within one bake.                                                                                                                         | Buildings, roads and tracks, fields, woods and landmarks; not individual trees or grass.                                                          | Phase 2          |
-| How to find bare chalk                        | No aerial imagery covers most of the area. Candidates: the mapped track network, lidar intensity, and rut relief in the terrain model.                                                                                                         | Test all three on the playable patch and keep the simplest combination that works.                                                                | Phase 2          |
-| Terrain grid and height encoding              | Global sampling lattice, edge sharing, missing-data fill, 16-bit quantisation, normal border, downsampling, level-of-detail stitching and source-to-quadtree mapping.                                                                          | Provisional in phase 1, frozen after the full-extent test.                                                                                        | Phase 3          |
-| Performance targets                           | Frame-time percentiles, peak memory budget, cold-start time, fast-travel recovery, network profile and target machines.                                                                                                                        | Define before the phase 3 stress test.                                                                                                            | Start of phase 3 |
-| Overlapping walkable surfaces such as bridges | How bridges and similar overlapping walkable surfaces are represented in terrain, collision and the road graph.                                                                                                                                | Decide before roads are generated.                                                                                                                | Before phase 4   |
-| Field boundaries                              | No open dataset of field boundaries has been identified. Candidates: farmland polygons in OpenStreetMap, boundaries inferred from hedges, tracks and crop changes, or doing without field features.                                            | Do without until a game needs fields; the material map does not need them.                                                                        | Before phase 4   |
+| Decision                                                 | Notes                                                                                                                                                                                                                                          | Recommendation                                                                                                                                                         | Settle by                              |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Area-of-interest box                                     | Confirm the provisional 45 km by 25 km box (eastings 385000–430000, northings 135000–160000).                                                                                                                                                  | Keep the box; its outer rows and columns are fringe.                                                                                                                   | Phase 0                                |
+| Core zone boundary, and which settlements count as towns | Hand-drawn polygon separating the playable core from the fringe, and which settlements are placed in the fringe as towns.                                                                                                                      | Villages and camps on the Plain are core; Westbury, Warminster and Amesbury are fringe; the garrison towns on the eastern edge are decided when the boundary is drawn. | Draft in phase 0, fixed before phase 7 |
+| Python environment tool                                  | Tooling to lock the `pipeline/` Python environment.                                                                                                                                                                                            | `uv`.                                                                                                                                                                  | Phase 0                                |
+| First game                                               | Candidates: walking or exploration; driving on the byways and tank tracks; tactics or strategy; gliding or flight; farming or management; historical settings.                                                                                 | Walking and exploration, starting as the phase 2 playable patch; it needs the least beyond the base plan and gives the world a real client early.                      | Phase 0                                |
+| Source for each feature type                             | Roads, tracks and buildings each come wholly from the Ordnance Survey products or wholly from OpenStreetMap. Ordnance Survey buildings are generalised; how well OpenStreetMap maps tracks and individual buildings here has not been checked. | Compare both over the first tile, then choose per feature type. Layers from OpenStreetMap are published under ODbL.                                                    | Phase 0                                |
+| Which feature types get persistent IDs                   | Which features are tracked across pipeline re-runs, source updates and reconstructions versus objects addressable only within one bake.                                                                                                        | Buildings, roads and tracks, fields, woods and landmarks; not individual trees or grass.                                                                               | Phase 2                                |
+| Rule for uncertain dates                                 | How a reconstruction decides whether a feature with approximate dates is included.                                                                                                                                                             | One deterministic rule per reconstruction, recorded with it.                                                                                                           | Phase 2                                |
+| How to find bare chalk                                   | No aerial imagery covers most of the area. Candidates: the mapped track network, lidar intensity, and rut relief in the terrain model.                                                                                                         | Test all three on the playable patch and keep the simplest combination that works.                                                                                     | Phase 2                                |
+| Terrain grid and height encoding                         | Global sampling lattice, edge sharing, missing-data fill, 16-bit quantisation, normal border, downsampling, level-of-detail stitching and source-to-quadtree mapping.                                                                          | Provisional in phase 1, frozen after the full-extent test.                                                                                                             | Phase 3                                |
+| Performance targets                                      | Frame-time percentiles, peak memory budget, cold-start time, fast-travel recovery, network profile and target machines.                                                                                                                        | Define before the phase 3 stress test.                                                                                                                                 | Start of phase 3                       |
+| Overlapping walkable surfaces such as bridges            | How bridges and similar overlapping walkable surfaces are represented in terrain, collision and the road graph.                                                                                                                                | Decide before roads are generated.                                                                                                                                     | Before phase 4                         |
+| Field boundaries                                         | No open dataset of field boundaries has been identified. Candidates: farmland polygons in OpenStreetMap, boundaries inferred from hedges, tracks and crop changes, or doing without field features.                                            | Do without until a game needs fields; the material map does not need them.                                                                                             | Before phase 4                         |
+| Target date of the first historic reconstruction         | Target date for the first full historic reconstruction of the Plain.                                                                                                                                                                           | Set from the survey and revision dates of the map sheets, not assumed.                                                                                                 | After the first release                |
 
 ## Risks
 
-| Risk                                                       | Mitigation                                                                                                                                            |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The lidar download endpoint is undocumented and may change | Mirror every input once into the `source` layer, so later runs do not depend on it.                                                                   |
-| Data sources are revised or withdrawn                      | The source register records what was checked and when. Mirrored inputs keep working; re-check the register before each whole-area bake.               |
-| Seams between lidar blocks flown in different years        | Expect visible steps in vegetation and ground between the 2018, 2018–19 and 2021 blocks; measure them in phase 3 and blend in the pipeline if needed. |
-| No aerial imagery for ground classification                | Classify from habitat, crop, road and lidar layers; test bare chalk detection early, in phase 2.                                                      |
-| Hedges have no ready-made source                           | Derive them from the canopy height model and measure hedge continuity on the validation patches.                                                      |
-| Leaf-off lidar under-reads deciduous trees                 | Compensate in crown sizing and check against site photographs.                                                                                        |
-| Raw 1 m lidar is too bumpy along roads and tracks          | Smooth road and track profiles in the pipeline, well enough for walking (phase 4). Driving quality waits until after the first release.               |
-| OpenStreetMap share-alike terms (ODbL)                     | One source per feature type; publish any OpenStreetMap-derived layer under ODbL.                                                                      |
-| Appearance scope creep                                     | Hold to the definition of faithful: exact placement, plausible appearance, and only a few dozen hand-modelled landmarks.                              |
-| 8 GB machine memory limit                                  | Windowed processing with small per-operation margins, one tile at a time.                                                                             |
-| The architecture is frozen before a game has used it       | Build the playable patch in phase 2 before the freeze in phase 3.                                                                                     |
-| Derivation rules tuned on one tile do not generalise       | Measure every detail layer on the validation patches before rolling it out.                                                                           |
-| Detail work on buildings and roads balloons                | Simple extrusions and surface tracks first; the detailed kit and driving-quality roads wait until after the first release.                            |
-| Loading stalls hidden by a good average frame rate         | Measure frame-time percentiles and run a stress test with synthetic dense content in phase 3.                                                         |
-| Feature IDs shift when data or code changes                | Track features in an identity registry and produce conflict reports for overrides.                                                                    |
+| Risk                                                                | Mitigation                                                                                                                                                       |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The lidar download endpoint is undocumented and may change          | Mirror every input once into the `source` layer, so later runs do not depend on it.                                                                              |
+| Data sources are revised or withdrawn                               | The source register records what was checked and when. Mirrored inputs keep working; re-check the register before each whole-area bake.                          |
+| Seams between lidar blocks flown in different years                 | Expect visible steps in vegetation and ground between the 2018, 2018–19 and 2021 blocks; measure them in phase 3 and blend in the pipeline if needed.            |
+| No aerial imagery for ground classification                         | Classify from habitat, crop, road and lidar layers; test bare chalk detection early, in phase 2.                                                                 |
+| Hedges have no ready-made source                                    | Derive them from the canopy height model and measure hedge continuity on the validation patches.                                                                 |
+| Leaf-off lidar under-reads deciduous trees                          | Compensate in crown sizing and check against site photographs.                                                                                                   |
+| Raw 1 m lidar is too bumpy along roads and tracks                   | Smooth road and track profiles in the pipeline, well enough for walking (phase 4). Driving quality waits until after the first release.                          |
+| OpenStreetMap share-alike terms (ODbL)                              | One source per feature type; publish any OpenStreetMap-derived layer under ODbL.                                                                                 |
+| Appearance scope creep                                              | Hold to the definition of faithful: faithful to evidence in layout, plausible in appearance, and only a few dozen hand-modelled landmarks.                       |
+| 8 GB machine memory limit                                           | Windowed processing with small per-operation margins, one tile at a time.                                                                                        |
+| The architecture is frozen before a game has used it                | Build the playable patch in phase 2 before the freeze in phase 3.                                                                                                |
+| Derivation rules tuned on one tile do not generalise                | Measure every detail layer on the validation patches before rolling it out.                                                                                      |
+| Detail work on buildings and roads balloons                         | Simple extrusions and surface tracks first; the detailed kit and driving-quality roads wait until after the first release.                                       |
+| Loading stalls hidden by a good average frame rate                  | Measure frame-time percentiles and run a stress test with synthetic dense content in phase 3.                                                                    |
+| Feature IDs shift when data or code changes                         | Track features by identity (not version) in an identity registry, scope overrides to a version, and produce conflict reports when underlying data changes.       |
+| Present-day features leak into historic reconstructions             | Keep observation date separate from validity; present-day data belongs to the present-day reconstruction unless evidence or an explicit rule carries it further. |
+| Terrain edits compose wrongly where they overlap                    | Apply edits in a fixed order of classes with explicit precedence, report unresolved overlaps as errors, and use authored height patches as a fallback.           |
+| Historic reconstruction work balloons                               | Build only the mechanism and a synthetic fixture before the first release; a full historic reconstruction waits.                                                 |
+| Seams at the core boundary                                          | Enforce continuity rules for terrain and roads, blend vegetation representations across a buffer, and run a boundary check in validation.                        |
+| Less file sharing between reconstructions than hoped                | Enforce deterministic output rules across reconstructions and measure reuse in phase 2.                                                                          |
+| Remote periods cannot be reconstructed faithfully from modern lidar | Label remote reconstructions as conjectural, not presented as surveyed.                                                                                          |
