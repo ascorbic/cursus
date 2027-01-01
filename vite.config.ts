@@ -20,6 +20,15 @@ export default defineConfig({
 		projects: [
 			{
 				extends: true,
+				// The package's source, so that tests of the viewer do not need it to be built first.
+				resolve: {
+					alias: [
+						{
+							find: /^@ascorbic\/cursus\/(\w+)$/,
+							replacement: `${import.meta.dirname}/packages/cursus/src/$1.ts`,
+						},
+					],
+				},
 				test: {
 					name: "node",
 					exclude: [
