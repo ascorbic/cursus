@@ -27,7 +27,51 @@ export type Cover = keyof typeof COVER;
 /** The sort of openings that a wall has, as a byte. */
 export const OPENING = { none: 0, cottage: 1, modern: 2, shed: 3, garage: 4, hall: 5 } as const;
 
-export type HouseKind = "house" | "outbuilding" | "shed" | "block" | "hall";
+export type HouseKind = "house" | "outbuilding" | "barn" | "shed" | "block" | "hall";
+
+/** OpenStreetMap's types of building that say which kind one is. Its shape says for the rest. */
+const TYPES: Readonly<Record<string, HouseKind>> = {
+	house: "house",
+	detached: "house",
+	semi: "house",
+	semidetached_house: "house",
+	terrace: "house",
+	residential: "house",
+	bungalow: "house",
+	cottage: "house",
+	farm: "house",
+	garage: "outbuilding",
+	garages: "outbuilding",
+	carport: "outbuilding",
+	shed: "outbuilding",
+	hut: "outbuilding",
+	outbuilding: "outbuilding",
+	greenhouse: "outbuilding",
+	bunker: "outbuilding",
+	service: "outbuilding",
+	barn: "barn",
+	stable: "barn",
+	cowshed: "barn",
+	sty: "barn",
+	farm_auxiliary: "barn",
+	hangar: "shed",
+	warehouse: "shed",
+	industrial: "shed",
+	// Not sheds, but as plain.
+	clarifier: "shed",
+	silo: "shed",
+	storage_tank: "shed",
+	church: "hall",
+	chapel: "hall",
+	cathedral: "hall",
+	place_of_worship: "hall",
+	apartments: "block",
+	dormitory: "block",
+	barracks: "block",
+	school: "block",
+	hospital: "block",
+	office: "block",
+};
 
 /** How a building is to look. */
 export interface Dress {
@@ -122,13 +166,24 @@ export function storeysUnder(eaves: number): number {
 	return eaves < 6.75 ? 2 : 2 + Math.ceil((eaves - 6.75) / 2.8);
 }
 
-function kindOf({ name }: BuildingRecord, size: Size): HouseKind {
+/**
+ * The kind of a building. With `amongHouses`, those around it are mapped as houses and this one
+ * is not, so if it is low it is taken for a barn or an outbuilding.
+ */
+function kindOf({ name, type }: BuildingRecord, size: Size, amongHouses: boolean): HouseKind {
 	const { area, width, eaves, pitch, measured } = size;
+	const wideAndLow = width > 11 && pitch < 0.45;
+	if (type !== null && Object.hasOwn(TYPES, type)) {
+		const kind = TYPES[type]!;
+		// A modern barn is a shed.
+		return kind === "barn" && measured && wideAndLow ? "shed" : kind;
+	}
 	if (name && /church|chapel|hall/i.test(name)) return "hall";
 	if (area < 36 || (area < 60 && eaves < 3.2)) return "outbuilding";
 	// Barns, hangars and stores are wide for how steep they are. No house is.
-	const wide = measured && area > 220 && width > 11 && pitch < 0.45 && eaves > 2.6;
+	const wide = measured && area > 220 && wideAndLow && eaves > 2.6;
 	if (wide && (pitch > 0 || area > 400)) return "shed";
+	if (amongHouses && storeysUnder(eaves) === 1) return area < 90 ? "outbuilding" : "barn";
 	return area > 260 ? "block" : "house";
 }
 
@@ -136,6 +191,8 @@ function kindOf({ name }: BuildingRecord, size: Size): HouseKind {
 const TOUCHING = 0.35;
 /** How alike footprints on an estate are, in metres, and how near each other, and how many. */
 const ALIKE = { size: 0.6, reach: 150, count: 4 } as const;
+/** How many buildings mapped as houses, how near, show that one not mapped as one is not. */
+const MAPPED = { reach: 200, count: 4 } as const;
 
 function touches(a: BuildingRecord, b: BuildingRecord): boolean {
 	const near = TOUCHING * 100;
@@ -184,6 +241,21 @@ function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKi
 				["metal", 0.25],
 			]),
 		);
+	}
+	if (kind === "barn") {
+		const wall = pick<Wall>(at(1), [
+			["weatherboard", 0.45],
+			["brick", 0.35],
+			["banded", 0.12],
+			["metal", 0.08],
+		]);
+		const cover = pick<Cover>(at(2), [
+			["brown_tile", 0.35],
+			["metal", 0.3],
+			["slate", 0.2],
+			["red_tile", 0.15],
+		]);
+		return made(wall, level ? "felt" : cover, false);
 	}
 	if (kind === "hall") {
 		return made(at(1) < 0.6 ? "banded" : "brick", at(2) < 0.6 ? "brown_tile" : "slate");
@@ -238,6 +310,16 @@ function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKi
 	return dress;
 }
 
+/** What covers a roof: what the record says, or else `choice`. */
+function coverOf({ id, cover }: BuildingRecord, choice: Cover): Cover {
+	// Tiles of no colour that is known.
+	if (cover === "tile") {
+		if (choice.endsWith("_tile")) return choice;
+		return chance(id, 2) < 0.35 ? "red_tile" : "brown_tile";
+	}
+	return cover && Object.hasOwn(COVER, cover) ? (cover as Cover) : choice;
+}
+
 /** Says how each building of a chunk is to look, in the same order. */
 export function dressBuildings(
 	buildings: readonly BuildingRecord[],
@@ -266,14 +348,30 @@ export function dressBuildings(
 		if (group) group.push(k);
 		else rows.set(first(k), [k]);
 	}
-	const isLike = (a: number, b: number) =>
-		Math.abs(sizes[a]!.length - sizes[b]!.length) < ALIKE.size &&
-		Math.abs(sizes[a]!.width - sizes[b]!.width) < ALIKE.size &&
+	const isNear = (a: number, b: number, reach: number) =>
 		Math.hypot(
 			buildings[a]!.bounds[0] - buildings[b]!.bounds[0],
 			buildings[a]!.bounds[1] - buildings[b]!.bounds[1],
 		) <
-			ALIKE.reach * 100;
+		reach * 100;
+	const isLike = (a: number, b: number) =>
+		Math.abs(sizes[a]!.length - sizes[b]!.length) < ALIKE.size &&
+		Math.abs(sizes[a]!.width - sizes[b]!.width) < ALIKE.size &&
+		isNear(a, b, ALIKE.reach);
+	const houses = order.filter((k) => {
+		const { type } = buildings[k]!;
+		return type !== null && Object.hasOwn(TYPES, type) && TYPES[type] === "house";
+	});
+	const countAlike = (k: number) =>
+		order.reduce((sum, other) => sum + (isLike(k, other) ? 1 : 0), 0);
+	const kinds = buildings.map((building, k) => {
+		// Those that are all alike are bungalows or huts that nobody has said more about.
+		const amongHouses =
+			building.type === null &&
+			countAlike(k) < ALIKE.count &&
+			houses.filter((house) => isNear(k, house, MAPPED.reach)).length >= MAPPED.count;
+		return kindOf(building, sizes[k]!, amongHouses);
+	});
 	const dresses: Dress[] = [];
 	for (const group of rows.values()) {
 		// The largest, or of those the same size the first by ID, so that the order is no matter.
@@ -283,33 +381,23 @@ export function dressBuildings(
 			return buildings[b]!.id < buildings[a]!.id ? b : a;
 		});
 		const size = sizes[lead]!;
-		let alike = 0;
-		if (size.area > 36) for (const k of order) if (isLike(lead, k)) alike++;
-		const estate = alike >= ALIKE.count;
+		const estate = size.area > 36 && countAlike(lead) >= ALIKE.count;
 		const made = new Map<HouseKind, Dress>();
 		for (const k of group) {
 			const building = buildings[k]!;
 			const own = sizes[k]!;
-			const kind = kindOf(building, own);
+			const kind = kinds[k]!;
 			let dress = made.get(kind);
 			if (!dress) {
 				// A garage goes with its house, as far as it can.
-				dress = choose(
-					buildings[lead]!,
-					kind === kindOf(buildings[lead]!, size) ? size : own,
-					estate,
-					kind,
-				);
+				dress = choose(buildings[lead]!, kind === kinds[lead] ? size : own, estate, kind);
 				made.set(kind, dress);
 			}
 			const level = own.pitch < 0.09;
 			const cover: Cover = level && dress.cover !== "metal" ? "felt" : dress.cover;
 			dresses[k] = {
 				...dress,
-				cover:
-					building.cover && Object.hasOwn(COVER, building.cover)
-						? (building.cover as Cover)
-						: cover,
+				cover: coverOf(building, cover),
 				wall:
 					building.wall && Object.hasOwn(WALL, building.wall)
 						? (building.wall as Wall)

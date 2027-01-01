@@ -165,8 +165,9 @@ function openingsOf(house: House, part: RoofPart, edge: Edge, front: boolean): O
 		case "outbuilding":
 			if (!front || metres < 2.2) return BLANK;
 			return { ...some(OPENING.garage, Math.max(1, Math.round(metres / 3.4))), storeys: 1 };
+		case "barn":
 		case "shed": {
-			if (!front || metres < 6) return BLANK;
+			if (!front || metres < (dress.kind === "barn" ? 3 : 6)) return BLANK;
 			const bays = Math.max(1, Math.floor(metres / 9));
 			return { kind: OPENING.shed, bays, storeys: 1, door: 1, storey: Math.min(part.eaves, 480) };
 		}
@@ -378,7 +379,8 @@ function frontOf({ road, dress }: House, edges: readonly Edge[]): Edge | undefin
 			score += ((road[0] - x) * edge.out[0] + (road[1] - y) * edge.out[1]) / away;
 		}
 		// Doors of sheds and garages are mostly in the ends.
-		if (edge.end && (dress.kind === "shed" || dress.kind === "outbuilding")) score += 0.5;
+		if (edge.end && dress.kind !== "house" && dress.kind !== "block" && dress.kind !== "hall")
+			score += 0.5;
 		if (score > best) [best, front] = [score, edge];
 	}
 	return front;

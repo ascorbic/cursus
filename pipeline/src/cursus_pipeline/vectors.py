@@ -162,7 +162,9 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
     else:
         alone = len(solid.roofs) == 1
         record["roofs"] = [roof_record(chunk, roof, alone) for roof in solid.roofs]
-        record["wall"], record["cover"] = solid.wall, solid.cover
+        record["type"] = solid.type
+        record["wall"], record["wallSource"] = solid.wall, solid.wall_source
+        record["cover"], record["coverSource"] = solid.cover, solid.cover_source
     return record
 
 

@@ -19,7 +19,7 @@ from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.rasters import Box, Mosaic
 from cursus_pipeline.roofs import FITTING, Fitting, roofs_of
-from cursus_pipeline.tables import SHAPE, Deck, Roof, Solid, Version, polygons
+from cursus_pipeline.tables import SHAPE, Attributes, Deck, Roof, Solid, Version, polygons
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.tiles import Tile
@@ -51,6 +51,7 @@ class Heights:
     highest: float = 12.0
     # Kinds of building that may be high for their size.
     towers: tuple[str, ...] = (
+        "amenity=place_of_worship",
         "building=church",
         "building=silo",
         "building=tower",
@@ -63,6 +64,7 @@ class Heights:
     # buildings and hangars are near the medians measured on the first tile.
     kinds: Mapping[str, float] = field(
         default_factory=lambda: {
+            "amenity=place_of_worship": 12.0,
             "building=barn": 6.5,
             "building=bungalow": 5.0,
             "building=bunker": 4.0,
@@ -148,6 +150,20 @@ def measure(version: Version, area: float, above: NDArray[Any], options: Heights
     return height if height >= options.lowest[version.class_] else None
 
 
+def type_of(value: object) -> str | None:
+    """What a building is, out of the source's own word for it. `yes` says no more than that."""
+    _, _, kind = str(value or "").partition("=")
+    return kind if kind not in ("", "yes") else None
+
+
+def fabric(attrs: Attributes, name: str) -> tuple[str | None, str | None]:
+    """What a building's wall or cover is, and how that is known. What was seen goes first."""
+    for key, source in ((name, "seen"), (f"{name}_mapped", "mapped")):
+        if (made := attrs.get(key)) is not None:
+            return str(made), source
+    return None, None
+
+
 def solid_of(
     version: Version,
     part: int,
@@ -192,7 +208,8 @@ def solid_of(
     if canopy and not block and source == "measured" and low == 0:
         roofs = roofs_of(polygon, ground, canopy, base, float(height or 0), fitting)
     name, material = attrs.get("name"), attrs.get("material")
-    wall, cover = attrs.get("wall"), attrs.get("cover")
+    wall, wall_source = (None, None) if block else fabric(attrs, "wall")
+    cover, cover_source = (None, None) if block else fabric(attrs, "cover")
     solid = Solid(
         record="block" if block else "building",
         feature=version.feature,
@@ -204,8 +221,11 @@ def solid_of(
         material=str(material) if block and material is not None else None,
         **{each: float(attrs.get(each) or 0) if block else 0.0 for each in SHAPE},
         roofs=roofs,
-        wall=None if block or wall is None else str(wall),
-        cover=None if block or cover is None else str(cover),
+        type=None if block else type_of(attrs.get("value")),
+        wall=wall,
+        wall_source=wall_source,
+        cover=cover,
+        cover_source=cover_source,
         class_=version.class_,
         name=None if name is None else str(name),
         state=version.state,

@@ -96,6 +96,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "material": str,
     "wall": str,
     "cover": str,
+    "wall_mapped": str,
+    "cover_mapped": str,
     "taper": (int, float),
     "lean_east": (int, float),
     "lean_north": (int, float),
@@ -118,9 +120,9 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
 
 # What a stone can be made of.
 MATERIALS = ("sarsen", "bluestone", "sandstone")
-# What the walls and the roof of a building can be seen to be made of.
+# What the walls and the roof of a building can be made of. `tile` is for tiles of no known colour.
 WALLS = ("brick", "render", "banded", "weatherboard", "metal")
-COVERS = ("red_tile", "brown_tile", "grey_tile", "slate", "thatch", "metal", "felt")
+COVERS = ("tile", "red_tile", "brown_tile", "grey_tile", "slate", "thatch", "metal", "felt")
 FABRIC: Mapping[str, tuple[str, ...]] = {"wall": WALLS, "cover": COVERS}
 # What a roof can be. A ridge runs along the middle of one that is gabled or hipped.
 ROOFS = ("flat", "gabled", "hipped", "mono-pitch")
@@ -306,9 +308,14 @@ class Solid:
     slope_north: float
     # Of a building, the largest part first. Empty if it is not known, and for a block.
     roofs: tuple[Roof, ...]
-    # Of a building, what its walls and its roof are made of: see FABRIC. None if nobody has looked.
+    # Of a building, the source's own word for what it is, such as `barn`, if it has one.
+    type: str | None
+    # Of a building, what its walls and its roof are made of: see FABRIC. None if nobody has said.
+    # Then how that is known: `seen`, which an override or an authored file says, or `mapped`.
     wall: str | None
+    wall_source: str | None
     cover: str | None
+    cover_source: str | None
     class_: str
     name: str | None
     state: str
@@ -762,8 +769,9 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
     if (material := attrs.get("material")) is not None and material not in MATERIALS:
         raise TableError(f"{where}: {material!r} is not a material: see tables.MATERIALS")
     for name, known in FABRIC.items():
-        if (made := attrs.get(name)) is not None and made not in known:
-            raise TableError(f"{where}: {made!r} is not a {name}: see tables.FABRIC")
+        for each in (name, f"{name}_mapped"):
+            if (made := attrs.get(each)) is not None and made not in known:
+                raise TableError(f"{where}: {made!r} is not a {name}: see tables.FABRIC")
 
 
 def check_class(role: str, class_: str, where: str) -> None:

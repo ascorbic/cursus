@@ -69,16 +69,24 @@ export interface BuildingRecord extends BaseRecord {
 	 * its roof is like if there are none: it is level at `height`.
 	 */
 	roofs: RoofRecord[];
+	/** What the map says that it is, such as `house` or `barn`, or null if only that it is a building. */
+	type: string | null;
 	/**
 	 * What its walls are made of, such as `brick`, and what covers its roof, such as `thatch`, if
-	 * somebody has looked. Most are null, and a client may choose.
+	 * somebody has said. Most are null, and a client may choose. `seen` is from looking at the
+	 * building, and `mapped` from a tag on the map.
 	 */
 	wall: string | null;
+	wallSource: "seen" | "mapped" | null;
 	cover: string | null;
+	coverSource: "seen" | "mapped" | null;
 }
 
 /** A stone, as a solid. The site that it is for has the same ID. */
-export interface BlockRecord extends Omit<BuildingRecord, "roofs" | "wall" | "cover"> {
+export interface BlockRecord extends Omit<
+	BuildingRecord,
+	"roofs" | "type" | "wall" | "wallSource" | "cover" | "coverSource"
+> {
 	/** Such as `sarsen`, `bluestone` or `sandstone`, or null if it is not known. */
 	material: string | null;
 	/** Thousandths by which its top is smaller than its footprint, about the footprint's centroid. */
@@ -264,8 +272,11 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	}
 	for (const building of decoded.buildings) {
 		building.roofs ??= [];
+		building.type ??= null;
 		building.wall ??= null;
+		building.wallSource ??= null;
 		building.cover ??= null;
+		building.coverSource ??= null;
 	}
 	for (const block of decoded.blocks) {
 		block.material ??= null;

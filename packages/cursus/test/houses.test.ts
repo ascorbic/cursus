@@ -55,8 +55,11 @@ function building(
 		minHeight: 0,
 		heightSource: "measured",
 		roofs,
+		type: null,
 		wall: null,
+		wallSource: null,
 		cover: null,
+		coverSource: null,
 		...more,
 	};
 }
@@ -182,7 +185,10 @@ describe("buildings with roofs as solids", () => {
 
 describe("decodeVectors", () => {
 	it("reads buildings from before there were roofs as level, with nothing known of them", () => {
-		const { roofs: _, wall: __, cover: ___, ...old } = building(HOUSE);
+		const old: Partial<BuildingRecord> = building(HOUSE);
+		for (const key of ["roofs", "type", "wall", "wallSource", "cover", "coverSource"] as const) {
+			delete old[key];
+		}
 		const chunk = { blocks: [], buildings: [old], sites: [], ways: [] };
 		const bytes = new TextEncoder().encode(JSON.stringify(chunk)).buffer;
 		expect(decodeVectors(bytes).buildings).toEqual([building(HOUSE)]);
@@ -249,6 +255,50 @@ describe("dressBuildings", () => {
 		const wide = roof({ eaves: 500, ridge: 750, source: "inferred" });
 		const guessed = building(box(0, 0, 4000, 2000), [wide]);
 		expect(dressBuildings([guessed])[0]!.dress.kind).toBe("block");
+	});
+
+	it("goes by what the map says that a building is, before its shape", () => {
+		const kindOf = (type: string | null, outer = HOUSE, shape = roof()) =>
+			dressBuildings([building(outer, [shape], { type })])[0]!.dress.kind;
+		expect(kindOf(null)).toBe("house");
+		expect(kindOf("barn")).toBe("barn");
+		expect(kindOf("garage")).toBe("outbuilding");
+		expect(kindOf("church")).toBe("hall");
+		expect(kindOf("hangar")).toBe("shed");
+		expect(kindOf("clarifier")).toBe("shed");
+		// It is a large house, and not a barrack block or a shed.
+		expect(kindOf("house", box(0, 0, 4000, 1300), roof({ ridge: 650 }))).toBe("house");
+		// A type that says nothing of its kind leaves it to the shape.
+		expect(kindOf("constructor")).toBe("house");
+		// A wide barn with a shallow roof is of the modern sort.
+		expect(kindOf("barn", box(0, 0, 4000, 1800), roof({ ridge: 700 }))).toBe("shed");
+	});
+
+	it("takes a low building for a barn where those around it are mapped as houses", () => {
+		const houses = (type: string | null) =>
+			Array.from({ length: 5 }, (_, k) =>
+				building(box(k * 2000, 5000, 1000 + k * 100, 800), [roof()], { id: `f_h${k}`, type }),
+			);
+		const low = { eaves: 280, ridge: 520 };
+		const long = building(box(1000, 1000, 3000, 700), [roof(low)], { id: "f_low" });
+		const kind = (others: BuildingRecord[], each = long) =>
+			dressBuildings([each, ...others])[0]!.dress;
+		expect(kind(houses("house"))).toMatchObject({ kind: "barn", chimney: false });
+		const mesh = buildHouseMesh([long, ...houses("house")].slice(0, 6), [], 1024)!;
+		expect(mesh.count).toBe(6);
+		// Nobody has said which of those are houses, so this may be one too.
+		expect(kind(houses(null)).kind).toBe("house");
+		expect(kind(houses("house"), { ...long, roofs: [roof()] }).kind).toBe("house");
+		expect(kind(houses("house"), { ...long, type: "bungalow" }).kind).toBe("house");
+		const small = { ...long, footprint: { outer: box(1000, 1000, 1000, 700), holes: [] } };
+		expect(kind(houses("house"), small).kind).toBe("outbuilding");
+	});
+
+	it("gives tiles of no known colour one that tiles come in", () => {
+		for (let n = 0; n < 30; n++) {
+			const tiled = building(HOUSE, [roof({ ridge: 900 })], { id: `f_${n}`, cover: "tile" });
+			expect(dressBuildings([tiled])[0]!.dress.cover).toMatch(/^(red|brown)_tile$/);
+		}
 	});
 
 	it("uses what somebody saw in place of the rule, and ignores what it does not know", () => {
@@ -348,6 +398,13 @@ describe("buildHouseMesh", () => {
 			bridge: false,
 			tunnel: false,
 			layer: 0,
+			ground: null,
+			highway: null,
+			lanes: null,
+			laneMarkings: true,
+			sidewalk: null,
+			speedLimit: null,
+			roundabout: false,
 		};
 		const made = vertices(buildHouseMesh(pair, [road], 1024)!);
 		const doors = made.filter(({ opening }) => opening[3]! > 0);

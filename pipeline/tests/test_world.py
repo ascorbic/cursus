@@ -147,7 +147,10 @@ def test_present(built: LayeredStore) -> None:
     # An override puts its spelling right.
     assert cottage["name"] == "Made-up Cottage"
     # As somebody saw it from the road, which an override says.
-    assert (cottage["wall"], cottage["cover"]) == ("render", "thatch")
+    assert (cottage["wall"], cottage["wallSource"]) == ("render", "seen")
+    assert (cottage["cover"], cottage["coverSource"]) == ("thatch", "seen")
+    # What the map says that it is, and made of, which comes second.
+    assert cottage["type"] == "house"
     assert [each["form"] for each in cottage["roofs"]] == ["flat"]
     assert cottage["version"] == "observed"
     replaced = {(each, 0) for each in (*UPRIGHTS, LINTEL, STUMP)}

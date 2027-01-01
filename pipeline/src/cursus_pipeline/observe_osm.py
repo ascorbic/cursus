@@ -204,11 +204,54 @@ def _land(tags: Mapping[str, str]) -> str | None:
 def _building(tags: Mapping[str, str]) -> str:
     """What kind of building an element says that it is, such as `building=house`.
 
-    A tank that is drawn as a building is better known by what it is.
+    A tank or a church that is drawn as no more than a building is better known by what it is.
     """
-    if tags["building"] == "yes" and "man_made" in tags:
-        return f"man_made={tags['man_made']}"
+    if tags["building"] == "yes":
+        if "man_made" in tags:
+            return f"man_made={tags['man_made']}"
+        if tags.get("amenity") == "place_of_worship":
+            return "amenity=place_of_worship"
     return f"building={tags['building']}"
+
+
+# OpenStreetMap's words for what a building is made of, as those of `tables.FABRIC`. Others, such
+# as `stone`, have none there.
+WALL_MATERIALS = {
+    "brick": "brick",
+    "bricks": "brick",
+    "cob": "render",
+    "flint": "banded",
+    "metal": "metal",
+    "metal_plates": "metal",
+    "plaster": "render",
+    "render": "render",
+    "rendered": "render",
+    "steel": "metal",
+    "stucco": "render",
+    "timber": "weatherboard",
+    "weatherboard": "weatherboard",
+    "wood": "weatherboard",
+}
+ROOF_MATERIALS = {
+    "asphalt": "felt",
+    "bitumen": "felt",
+    "corrugated_iron": "metal",
+    "felt": "felt",
+    "metal": "metal",
+    "metal_sheet": "metal",
+    "roof_tiles": "tile",
+    "slate": "slate",
+    "tar_paper": "felt",
+    "thatch": "thatch",
+    "tile": "tile",
+    "tiles": "tile",
+    "tin": "metal",
+}
+
+
+def _material(tags: Mapping[str, str], key: str, known: Mapping[str, str]) -> str | None:
+    """What a tag says that something is made of. The first of several is the most of it."""
+    return known.get(tags.get(key, "").partition(";")[0].strip())
 
 
 def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
@@ -240,6 +283,8 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
             "levels": _number(tags.get("building:levels")),
             "height": _number(tags.get("height")),
             "value": _building(tags),
+            "wall_mapped": _material(tags, "building:material", WALL_MATERIALS),
+            "cover_mapped": _material(tags, "roof:material", ROOF_MATERIALS),
         }
     elif role == "landuse":
         found["value"] = _land(tags)

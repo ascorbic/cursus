@@ -8,6 +8,7 @@ import pytest
 import shapely
 
 from cursus_pipeline import authored
+from cursus_pipeline.solids import fabric, type_of
 from cursus_pipeline.tables import COVERS, ROOFS, SHAPE, WALLS, Roof, Solid
 from cursus_pipeline.vectors import Chunk, solid_record
 
@@ -28,8 +29,11 @@ PLAIN = Solid(
     slope_east=0.0,
     slope_north=0.0,
     roofs=(),
+    type=None,
     wall=None,
+    wall_source=None,
     cover=None,
+    cover_source=None,
     class_="site.stone",
     name=None,
     state="standing",
@@ -89,10 +93,39 @@ def test_every_lintel_of_stonehenge_still_rests_on_two_uprights() -> None:
 
 
 def test_only_a_building_says_what_it_is_made_of() -> None:
-    cottage = replace(PLAIN, record="building", class_="building", wall="brick", cover="slate")
+    cottage = replace(
+        PLAIN, record="building", class_="building", type="barn", wall="brick", cover="slate"
+    )
     record = solid_record(CHUNK, cottage)
     assert (record["roofs"], record["wall"], record["cover"]) == ([], "brick", "slate")
-    assert not {"roofs", "wall", "cover"} & solid_record(CHUNK, PLAIN).keys()
+    assert record["type"] == "barn"
+    assert (
+        not {"roofs", "type", "wall", "wallSource", "cover", "coverSource"}
+        & solid_record(CHUNK, PLAIN).keys()
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "kind"),
+    [
+        ("building=barn", "barn"),
+        ("man_made=silo", "silo"),
+        ("amenity=place_of_worship", "place_of_worship"),
+        ("building=yes", None),
+        (None, None),
+    ],
+)
+def test_the_type_of_a_building_is_what_the_source_says_beyond_that_it_is_one(
+    value: str | None, kind: str | None
+) -> None:
+    assert type_of(value) == kind
+
+
+def test_what_was_seen_goes_before_what_is_mapped() -> None:
+    mapped: dict[str, Any] = {"wall_mapped": "brick"}
+    assert fabric(mapped, "wall") == ("brick", "mapped")
+    assert fabric({**mapped, "wall": "render"}, "wall") == ("render", "seen")
+    assert fabric(mapped, "cover") == (None, None)
 
 
 def test_a_roof_is_published_in_whole_units() -> None:
