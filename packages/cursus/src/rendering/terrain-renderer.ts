@@ -35,6 +35,7 @@ import {
 	type TerrainMeshUserData,
 } from "./material.ts";
 import { groundPalette } from "./palette.ts";
+import { releaseValues } from "./release.ts";
 
 export interface TerrainRendererOptions {
 	streamer: TileStreamer;
@@ -93,8 +94,6 @@ interface TileState {
 	failedFrame: number;
 }
 
-const NO_HEIGHTS = new Float32Array(0);
-const NO_NORMALS = new Int16Array(0);
 const NO_PIXELS = new Uint8Array(0);
 const RETRY_FRAMES = 300;
 
@@ -278,8 +277,8 @@ export class TerrainRenderer {
 			mesh.visible = false;
 			mesh.geometry.setDrawRange(0, Infinity);
 			// The GPU has the data now, so do not keep another copy of it.
-			(mesh.geometry.getAttribute("terrainHeights") as BufferAttribute).array = NO_HEIGHTS;
-			(mesh.geometry.getAttribute("terrainNormals") as BufferAttribute).array = NO_NORMALS;
+			releaseValues(mesh.geometry.getAttribute("terrainHeights") as BufferAttribute);
+			releaseValues(mesh.geometry.getAttribute("terrainNormals") as BufferAttribute);
 			const { ground } = mesh.userData;
 			if (ground) (ground.image as { data: Uint8Array }).data = NO_PIXELS;
 			node.ready = true;

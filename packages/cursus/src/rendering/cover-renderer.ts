@@ -40,6 +40,7 @@ import { FrameBudget } from "../streaming/frame-budget.ts";
 import { type CoverData, countWithin, FADE_START, PATCH } from "../streaming/ground-cover.ts";
 import { groundShade } from "./material.ts";
 import { CORNER_PIXELS, createPlantModels, KITES } from "./plant-models.ts";
+import { releaseValues } from "./release.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 import { gustAt } from "./wind.ts";
 
@@ -63,7 +64,6 @@ interface PatchMesh extends Mesh<InstancedBufferGeometry, MeshLambertNodeMateria
 /** Seconds in which plants come up that were built too late to have faded in with distance. */
 const GROW = 0.6;
 const NAMES = ["coverFoot", "coverGround", "coverKind", "coverSlope"] as const;
-const NOTHING = new Uint8Array(0);
 
 /** Draws the plants around a viewer, one draw for each patch in view. */
 export class CoverRenderer {
@@ -114,7 +114,7 @@ export class CoverRenderer {
 			mesh.frustumCulled = true;
 			// The GPU has a copy now.
 			for (const name of NAMES) {
-				(mesh.geometry.getAttribute(name) as BufferAttribute).array = NOTHING;
+				releaseValues(mesh.geometry.getAttribute(name) as BufferAttribute);
 			}
 		}
 		this.#fresh.length = 0;

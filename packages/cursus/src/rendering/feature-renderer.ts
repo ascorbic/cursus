@@ -22,6 +22,7 @@ import {
 	createTreeGeometry,
 	createTreeMaterial,
 } from "./feature-materials.ts";
+import { releaseValues } from "./release.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 
 export interface FeatureRendererOptions {
@@ -52,8 +53,6 @@ interface Drawn {
 	/** How much of a mesh of solids is buildings. The rest of it is blocks. */
 	readonly buildingIndices: number;
 }
-
-const NOTHING = new Float32Array(0);
 
 /**
  * Draws the buildings, stones, trees and decks that a feature streamer has loaded,
@@ -182,7 +181,7 @@ export class FeatureRenderer {
 	#finishUploads(): void {
 		for (const { mesh, buffers } of this.#fresh) {
 			mesh.frustumCulled = true;
-			for (const buffer of buffers) buffer.array = NOTHING;
+			for (const buffer of buffers) releaseValues(buffer);
 		}
 		this.#fresh.length = 0;
 	}

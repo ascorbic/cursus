@@ -101,6 +101,7 @@ export class TreeRenderer {
 		| undefined;
 	#disposed = false;
 	#ready = false;
+	#failed = false;
 	#lastError: unknown;
 	#stats: TreeStats = {
 		trees: 0,
@@ -125,7 +126,10 @@ export class TreeRenderer {
 		this.object.name = "trees";
 		this.#jobs.run("tree-kit", KIT).then(
 			(kit) => !this.#disposed && this.#make(kit),
-			(error: unknown) => (this.#lastError = error),
+			(error: unknown) => {
+				this.#failed = true;
+				this.#lastError = error;
+			},
 		);
 	}
 
@@ -136,6 +140,16 @@ export class TreeRenderer {
 	/** Whether the trees that have loaded can all be drawn, which stays so once it is. */
 	get ready(): boolean {
 		return this.#ready;
+	}
+
+	/** Chunks that have yet to be laid out or sent to the GPU, and the models until they are made. */
+	get waiting(): number {
+		if (!this.#made) return this.#failed ? 0 : 1;
+		let waiting = 0;
+		for (const [chunk, entry] of this.#layouts) {
+			if (!("layout" in entry) || (entry.layout && !this.#cards.has(chunk))) waiting++;
+		}
+		return waiting;
 	}
 
 	get lastError(): unknown {

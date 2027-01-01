@@ -1,0 +1,168 @@
+import { type BufferAttribute, type Mesh, type Object3D, PerspectiveCamera } from "three/webgpu";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
+import {
+	CloseDetail,
+	type DetailLevel,
+	FeatureRenderer,
+	TerrainRenderer,
+} from "../src/rendering.ts";
+import { FeatureStreamer, InlineJobRunner, TileStreamer } from "../src/streaming.ts";
+import { DETAIL_TIERS } from "../src/rendering/detail-tiers.ts";
+import type { JobRunner } from "../src/streaming/job-runner.ts";
+import { fixtureFetch, fixtureWorld, tick } from "./helpers.ts";
+
+/** Types of the arrays of every attribute that is drawn, by the mesh and the attribute's name. */
+function types(...objects: Object3D[]): Map<string, unknown> {
+	const found = new Map<string, unknown>();
+	for (const object of objects) {
+		object.traverse((each) => {
+			const { geometry } = each as Mesh;
+			if (!geometry) return;
+			for (const [name, attribute] of Object.entries(geometry.attributes)) {
+				found.set(`${each.uuid} ${name}`, (attribute as BufferAttribute).array.constructor);
+			}
+		});
+	}
+	return found;
+}
+
+describe("CloseDetail", () => {
+	const camera = new PerspectiveCamera(65, 1.6, 0.1, 100_000);
+	const made = new Map<string, Promise<unknown>>();
+	let eye: { easting: number; northing: number; height: number };
+	let step: () => Promise<void>;
+	let detail: CloseDetail;
+	let standing: FeatureRenderer;
+	let terrain: TerrainRenderer;
+
+	beforeAll(async () => {
+		const world = await fixtureWorld();
+		const inline = new InlineJobRunner();
+		// The models and textures take seconds to make, and are the same every time.
+		const jobs: JobRunner = {
+			run: ((name, input) => {
+				if (name !== "tree-kit" && name !== "detail-textures") return inline.run(name, input);
+				const key = name + JSON.stringify(input);
+				if (!made.has(key)) made.set(key, inline.run(name, input));
+				return made.get(key)!;
+			}) as JobRunner["run"],
+			dispose() {},
+		};
+		const options = { world, jobs, fetch: fixtureFetch };
+		const streamer = new TileStreamer(options);
+		const features = new FeatureStreamer(options);
+		terrain = new TerrainRenderer({ streamer, jobs });
+		standing = new FeatureRenderer({ features, terrain });
+		detail = new CloseDetail({ streamer, jobs, terrain, features: standing, level: "high" });
+		// Beside the trilithon.
+		eye = { easting: 415_153, northing: 142_205, height: 120 };
+		step = async () => {
+			streamer.beginFrame();
+			features.update(eye.easting, eye.northing);
+			terrain.update(camera, { ...eye, viewportHeight: 800, seconds: 0.1, immediate: true });
+			standing.update();
+			detail.update(eye, 0.1, camera);
+			streamer.endFrame();
+			await tick();
+		};
+		await run(50);
+		eye.height = streamer.heightAt(eye.easting, eye.northing)! + 1.65;
+		await run(100);
+	}, 60_000);
+
+	const run = async (frames: number) => {
+		for (let n = 0; n < frames; n++) await step();
+	};
+
+	const changes: DetailLevel[] = ["low", "off", "high", "off", "low", "high", "low"];
+
+	it("has whole statistics on every level and after every change of level", async () => {
+		for (const level of changes) {
+			detail.setLevel(level);
+			for (const frames of [0, 1, 20]) {
+				await run(frames);
+				expect(detail.level).toBe(level);
+				const { stats } = detail;
+				if (level === "off") {
+					expect(stats).toBeUndefined();
+					continue;
+				}
+				const { trees, ...numbers } = stats!;
+				for (const [name, value] of Object.entries({ ...numbers, ...trees })) {
+					expect(Number.isFinite(value), `${name} on ${level}`).toBe(true);
+				}
+				expect(numbers).toHaveProperty("stoneTriangles");
+			}
+		}
+	}, 30_000);
+
+	it("keeps the types of what it has sent to the GPU, which a new material needs", async () => {
+		const before = types(terrain.object, standing.object, detail.object);
+		expect(before.size).toBeGreaterThan(10);
+		const solid = [...types(standing.object)].filter(([name]) => name.endsWith("solidSurface"));
+		expect(solid.length).toBeGreaterThan(0);
+		for (const [, type] of solid) expect(type).toBe(Int8Array);
+		const expected: Record<string, unknown> = {
+			terrainHeights: Float32Array,
+			terrainNormals: Int16Array,
+			coverFoot: Float32Array,
+			coverGround: Uint8Array,
+			coverKind: Uint8Array,
+			coverSlope: Int8Array,
+		};
+		const seen = new Set<string>();
+		for (const [key, type] of before) {
+			const name = key.split(" ")[1]!;
+			if (!(name in expected)) continue;
+			seen.add(name);
+			expect(type, name).toBe(expected[name]);
+		}
+		expect([...seen].sort()).toEqual(Object.keys(expected).sort());
+	});
+
+	it("holds no more, and has nothing left waiting, however high the viewer is", async () => {
+		detail.setLevel("high");
+		await run(100);
+		const ground = eye.height;
+		const most = standing.features.trees.loaded.size;
+		for (const height of [300, 1000, 3000]) {
+			eye.height = height;
+			await run(60);
+			const { trees, waiting, patches, submitted } = detail.stats!;
+			expect(standing.features.trees.loaded.size).toBeLessThanOrEqual(most);
+			expect(trees!.meshes).toBeLessThanOrEqual(DETAIL_TIERS.high.trees.count);
+			expect(patches).toBeLessThan(150);
+			expect([waiting, submitted]).toEqual([0, 0]);
+			expect(detail.busy).toBe(false);
+			expect(terrain.stats.meshes).toBeLessThan(200);
+		}
+		eye.height = ground;
+	});
+
+	it("asks for no plants far below a viewer with only coarse ground in memory", async () => {
+		const world = await fixtureWorld();
+		const jobs = new InlineJobRunner();
+		const streamer = new TileStreamer({ world, jobs, fetch: fixtureFetch });
+		const ground = new TerrainRenderer({ streamer, jobs });
+		const high = new CloseDetail({ streamer, jobs, terrain: ground, level: "high" });
+		const { grid } = world;
+		const coarse = Array.from({ length: grid.levels - 1 }, (_, n) =>
+			streamer.entry(
+				n + 1,
+				grid.tileAt(n + 1, grid.toI(eye.easting)),
+				grid.tileAt(n + 1, grid.toJ(eye.northing)),
+			),
+		).filter((entry) => entry !== undefined);
+		for (let n = 0; n < 50; n++) {
+			streamer.beginFrame();
+			for (const entry of coarse) streamer.want(entry, 0);
+			streamer.endFrame();
+			await tick();
+		}
+		expect(streamer.heightAt(eye.easting, eye.northing)).toBeUndefined();
+		expect(streamer.surfaceAt(eye.easting, eye.northing)).toBeDefined();
+		streamer.beginFrame();
+		high.update({ ...eye, height: 3000 }, 0.1);
+		expect(high.stats!.waiting).toBe(0);
+	});
+});

@@ -47,6 +47,8 @@ interface Made {
 	/** Where the picture of the ground beside stones is, and which chunks it was made from. */
 	contact: { i: number; j: number; changes: number } | undefined;
 	shading: boolean;
+	/** Whether the close-up textures have been made, or failed to be. */
+	textured: boolean;
 }
 
 /**
@@ -86,6 +88,19 @@ export class CloseDetail {
 		};
 	}
 
+	/** Whether anything is still being made, which can hold up frames when it arrives. */
+	get busy(): boolean {
+		const made = this.#made;
+		if (!made) return false;
+		return (
+			!made.textured ||
+			made.busy ||
+			made.shading ||
+			made.plants.stats.waiting > 0 ||
+			(this.#trees?.waiting ?? 0) > 0
+		);
+	}
+
 	get lastError(): unknown {
 		return (
 			this.#made?.cover.lastError ??
@@ -117,7 +132,8 @@ export class CloseDetail {
 		const made = this.#made;
 		if (!made) return;
 		const { streamer, terrain } = this.#options;
-		const ground = streamer.heightAt(eye.easting, eye.northing);
+		// High up, only coarse tiles are in memory. Without them it would seem to be at ground level.
+		const ground = streamer.surfaceAt(eye.easting, eye.northing);
 		made.cover.update(eye.easting, eye.northing, ground === undefined ? 0 : eye.height - ground);
 		made.plants.update(eye, seconds);
 		made.stones?.update(eye);
@@ -179,11 +195,15 @@ export class CloseDetail {
 			stones,
 			contact: undefined,
 			shading: false,
+			textured: false,
 		};
-		jobs.run("detail-textures", { size: textureSize }).then(
-			(pixels) => this.#made === made && surfaces.setTextures(pixels),
-			(error: unknown) => (this.#lastError = error),
-		);
+		jobs
+			.run("detail-textures", { size: textureSize })
+			.then(
+				(pixels) => this.#made === made && surfaces.setTextures(pixels),
+				(error: unknown) => (this.#lastError = error),
+			)
+			.finally(() => (made.textured = true));
 		return made;
 	}
 
