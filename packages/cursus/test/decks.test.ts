@@ -128,36 +128,56 @@ describe("the surface", () => {
 		expect(features.decks.floorAt(easting, northing + 30, 50)).toBe(50);
 	});
 
-	it("is drawn as a closed slab, cut to the outline", async () => {
+	it("is drawn as a slab cut to the outline, with its faces outwards", async () => {
 		const { deck } = await atDeck();
 		const { top, body } = buildDeckMesh(deck);
-		let area = 0;
-		let volume = 0;
-		for (const { positions, index } of [top, body]) {
-			for (let k = 0; k < index.length; k += 3) {
-				const [a, b, c] = [0, 1, 2].map((n) =>
-					[0, 1, 2].map((axis) => positions[index[k + n]! * 3 + axis]! - (axis === 1 ? 100 : 0)),
-				) as [number[], number[], number[]];
-				volume +=
-					(a[0]! * (b[1]! * c[2]! - b[2]! * c[1]!) +
-						a[1]! * (b[2]! * c[0]! - b[0]! * c[2]!) +
-						a[2]! * (b[0]! * c[1]! - b[1]! * c[0]!)) /
-					6;
-				if (positions !== top.positions) continue;
-				// From above it runs anticlockwise.
-				const turned = -((b[0]! - a[0]!) * (c[2]! - a[2]!) - (c[0]! - a[0]!) * (b[2]! - a[2]!)) / 2;
-				expect(turned).toBeGreaterThan(0);
-				area += turned;
-			}
-		}
+		/** Each triangle's area in metres by the way that its winding faces, and its middle. */
+		const faces = ({ positions, index }: { positions: Float32Array; index: Uint32Array }) =>
+			Array.from({ length: index.length / 3 }, (_, k) => {
+				const corner = (n: 0 | 1 | 2): [number, number, number] => {
+					const at = index[k * 3 + n]! * 3;
+					return [positions[at]!, positions[at + 1]!, positions[at + 2]!];
+				};
+				const [a, b, c] = [corner(0), corner(1), corner(2)];
+				const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+				const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
+				return {
+					east: (u[1]! * v[2]! - u[2]! * v[1]!) / 2,
+					up: (u[2]! * v[0]! - u[0]! * v[2]!) / 2,
+					south: (u[0]! * v[1]! - u[1]! * v[0]!) / 2,
+					x: (a[0]! + b[0]! + c[0]!) / 3,
+					z: (a[2]! + b[2]! + c[2]!) / 3,
+				};
+			});
 		let outline = 0;
+		let around = 0;
 		for (const [k, [x1, y1]] of deck.outline.entries()) {
 			const [x0, y0] = deck.outline.at(k - 1)!;
 			outline += (x0 * y1 - x1 * y0) / 2;
+			around += Math.hypot(x1 - x0, y1 - y0);
 		}
-		expect(area).toBeCloseTo(outline, 2);
-		// Faces that point the wrong way, or are missing, would throw this out.
-		expect(volume).toBeCloseTo(outline * deck.thickness, 1);
+		const surface = faces(top);
+		expect(surface.every(({ up }) => up > 0)).toBe(true);
+		expect(surface.reduce((sum, { up }) => sum + up, 0)).toBeCloseTo(outline, 2);
+		const rest = faces(body);
+		const under = rest.filter(({ up }) => up < 0);
+		expect(under.reduce((sum, { up }) => sum + up, 0)).toBeCloseTo(-outline, 2);
+		const sides = rest.filter(({ up }) => up >= 0);
+		let area = 0;
+		for (const { east, south, x, z } of sides) {
+			const size = Math.hypot(east, south);
+			area += size;
+			const step = (length: number) =>
+				deck.distanceTo(
+					deck.grid.toEasting(deck.i + x + (east / size) * length),
+					deck.grid.toNorthing(deck.j - z - (south / size) * length),
+				);
+			expect(step(0.05)).toBeGreaterThan(0);
+			expect(step(-0.05)).toBe(0);
+		}
+		// They are a little lower where they are in the ground.
+		expect(area).toBeLessThan(around * deck.thickness);
+		expect(area).toBeGreaterThan(around * (deck.thickness - 0.05));
 	});
 });
 

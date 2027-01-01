@@ -85,14 +85,14 @@ JSON for vectors is a phase 2 choice. The plan calls for binary placement record
 
 ### Membership and splitting
 
-- Buildings, sites and blocks appear whole in every chunk they intersect; the client removes duplicates by feature ID and part. Only touching a chunk's edge does not count.
+- Buildings, sites, blocks and decks appear whole in every chunk they intersect; the client removes duplicates by feature ID and part. Only touching a chunk's edge does not count.
 - A feature with several polygons has a record for each, numbered by `part`.
 - Ways are the exception: each way is cut exactly at chunk edges, with no overlap. Every piece carries the way's feature ID and its part number, counted from `0` along the whole way, so the pieces can be joined again.
 - A stone has a `site` record and a `block` record, with the same feature ID. One that is buried has only the first.
 
 ### Record types
 
-A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
+A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. One that has any [decks](#decks) has a fifth, `decks`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
 
 Every record has:
 
@@ -139,6 +139,37 @@ Then, by kind:
 - A polygon is `{"outer": [[east, north], ...], "holes": [...]}`. The outer ring runs anticlockwise and the holes clockwise, and the first point is not repeated at the end.
 - Only nodes of the [way graph](features.md#the-way-graph) are named in `nodes`: those where a way ends or meets another. That is enough to rebuild the graph, as two ways join only where they have a name in common. Every other vertex is null, and so is a point where the way was cut, unless one of those nodes is exactly there.
 - Heights along a way are those of its [smoothed centreline](features.md#way-profiles). The ground beside it can differ, where the cap on smoothing was reached or the way crosses a site, so place things on the terrain and not on these heights.
+
+### Decks
+
+A **deck** carries ways over a gap in the ground, such as a bridge over a river. It is a surface of its own, and the ground beneath it is as it was surveyed. A chunk without decks has no `decks` list, so a world without any has the same bytes as before there were decks, and a client must read a missing list as empty.
+
+Besides the fields that every record has:
+
+| Field          | Value                                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `outline`      | Polygon without holes. It goes on along the road for `8` m past each end of the gap, and stops at the deck's open sides.                                                                                                 |
+| `origin`       | `[i, j]`: position on the global lattice of the south-west sample.                                                                                                                                                       |
+| `columns`      | Samples in each row. There are at least two rows and two columns.                                                                                                                                                        |
+| `heights`      | A whole number for each sample, rows from south to north and west to east in each. The running total from the first is the height as `heights` in the manifest encodes it, with the same `scale`, `offset` and `noData`. |
+| `open`         | `1` for each of the same samples where the ground is lower than the deck, and otherwise `0`.                                                                                                                             |
+| `classes`      | Code of the [ground class](#ground-classes) of each of the same samples.                                                                                                                                                 |
+| `thickness`    | From the surface down to the underside. It is always a guess.                                                                                                                                                            |
+| `carries`      | IDs of the ways on it.                                                                                                                                                                                                   |
+| `under`        | IDs of the ways beneath it. It may be empty, as over a river.                                                                                                                                                            |
+| `heightSource` | `measured` or `inferred`.                                                                                                                                                                                                |
+
+- A deck is not a feature of its own. Its `id`, `class`, `name`, `state`, `version` and `confidence` are those of one of the ways on it. Its `part` tells it from other decks with the same `id`: it is a whole number, but they do not run in sequence.
+- The surface is that of the samples, with cells split from south-west to north-east as in the terrain, and cut to the outline. Past an open side the samples that those cells need go on at the height of the deck. Others outside the outline mean nothing.
+- **Where `open` is `0` the deck and level `0` of the terrain are the same surface, with equal encoded heights.** So a cell with no open corner needs no collider, and there is no step between that and the next.
+- The part of a deck that lies on the road hides the gap in distant terrain. The gap gets wider there, by `14.5` m at each end at level `4`, as coarse levels have fewer samples. Draw a deck in front of terrain that is at the same height, and always with all of its samples. Coarse levels of height and class tiles take no notice of decks.
+- A position can have more than one surface. A client must not let a player move over an outline before the deck is solid, or over a place whose chunk has not loaded, because what is beneath can be far below. When it puts a player somewhere, it has to choose: the highest surface, unless asked for one lower down.
+- Under a deck the ground class is that of the way or the water that passes there, and otherwise `bare_ground`. On it, each way has its own class, and what is beside them has the commonest class beside the road at its ends.
+- In the [way graph](features.md#the-way-graph) the ways on a deck and those beneath have no node in common, so they do not join.
+
+**Compatibility.** A client from before decks were added ignores the list and shows the gap, and a player who walks into it falls in. So deploy a client that reads `decks` before publishing a world that has any.
+
+There are no parapets yet. When there are, they will be a new field, and a client must allow for fields that it does not know.
 
 ### Redirect table
 

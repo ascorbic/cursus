@@ -225,8 +225,8 @@ function nearer(): Node<"vec3"> {
 }
 
 function createBodyMaterial(): MeshLambertNodeMaterial {
+	// Left where it is, so that the ends, which go down into the road, do not show through it.
 	const material = new MeshLambertNodeMaterial();
-	material.positionNode = nearer();
 	material.colorNode = vec3(CONCRETE.r, CONCRETE.g, CONCRETE.b);
 	return material;
 }

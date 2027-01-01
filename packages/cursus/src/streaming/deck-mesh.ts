@@ -19,6 +19,12 @@ export interface DeckMeshData {
 	};
 }
 
+/**
+ * Metres that the top of a side is below the surface where the ground is at the
+ * same height, or its edge would show as a line across the road.
+ */
+const TUCKED = 0.05;
+
 /** Twice the area of a ring, which is above 0 if it runs anticlockwise. */
 function twiceArea(ring: readonly DeckPoint[]): number {
 	let area = 0;
@@ -183,10 +189,11 @@ export function buildDeckMesh(deck: Deck, onlyOpen = false): DeckMeshData {
 			const middle = at((start + end) / 2);
 			const [a, b] = [Math.floor(middle[0]), Math.floor(middle[1])];
 			if (!wanted(a, b)) continue;
+			const edge = deck.isOpenCell(a, b) ? 0 : TUCKED;
 			const first = body.positions.length / 3;
 			for (const [x, y] of [at(start), at(end)]) {
 				const height = deck.surfaceInCell(a, b, x - a, y - b);
-				for (const level of [height - thickness, height]) {
+				for (const level of [height - thickness, height - edge]) {
 					body.positions.push(x * spacing, level, -y * spacing);
 					body.normals.push(dy / length, 0, dx / length);
 				}

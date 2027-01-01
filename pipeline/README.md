@@ -144,6 +144,7 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | `cursus reconstruct graph`                                                                                           | `waygraph.py`              |
 | `cursus reconstruct shaped`                                                                                          | `terrain_edits.py`         |
 | `cursus reconstruct decks`                                                                                           | `decks.py`                 |
+| `cursus reconstruct slabs`                                                                                           | `slabs.py`                 |
 | `cursus reconstruct centrelines`, `cursus reconstruct ground`                                                        | `way_profiles.py`          |
 | `cursus reconstruct solids`                                                                                          | `solids.py`                |
 | `cursus reconstruct classes`                                                                                         | `classes.py`               |
@@ -158,7 +159,7 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 - **`--tile`** chooses the source tiles to build and release. Features and the way graph always cover every mirrored tile, and neighbours' terrain is made where a way or an edit needs it, so a tile's terrain is the same whether it is built alone or with others.
 - **Publishing is refused** while an override conflicts, or while the identity ledger does not account for a feature that has appeared, gone or become something else. The message lists everything there is to settle. Before the first release, run `cursus identity append` and commit the ledger.
 - **To adopt a newer snapshot** of OpenStreetMap, mirror it and follow the steps under [Snapshot review](../docs/formats/features.md#snapshot-review).
-- **Gaps under bridges** are filled, as [Gaps under decks](../docs/formats/features.md#gaps-under-decks) explains. The record of each `reconstruct-decks` task, in `work/_records/`, lists what was filled and what was refused, and why.
+- **Gaps under bridges** get a deck or are filled, as [Gaps under decks](../docs/formats/features.md#gaps-under-decks) explains. The record of each `reconstruct-decks` task, in `work/_records/`, lists what was spanned, what was filled and what was refused, and why.
 - **Buildings are shifted** area by area to fit the lidar, as [Shift areas](../docs/formats/features.md#shift-areas) explains. Proposing areas for a tile needs only its OpenStreetMap snapshot, and its terrain and surface lidar.
 - **Nothing is deleted from the store.** A file that a build no longer makes stays in `runtime/`, and is left out of the next release.
 
