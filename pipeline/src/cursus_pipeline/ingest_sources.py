@@ -158,7 +158,7 @@ SOURCES = {
     ),
     sentinel2.TASK_NAME: Source(
         "Copernicus Sentinel-2 quarterly mosaics, red and near-infrared, for the winters, springs "
-        "and summers of 2023 to 2025: at most 105 MB for a tile, much of which its neighbours share",
+        "and summers of 2023 to 2025: up to 105 MB for a tile, much of it shared with neighbours",
         _sentinel2_jobs,
     ),
     species_map.TASK_NAME: Source(

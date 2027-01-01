@@ -185,6 +185,7 @@ def test_present(built: LayeredStore) -> None:
     # To a client that knows nothing of kinds, the last byte is padding, and all else is as it was.
     plain = np.dtype([*vectors.TREE.descr[:-1], ("padding", "u1")])
     assert plain.itemsize == world.manifest["trees"]["recordBytes"] == 16
+    assert plain.fields is not None
     assert [plain.fields[name][1] for name in ("height", "crown", "type")] == [10, 12, 14]
     assert max(found["type"].max() for found in trees.values()) < 4
     assert world.manifest["version"] == 1

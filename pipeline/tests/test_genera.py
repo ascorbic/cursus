@@ -14,7 +14,7 @@ from cursus_pipeline import cli, genera, greenness, species_map, tables
 from cursus_pipeline.errors import IngestError, TaskError
 from cursus_pipeline.genera import NAMES, RULE, Evidence, decide, genus_of
 from cursus_pipeline.osgb import to_utm30
-from cursus_pipeline.pixels import Pixels
+from cursus_pipeline.pixels import Floats, Pixels
 from cursus_pipeline.species_map import NO_SPECIES, SPECIES
 from cursus_pipeline.store import LocalStore
 from cursus_pipeline.tables import TREE_KINDS, TREE_TYPES, TreeKind
@@ -239,7 +239,7 @@ def test_codes_only_grow() -> None:
 
 
 def test_greenness_is_the_middle_of_three_years() -> None:
-    def years(*values: float) -> list[greenness.Floats]:
+    def years(*values: float) -> list[Floats]:
         return [np.array([[each]]) for each in values]
 
     nan = float("nan")

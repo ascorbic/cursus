@@ -18,10 +18,10 @@ import numpy as np
 from cursus_pipeline import genera, greenness, species_map, tables
 from cursus_pipeline.authored import DIRECTORY, Authored
 from cursus_pipeline.config import open_store
-from cursus_pipeline.genera import NO_SPECIES, RULE, Evidence
+from cursus_pipeline.genera import RULE, Evidence
 from cursus_pipeline.observe_osm import table_key
 from cursus_pipeline.pixels import Pixels
-from cursus_pipeline.species_map import SPECIES
+from cursus_pipeline.species_map import NO_SPECIES, SPECIES
 from cursus_pipeline.tables import TREE_TYPES, Observation
 from cursus_pipeline.tiles import TILE_SIZE, Tile
 from cursus_pipeline.trees import kinds_at, trees_key
@@ -64,17 +64,19 @@ def main() -> None:
             tables.read(store.local_path(table_key(name, pins[name], tile, "touches")), Observation)
             for name in ("woods_nfi", "osm")
         )
+        species_pixels, greenness_pixels = (
+            Pixels.read(store.local_path(key))
+            for key in (
+                species_map.species_key(pins["species"], tile),
+                greenness.greenness_key(pins["greenness"], tile),
+            )
+        )
         _, found = kinds_at(
             (trees["easting"][near], trees["northing"][near], trees["height"][near]),
             trees["type"][near],
             woods,
-            *(
-                Pixels.read(store.local_path(key))
-                for key in (
-                    species_map.species_key(pins["species"], tile),
-                    greenness.greenness_key(pins["greenness"], tile),
-                )
-            ),
+            species_pixels,
+            greenness_pixels,
             mapped,
             RULE,
         )
