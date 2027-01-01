@@ -28,6 +28,28 @@ describe("FrameStats", () => {
 	});
 });
 
+describe("frames that miss a refresh", () => {
+	it("does not count the scatter either side of the display's interval", () => {
+		const stats = new FrameStats();
+		// A steady 60 Hz display: frames a little under and a little over 16.7 ms.
+		for (let k = 0; k < 90; k++) stats.record(k % 2 ? 16.1 : 17.3);
+		expect(stats.runMissedShare).toBe(0);
+		// Ten that took two intervals.
+		for (let k = 0; k < 10; k++) stats.record(33.4);
+		expect(stats.runMissedShare).toBeCloseTo(0.1, 6);
+	});
+
+	it("goes by the display's own interval, whatever it is", () => {
+		const stats = new FrameStats();
+		for (let k = 0; k < 95; k++) stats.record(8.3);
+		// On a 120 Hz display, 16.7 ms is a missed refresh.
+		for (let k = 0; k < 5; k++) stats.record(16.7);
+		expect(stats.runMissedShare).toBeCloseTo(0.05, 6);
+		stats.reset();
+		expect(stats.runMissedShare).toBe(0);
+	});
+});
+
 describe("world server", () => {
 	it("maps paths to files inside the directory only", () => {
 		expect(worldFile("/data", "/world/blobs/ab/x.u16.br")).toBe("/data/blobs/ab/x.u16.br");

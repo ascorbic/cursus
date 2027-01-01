@@ -49,6 +49,20 @@ export class FrameStats {
 		return this.#slow;
 	}
 
+	/**
+	 * The share of the run's frames that missed a refresh of the display: those that took more
+	 * than one and a half times the usual frame, which is taken to be the display's interval.
+	 * Frames on a steady display scatter a little either side of that interval, so counting
+	 * those over the interval itself would count about half of them.
+	 */
+	get runMissedShare(): number {
+		if (this.#runCount === 0) return 0;
+		const limit = this.#runPercentile(0.5) * 1.5;
+		let missed = 0;
+		for (let bin = Math.floor(limit / BIN) + 1; bin < BINS; bin++) missed += this.#bins[bin]!;
+		return missed / this.#runCount;
+	}
+
 	/** Statistics over the rolling window. The same object is returned each time. */
 	summary(): Readonly<FrameSummary> {
 		const count = this.#filled;

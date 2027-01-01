@@ -283,7 +283,7 @@ async function start(): Promise<void> {
 			`frame ms       median   95%  worst`,
 			`  last 600     ${ms(recent.median)} ${ms(recent.p95)} ${ms(recent.worst)}`,
 			`  since reset  ${ms(run.median)} ${ms(run.p95)} ${ms(run.worst)}`,
-			`  ${stats.runFrames} frames, ${stats.runFramesOver50} over 50 ms; script ${work.toFixed(1)} ms`,
+			`  ${stats.runFrames} frames, ${(stats.runMissedShare * 100).toFixed(1)}% missed a refresh, ${stats.runFramesOver50} over 50 ms; script ${work.toFixed(1)} ms`,
 			`tiles  ${tiles.loaded} loaded, ${tiles.pending + tiles.active} pending${tiles.failed ? `, ${tiles.failed} failed` : ""}`,
 			`meshes ${drawn.meshes} loaded, ${drawn.waiting} pending, ${drawn.visible} drawn (${(drawn.triangles / 1e6).toFixed(1)} M triangles)`,
 			...(standing && features

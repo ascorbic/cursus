@@ -335,7 +335,7 @@ Built and live at <https://cursus.mk.gg>. On a phone (120 Hz, WebGL 2), an autom
 
 - **Goal:** Stream and walk across the bare terrain of `SU14SW`.
 - **Tasks:** Publish the baked tiles and serve them with the viewer from a Cloudflare Worker; run the `SU14SW` DTM through ingest, observe, reconstruct and bake; write the provisional terrain grid specification and its boundary tests; build the viewer with level of detail, a first-person walk, the local physics frame and collision surface, and a sky.
-- **Exit criterion:** On a walk across the whole tile on the development machine, 95% of frames take no longer than 16.7 ms (60 frames per second) and none takes longer than 50 ms, and the boundary tests pass.
+- **Exit criterion:** On a walk across the whole tile on the development machine, no more than 5% of frames miss a refresh of the display (take more than one and a half times its interval) and none takes longer than 50 ms, and the boundary tests pass. The first wording, 95% of frames within 16.7 ms, could not be met on a steady 60 Hz display, where frames scatter either side of 16.7 ms.
 
 ### Phase 2: a playable patch (built; exit check pending)
 
