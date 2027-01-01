@@ -1,0 +1,11 @@
+{
+	"name": "@demo/viewer",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Walkable viewer for the Cursus world",
+	"license": "MIT",
+	"type": "module",
+	"dependencies": {
+		"@ascorbic/cursus": "workspace:^"
+	}
+}

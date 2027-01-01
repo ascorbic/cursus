@@ -8,21 +8,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v2
+        uses: actions/checkout@v7
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.23.3
         with:
-          version: 10.33.4
-      - name: Setup Node
-        uses: actions/setup-node@v6
-        with:
-          cache: "pnpm"
-          check-latest: true
-          registry-url: "https://registry.npmjs.org"
+          node-version: "24"
+          cache: true
       - name: Install dependencies
-        run: |
-          corepack enable
-          pnpm install
-      - name: Build
-        run: pnpm build
+        run: vp install
+      - name: Check
+        run: vp check
       - name: Test
-        run: pnpm test
+        run: vp test
+      - name: Build
+        run: vp run -r build
+      - name: Check packages
+        run: vp run -r check:publish

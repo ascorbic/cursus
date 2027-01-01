@@ -1,0 +1,32 @@
+{
+	"name": "@ascorbic/cursus",
+	"version": "0.0.0",
+	"description": "Streaming world client for Cursus, an open-data model of Salisbury Plain",
+	"keywords": [],
+	"homepage": "https://github.com/ascorbic/cursus",
+	"license": "MIT",
+	"author": "Matt Kane",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ascorbic/cursus.git",
+		"directory": "packages/cursus"
+	},
+	"files": [
+		"dist"
+	],
+	"type": "module",
+	"main": "dist/index.js",
+	"exports": {
+		".": "./dist/index.js"
+	},
+	"scripts": {
+		"build": "vp pack",
+		"dev": "vp pack --watch",
+		"prepublishOnly": "node --run build",
+		"check:publish": "publint && attw --pack --ignore-rules=cjs-resolves-to-esm"
+	},
+	"devDependencies": {
+		"@arethetypeswrong/cli": "^0.18.2",
+		"publint": "^0.3.21"
+	}
+}

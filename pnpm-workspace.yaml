@@ -1,3 +1,10 @@
 packages:
   - "packages/*"
   - "demos/*"
+
+# Share Vite+'s Vite core and Vitest with plugins, to avoid duplicate runtimes.
+# Keep these in step with the `vite` and `vitest` dependencies of the
+# installed vite-plus (`pnpm view vite-plus@<version> dependencies`).
+overrides:
+  vite: "npm:@voidzero-dev/vite-plus-core@8.4.5000"
+  vitest: "5.1.2"

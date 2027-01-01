@@ -23,26 +23,23 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           app-id: ${{ secrets.APP_ID }}
       - name: Checkout Repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Setup PNPM
-        uses: pnpm/action-setup@v3
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.23.3
         with:
-          node-version: latest
-          cache: "pnpm"
+          node-version: "24"
+          cache: true
 
       - name: Install Dependencies
-        run: pnpm install
+        run: vp install
 
       - name: Build Packages
-        run: pnpm run build
-      - run: pnpm run check
+        run: vp run -r build
+      - run: vp run -r check:publish
 
       # Update npm to latest version so that OIDC works correctly
       - name: Update npm
