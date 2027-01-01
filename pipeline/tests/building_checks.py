@@ -5,9 +5,9 @@ Mapillary id and date, how sure it is that the photograph shows that building, a
 the `wall` and `cover` in the words of `tables.FABRIC`, the `form` of the roof in those of
 `tables.ROOFS`, and the `storeys`. What could not be seen is null. `roof` is what the pipeline
 makes of it: the form, whether that is measured or inferred, and the heights of its eaves and ridge.
-`use` is what the building is for, in the words of `tables.USES`, and is null for the first 59, which
-were looked at only for what they are made of. `derived` is what the pipeline makes of that from
-the map alone, without any override, and the evidence for it: null if it does not know.
+`use` is what the building is for, in the words of `tables.USES`, and is null for most of the first
+59, which were looked at only for what they are made of. `derived` is what the pipeline makes of
+that from the map alone, without any override, and the evidence for it: null if it does not know.
 
 To add one, put in what was seen, and then run this file where the solids of its tile are built,
 which fills in the roofs and says how often they are right, and then `pnpm fix`. They were chosen
