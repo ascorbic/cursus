@@ -1,8 +1,9 @@
 # build output
 dist/
 
-# local data cache: source downloads and pipeline outputs live in R2, never in git
-data/
+# local data cache: source downloads and pipeline outputs live in R2, never in git.
+# Anchored to the repository root, so that source directories named data are not ignored.
+/data/
 
 # dependencies
 node_modules/
