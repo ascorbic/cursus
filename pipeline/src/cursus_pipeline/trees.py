@@ -13,14 +13,16 @@ import shapely
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
+from cursus_pipeline import decks as decking
 from cursus_pipeline import rasters, solids, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.canopy import canopy_key
+from cursus_pipeline.decks import decks_key
 from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.rasters import Box, Mosaic, burn, strip_boxes, tile_box
 from cursus_pipeline.solids import STANDING
-from cursus_pipeline.tables import TREE_TYPES, Observation, TreeColumns, Version
+from cursus_pipeline.tables import TREE_TYPES, Deck, Observation, TreeColumns, Version
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.tiles import TILE_SIZE, Tile
@@ -222,12 +224,15 @@ def blocked_by(
     sites: Iterable[Version],
     widths: Mapping[str, float],
     clearance: float,
+    decks: Iterable[Deck] = (),
 ) -> list[tuple[shapely.Geometry, int]]:
-    """Where no tree can stand. The canopy height model shows buildings and stones too."""
+    """Where no tree can stand. The canopy height model shows buildings and stones too, and the
+    decks of bridges, which the terrain model leaves out."""
     return [
         *((each.geometry.buffer(clearance), 1) for each in buildings),
         *((each.geometry.buffer(widths[each.class_] / 2), 1) for each in ways),
         *((each.geometry.buffer(clearance), 1) for each in sites if each.class_ in STANDING),
+        *((each.geometry, 1) for each in decks if each.treatment == "fill"),
     ]
 
 
@@ -279,7 +284,8 @@ def trees_task(
         buildings, ways, sites = (
             tables.read(context.input(name), Version) for name in ("building", "way", "site")
         )
-        blocked = burn(tile, blocked_by(buildings, ways, sites, widths, options.clearance))
+        decks = tables.read(context.input("decks"), Deck)
+        blocked = burn(tile, blocked_by(buildings, ways, sites, widths, options.clearance, decks))
         if producer == "detected":
             with Mosaic({each: context.input(name) for each, name in names.items()}) as canopy:
                 points, radii = detect(tile, canopy, blocked, options)
@@ -335,6 +341,7 @@ def trees_task(
         },
         inputs={
             "ground": ground_key(edited, tile),
+            "decks": decks_key(plan.name, tile),
             **{
                 kind: feature_key(plan.name, kind, tile, "touches")
                 for kind in ("building", "way", "site")
@@ -344,7 +351,7 @@ def trees_task(
         },
         outputs=[trees_key(plan.name, tile)],
         run=run,
-        modules=[rasters, solids, tables, tile_grid],
+        modules=[decking, rasters, solids, tables, tile_grid],
     )
 
 

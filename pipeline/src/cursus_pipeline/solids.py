@@ -1,7 +1,7 @@
 """Buildings and blocks of stone: a footprint, where it stands and how high it is."""
 
 from collections import Counter
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -9,13 +9,15 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
+from cursus_pipeline import decks as decking
 from cursus_pipeline import rasters, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.canopy import canopy_key
+from cursus_pipeline.decks import Fill, decks_key, fills
 from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.tables import Solid, Version, polygons
+from cursus_pipeline.tables import Deck, Solid, Version, polygons
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.tiles import Tile
@@ -98,6 +100,21 @@ class Heights:
 
 
 HEIGHTS = Heights()
+
+
+class Undecked(Mosaic):
+    """The canopy height model without the decks of bridges, which are no part of a building."""
+
+    def __init__(self, canopy: Mosaic, closed: Sequence[Fill]) -> None:
+        super().__init__({})
+        self._canopy, self._fills = canopy, closed
+
+    def read(self, box: Box) -> NDArray[Any]:
+        samples = self._canopy.read(box)
+        for fill in self._fills:
+            if shared := box.overlap(fill.box):
+                samples[shared.within(box)][fill.covers[shared.within(fill.box)]] = np.nan
+        return samples
 
 
 def within(mosaic: Mosaic, polygon: shapely.Polygon) -> NDArray[Any]:
@@ -207,23 +224,24 @@ def solids_task(
     """
     edited = Reconstruction(reconstruction, edited=True)
     grounds = {each: f"ground_{each.ea_name.lower()}" for each in sorted(sources)}
+    decks = {each: f"decks_{each.ea_name.lower()}" for each in sorted(sources)}
     above = {each: f"canopy_{each.ea_name.lower()}" for each in sorted(canopies)}
 
     def run(context: TaskContext) -> dict[str, Json]:
         found, lost = [], 0
+        closed = fills(tables.read_all(map(context.input, decks.values()), Deck))
         with (
             Mosaic({each: context.input(name) for each, name in grounds.items()}) as ground,
-            Mosaic({each: context.input(name) for each, name in above.items()}) as canopy,
+            Mosaic({each: context.input(name) for each, name in above.items()}) as measured,
         ):
+            canopy = Undecked(measured, closed) if above else None
             for version in tables.read_all(map(context.input, ("building", "site")), Version):
                 if version.kind == "site" and (
                     version.class_ not in STANDING or version.state == BURIED
                 ):
                     continue
                 for part, polygon in enumerate(polygons(version.geometry)):
-                    solid = solid_of(
-                        version, part, polygon, ground, canopy if above else None, options
-                    )
+                    solid = solid_of(version, part, polygon, ground, canopy, options)
                     if solid:
                         found.append(solid)
                     else:
@@ -248,9 +266,10 @@ def solids_task(
                 for kind in ("building", "site")
             },
             **{name: ground_key(edited, each) for each, name in grounds.items()},
+            **{name: decks_key(reconstruction, each) for each, name in decks.items()},
             **{name: canopy_key(canopies[each]) for each, name in above.items()},
         },
         outputs=[solids_key(reconstruction, tile)],
         run=run,
-        modules=[rasters, tables, tile_grid],
+        modules=[decking, rasters, tables, tile_grid],
     )

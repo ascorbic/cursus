@@ -6,6 +6,7 @@
 	"layers": {
 		"classes": { "producer": "polygons", "evidence": "authored", "fallback": "chalk_grassland" },
 		"vegetation": { "producer": "generated", "evidence": "authored" },
-		"buildings": { "producer": "authored", "evidence": "authored" }
+		"buildings": { "producer": "authored", "evidence": "authored" },
+		"decks": { "producer": "spanned", "evidence": "authored" }
 	}
 }

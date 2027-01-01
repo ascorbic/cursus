@@ -16,7 +16,7 @@ from boundaries import check_boundaries
 from fakes import FakeS3Client
 from synthetic import EAST, WEST, Metres
 
-from cursus_pipeline import classes, config, identity, tables, vectors, way_profiles
+from cursus_pipeline import classes, config, decks, identity, tables, vectors, way_profiles
 from cursus_pipeline.authored import Authored
 from cursus_pipeline.cli import main
 from cursus_pipeline.heights import TileId
@@ -35,7 +35,9 @@ COTTAGE, BARROW, STONE = (
     mint(f"osm:way/{each}")
     for each in ("9010#building", "9020#site", "9021#site")
 )  # fmt: skip
-TRACK, FOOTPATH, ROAD = (mint(f"osm:way/{each}#way") for each in (9001, 9002, 9003))
+TRACK, FOOTPATH, ROAD, BYPASS, LANE = (
+    mint(f"osm:way/{each}#way") for each in (9001, 9002, 9003, 9004, 9005)
+)
 WOOD = mint("osm:way/9030#wood")
 # What the map has as one stone, and what an authored file has in its place.
 TRILITHON = mint("osm:way/9022#site")
@@ -151,13 +153,16 @@ def test_present(built: LayeredStore) -> None:
     assert (stone["height"], stone["confidence"]) == (320, "conjectural")
     # Nothing that is only proposed. The track and the footpath are each cut in two.
     ways = world.records("ways")
-    assert ways.keys() == {(TRACK, 0), (TRACK, 1), (FOOTPATH, 0), (FOOTPATH, 1), (ROAD, 0)}
+    assert ways.keys() == {
+        *((TRACK, 0), (TRACK, 1), (FOOTPATH, 0), (FOOTPATH, 1), (ROAD, 0)),
+        *((BYPASS, 0), (LANE, 0)),
+    }
     assert ways[TRACK, 0]["line"][-1][0] == ways[TRACK, 1]["line"][0][0]
     assert ways[TRACK, 1]["nodes"] == [None, "osm:node/800004", "osm:node/800005"]
     assert ways[ROAD, 0]["nodes"][0] == "osm:node/800004"
     # The footpath crosses the track without meeting it.
     assert ways[FOOTPATH, 0]["nodes"] == ["osm:node/800011", None]
-    # Not the ones over the cottage and the track.
+    # Not the ones over the cottage and the track, nor the deck over the lane.
     trees = world.trees()
     assert {chunk: len(found) for chunk, found in trees.items()} == {"29,6": 1, "29,7": 4}
     # Two stand in the wood that the forest inventory calls broadleaved.
@@ -224,6 +229,30 @@ def test_ground(built: LayeredStore) -> None:
         assert height(name, 205.5, 182.5) > before(205.5, 182.5) + 1
     assert height("present", 320.5, 60.5) == pytest.approx(before(320.5, 60.5), abs=1e-4)
     assert height("past", 320.5, 60.5) == pytest.approx(before(320.5, 60.5) + 1.5, abs=0.02)
+
+
+def test_a_road_is_whole_over_a_lane_across_the_edge_of_the_tiles(built: LayeredStore) -> None:
+    """The survey has a cutting where the deck is. The past has no road there, so it stays."""
+    paths = {
+        name: {
+            tile: built.local_path(ground_key(Reconstruction(name, edited=True), tile))
+            for tile in (WEST, EAST)
+        }
+        for name in ("present", "past")
+    }
+    box = Box.around((414_980, 142_094, 415_020, 142_122))
+    eastings, northings = box.positions()
+    x, y = np.meshgrid(eastings - synthetic.CORNER[0], northings - synthetic.CORNER[1])
+    cutting, measured = synthetic.cutting(x, y), synthetic.ground(x, y)
+    road = (np.abs(y - 54 - (x - 150) * 3 / 105) < 3) & (cutting > 1)
+    with Mosaic(paths["present"]) as present, Mosaic(paths["past"]) as past:
+        now, then = present.read(box), past.read(box)
+    assert road[:, x[0] < 200].any() and road[:, x[0] > 200].any()
+    assert np.abs(now - measured - cutting)[road].max() < 0.5
+    assert np.allclose(then, measured, atol=1e-4)
+    # North of the deck the lane is open.
+    beyond = (y > 68) & (cutting > 1)
+    assert beyond.any() and np.allclose(now[beyond], measured[beyond], atol=1e-4)
 
 
 def test_classes(built: LayeredStore) -> None:
@@ -364,11 +393,12 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "reconstruct-features": {"versions", "authored", "identity", "tables", "tiles"},
         "reconstruct-graph": {"waygraph", "tables"},
         "reconstruct-shaped": {"terrain_edits", "authored", *shared},
-        "reconstruct-centrelines": {"way_profiles", "tables", *shared},
-        "reconstruct-ground": {"way_profiles", "heights", "tables", *shared},
-        "reconstruct-solids": {"solids", "tables", *shared},
-        "reconstruct-classes": {"classes", "heights", "tables", "way_profiles", *shared},
-        "reconstruct-trees": {"trees", "solids", "tables", *shared},
+        "reconstruct-decks": {"decks", "tables", *shared},
+        "reconstruct-centrelines": {"way_profiles", "decks", "tables", *shared},
+        "reconstruct-ground": {"way_profiles", "decks", "heights", "tables", *shared},
+        "reconstruct-solids": {"solids", "decks", "tables", *shared},
+        "reconstruct-classes": {"classes", "decks", "heights", "tables", "way_profiles", *shared},
+        "reconstruct-trees": {"trees", "decks", "solids", "tables", *shared},
         "bake-heights": {"terrain", "heights", *shared},
         "bake-heights-coarse": {"terrain", "heights"},
         "bake-classes": {"classes", "heights", *shared},
@@ -418,6 +448,7 @@ def test_a_junction_at_the_edge_of_a_tile(
         "lines": [way_profiles.centreline_key("present", tile) for tile in tiles],
         "sites": [feature_key("present", "site", tile, "touches") for tile in tiles],
         "shaped": [shaped_key("present", tile) for tile in tiles],
+        "decks": [decks.decks_key("present", tile) for tile in tiles],
         "ground": [ground_key(Reconstruction("present", edited=True), tile) for tile in tiles],
     }
     paths = {
@@ -434,10 +465,14 @@ def test_a_junction_at_the_edge_of_a_tile(
     }
     shapes = [shape for site in sites.values() for shape in tables.polygons(site.geometry)]
     box = Box.around((414_800, 142_050, 415_200, 142_290))
+    closed = decks.fills(tables.read_all(paths["decks"].values(), tables.Deck))
+    assert len(closed) == 1
     with Mosaic(paths["shaped"]) as shaped, Mosaic(paths["ground"]) as ground:
-        surface, apart = shaped.read(box).astype(np.float64), ground.read(box)
+        surface, apart = decks.Joined(shaped, closed).read(box), ground.read(box)
     found = way_profiles.Smoothed()
-    whole = way_profiles.along_ways(surface, box, lines, shapes, way_profiles.PROFILES, found)
+    whole = way_profiles.along_ways(
+        surface, box, lines, shapes, way_profiles.PROFILES, found, closed
+    )
     assert found.changed > 1000
     assert np.array_equal(whole.astype(np.float32), apart, equal_nan=True)
 
@@ -556,8 +591,8 @@ def test_commands_for_each_stage(
 ) -> None:
     for layer in ("osm", "cover", "canopy"):
         assert cursus("observe", layer) == 0
-    for layer in ("features", "graph", "shaped", "centrelines", "ground", "solids", "classes",
-                  "trees"):  # fmt: skip
+    for layer in ("features", "graph", "shaped", "decks", "centrelines", "ground", "solids",
+                  "classes", "trees"):  # fmt: skip
         assert cursus("reconstruct", layer, "--tile", "SU14SE", "--reconstruction", "past") == 0
     assert cursus("bake", "world", "--layer", "vectors", "trees") == 0
     assert cursus("world", "--local") == 0
@@ -591,12 +626,12 @@ def test_the_repository_has_usable_authored_files() -> None:
 
 
 def test_what_is_left_out_is_said(copied: LayeredStore) -> None:
-    """The track belongs to the west tile, so without that one it is not in the world."""
+    """The track and the bypass belong to the west tile, so without that one they are not here."""
     copied.local.path(synthetic.osm_key(WEST)).unlink()
     told: list[str] = []
     world = World(copied, AUTHORED, "present", Log(), tiles=[EAST], tell=told.append)
     world.graph()
-    assert f"left out: 1 observations of {WEST.ea_name}, not mirrored" in told
+    assert f"left out: 2 observations of {WEST.ea_name}, not mirrored" in told
     assert "proposed: 1" in told
     # Nor can the override of the cottage apply, but that is nothing to settle.
     assert not any("conflict" in line for line in told)

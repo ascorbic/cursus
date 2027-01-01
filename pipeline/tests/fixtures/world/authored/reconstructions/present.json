@@ -6,6 +6,7 @@
 	"layers": {
 		"classes": { "producer": "classified", "evidence": "observed", "fallback": "grassland" },
 		"vegetation": { "producer": "detected", "evidence": "observed" },
-		"buildings": { "producer": "measured", "evidence": "observed" }
+		"buildings": { "producer": "measured", "evidence": "observed" },
+		"decks": { "producer": "measured", "evidence": "observed" }
 	}
 }

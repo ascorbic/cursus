@@ -41,6 +41,8 @@ PRODUCERS: Mapping[str, Mapping[str, str]] = {
     "classes": {"classified": "observed", "polygons": "authored"},
     "vegetation": {"detected": "observed", "generated": "authored"},
     "buildings": {"measured": "observed", "authored": "authored"},
+    # The decks of bridges: from first returns and the map, or only from the ways selected.
+    "decks": {"measured": "observed", "spanned": "authored"},
 }
 
 

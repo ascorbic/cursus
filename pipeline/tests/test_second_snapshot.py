@@ -14,8 +14,10 @@ from synthetic import EAST, SECOND, SNAPSHOT, WEST
 from test_world import (
     AUTHORED,
     BARROW,
+    BYPASS,
     COTTAGE,
     FOOTPATH,
+    LANE,
     LINTEL,
     ROAD,
     STONE,
@@ -98,9 +100,12 @@ def test_a_save_still_points_at_the_right_features(rebuilt: Rebuilt) -> None:
     # Woods are not in the vector files, but a game could still have one's ID.
     saved = features(before) | {WOOD}
     authored = {*UPRIGHTS, LINTEL, STUMP}
-    assert saved == {COTTAGE, BARROW, STONE, TRACK, FOOTPATH, ROAD, WOOD, *authored}
+    assert saved == {
+        *(COTTAGE, BARROW, STONE, TRACK, FOOTPATH, ROAD, BYPASS, LANE, WOOD),
+        *authored,
+    }
     here, lost = load(saved, after)
-    assert here == {TRACK, FOOTPATH, BARROW, *authored}
+    assert here == {TRACK, FOOTPATH, BYPASS, LANE, BARROW, *authored}
     assert lost == {
         WOOD: ("gone", set()),
         # Not silently the hall, although that has the cottage's identifier in the source.
@@ -182,7 +187,7 @@ def test_an_override_moves_a_feature_to_another_tile(rebuilt: Rebuilt, tmp_path:
     shutil.copytree(rebuilt.store.local.root, store.local.root)
     publish(store, "present", rebuilt.files, [WEST])
     west = features(Reader(store, "present"))
-    assert west == {TRACK, HALL}
+    assert west == {TRACK, BYPASS, HALL}
 
 
 def test_a_feature_whose_owner_is_outside_the_patch(rebuilt: Rebuilt) -> None:

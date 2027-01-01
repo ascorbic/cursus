@@ -22,13 +22,15 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
+from cursus_pipeline import decks as decking
 from cursus_pipeline import heights, rasters, tables, way_profiles
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
+from cursus_pipeline.decks import decks_key
 from cursus_pipeline.errors import CursusError, TaskError
 from cursus_pipeline.heights import APRON, INTERVALS, LEVELS, SIDE, TileId, source_start
 from cursus_pipeline.rasters import Box, Mosaic, burn, write_raster
-from cursus_pipeline.tables import Observation, Version
+from cursus_pipeline.tables import Deck, Observation, Version
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import BLOCK_LEVEL, Build, Reconstruction, ground_key
 from cursus_pipeline.tiles import TILE_SIZE, Tile
@@ -171,13 +173,23 @@ def laid(way: Version) -> Laid:
 
 
 def paint_ways(
-    codes: Codes, tile: Tile, ways: Iterable[Version], widths: Mapping[str, float], grass: float
+    codes: Codes,
+    tile: Tile,
+    ways: Iterable[Version],
+    widths: Mapping[str, float],
+    grass: float,
+    decks: Iterable[Deck] = (),
 ) -> Codes:
-    """Put ways on top of whatever covers a tile. Those off the ground leave no mark."""
+    """Put ways on top of whatever covers a tile. Those off the ground leave no mark, other than
+    bridges over a gap that is filled."""
+    ways, decks = list(ways), list(decks)
+    grounded = way_profiles.on_filled_ground(decks)
     found: dict[Laid, list[shapely.Geometry]] = {kind: [] for kind in Laid}
     lines = []
     for way in sorted(ways, key=lambda each: each.feature):
-        if not is_on_ground(*(way.attrs.get(name) for name in ("bridge", "tunnel", "layer"))):
+        bridge, tunnel, layer = (way.attrs.get(name) for name in ("bridge", "tunnel", "layer"))
+        bears = bridge and not tunnel and way.feature in grounded
+        if not (is_on_ground(bridge, tunnel, layer) or bears):
             continue
         kind = laid(way)
         found[kind].append(way.geometry.buffer(widths[way.class_] / 2))
@@ -199,6 +211,23 @@ def paint_ways(
             ),
         ],
     )
+    return paint_decks(np.where(marks == NO_DATA, codes, marks), tile, ways, decks)
+
+
+def paint_decks(codes: Codes, tile: Tile, ways: Iterable[Version], decks: Iterable[Deck]) -> Codes:
+    """Give the ground that closes a gap the class of the road on it, from side to side, in place
+    of the water or the track beneath."""
+    kinds = {way.feature: laid(way) for way in ways}
+    names = {Laid.GRASS: "grassland", Laid.WHEELS: "chalk_track"}
+    order = list(Laid)
+    shapes = []
+    for deck in decks:
+        # Where several ways share a deck, the one that goes on top decides.
+        here = [kinds[way] for way in deck.carries if way in kinds]
+        if deck.treatment == "fill" and here:
+            kind = max(here, key=order.index)
+            shapes.append((deck.geometry, CODES[names.get(kind, kind.value)]))
+    marks = burn(tile, shapes)
     return np.where(marks == NO_DATA, codes, marks)
 
 
@@ -416,7 +445,8 @@ def classes_task(
             codes = burn(tile, [(each.geometry, code_of(each.ground_class)) for each in near])
         codes = np.where(codes == NO_DATA, np.uint8(code_of(plan.fallback)), codes)
         ways = tables.read(context.input("ways"), Version)
-        codes = paint_ways(codes, tile, ways, widths, options.grass_centre)
+        decks = tables.read(context.input("decks"), Deck)
+        codes = paint_ways(codes, tile, ways, widths, options.grass_centre, decks)
         buildings = tables.read(context.input("buildings"), Version)
         codes[burn(tile, [(each.geometry, 1) for each in buildings]) == 1] = CODES["building"]
         valid = rasters.valid_samples(context.input("ground"))
@@ -448,6 +478,7 @@ def classes_task(
         },
         inputs={
             "ground": ground_key(edited, tile),
+            "decks": decks_key(plan.name, tile),
             "ways": feature_key(plan.name, "way", tile, "touches"),
             "buildings": feature_key(plan.name, "building", tile, "touches"),
             **({"woods": feature_key(plan.name, "wood", tile, "touches")} if observed else {}),
@@ -455,7 +486,7 @@ def classes_task(
         },
         outputs=list(keys.values()),
         run=run,
-        modules=[heights, rasters, tables, tile_grid, way_profiles],
+        modules=[decking, heights, rasters, tables, tile_grid, way_profiles],
     )
 
 

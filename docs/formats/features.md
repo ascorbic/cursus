@@ -379,7 +379,8 @@ A reconstruction is an authored JSON file, `authored/reconstructions/<name>.json
 	"layers": {
 		"classes": { "producer": "classified", "evidence": "observed", "fallback": "grassland" },
 		"vegetation": { "producer": "detected", "evidence": "observed" },
-		"buildings": { "producer": "measured", "evidence": "observed" }
+		"buildings": { "producer": "measured", "evidence": "observed" },
+		"decks": { "producer": "measured", "evidence": "observed" }
 	}
 }
 ```
@@ -387,7 +388,7 @@ A reconstruction is an authored JSON file, `authored/reconstructions/<name>.json
 - `target` is a fixed date.
 - `observations` lists the observation layers that it admits, in order of precedence. The default is none. An observation is admitted by being in the pinned snapshot; the dates of observations are not looked at in this version.
 - `dates` is the rule for bounds that are not exactly known. With `possible`, a version is selected if it may have existed on the target date: `approximate` bounds take their widest reading, and `unknown` counts as `open`. With `certain`, it is selected only if it must have: `approximate` bounds take their narrowest reading, and `unknown` never matches.
-- `layers` declares a producer for each derived layer, and the evidence that it reads, which has to be right for that producer. A reconstruction that admits no observations cannot use a producer whose evidence is `observed`. Terrain is not listed, because every reconstruction makes it the same way.
+- `layers` declares a producer for each derived layer, and the evidence that it reads, which has to be right for that producer. A reconstruction that admits no observations cannot use a producer whose evidence is `observed`. Terrain is not listed, because every reconstruction makes it in the same way, other than the [decks](#gaps-under-decks) of bridges, which are.
 
 | Derived layer    | Present-day reconstruction (`present`)                                | Historic reconstruction                                                                                                       |
 | ---------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -395,6 +396,7 @@ A reconstruction is an authored JSON file, `authored/reconstructions/<name>.json
 | Ground classes   | `classified` — from the habitat, crop, land cover and feature layers. | `polygons` — from authored cover polygons, with a named fallback class, so it never falls through to modern land cover.       |
 | Vegetation       | `detected` — from the canopy height model.                            | `generated` — from authored cover polygons.                                                                                   |
 | Building heights | `measured` — from the canopy height model.                            | `authored`.                                                                                                                   |
+| Decks            | `measured` — from first returns and the map.                          | `spanned` — only from the crossings of the ways selected.                                                                     |
 
 ### Version selection
 
@@ -436,13 +438,14 @@ It is kept through to the published world ([world.md](world.md)), because a driv
 
 ## Terrain edits
 
-Every reconstruction starts from the measured terrain. Edits apply in three classes, in order:
+Every reconstruction starts from the measured terrain. Edits apply in four classes, in order:
 
 1. **Restorations** — undo modern works.
 2. **Landforms** — rebuild lost earthworks, such as a ploughed-down barrow (a prehistoric burial mound).
-3. **Way profiles** — smooth the ground along roads and tracks.
+3. **Gaps under decks** — carry roads and tracks over the places where the survey has taken out a bridge.
+4. **Way profiles** — smooth the ground along roads and tracks.
 
-The first two give the **shaped** terrain, at `work/reconstruct/reconstruction=<name>/shaped/tile=<tile>/shaped.tif`. All three give the finished **ground**, as `ground.tif` in `ground/tile=<tile>/` beside it, with `coverage.json`, which lists the runtime tiles that it has data for. Bare terrain without any edits, which is what the version 0 viewer shows, stays under `work/terrain/reconstruction=present/`.
+The first two give the **shaped** terrain, at `work/reconstruct/reconstruction=<name>/shaped/tile=<tile>/shaped.tif`. The third is a table of height patches to lay over that, which is then called the **joined** surface. It is not stored as a raster, so the shaped terrain still has the ground beneath each deck. All four give the finished **ground**, as `ground.tif` in `ground/tile=<tile>/` beside it, with `coverage.json`, which lists the runtime tiles that it has data for. Bare terrain without any edits, which is what the version 0 viewer shows, stays under `work/terrain/reconstruction=present/`.
 
 ### Authored edits
 
@@ -474,23 +477,65 @@ Each edit is worked out over its whole reach, whichever tile is being built, so 
 - **Where there is no terrain**, a fill closes the gap inside its polygon, and a mound does nothing. A fill with no ground in its margin is an error.
 - **A fill with more than `4000` samples in its margin** takes every second one, or every third, and so on.
 
+### Gaps under decks
+
+The terrain model has bridge decks taken out, so a road over a bridge falls into a trench. These edits find such gaps and close them. They are generated, not authored. For now every gap is filled, whatever its length: the way above is whole, and whatever passes beneath is blocked.
+
+One task for each source tile finds the gaps that touch it, and writes them to `work/reconstruct/reconstruction=<name>/decks/tile=<tile>/decks.parquet`. What is found depends only on the terrain, the surface and the ways within `200` m, so neighbouring tiles find the same gaps.
+
+**Finding them.** Every road and track that is not a tunnel is followed along its line, and on along the ways that continue it past its ends. At a dip in the shaped terrain, a curve is drawn through `15` m of the road on both sides. The gap is where the ground is more than `0.3` m below that curve, and at least `0.5` m somewhere. A dip alone is no evidence of a bridge, because roads go down into valleys. One of these also has to say that the way is carried across:
+
+- **The map**, by a tag on either way: this one is a `bridge`, or it crosses a way with a lower `layer` or a `tunnel` without sharing a node. Maps are not exact, so the gap may be `15` m from the crossing, or reach `8` m past a mapped bridge.
+- **The first returns**, where they stay within `0.35` m of the curve over at least `70%` of the gap while the ground falls away.
+
+**Refusing them.** A gap that something speaks for is still left alone if:
+
+- it is longer than `100` m, or `40` m if only first returns show it, or deeper than `15` m;
+- the ground on both sides does not fit a curve to `0.15` m, or the deck would be steeper than `0.2`;
+- first returns reach the ground in more than half of it, so nothing spans it;
+- the map says that this way passes under another there.
+
+**Filling them.** The gap is followed sideways, metre by metre, for as long as first returns show a deck, up to `30` m. One deck can carry two roads, so it can be much wider than its way, and it is never narrower. A shoulder of `2.5` m beside it is filled too, up to where first returns fall below the line of the road: open water beside a narrow bridge stays open. Each row has a curve of its own. The height is that of the first returns where they are within `0.15` m of the curve or run smoothly from side to side, and otherwise that of the curve. The fill only raises the ground, and blends into the road over `3` m at each end.
+
+**Where fills overlap** the higher counts, so they need no order. Each carriageway on a shared deck has a row and a fill of its own.
+
+**Ways on and under a deck.** Centrelines and the cross-section of a way on a deck follow the joined surface. A way under a deck takes its heights from the ground beneath, and does not shape what is raised above it. A way on a deck does not shape the rest of the gap beside it.
+
+| Column                                | Meaning                                                                                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `way`, `start`                        | The way that is carried, and the distance along it at which the gap begins, which is below `0` if that is before its first point. Together they name the row.      |
+| `length`, `depth`                     | Of the gap, along the way.                                                                                                                                         |
+| `left`, `right`                       | How far the deck reaches to each side of the way, without the shoulders.                                                                                           |
+| `treatment`                           | `fill`, `refused`, or `none` for a mapped bridge over unbroken ground.                                                                                             |
+| `why`, `refused`                      | What speaks for a deck, and why it is left all the same.                                                                                                           |
+| `carries`, `under`                    | IDs of the ways that meet or run along the deck, and of those beneath it.                                                                                          |
+| `height_source`                       | `measured` if the heights are mostly first returns, and `inferred` if they are mostly a curve.                                                                     |
+| `misfit`, `off`                       | What the curve leaves over on both sides, as a root mean square, and the median height of first returns above it in the gap.                                       |
+| `west`, `south`, `columns`, `heights` | The patch, on the lattice: its first sample, the samples in a row, and the heights from south to north. NaN where the ground stays as it is.                       |
+| `beside`                              | For each of the same samples, whether it is in the open gap beside the fill.                                                                                       |
+| `geometry`, `owner_tile`              | What is filled between the ends of the gap, with its shoulders, and the tile that holds it. The table of a tile also has the gaps of its neighbours that touch it. |
+
+The task's record lists every gap that is filled or refused, with where it is, its size, its ways and the reasons.
+
+**Decks in other reconstructions.** The producer `measured` reads first returns, which are modern evidence. `spanned` reads none: it closes a gap only where the ways that the reconstruction selects have a mapped crossing, and with the curve alone. So a past without the road keeps the trench of the modern one, as it does any other modern cutting, until a restoration takes it out.
+
 ### Way profiles
 
 Way profiles are generated, not authored, in four steps that keep every task local and leave no seams:
 
 1. Build the way graph (see [The way graph](#the-way-graph)).
-2. Per tile, compute the terrain after restorations and landforms, as its own output.
+2. Per tile, compute the terrain after restorations and landforms, as its own output, and the [gaps under decks](#gaps-under-decks) that are laid over it.
 3. Per owner tile, compute a height for each node as a fixed function of that terrain within a set radius, then smooth each edge between its two fixed ends so that no result depends on the whole network (see [Along a way](#along-a-way)). The result is a three-dimensional centreline for each way, at `centrelines/tile=<tile>/centrelines.parquet`.
 4. Per tile, apply every centreline whose buffer touches the tile, including those owned by neighbouring tiles: flatten the cross-section across a width taken from the way's class (no width data exists), and blend back to the ground over a shoulder (see [Across a way](#across-a-way)).
 
-`centrelines.parquet` has a row for each graph edge: `way`, `part`, `class`, `width`, `shapes_terrain` (false for what is not smoothed), `stations` (a list of `{easting, northing, height, node}`, where `height` is null without terrain and `node` is null for a point put in between two vertices), `geometry` and `owner_tile`. Ways that are not smoothed are there too, because the published world needs their heights. A bridge or tunnel runs straight from one end to the other.
+`centrelines.parquet` has a row for each graph edge: `way`, `part`, `class`, `width`, `shapes_terrain` (false for what is not smoothed), `stations` (a list of `{easting, northing, height, node}`, where `height` is null without terrain and `node` is null for a point put in between two vertices), `geometry` and `owner_tile`. Ways that are not smoothed are there too, because the published world needs their heights. A tunnel runs straight from one end to the other, and so does a bridge over a gap that was refused.
 
 #### Along a way
 
 - The height at a point is the plain mean of the terrain within the radius. That is the height of a node, and it is the same for every edge that ends there.
 - Other points are smoothed along their edge. Each takes a weighted mean over the window on both sides, with weights `(1 - (d / window)^2)^2`. The window is in metres, so the result does not depend on how many vertices the way was drawn with.
 - Near an end the window is cut short, alike on both sides. So the ends stay fixed, and a steady gradient comes through unchanged. With the default window, a wave `12` m long is all but gone, and one of `100` m keeps over `90%` of its height.
-- Missing terrain is treated as an end, and so is ground steeper than the steepest gradient along the way. Such a place is a bank, or a gap where the lidar survey has removed a bridge that the map does not show. The ground there is not shaped, and the record of the centrelines task lists it under `too_steep`.
+- Missing terrain is treated as an end, and so is ground steeper than the steepest gradient along the way. Such a place is a bank, or a gap under a bridge that was not filled. The ground there is not shaped, and the record of the centrelines task lists it under `too_steep`.
 
 #### Across a way
 
@@ -507,7 +552,7 @@ Limits that keep way smoothing honest:
 - **Shoulders.** A shoulder may add only so much to the gradient of the ground. As it is steepest in the middle, at `1.5` times the change over its width, this limits the change too: to the gradient times the width over `1.5`. The lower of this and the cap applies. With the defaults that is the cap, at `0.3` m.
 - **Report.** The record of the ground task lists under `capped` each way that asked for more, with the number of samples across its width and on its shoulders, the most it asked for across its width, and where.
 - **Sites.** Nothing changes inside a `site` polygon, so that banks and ditches of earthworks survive a track crossing them. The change fades out over a distance before the edge.
-- **Bridges, tunnels and any way on a non-zero layer** are skipped. The ground under a bridge is left as the survey has it, apart from what ways at ground level do there. An approach road shapes the ground past its end only within its own reach.
+- **Tunnels and any way on a non-zero layer** are skipped, and so is a bridge over a gap that was [refused](#gaps-under-decks). Any other bridge lies on the ground, filled or unbroken, and is smoothed like the road on both sides of it.
 - **Footpaths** are not smoothed.
 
 The defaults, which are all provisional and are parameters of the tasks:
@@ -574,13 +619,13 @@ Living England's built-up land is above the crop map because crop cells are `69`
 | The class of a path                                                                                                                 | `path`                                 |
 | Nothing else, which leaves tracks with no tags                                                                                      | `chalk_track`                          |
 
-Grass ways turn what is under them into `grassland`, apart from water and the classes that are grass already. The two lines of a grade 4 track are each `1` m wide, with `1` m of grass between them, and are `chalk_track`. Bridges, tunnels and ways on another layer do not mark the ground. Where ways meet, tarmac is on top, then chalk, then paths.
+Grass ways turn what is under them into `grassland`, apart from water and the classes that are grass already. The two lines of a grade 4 track are each `1` m wide, with `1` m of grass between them, and are `chalk_track`. Tunnels, ways on another layer and bridges over a gap that is not filled do not mark the ground. Where a [gap under a deck](#gaps-under-decks) is filled, all of the fill between its ends has the class of the way on it, in place of the water or track beneath. Where ways meet, tarmac is on top, then chalk, then paths.
 
 Bare chalk is placed from the map in this way and no other. An experiment on the first tile showed that it cannot be told from lidar.
 
 #### Buildings
 
-The footprint comes from the feature, and the base is the lowest reconstructed ground under it. An authored version that gives a `height` has that, marked `authored`, whatever was measured. Otherwise the height is the `95`th percentile of the canopy height model within the footprint, and is marked `measured`, unless:
+The footprint comes from the feature, and the base is the lowest reconstructed ground under it. An authored version that gives a `height` has that, marked `authored`, whatever was measured. Otherwise the height is the `95`th percentile of the canopy height model within the footprint, and is marked `measured`. Samples on the fill under a [deck](#gaps-under-decks) are left out of it. The measurement is not used, or is corrected, if:
 
 - it is under `2` m: the building is probably newer than the flight;
 - the footprint is under `200` m2 and the height is over `1.6` times the median within it: a tree hangs over it, and the height is taken to be `1.25` times the median, which is what houses in the open have;
@@ -610,6 +655,7 @@ The crown is followed from the top in eight directions, until the canopy falls b
 
 Tops are not trees if they are:
 
+- on the fill under a [deck](#gaps-under-decks), because the deck is in the first returns and not in the terrain, so it looks as high as the gap is deep;
 - on a way, or within `2` m of a building or of a site with standing structures (`site.stone`). Without that mask the detector plants trees on Stonehenge, where the canopy height model reaches `6.5` m over the stones;
 - a pole or a wire: fewer than `4` of the `9` samples at the top are above half its height;
 - a flat roof that the map does not have: the `25` samples around the top are within `0.5` m of a plane, or the `9` within `0.1` m, as a root mean square.
@@ -648,10 +694,11 @@ Within a reconstruction, derivation runs in a fixed acyclic order:
 1. identities, versions, overrides and shifts of buildings
 2. outlines and the way graph
 3. terrain after restorations and landforms
-4. way profiles
-5. buildings
-6. ground classes
-7. vegetation
+4. gaps under decks
+5. way profiles
+6. buildings
+7. ground classes
+8. vegetation
 
 Building height is measured against the measured surfaces; placement uses the reconstructed ground.
 

@@ -51,6 +51,68 @@
 		},
 		{
 			"type": "way",
+			"id": 9004,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1779731,
+				"minlon": -1.7875012,
+				"maxlat": 51.1779973,
+				"maxlon": -1.785999
+			},
+			"nodes": [800041, 800042],
+			"geometry": [
+				{
+					"lat": 51.1779731,
+					"lon": -1.7875012
+				},
+				{
+					"lat": 51.1779973,
+					"lon": -1.785999
+				}
+			],
+			"tags": {
+				"highway": "secondary",
+				"name": "Pretend Bypass",
+				"ref": "X2"
+			}
+		},
+		{
+			"type": "way",
+			"id": 9005,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.177846,
+				"minlon": -1.786858,
+				"maxlat": 51.1781695,
+				"maxlon": -1.7867421
+			},
+			"nodes": [800051, 800052],
+			"geometry": [
+				{
+					"lat": 51.177846,
+					"lon": -1.786858
+				},
+				{
+					"lat": 51.1781695,
+					"lon": -1.7867421
+				}
+			],
+			"tags": {
+				"highway": "track",
+				"tunnel": "yes",
+				"layer": "-1"
+			}
+		},
+		{
+			"type": "way",
 			"id": 9010,
 			"timestamp": "2026-11-01T12:00:00Z",
 			"version": 1,

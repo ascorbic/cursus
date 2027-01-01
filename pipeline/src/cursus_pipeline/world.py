@@ -18,6 +18,7 @@ import brotli
 from cursus_pipeline import (
     backdrop,
     classes,
+    decks,
     geofabrik,
     heights,
     identity,
@@ -275,18 +276,35 @@ class World:
                 self.observe_terrain(source)
         self._run(f"shaped {tile.os_name}", task)
 
+    def decks(self, tile: Tile) -> None:
+        """Gaps under the ways of a tile, and what closes them."""
+        self.shaped(tile)
+        self.features()
+        roads = decks.stretches(tile, self._features("way", tile, "touches"))
+        sources = {tile} | near(self.surveys, roads, decks.REACH)
+        for source in sorted(sources):
+            self.shaped(source)
+        canopies = {}
+        if self.plan.producers["decks"] == "measured":
+            canopies = {each: self.surveys[each] for each in sorted(sources & set(self.surfaces))}
+            for source in canopies:
+                self.observe_canopy(source)
+        owners = decks.neighbours(tile, self.surveys)
+        task = decks.decks_task(self.plan.name, tile, sources, owners, canopies, PROFILES.widths)
+        self._run(f"decks {tile.os_name}", task)
+
     def centrelines(self, tile: Tile) -> None:
         self.graph()
         edges = self._table(graph_key(self.plan.name, "edges", tile), GraphEdge)
         sources = near(self.surveys, [each.geometry for each in edges], PROFILES.radius + 1)
         for source in sorted(sources):
-            self.shaped(source)
+            self.decks(source)
         task = centreline_task(self.plan.name, tile, sources)
         self._run(f"centrelines {tile.os_name}", task)
 
     def ground(self, tile: Tile) -> None:
         """Finished terrain."""
-        self.shaped(tile)
+        self.decks(tile)
         self.features()
         ways = self._features("way", tile, "touches")
         names = {way.owner_tile for way in ways}
@@ -544,6 +562,12 @@ def notices(details: Mapping[str, Any]) -> list[str]:
     ):
         if details.get(name):
             found.append(f"{details[name]} {text}")
+    for name, text in (
+        ("filled", "gaps under ways are filled"),
+        ("refused", "gaps under ways look like decks but are left, as the record explains"),
+    ):
+        if details.get(name):
+            found.append(f"{len(details[name])} {text}")
     if capped := details.get("capped"):
         found.append(f"{len(capped)} ways reach the cap on how far they may change the ground")
     return found

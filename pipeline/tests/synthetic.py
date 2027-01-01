@@ -51,6 +51,11 @@ NODES: dict[int, Point] = {
     12: (140, 210),
     # A road, which ends on the track.
     21: (260, 220),
+    # A road over a lane, across the edge of the tiles.
+    41: (150, 54),
+    42: (255, 57),
+    51: (195, 40),
+    52: (203, 76),
     31: (20, 20),
     32: (380, 30),
 }
@@ -58,6 +63,9 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     9001: ([1, 2, 3, 4, 5], {"highway": "track", "name": "Invented Track", "tracktype": "grade3"}),
     9002: ([11, 12], {"highway": "footway"}),
     9003: ([4, 21], {"highway": "unclassified", "name": "Imaginary Road", "ref": "X1"}),
+    9004: ([41, 42], {"highway": "secondary", "name": "Pretend Bypass", "ref": "X2"}),
+    # As the real one is mapped: the road has no tag, and the lane is a tunnel.
+    9005: ([51, 52], {"highway": "track", "tunnel": "yes", "layer": "-1"}),
     9090: ([31, 32], {"highway": "proposed", "proposed": "trunk"}),
 }
 
@@ -145,6 +153,11 @@ TREES: dict[Point, float] = {
 
 # A modern ditch over the edge of the tiles, which a terrain edit fills in.
 DITCH = (185, 170, 215, 195)
+
+# The cutting of the lane, from south to north, and how deep it is and how far it reaches to each
+# side. A deck covers the middle of it, which only the first returns show.
+CUTTING, DEPTH, REACH = (42, 74), 5, 5
+DECK = (48, 63)
 
 
 # What covers the ground, by the layer that says so. Each feature has its outline and properties.
@@ -325,7 +338,15 @@ def ground(x: Metres, y: Metres) -> Metres:
     metres = 100 + 0.02 * x + 0.03 * y + bumps + rough
     west, south, east, north = DITCH
     inside = (x > west) & (x < east) & (y > south) & (y < north)
-    return np.where(inside, metres - 1.5, metres)
+    return np.where(inside, metres - 1.5, metres) - cutting(x, y)
+
+
+def cutting(x: Metres, y: Metres) -> Metres:
+    """How far the ground falls away to the lane, with sides like those of a V."""
+    (west, south), (east, north) = NODES[51], NODES[52]
+    away = np.abs(x - west - (y - south) * (east - west) / (north - south))
+    deep = np.maximum(DEPTH * (1 - away / REACH), 0)
+    return np.where((y > CUTTING[0]) & (y < CUTTING[1]), deep, 0)
 
 
 def surface(x: Metres, y: Metres) -> Metres:
@@ -338,7 +359,8 @@ def surface(x: Metres, y: Metres) -> Metres:
         (west, south), (east, north) = corners[0], corners[2]
         inside = (x > west) & (x < east) & (y > south) & (y < north)
         above = np.where(inside, np.maximum(above, height), above)
-    return ground(x, y) + above
+    under_deck = (y > DECK[0]) & (y < DECK[1])
+    return ground(x, y) + np.where(under_deck, cutting(x, y), 0) + above
 
 
 @cache

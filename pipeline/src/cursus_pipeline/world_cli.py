@@ -102,6 +102,7 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
         ("features", "selected versions of features, with overrides", once(World.features)),
         ("graph", "where ways join", once(World.graph)),
         ("shaped", "terrain after restorations and landforms", each_tile(World.shaped)),
+        ("decks", "gaps under ways where the survey has no bridge", each_tile(World.decks)),
         ("centrelines", "heights along ways", each_tile(World.centrelines)),
         ("ground", "finished terrain, smoothed along ways", each_tile(World.ground)),
         ("solids", "heights of buildings and stones", each_tile(World.solids)),

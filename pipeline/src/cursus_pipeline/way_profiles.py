@@ -16,10 +16,12 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
+from cursus_pipeline import decks as decking
 from cursus_pipeline import heights, rasters, tables
 from cursus_pipeline import tiles as tile_grid
+from cursus_pipeline.decks import Fill, Joined, decks_key, fills
 from cursus_pipeline.rasters import Box, Mosaic, write_raster
-from cursus_pipeline.tables import Centreline, GraphEdge, Station, Version, polygons
+from cursus_pipeline.tables import Centreline, Deck, GraphEdge, Station, Version, polygons
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, coverage_key, ground_key
 from cursus_pipeline.terrain_edits import shaped_key
@@ -163,15 +165,27 @@ def smooth(along: Metres, metres: Metres, wanted: Metres, options: Profiles) -> 
     return smoothed
 
 
-def centreline(edge: GraphEdge, terrain: Mosaic, options: Profiles) -> Centreline:
+def on_filled_ground(decks: Iterable[Deck]) -> set[str]:
+    """The bridges that the ground now bears: every gap is filled, or there never was one."""
+    decks = list(decks)
+    left = {deck.way for deck in decks if deck.treatment == "refused"}
+    return {deck.way for deck in decks} - left
+
+
+def centreline(
+    edge: GraphEdge, terrain: Mosaic, options: Profiles, grounded: Collection[str] = ()
+) -> Centreline:
+    """Give heights to an edge. `grounded` are the bridges that lie on the ground after all."""
     places = _places(edge, options.spacing)
     points = np.array([place[:2] for place in places])
     along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(points, axis=0).T))])
-    on_ground = is_on_ground(edge.bridge, edge.tunnel, edge.layer)
+    on_ground = is_on_ground(edge.bridge, edge.tunnel, edge.layer) or (
+        edge.bridge and not edge.tunnel and edge.way in grounded
+    )
     shapes_terrain = on_ground and edge.class_ != "way.path"
     metres = mean_heights(terrain, points, options.radius)
     if not on_ground:
-        # A bridge or a tunnel goes straight from one end to the other.
+        # A tunnel, or a bridge over a gap, goes straight from one end to the other.
         metres = metres[0] + (metres[-1] - metres[0]) * along / along[-1]
     elif shapes_terrain:
         fine = np.linspace(0, along[-1], int(np.ceil(along[-1])) + 1)
@@ -230,11 +244,15 @@ def centreline_task(
 ) -> Task:
     """Give heights to the ways that a tile owns. `sources` are the tiles that they reach."""
     names = {each: each.ea_name.lower() for each in sorted(sources)}
+    closed = {each: f"decks_{name}" for each, name in names.items()}
 
     def run(context: TaskContext) -> dict[str, Json]:
-        with Mosaic({each: context.input(name) for each, name in names.items()}) as terrain:
+        decks = tables.read_all(map(context.input, closed.values()), Deck)
+        grounded = on_filled_ground(decks)
+        with Mosaic({each: context.input(name) for each, name in names.items()}) as shaped:
+            terrain = Joined(shaped, fills(decks))
             lines = [
-                centreline(edge, terrain, options)
+                centreline(edge, terrain.for_way(edge.way), options, grounded)
                 for edge in tables.read(context.input("edges"), GraphEdge)
             ]
         tables.write(context.output(centreline_key(reconstruction, tile)), Centreline, lines)
@@ -248,10 +266,11 @@ def centreline_task(
         inputs={
             "edges": graph_key(reconstruction, "edges", tile),
             **{name: shaped_key(reconstruction, each) for each, name in names.items()},
+            **{name: decks_key(reconstruction, each) for each, name in closed.items()},
         },
         outputs=[centreline_key(reconstruction, tile)],
         run=run,
-        modules=[rasters, tables, tile_grid],
+        modules=[decking, rasters, tables, tile_grid],
     )
 
 
@@ -363,8 +382,9 @@ class _Blend:
     is the nearest, which would leave a step on the inside of a bend.
     """
 
-    def __init__(self, box: Box) -> None:
+    def __init__(self, box: Box, closed: Sequence[Fill] = ()) -> None:
         self.box = box
+        self._fills = [(each, shared) for each in closed if (shared := box.overlap(each.box))]
         shape = (box.rows, box.columns)
         self.total, self.weight = np.zeros(shape), np.zeros(shape)
         # How far the ground follows the ways, from 0 to 1.
@@ -387,6 +407,7 @@ class _Blend:
     def _add(
         self, part: tuple[slice, slice], way: str, height: Metres, weight: Metres, share: Metres
     ) -> None:
+        weight, share = self._allowed(part, way, weight, share)
         if not self.ways or self.ways[-1] != way:
             self.ways.append(way)
         self.total[part] += weight * height
@@ -395,6 +416,18 @@ class _Blend:
         larger = weight > self._largest[part]
         self._largest[part] = np.where(larger, weight, self._largest[part])
         self.main[part] = np.where(larger, len(self.ways) - 1, self.main[part])
+
+    def _allowed(
+        self, part: tuple[slice, slice], way: str, weight: Metres, share: Metres
+    ) -> tuple[Metres, Metres]:
+        """A way on a deck does not shape the gap under it, nor one below the ground that is raised
+        to carry the one above."""
+        for fill, shared in self._fills:
+            if (barred := fill.barred(way)) is not None:
+                kept = np.ones((self.box.rows, self.box.columns), dtype=np.bool_)
+                kept[shared.within(self.box)] = ~barred[shared.within(fill.box)]
+                weight, share = weight * kept[part], share * kept[part]
+        return weight, share
 
     def line(self, line: Centreline, options: Profiles) -> None:
         half, shoulder = line.width / 2, options.shoulder
@@ -451,13 +484,15 @@ def along_ways(
     sites: Sequence[shapely.Polygon],
     options: Profiles,
     found: Smoothed,
+    closed: Sequence[Fill] = (),
 ) -> Metres:
     """Flatten the ground across every way in a box, and at the junctions of the ways.
 
     `lines` must always be in the same order, because adding in another order can change the last
-    digit, and must have every edge that ends at a node in reach of the box.
+    digit, and must have every edge that ends at a node in reach of the box. `closed` are the gaps
+    that the surface already has filled.
     """
-    blend = _Blend(box)
+    blend = _Blend(box, closed)
     for patch in patches(lines, options):
         blend.patch(patch, options.shoulder)
     for line in lines:
@@ -537,13 +572,14 @@ def ground_task(
             for site in tables.read(context.input("sites"), Version)
             for polygon in polygons(site.geometry)
         ]
+        closed = fills(tables.read(context.input("decks"), Deck))
         found = Smoothed()
         path = context.output(ground)
         with Mosaic({tile: context.input("shaped")}) as shaped:
+            joined = Joined(shaped, closed)
 
             def finish(box: Box) -> Metres:
-                surface = shaped.read(box).astype(np.float64)
-                return along_ways(surface, box, lines, sites, options, found)
+                return along_ways(joined.read(box), box, lines, sites, options, found, closed)
 
             write_raster(path, tile, "float32", np.nan, finish)
         coverage = heights.coverage(rasters.valid_samples(path), tile)
@@ -561,10 +597,11 @@ def ground_task(
         params=options.params(),
         inputs={
             "shaped": shaped_key(reconstruction, tile),
+            "decks": decks_key(reconstruction, tile),
             "sites": feature_key(reconstruction, "site", tile, "touches"),
             **{name: centreline_key(reconstruction, each) for each, name in names.items()},
         },
         outputs=[ground, covered],
         run=run,
-        modules=[heights, rasters, tables, tile_grid],
+        modules=[decking, heights, rasters, tables, tile_grid],
     )

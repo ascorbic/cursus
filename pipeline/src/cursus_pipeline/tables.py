@@ -233,7 +233,8 @@ class Centreline:
     part: int
     class_: str
     width: float
-    # Whether the terrain follows it. Bridges, tunnels, other layers and footpaths do not.
+    # Whether the terrain follows it. Tunnels, other layers and footpaths do not, nor do bridges
+    # over a gap that is not filled.
     shapes_terrain: bool
     stations: tuple[Station, ...]
     geometry: BaseGeometry
@@ -260,6 +261,46 @@ class Solid:
     state: str
     version: str
     confidence: str
+    geometry: BaseGeometry
+    owner_tile: str
+
+
+@dataclass(frozen=True)
+class Deck:
+    """A place where a way is carried over a gap in the terrain, or might be."""
+
+    way: str
+    # Distance along the way, from its start, to the gap. Below 0 if it starts before the way does.
+    start: float
+    length: float
+    depth: float
+    # How far the deck goes to the left of the way and to the right, which can be past its edges.
+    left: float
+    right: float
+    # `fill` if the ground is raised to close the gap, `refused` if it is left, and `none` for a
+    # mapped bridge with no gap under it.
+    treatment: str
+    # What says that it is a deck, and why it is left all the same.
+    why: tuple[str, ...]
+    refused: str | None
+    # The ways on it, this one among them, and those beneath.
+    carries: tuple[str, ...]
+    under: tuple[str, ...]
+    # `measured` if first returns show the deck, and `inferred` if it is only a curve.
+    height_source: str
+    # What the curve through the road on both sides leaves over there, and the median height of the
+    # first returns above it.
+    misfit: float
+    off: float | None
+    # The heights that close the gap, on the lattice: where they start, how many there are in a row
+    # and the rows from south to north. NaN where the ground stays as it is.
+    west: int
+    south: int
+    columns: int
+    heights: tuple[float, ...]
+    # Which of the same samples lie in the gap beside the deck, where it stays open.
+    beside: tuple[bool, ...]
+    # What is filled, between the ends of the gap: the deck, and a shoulder on each side.
     geometry: BaseGeometry
     owner_tile: str
 
@@ -307,6 +348,23 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "shapes_terrain": pa.bool_(),
         "stations": _STATIONS,
     },
+    Deck: {
+        "start": pa.float64(),
+        "length": pa.float64(),
+        "depth": pa.float64(),
+        "left": pa.float64(),
+        "right": pa.float64(),
+        "why": _TEXTS,
+        "carries": _TEXTS,
+        "under": _TEXTS,
+        "misfit": pa.float64(),
+        "off": pa.float64(),
+        "west": pa.int32(),
+        "south": pa.int32(),
+        "columns": pa.int32(),
+        "heights": pa.list_(pa.float32()),
+        "beside": pa.list_(pa.bool_()),
+    },
     Solid: {
         "part": pa.int32(),
         "base": pa.float64(),
@@ -321,6 +379,7 @@ _ORDER: Mapping[type, tuple[str, ...]] = {
     GraphNode: ("node",),
     GraphEdge: ("way", "part"),
     Centreline: ("way", "part"),
+    Deck: ("way", "start"),
     Solid: ("record", "feature", "part"),
 }
 
@@ -396,7 +455,7 @@ def _row[Row](row: type[Row], cells: dict[str, Any]) -> Row:
                 value = tuple(Node(**each) for each in value)
             case "stations":
                 value = tuple(Station(**each) for each in value)
-            case "evidence" | "patched_by":
+            case "evidence" | "patched_by" | "why" | "carries" | "under" | "heights" | "beside":
                 value = tuple(value)
             case "class":
                 name = "class_"

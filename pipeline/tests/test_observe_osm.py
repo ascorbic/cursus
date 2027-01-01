@@ -45,9 +45,12 @@ def test_each_element_is_owned_once_and_has_a_row_for_each_role(
         [(row.obs_id.removeprefix("osm:way/"), row.role) for row in observed[tile, "observations"]]
         for tile in (WEST, EAST)
     )
-    assert west == [("9001", "way"), ("9002", "way"), ("9010", "building"), ("9030", "wood")]
+    assert west == [
+        ("9001", "way"), ("9002", "way"), ("9004", "way"), ("9010", "building"), ("9030", "wood"),
+    ]  # fmt: skip
     assert east == [
-        ("9003", "way"), ("9020", "landuse"), ("9020", "site"), ("9021", "site"), ("9022", "site"),
+        ("9003", "way"), ("9005", "way"), ("9020", "landuse"), ("9020", "site"),
+        ("9021", "site"), ("9022", "site"),
     ]  # fmt: skip
 
 
