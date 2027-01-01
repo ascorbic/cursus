@@ -13,6 +13,7 @@ import { CoverRenderer, type CoverStats } from "./cover-renderer.ts";
 import { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./detail-tiers.ts";
 import { CONTACT, DetailSurfaces, WINDOW } from "./detail-surfaces.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
+import { HouseRenderer } from "./house-renderer.ts";
 import { StoneRenderer } from "./stone-renderer.ts";
 import { groundPalette } from "./palette.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
@@ -31,6 +32,8 @@ export interface CloseDetailStats extends CoverStats {
 	textureBytes: number;
 	/** Triangles of stones that stand in for the plain blocks, in view or not. */
 	stoneTriangles: number;
+	/** Triangles of buildings with roofs that stand in for the plain solids, in view or not. */
+	houseTriangles: number;
 	/** Undefined in a world without trees. */
 	trees: Readonly<TreeStats> | undefined;
 }
@@ -50,6 +53,7 @@ interface Made {
 	roads: RoadWays | undefined;
 	busy: boolean;
 	stones: StoneRenderer | undefined;
+	houses: HouseRenderer | undefined;
 	/** Where the picture of the ground beside stones is, and which chunks it was made from. */
 	contact: { i: number; j: number; changes: number } | undefined;
 	shading: boolean;
@@ -58,7 +62,7 @@ interface Made {
 }
 
 /**
- * Plants and textures near the viewer, invented from the classes of ground. Add
+ * Plants and textures near the viewer, invented from the classes of ground, and buildings with roofs. Add
  * `object` to the scene, and call `update` in every frame after the terrain's and
  * before the streamer's `endFrame`. It does nothing in a world without classes.
  */
@@ -85,11 +89,13 @@ export class CloseDetail {
 		const made = this.#made;
 		if (!made) return undefined;
 		const stones = made.stones?.stats ?? { triangles: 0, bytes: 0 };
+		const houses = made.houses?.stats ?? { triangles: 0, bytes: 0, textureBytes: 0 };
 		return {
 			...made.plants.stats,
-			gpuBytes: made.plants.stats.gpuBytes + stones.bytes,
-			textureBytes: made.surfaces.bytes,
+			gpuBytes: made.plants.stats.gpuBytes + stones.bytes + houses.bytes,
+			textureBytes: made.surfaces.bytes + houses.textureBytes,
 			stoneTriangles: stones.triangles,
+			houseTriangles: houses.triangles,
 			trees: this.#trees?.stats,
 		};
 	}
@@ -102,6 +108,7 @@ export class CloseDetail {
 			!made.textured ||
 			made.busy ||
 			made.shading ||
+			(made.houses?.busy ?? false) ||
 			made.plants.stats.waiting > 0 ||
 			(this.#trees?.waiting ?? 0) > 0
 		);
@@ -111,6 +118,7 @@ export class CloseDetail {
 		return (
 			this.#made?.cover.lastError ??
 			this.#made?.stones?.lastError ??
+			this.#made?.houses?.lastError ??
 			this.#trees?.lastError ??
 			this.#lastError
 		);
@@ -143,6 +151,7 @@ export class CloseDetail {
 		made.cover.update(eye.easting, eye.northing, ground === undefined ? 0 : eye.height - ground);
 		made.plants.update(eye, seconds);
 		made.stones?.update(eye);
+		made.houses?.update(eye);
 		this.#follow(made, eye);
 		this.#shade(made, eye);
 		made.surfaces.update(terrain.originEast, terrain.originNorth, seconds);
@@ -171,7 +180,8 @@ export class CloseDetail {
 		this.object.add(this.#trees.object);
 	}
 
-	#make({ reach, density, textureSize, surfaceRange, stones: ranges }: DetailTier): Made {
+	#make(tier: DetailTier): Made {
+		const { reach, density, textureSize, surfaceRange, stones: ranges } = tier;
 		const { streamer, jobs, terrain, features } = this.#options;
 		const palette = groundPalette(fullManifest(streamer.world)!.classes.table);
 		const roads = features && new RoadWays(features.features);
@@ -194,6 +204,8 @@ export class CloseDetail {
 		this.object.add(plants.object);
 		const stones = features && new StoneRenderer({ features, terrain, jobs, surfaces, ranges });
 		if (stones) this.object.add(stones.object);
+		const houses = features && new HouseRenderer({ features, terrain, jobs, tier: tier.houses });
+		if (houses) this.object.add(houses.object);
 		const made: Made = {
 			cover,
 			plants,
@@ -203,6 +215,7 @@ export class CloseDetail {
 			roads,
 			busy: false,
 			stones,
+			houses,
 			contact: undefined,
 			shading: false,
 			textured: false,
@@ -310,7 +323,9 @@ export class CloseDetail {
 		this.#made = undefined;
 		this.object.remove(made.plants.object);
 		if (made.stones) this.object.remove(made.stones.object);
+		if (made.houses) this.object.remove(made.houses.object);
 		made.stones?.dispose();
+		made.houses?.dispose();
 		made.plants.dispose();
 		made.cover.dispose();
 		made.surfaces.dispose();

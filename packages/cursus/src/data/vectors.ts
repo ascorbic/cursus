@@ -33,6 +33,27 @@ interface BaseRecord {
 	bounds: [number, number, number, number];
 }
 
+export type RoofForm = "flat" | "gabled" | "hipped" | "mono-pitch";
+
+/** The roof over a building, or over one of the parts that make it up. */
+export interface RoofRecord {
+	form: RoofForm;
+	/**
+	 * Tenths of a degree clockwise from north: the line of the ridge, which runs along the
+	 * middle, or the way up a roof with one slope. It means nothing if the roof is flat.
+	 */
+	direction: number;
+	/** Whether it slopes down to the start of the ridge, and to the end that `direction` points to. */
+	hips: [start: boolean, end: boolean];
+	/** Heights of its lowest and highest edges above `base`. They are the same if it is flat. */
+	eaves: number;
+	ridge: number;
+	/** `inferred` if it goes by the part that this one is joined to. */
+	source: HeightSource;
+	/** Anticlockwise, or null if it covers the whole footprint. */
+	outline: Position[] | null;
+}
+
 /** A footprint raised into a solid. It is whole in every chunk that it is in. */
 export interface BuildingRecord extends BaseRecord {
 	footprint: Polygon;
@@ -43,10 +64,21 @@ export interface BuildingRecord extends BaseRecord {
 	/** Height of its underside above `base`: 0 unless it is held up, as a lintel is. */
 	minHeight: number;
 	heightSource: HeightSource;
+	/**
+	 * Its roofs, which cover the footprint between them, the largest first. It is not known what
+	 * its roof is like if there are none: it is level at `height`.
+	 */
+	roofs: RoofRecord[];
+	/**
+	 * What its walls are made of, such as `brick`, and what covers its roof, such as `thatch`, if
+	 * somebody has looked. Most are null, and a client may choose.
+	 */
+	wall: string | null;
+	cover: string | null;
 }
 
 /** A stone, as a solid. The site that it is for has the same ID. */
-export interface BlockRecord extends BuildingRecord {
+export interface BlockRecord extends Omit<BuildingRecord, "roofs" | "wall" | "cover"> {
 	/** Such as `sarsen`, `bluestone` or `sandstone`, or null if it is not known. */
 	material: string | null;
 	/** Thousandths by which its top is smaller than its footprint, about the footprint's centroid. */
@@ -132,7 +164,7 @@ export interface DeckRecord extends BaseRecord {
 	heightSource: HeightSource;
 }
 
-export type VectorRecord = BuildingRecord | SiteRecord | WayRecord;
+export type VectorRecord = BuildingRecord | BlockRecord | SiteRecord | WayRecord;
 
 /** The features in a chunk. Each list is in order of ID and then part. */
 export interface VectorChunk {
@@ -198,9 +230,10 @@ function checkRecords(
  * kind, which a client of another version might not expect, but not every value.
  * Solids from before there was a `minHeight` all stand on the ground, and the
  * material of blocks from before there was a `material` is not known. Blocks
- * with no `taper`, `lean` or `slope` are their footprints raised straight up.
- * Ways from before there was a `ground`, a `highway` and the fields after them
- * say nothing of those. Only chunks with decks have a list of them.
+ * with no `taper`, `lean` or `slope` are their footprints raised straight up, and
+ * so are buildings with no `roofs`. Ways from before there was a `ground`, a
+ * `highway` and the fields after them say nothing of those. Only chunks with decks
+ * have a list of them.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
@@ -228,6 +261,11 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 		way.sidewalk ??= null;
 		way.speedLimit ??= null;
 		way.roundabout ??= false;
+	}
+	for (const building of decoded.buildings) {
+		building.roofs ??= [];
+		building.wall ??= null;
+		building.cover ??= null;
 	}
 	for (const block of decoded.blocks) {
 		block.material ??= null;

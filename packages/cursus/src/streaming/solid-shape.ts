@@ -1,9 +1,14 @@
 import type { BlockRecord, BuildingRecord, Polygon, Position } from "../data/vectors.ts";
 import { polygonDistance, ringArea } from "./polygon.ts";
+import { clip, heightOn, roofParts, topOf } from "./roof-shape.ts";
 
-/** What gives a solid its form. A building has no taper, lean or slope, and stands straight up. */
+/**
+ * What gives a solid its form. A building has no taper, lean or slope, and stands straight up.
+ * It can have `roofs`, which `solidShape` takes no notice of.
+ */
 export type Solid = Pick<BuildingRecord, "footprint" | "base" | "height" | "minHeight"> &
-	Partial<Pick<BlockRecord, "taper" | "lean" | "slope">>;
+	Partial<Pick<BlockRecord, "taper" | "lean" | "slope">> &
+	Partial<Pick<BuildingRecord, "roofs">>;
 
 /** A solid's form, in centimetres, as `docs/formats/world.md` defines it. */
 export interface SolidShape {
@@ -72,8 +77,21 @@ export function solidDistance(
 	high = Infinity,
 ): number {
 	const bottom = solid.base + solid.minHeight;
-	const top = solid.base + solid.height;
+	const top = solid.base + topOf(solid);
 	if (low >= top || (solid.minHeight > 0 && high <= bottom)) return Infinity;
+	if (solid.roofs?.length) {
+		// What of each part is under a roof that is higher than `low`.
+		let nearest = Infinity;
+		for (const { rings, slopes } of roofParts(solid)) {
+			let outer = [...rings[0]!];
+			for (const slope of slopes)
+				outer = clip(outer, (at) => solid.base + heightOn(slope, at) - low);
+			if (outer.length < 3) continue;
+			const holes = rings.slice(1).map((ring) => [...ring]);
+			nearest = Math.min(nearest, polygonDistance({ outer, holes }, east, north));
+		}
+		return nearest;
+	}
 	const shape = solidShape(solid);
 	if (shape.plain) return polygonDistance(solid.footprint, east, north);
 	const from = Math.min(top, Math.max(low, bottom));

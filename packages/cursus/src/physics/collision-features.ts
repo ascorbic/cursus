@@ -1,8 +1,9 @@
 import RAPIER, { type Collider, type World as RapierWorld } from "@dimforge/rapier3d-compat";
-import type { BuildingRecord } from "../data/vectors.ts";
+
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { extrudeSolid } from "../streaming/solid-mesh.ts";
-import { solidDistance } from "../streaming/solid-shape.ts";
+import { topOf } from "../streaming/roof-shape.ts";
+import { type Solid, solidDistance } from "../streaming/solid-shape.ts";
 import { treeShape } from "../streaming/tree-instances.ts";
 import type { LocalFrame } from "./local-frame.ts";
 
@@ -224,7 +225,7 @@ export class CollisionFeatures {
 						key: `${solids === blocks ? "block" : "building"}/${solid.id}/${solid.part}`,
 						distance,
 						bottom: solid.minHeight > 0 ? (solid.base + solid.minHeight) / 100 : -Infinity,
-						top: (solid.base + solid.height) / 100,
+						top: (solid.base + topOf(solid)) / 100,
 						reaches: (low, high) =>
 							solidDistance(solid, east, north, low * 100, high * 100) <= reach * 100,
 						create: () => describeSolid(solid, grid.toEasting(x, 0), grid.toNorthing(y, 0)),
@@ -275,7 +276,7 @@ export class CollisionFeatures {
 	}
 }
 
-function describeSolid(solid: BuildingRecord, easting: number, northing: number) {
+function describeSolid(solid: Solid, easting: number, northing: number) {
 	const { positions, index } = extrudeSolid(solid);
 	return {
 		description: RAPIER.ColliderDesc.trimesh(positions, index),

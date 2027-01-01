@@ -2,7 +2,13 @@ import { type BackdropLayout, decodeBackdrop } from "../data/backdrop.ts";
 import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/tile.ts";
 import type { TreeKinds } from "../data/manifest.ts";
 import { decodeTrees, type TreeChunk } from "../data/trees.ts";
-import { type BlockRecord, decodeVectors, type VectorChunk } from "../data/vectors.ts";
+import {
+	type BlockRecord,
+	type BuildingRecord,
+	decodeVectors,
+	type VectorChunk,
+	type WayRecord,
+} from "../data/vectors.ts";
 import { type BackdropMeshData, buildBackdropMesh } from "./backdrop-mesh.ts";
 import { buildDetailTextures } from "./detail-textures.ts";
 import { buildGroundCover, type CoverData, type CoverInput } from "./ground-cover.ts";
@@ -11,6 +17,8 @@ import {
 	type GroundSurfaceInput,
 	type GroundSurfaces,
 } from "./ground-surfaces.ts";
+import { buildHouseMesh, type HouseMeshData } from "./house-mesh.ts";
+import { buildHouseTextures } from "./house-textures.ts";
 import { buildSoftStones, type SoftStoneData } from "./soft-stones.ts";
 import { buildSolidMesh, type SolidMeshData } from "./solid-mesh.ts";
 import { buildContact, type ContactInput } from "./stone-contact.ts";
@@ -52,6 +60,11 @@ export interface TerrainJobs {
 		input: { blocks: BlockRecord[]; chunkSize: number };
 		output: SoftStoneData | undefined;
 	};
+	houses: {
+		input: { buildings: BuildingRecord[]; ways: WayRecord[]; chunkSize: number };
+		output: HouseMeshData | undefined;
+	};
+	"house-textures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
 	contact: { input: ContactInput; output: Uint8Array<ArrayBuffer> };
 	"detail-textures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
 	"tree-kit": { input: TreeKitInput; output: TreeKit };
@@ -123,6 +136,17 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 				? [output.positions, output.surfaces, output.places, output.index]
 				: [];
 			return { output, transfer: transfer.map(({ buffer }) => buffer) };
+		}
+		case "houses": {
+			const { buildings, ways, chunkSize } = job.input;
+			const output = buildHouseMesh(buildings, ways, chunkSize);
+			const { positions, normals, places, fabrics, openings, index } = output ?? {};
+			const transfer = [positions, normals, places, fabrics, openings, index];
+			return { output, transfer: transfer.flatMap((each) => (each ? [each.buffer] : [])) };
+		}
+		case "house-textures": {
+			const output = buildHouseTextures(job.input.size);
+			return { output, transfer: [output.buffer] };
 		}
 		case "contact": {
 			const output = buildContact(job.input);

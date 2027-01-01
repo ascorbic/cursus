@@ -22,7 +22,7 @@ export const NOISE_LAYER = DETAIL_LAYERS.length;
 export const DETAIL_SIZE = 2;
 
 /** One layer as it is made: everything repeats at the edges. */
-interface Sheet {
+export interface Sheet {
 	/** Pixels along a side. */
 	size: number;
 	/** How light it is; only differences matter. */
@@ -33,16 +33,16 @@ interface Sheet {
 	mark: Float32Array;
 }
 
-/** Smooth noise about 0, from -1 to 1, repeating after a whole number of cells. */
-function wave(u: number, v: number, cells: number, salt: number): number {
+/** Smooth noise about 0, from -1 to 1, repeating after a whole number of cells each way. */
+export function wave(u: number, v: number, cells: number, salt: number, rows = cells): number {
 	const x = u * cells;
-	const y = v * cells;
+	const y = v * rows;
 	const x0 = Math.floor(x);
 	const y0 = Math.floor(y);
 	const fx = x - x0;
 	const fy = y - y0;
 	const x1 = (x0 + 1) % cells;
-	const y1 = (y0 + 1) % cells;
+	const y1 = (y0 + 1) % rows;
 	const sx = fx * fx * (3 - 2 * fx);
 	const sy = fy * fy * (3 - 2 * fy);
 	const low = scatter(x0, y0, salt) * (1 - sx) + scatter(x1, y0, salt) * sx;
@@ -51,7 +51,7 @@ function wave(u: number, v: number, cells: number, salt: number): number {
 }
 
 /** Several sizes of noise together, each twice as fine and half as strong. */
-function waves(u: number, v: number, cells: number, octaves: number, salt: number): number {
+export function waves(u: number, v: number, cells: number, octaves: number, salt: number): number {
 	let sum = 0;
 	for (let n = 0; n < octaves; n++) sum += wave(u, v, cells * 2 ** n, salt + n) / 2 ** n;
 	return sum / 2;
@@ -59,7 +59,7 @@ function waves(u: number, v: number, cells: number, octaves: number, salt: numbe
 
 /** The nearest two of points scattered one to a cell, and a random number for the nearest. */
 const near = { first: 0, second: 0, id: 0 };
-function nearest(u: number, v: number, cells: number, salt: number): typeof near {
+export function nearest(u: number, v: number, cells: number, salt: number): typeof near {
 	const x = u * cells;
 	const y = v * cells;
 	const x0 = Math.floor(x);
@@ -82,12 +82,12 @@ function nearest(u: number, v: number, cells: number, salt: number): typeof near
 	return near;
 }
 
-const ramp = (from: number, to: number, value: number) => {
+export const ramp = (from: number, to: number, value: number) => {
 	const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
 	return t * t * (3 - 2 * t);
 };
 
-function paint(size: number, at: (u: number, v: number) => [number, number, number]): Sheet {
+export function paint(size: number, at: (u: number, v: number) => [number, number, number]): Sheet {
 	const light = new Float32Array(size * size);
 	const height = new Float32Array(size * size);
 	const mark = new Float32Array(size * size);
@@ -276,39 +276,49 @@ const NOISES = [
 ] as const;
 
 /**
+ * Writes a sheet into a texture, from the byte `start`: red is how light it is, and
+ * green and blue are how the surface leans along u and v, all about a mean of 128,
+ * so that they come to nothing when seen from far enough away to be averaged. Alpha
+ * is how much there is of a second colour.
+ */
+export function packSheet(
+	{ size, light, height, mark }: Sheet,
+	contrast: number,
+	pixels: Uint8Array,
+	start: number,
+	metres = DETAIL_SIZE / size,
+): void {
+	// The ends are bent in, which moves the mean, so it is taken out before and after.
+	for (const tone of [(value: number) => value, Math.tanh]) {
+		for (let k = 0; k < light.length; k++) light[k] = tone(light[k]!);
+		const mean = light.reduce((sum, value) => sum + value, 0) / light.length;
+		for (let k = 0; k < light.length; k++) light[k]! -= mean;
+	}
+	const byte = (value: number) => Math.round(Math.min(1, Math.max(-1, value)) * 127) + 128;
+	for (let y = 0, k = 0; y < size; y++) {
+		for (let x = 0; x < size; x++, k++) {
+			const east = height[y * size + ((x + 1) % size)]! - height[y * size + ((x || size) - 1)]!;
+			const north = height[((y + 1) % size) * size + x]! - height[((y || size) - 1) * size + x]!;
+			const [u, v] = [-east / (2 * metres), -north / (2 * metres)];
+			const length = Math.hypot(u, v, 1);
+			const p = start + k * 4;
+			pixels[p] = byte(light[k]! * (contrast / 0.5));
+			pixels[p + 1] = byte(u / length);
+			pixels[p + 2] = byte(v / length);
+			pixels[p + 3] = Math.round(Math.min(1, Math.max(0, mark[k]!)) * 255);
+		}
+	}
+}
+
+/**
  * Draws the close-up texture: `size` by `size` pixels for each of
- * `DETAIL_LAYERS` in turn, every one of which repeats without a seam. Red is
- * how light it is, and green and blue are how the surface leans along u and v,
- * all about a mean of 128, so that they come to nothing when seen from far
- * enough away to be averaged. Alpha is how much there is of a second colour.
- * `NOISE_LAYER` follows them. Meant to run in a worker.
+ * `DETAIL_LAYERS` in turn, every one of which repeats without a seam, as `packSheet`
+ * lays them out. `NOISE_LAYER` follows them. Meant to run in a worker.
  */
 export function buildDetailTextures(size: number): Uint8Array<ArrayBuffer> {
 	const pixels = new Uint8Array(size * size * 4 * (DETAIL_LAYERS.length + 1));
-	const metres = DETAIL_SIZE / size;
 	for (const [layer, name] of DETAIL_LAYERS.entries()) {
-		const { light, height, mark } = SHEETS[name](size);
-		// The ends are bent in, which moves the mean, so it is taken out before and after.
-		for (const tone of [(value: number) => value, Math.tanh]) {
-			for (let k = 0; k < light.length; k++) light[k] = tone(light[k]!);
-			const mean = light.reduce((sum, value) => sum + value, 0) / light.length;
-			for (let k = 0; k < light.length; k++) light[k]! -= mean;
-		}
-		const start = layer * size * size * 4;
-		const byte = (value: number) => Math.round(Math.min(1, Math.max(-1, value)) * 127) + 128;
-		for (let y = 0, k = 0; y < size; y++) {
-			for (let x = 0; x < size; x++, k++) {
-				const east = height[y * size + ((x + 1) % size)]! - height[y * size + ((x || size) - 1)]!;
-				const north = height[((y + 1) % size) * size + x]! - height[((y || size) - 1) * size + x]!;
-				const [u, v] = [-east / (2 * metres), -north / (2 * metres)];
-				const length = Math.hypot(u, v, 1);
-				const p = start + k * 4;
-				pixels[p] = byte(light[k]! * (CONTRAST[name] / 0.5));
-				pixels[p + 1] = byte(u / length);
-				pixels[p + 2] = byte(v / length);
-				pixels[p + 3] = Math.round(Math.min(1, Math.max(0, mark[k]!)) * 255);
-			}
-		}
+		packSheet(SHEETS[name](size), CONTRAST[name], pixels, layer * size * size * 4);
 	}
 	for (let y = 0, p = NOISE_LAYER * size * size * 4; y < size; y++) {
 		for (let x = 0; x < size; x++, p += 4) {

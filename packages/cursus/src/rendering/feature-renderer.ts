@@ -52,6 +52,10 @@ interface Drawn {
 	readonly buffers: BufferAttribute[];
 	/** How much of a mesh of solids is buildings. The rest of it is blocks. */
 	readonly buildingIndices: number;
+	readonly indices: number;
+	/** Which of the two are drawn. */
+	buildings: boolean;
+	blocks: boolean;
 }
 
 /**
@@ -127,11 +131,24 @@ export class FeatureRenderer {
 	 * leaves them out. Gives `false` if the chunk is not being drawn yet.
 	 */
 	setBlocksShown(chunk: LayerChunk<VectorChunkData>, shown: boolean): boolean {
+		return this.#show(chunk, "blocks", shown);
+	}
+
+	/** The same for its buildings, as plain solids with level tops. */
+	setBuildingsShown(chunk: LayerChunk<VectorChunkData>, shown: boolean): boolean {
+		return this.#show(chunk, "buildings", shown);
+	}
+
+	#show(chunk: LayerChunk<VectorChunkData>, kind: "blocks" | "buildings", shown: boolean): boolean {
 		const drawn = this.#solids.get(chunk);
 		if (!drawn) return false;
-		const { mesh, buildingIndices } = drawn;
-		mesh.geometry.setDrawRange(0, shown ? Infinity : buildingIndices);
-		mesh.visible = shown || buildingIndices > 0;
+		const { mesh, buildingIndices, indices } = drawn;
+		drawn[kind] = shown;
+		// Buildings come first, so what is left is always in one piece.
+		const first = drawn.buildings ? 0 : buildingIndices;
+		const last = drawn.blocks ? indices : buildingIndices;
+		mesh.geometry.setDrawRange(first, Math.max(0, last - first));
+		mesh.visible = last > first;
 		return true;
 	}
 
@@ -198,7 +215,18 @@ export class FeatureRenderer {
 			const mesh = createMesh(geometry, this.#solidMaterial, data.sphere);
 			const buffers = [positions, surfaces];
 			const { buildingIndices } = data;
-			return { mesh, solids: data.count, trees: 0, bytes, buffers, buildingIndices };
+			const indices = data.index.length;
+			const shown = { buildings: true, blocks: true };
+			return {
+				mesh,
+				solids: data.count,
+				trees: 0,
+				bytes,
+				buffers,
+				buildingIndices,
+				indices,
+				...shown,
+			};
 		};
 		return { bytes, create };
 	}
@@ -217,7 +245,8 @@ export class FeatureRenderer {
 			geometry.instanceCount = data.count;
 			const mesh = createMesh(geometry, this.#treeMaterial, data.sphere);
 			const buffers = [feet, shapes];
-			return { mesh, solids: 0, trees: data.count, bytes, buffers, buildingIndices: 0 };
+			const solids = { solids: 0, buildingIndices: 0, indices: 0, buildings: false, blocks: false };
+			return { mesh, trees: data.count, bytes, buffers, ...solids };
 		};
 		return { bytes, create };
 	}

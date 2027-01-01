@@ -118,6 +118,9 @@ const building = (outer: Position[]): BuildingRecord => ({
 	height: 300,
 	minHeight: 0,
 	heightSource: "measured",
+	roofs: [],
+	wall: null,
+	cover: null,
 });
 const block = (outer: Position[], shape: Partial<BlockRecord> = {}): BlockRecord => ({
 	...building(outer),

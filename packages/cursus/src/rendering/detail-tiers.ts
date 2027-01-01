@@ -11,6 +11,12 @@ export interface DetailTier {
 	/** Metres to which the ground has close-up texture. */
 	surfaceRange: number;
 	stones: StoneRanges;
+	houses: {
+		/** Pixels along a side of each layer of the texture of walls and roofs. */
+		textureSize: number;
+		/** Whether light picks out the bricks and tiles. */
+		bumps: boolean;
+	};
 	trees: {
 		/** Metres to which a tree has all the sprays of leaves that it ever has. */
 		full: number;
@@ -35,6 +41,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		textureSize: 256,
 		surfaceRange: 40,
 		stones: { fine: -Infinity, coarse: 120 },
+		houses: { textureSize: 256, bumps: false },
 		trees: { full: 11, most: 0.4, reach: 90, count: 400 },
 	},
 	high: {
@@ -43,6 +50,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		textureSize: 512,
 		surfaceRange: 80,
 		stones: { fine: 25, coarse: 300 },
+		houses: { textureSize: 512, bumps: true },
 		trees: { full: 19, most: 1, reach: 200, count: 1800 },
 	},
 };

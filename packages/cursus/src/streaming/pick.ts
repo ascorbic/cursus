@@ -107,7 +107,7 @@ export function castToSolid(
 	ray: Parameters<typeof castToPrism>[3],
 ): number | undefined {
 	const { footprint, base, height, minHeight } = solid;
-	if (solidShape(solid).plain) {
+	if (solidShape(solid).plain && !solid.roofs?.length) {
 		return castToPrism(footprint, base + minHeight, base + height, ray);
 	}
 	const { positions, index } = extrudeSolid(solid);

@@ -47,6 +47,8 @@ export {
 	loadVectorChunk,
 	type Polygon,
 	type Redirect,
+	type RoofForm,
+	type RoofRecord,
 	type SiteRecord,
 	type VectorChunk,
 	type VectorRecord,
