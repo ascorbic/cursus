@@ -10,7 +10,7 @@ The area of interest is British National Grid (EPSG:27700) eastings 385000–430
 
 | Source                                   | Publisher                    | Licence                     | Status                                                                             |
 | ---------------------------------------- | ---------------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
-| National LIDAR Programme (per survey)    | Environment Agency           | OGL                         | Used. All 45 tiles, tested.                                                        |
+| National LIDAR Programme (per survey)    | Environment Agency           | OGL                         | Used. All 45 tiles mirrored (one broken intensity file at source).                 |
 | LIDAR Composite 1 m                      | Environment Agency           | OGL                         | Not used; mixes surveys.                                                           |
 | Vegetation Object Model                  | Environment Agency           | OGL                         | Used as a cross-check.                                                             |
 | Vertical Aerial Photography              | Environment Agency           | OGL                         | Barely covers the area.                                                            |
@@ -21,7 +21,7 @@ The area of interest is British National Grid (EPSG:27700) eastings 385000–430
 | Trees Outside Woodland v2                | Forest Research              | OGL                         | Used as a cross-check, paired with the forest inventory; measured.                 |
 | National Forest Inventory England 2025   | Forestry Commission          | OGL                         | Used for woodland type; tested.                                                    |
 | OpenStreetMap                            | OpenStreetMap                | ODbL                        | Used for roads, tracks, paths and buildings; measured.                             |
-| Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Candidate for ground colour; pixels not inspected.                                 |
+| Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Used for optional low-frequency spring ground tint only; pixels inspected.         |
 | Land Cover Map 2025                      | UKCEH                        | Non-commercial, restrictive | Rejected.                                                                          |
 | Mapillary                                | Mapillary                    | CC BY-SA (images)           | Reference for facts only.                                                          |
 | Historic Ordnance Survey maps            | National Library of Scotland | Varies by layer             | Later; check each layer.                                                           |
@@ -42,11 +42,12 @@ The per-survey products: DTM (digital terrain model, bare earth), first-return D
 
 - **Licence:** OGL. Attribution: "© Environment Agency copyright and/or database right 2022. All rights reserved."
 - **Format:** 1 m GeoTIFF in 5 km tiles. Heights are in metres above Ordnance Datum Newlyn. Vertical accuracy is stated as ±15 cm RMSE for the surveys that feed the composite.
-- **Coverage (tested):** every product exists for all 45 tiles. This was checked per tile. Inside the first tile, the terrain model has no missing pixels and the first-return surface model is missing 0.11%; other tiles have not been checked.
-- **Survey dates (tested, from the index):**
-  - West: 25 February 2018.
-  - North and centre: 10 December 2018 to 9 January 2019, with one block flown 25–29 April 2019, which may have some leaf on.
-  - South and east: 4–5 April 2021.
+- **Coverage (mirrored 1 January 2027):** every product exists for all 45 tiles, totalling 8.05 GB (terrain 2.71 GB, first-return surface 2.80 GB, intensity 1.55 GB, vegetation object model 0.98 GB). No mirrored raster has more than 1% missing pixels (inside the first tile, the terrain model has none and the first-return surface model is missing 0.11%).
+- **Known gap at source:** the 2021 intensity raster for tile `SU24NE` (`SU2545`) is broken at the Environment Agency: a valid ZIP containing a TIFF of zero bytes. Nothing yet depends on it.
+- **Survey dates and years (tested, from the index and mirrored tiles):**
+  - West (9 tiles, survey year 2018): 25 February 2018.
+  - North and centre (16 tiles, survey year 2019): 10 December 2018 to 9 January 2019, with one block flown 25–29 April 2019, which may have some leaf on.
+  - South and east (20 tiles, survey year 2021): 4–5 April 2021.
   - `SU14SW` was flown on a single day, 4 April 2021.
   - Nationally the programme ran from January 2017 to February 2023, with no plan for a full repeat.
 - **Point cloud for `SU14SW` (tested):** one 188 MB LAZ file, 65.8 million points, about 2.6 points per square metre. Too sparse for detail on buildings or the stones.
@@ -207,13 +208,13 @@ Cursus publishes its world data — the work-layer database, the baked runtime t
 
 ### Copernicus Sentinel-2
 
-10 m satellite imagery, a candidate for ground colour.
+10 m satellite imagery, adopted for one purpose only: an optional, heavily smoothed low-frequency ground tint from the spring quarter's cloud-free mosaic. It is not used for general ground classification (10 m pixels are too coarse and one season is not enough); a quarterly-maximum vegetation index for large worn areas of bare chalk is still to be tried on a training-area tile.
 
 - **Licence:** free and open, allowing adaptation and redistribution, with the credit "Contains modified Copernicus Sentinel data [Year]".
-- **Download:** keyless access routes found:
-  - Quarterly cloud-free mosaics mirrored at Source Cooperative (<https://data.source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics/>): about 165 to 191 MB per band per tile, cloud-optimised so a window can be read without downloading the file. Supplied in UTM zone 30N (Universal Transverse Mercator, a metric map projection), so it needs reprojecting; the area falls on tiles `30UWB` and `30UXB`.
-  - Single dates through the Earth Search catalogue at <https://earth-search.aws.element84.com/v1/search>.
-- **Not checked:** no pixels have been inspected.
+- **Download (Source Cooperative tested):** keyless access routes:
+  - Quarterly cloud-free mosaics mirrored at Source Cooperative (<https://data.source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics/>): cloud-optimised GeoTIFFs in UTM zone 30N (Universal Transverse Mercator, a metric map projection), so they need reprojecting into British National Grid via OSTN15. Tile `30UWB_0_0` alone covers the whole area of interest (the area's easternmost UTM easting is 599,899 m, inside the tile edge at 600,060 m); `30UXB` is not needed. Windowed reads cost about 3.3 MB per 2025–2026 quarter on the first tile (22 MB for 2024 windows), and about 21 MB per quarter for the whole area at 20 m across four bands.
+  - Single dates through the Earth Search catalogue at <https://earth-search.aws.element84.com/v1/search> (pixel reads not tested).
+- **Inspected (1 January 2027):** 2024–2026 Source Cooperative quarterly mosaics over the first tile and the whole area. No mosaic seam columns were found (an apparent north–south line near easting 410000 is a straight road). Some fields show ragged compositing artefacts in 2024 and 2025 Q2–Q3, and grey-blue fields appear in Q2 2025; heavy smoothing suppresses these for a low-frequency tint. Applying the tint as a ratio to ground-class colour and rendering it in the 3D client have not been tested yet.
 - **Page:** <https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice>
 
 ### Environment Agency Vertical Aerial Photography
@@ -256,8 +257,6 @@ For later period settings. Out of copyright does not mean free of terms: many sc
 
 ## Not yet verified
 
-- Gaps inside lidar tiles other than the first.
 - OpenStreetMap completeness away from the first tile, especially the three squares that look short of buildings.
 - Whether any track is missing from both sources.
-- Sentinel-2 pixels.
 - The reuse terms of the historic map scans (noted in that entry above).
