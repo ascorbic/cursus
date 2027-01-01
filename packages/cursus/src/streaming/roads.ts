@@ -1,0 +1,347 @@
+/** A point in metres east and north of the corner of some square. */
+export type Point = readonly [x: number, y: number];
+
+/** A sealed way, whole or as much of it as is loaded, as what draws roads needs it. */
+export interface RoadWay {
+	id: string;
+	class: string;
+	line: Point[];
+	/** For each point, its node in the way graph, or null. */
+	nodes: (string | null)[];
+	/** In metres. */
+	width: number;
+	/** In good repair, and not worn. */
+	good: boolean;
+	reference: string | null;
+	/** Type of road as the map has it, such as `tertiary`, or null if the world does not say. */
+	highway: string | null;
+	oneWay: "no" | "forward" | "backward";
+	lanes: number | null;
+	laneMarkings: boolean;
+	sidewalk: string | null;
+	/** In miles an hour. */
+	speedLimit: number | null;
+	roundabout: boolean;
+}
+
+/** Where a deck is above the ground, and which ways are on it. */
+export interface RoadDeck {
+	carries: string[];
+	/** Position of its south-west sample, in metres. */
+	x: number;
+	y: number;
+	columns: number;
+	/** 1 for each sample where the ground is lower, south row first. */
+	open: number[];
+}
+
+/** What is known of the roads on and around a square of ground. */
+export interface RoadInput {
+	ways: RoadWay[];
+	decks: RoadDeck[];
+}
+
+/** A place on a road where others meet it. */
+export interface RoadNode {
+	id: string;
+	/** Metres along the road. */
+	at: number;
+}
+
+/**
+ * Ways that follow on from each other, as one line with its corners rounded. All
+ * have the same width.
+ */
+export interface Road {
+	line: Point[];
+	/** Metres along it to each point. */
+	along: number[];
+	/** For each piece between two points, which way it is, and whether that is drawn the other way round. */
+	ways: { way: RoadWay; reversed: boolean }[];
+	nodes: RoadNode[];
+	half: number;
+	/** How much right of way it has: see `rankOf`. */
+	rank: number;
+	length: number;
+	/** West, south, east and north of its line. */
+	bounds: [number, number, number, number];
+}
+
+const RANKS: Readonly<Record<string, number>> = {
+	motorway: 7,
+	trunk: 6,
+	primary: 5,
+	secondary: 4,
+	tertiary: 3,
+	unclassified: 2,
+	residential: 2,
+	road: 2,
+	living_street: 1,
+};
+/** Ranks at and above this are streets and roads, and not the ways into yards and fields. */
+export const STREET = 2;
+const ROUNDABOUT = 9;
+
+/** Which of two roads has priority: the higher. A world that does not say what type a road is has its class. */
+export function rankOf({ highway, class: kind, roundabout }: RoadWay): number {
+	if (roundabout) return ROUNDABOUT;
+	if (highway !== null) return RANKS[highway.replace(/_link$/, "")] ?? 0;
+	return kind === "way.road.major" ? RANKS.primary! : kind === "way.road.minor" ? STREET : 0;
+}
+
+/** Most that rounding a corner moves a line from where it was mapped, in metres. */
+const MOST_MOVED = 0.4;
+/** Furthest from a corner that rounding it starts, in metres. */
+const MOST_CUT = 10;
+/** Two ways that meet at more than this angle, as its cosine, are not one road. */
+const STRAIGHT = Math.cos((50 * Math.PI) / 180);
+
+interface End {
+	way: RoadWay;
+	/** Whether it is the way's last point that is at the node. */
+	last: boolean;
+	/** Away from the node. */
+	direction: Point;
+}
+
+function directionFrom(a: Point, b: Point): Point {
+	const [x, y] = [b[0] - a[0], b[1] - a[1]];
+	const length = Math.hypot(x, y) || 1;
+	return [x / length, y / length];
+}
+
+/** Whether a road could go on from one way into another with no change in what it is. */
+function follows(a: End, b: End): boolean {
+	if (a.way === b.way || a.way.width !== b.way.width) return false;
+	if (a.way.roundabout !== b.way.roundabout) return false;
+	/** Which way traffic goes, seen from the node: 1 is away from it. */
+	const flow = ({ way, last }: End) =>
+		way.oneWay === "no" ? 0 : (way.oneWay === "forward") === last ? -1 : 1;
+	// What comes in on one has to go out on the other.
+	if (flow(a) + flow(b) !== 0) return false;
+	const [[x, y], [u, v]] = [a.direction, b.direction];
+	return -(x * u + y * v) > STRAIGHT;
+}
+
+/** Joins ways where one is the continuation of another, and rounds their corners. */
+export function joinRoads(ways: readonly RoadWay[]): Road[] {
+	const ends = new Map<string, End[]>();
+	const through = new Map<string, number>();
+	const usable = [...ways]
+		.filter(({ line }) => line.length > 1)
+		.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+	for (const way of usable) {
+		const last = way.line.length - 1;
+		for (const [k, node] of way.nodes.entries()) {
+			if (node === null) continue;
+			if (k > 0 && k < last) {
+				through.set(node, Math.max(through.get(node) ?? 0, rankOf(way)));
+				continue;
+			}
+			const direction = directionFrom(way.line[k]!, way.line[k === 0 ? 1 : last - 1]!);
+			const here = ends.get(node) ?? [];
+			here.push({ way, last: k === last, direction });
+			ends.set(node, here);
+		}
+	}
+	/** What each end of each way goes on into. */
+	const next = { first: new Map<RoadWay, End>(), last: new Map<RoadWay, End>() };
+	const beyond = ({ way, last }: Pick<End, "way" | "last">) =>
+		(last ? next.last : next.first).get(way);
+	const join = (from: End, to: End) => (from.last ? next.last : next.first).set(from.way, to);
+	for (const [node, here] of ends) {
+		let best: { a: End; b: End; score: number } | undefined;
+		for (const [k, a] of here.entries()) {
+			for (const b of here.slice(k + 1)) {
+				if (!follows(a, b)) continue;
+				const rank = Math.min(rankOf(a.way), rankOf(b.way));
+				// A road does not go on across one that matters as much.
+				if ((through.get(node) ?? -1) >= rank) continue;
+				const [[x, y], [u, v]] = [a.direction, b.direction];
+				const same = a.way.reference !== null && a.way.reference === b.way.reference;
+				const score = rank * 4 + (same ? 2 : 0) - (x * u + y * v);
+				if (!best || score > best.score) best = { a, b, score };
+			}
+		}
+		if (!best) continue;
+		join(best.a, best.b);
+		join(best.b, best.a);
+	}
+
+	const roads: Road[] = [];
+	const used = new Set<RoadWay>();
+	for (const way of usable) {
+		if (used.has(way)) continue;
+		// Back to where the road starts, or all the way round if it is a ring.
+		let start: { way: RoadWay; last: boolean } = { way, last: false };
+		const seen = new Set<RoadWay>([way]);
+		for (let to = beyond(start); to && !seen.has(to.way); to = beyond(start)) {
+			seen.add(to.way);
+			start = { way: to.way, last: !to.last };
+		}
+		const chain: { way: RoadWay; reversed: boolean }[] = [];
+		let at: { way: RoadWay; last: boolean } | undefined = start;
+		while (at && !used.has(at.way)) {
+			used.add(at.way);
+			chain.push({ way: at.way, reversed: at.last });
+			at = beyond({ way: at.way, last: !at.last });
+		}
+		const road = lay(chain);
+		if (road) roads.push(road);
+	}
+	return roads;
+}
+
+/** One line from the ways of a road, with its corners rounded. */
+function lay(chain: Road["ways"]): Road | undefined {
+	const points: Point[] = [];
+	const names: (string | null)[] = [];
+	const owners: Road["ways"] = [];
+	for (const each of chain) {
+		const { line, nodes } = each.way;
+		const order = line.map((_, k) => (each.reversed ? line.length - 1 - k : k));
+		for (const [n, k] of order.entries()) {
+			const point = line[k]!;
+			const before = points.at(-1);
+			if (before && Math.hypot(point[0] - before[0], point[1] - before[1]) < 0.02) {
+				names[names.length - 1] ??= nodes[k]!;
+				continue;
+			}
+			if (before && (n > 0 || points.length > 0)) owners.push(each);
+			points.push(point);
+			names.push(nodes[k]!);
+		}
+	}
+	if (points.length < 2) return undefined;
+
+	const line: Point[] = [points[0]!];
+	const along = [0];
+	const ways: Road["ways"] = [];
+	const nodes: RoadNode[] = [];
+	const add = (point: Point, owner: Road["ways"][number]) => {
+		const before = line.at(-1)!;
+		const length = Math.hypot(point[0] - before[0], point[1] - before[1]);
+		if (length < 1e-6) return;
+		line.push(point);
+		along.push(along.at(-1)! + length);
+		ways.push(owner);
+	};
+	if (names[0]) nodes.push({ id: names[0], at: 0 });
+	for (let k = 1; k < points.length; k++) {
+		const [from, here, to] = [points[k - 1]!, points[k]!, points[k + 1]];
+		const owner = owners[k - 1]!;
+		if (!to) {
+			add(here, owner);
+			if (names[k]) nodes.push({ id: names[k]!, at: along.at(-1)! });
+			break;
+		}
+		const [into, out] = [directionFrom(from, here), directionFrom(here, to)];
+		const turn = Math.acos(Math.min(1, Math.max(-1, into[0] * out[0] + into[1] * out[1])));
+		const cut = Math.min(
+			Math.hypot(here[0] - from[0], here[1] - from[1]) / 2,
+			Math.hypot(to[0] - here[0], to[1] - here[1]) / 2,
+			(2 * MOST_MOVED) / Math.max(Math.sin(turn / 2), 1e-6),
+			MOST_CUT,
+		);
+		const steps = turn < 0.002 ? 1 : 2 * Math.min(5, Math.max(1, Math.ceil(turn / 0.14)));
+		const start: Point = [here[0] - into[0] * cut, here[1] - into[1] * cut];
+		const end: Point = [here[0] + out[0] * cut, here[1] + out[1] * cut];
+		if (steps === 1) add(here, owner);
+		else {
+			add(start, owner);
+			for (let n = 1; n <= steps; n++) {
+				const t = n / steps;
+				const [a, b, c] = [(1 - t) ** 2, 2 * t * (1 - t), t * t];
+				add(
+					[a * start[0] + b * here[0] + c * end[0], a * start[1] + b * here[1] + c * end[1]],
+					n <= steps / 2 ? owner : owners[k]!,
+				);
+				if (n === steps / 2 && names[k]) nodes.push({ id: names[k]!, at: along.at(-1)! });
+			}
+			continue;
+		}
+		if (names[k]) nodes.push({ id: names[k]!, at: along.at(-1)! });
+	}
+	if (ways.length === 0) return undefined;
+	const [xs, ys] = [line.map(([x]) => x), line.map(([, y]) => y)];
+	return {
+		line,
+		along,
+		ways,
+		nodes,
+		half: chain[0]!.way.width / 2,
+		rank: Math.max(...chain.map(({ way }) => rankOf(way))),
+		length: along.at(-1)!,
+		bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+	};
+}
+
+/** A place on a road, and its direction there. */
+export interface RoadPlace {
+	point: Point;
+	direction: Point;
+	/** The piece that it is on. */
+	piece: number;
+}
+
+/** The place some metres along a road. Its direction turns evenly from one piece to the next. */
+export function placeAt({ line, along }: Pick<Road, "line" | "along">, at: number): RoadPlace {
+	let [low, high] = [0, line.length - 2];
+	while (low < high) {
+		const middle = (low + high + 1) >> 1;
+		if (along[middle]! <= at) low = middle;
+		else high = middle - 1;
+	}
+	const [from, to] = [line[low]!, line[low + 1]!];
+	const length = along[low + 1]! - along[low]!;
+	const t = Math.min(1, Math.max(0, (at - along[low]!) / length));
+	const own = directionFrom(from, to);
+	const before = low > 0 ? directionFrom(line[low - 1]!, from) : own;
+	const after = low < line.length - 2 ? directionFrom(to, line[low + 2]!) : own;
+	// At each point it is between those of the pieces that meet there.
+	const mixed = [0, 1].map((n) => (before[n]! + own[n]!) * (1 - t) + (own[n]! + after[n]!) * t) as [
+		number,
+		number,
+	];
+	return {
+		point: [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t],
+		direction: directionFrom([0, 0], mixed),
+		piece: low,
+	};
+}
+
+/** Metres from a point to the nearest place on a road's line, and how far along that is. */
+export function nearestOn(road: Road, [x, y]: Point): { away: number; at: number } {
+	let [away, at] = [Infinity, 0];
+	const { line, along } = road;
+	for (let k = 1; k < line.length; k++) {
+		const [[x0, y0], [x1, y1]] = [line[k - 1]!, line[k]!];
+		const [dx, dy] = [x1 - x0, y1 - y0];
+		const length = along[k]! - along[k - 1]!;
+		const t = Math.min(1, Math.max(0, ((x - x0) * dx + (y - y0) * dy) / (length * length)));
+		const distance = Math.hypot(x0 + t * dx - x, y0 + t * dy - y);
+		if (distance < away) [away, at] = [distance, along[k - 1]! + t * length];
+	}
+	return { away, at };
+}
+
+/** Whether a point is where a deck is above the ground, and if so whether a way is on that deck. */
+export function deckAt(
+	decks: readonly RoadDeck[],
+	[x, y]: Point,
+	way: string,
+	spacing: number,
+): "on" | "under" | undefined {
+	let found: "on" | "under" | undefined;
+	for (const deck of decks) {
+		const a = Math.floor((x - deck.x) / spacing);
+		const b = Math.floor((y - deck.y) / spacing);
+		const { columns, open } = deck;
+		if (a < 0 || b < 0 || a >= columns - 1 || (b + 2) * columns > open.length) continue;
+		const k = b * columns + a;
+		if (!(open[k] || open[k + 1] || open[k + columns] || open[k + columns + 1])) continue;
+		if (deck.carries.includes(way)) return "on";
+		found = "under";
+	}
+	return found;
+}

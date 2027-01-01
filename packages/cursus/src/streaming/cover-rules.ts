@@ -154,6 +154,13 @@ export const VERGE: CoverRule = {
 /** Classes whose ground near a way is a verge. */
 const HAS_VERGES: ReadonlySet<string> = new Set(["grassland", "rough_grassland"]);
 const WAYS: ReadonlySet<string> = new Set(["tarmac", "chalk_track"]);
+const SOWN: ReadonlySet<string> = new Set([
+	"arable",
+	"winter_cereal",
+	"spring_cereal",
+	"oilseed_rape",
+	"temporary_grass",
+]);
 
 /** A manifest's classes as the builder needs them: plain values, by class code. */
 export interface CoverTable {
@@ -161,6 +168,10 @@ export interface CoverTable {
 	verge: CoverRule;
 	hasVerge: readonly boolean[];
 	way: readonly boolean[];
+	/** Classes that are sealed ways. */
+	sealed: readonly boolean[];
+	/** Classes that are sown, and so do not grow beneath a tree. */
+	sown: readonly boolean[];
 }
 
 export function coverTable(table: Readonly<Record<string, GroundClass>>): CoverTable {
@@ -171,5 +182,7 @@ export function coverTable(table: Readonly<Record<string, GroundClass>>): CoverT
 		verge: VERGE,
 		hasVerge: names.map((name) => HAS_VERGES.has(name)),
 		way: names.map((name) => WAYS.has(name)),
+		sealed: names.map((name) => name === "tarmac"),
+		sown: names.map((name) => SOWN.has(name)),
 	};
 }

@@ -3,7 +3,13 @@ import { tileLayout } from "../data/tile.ts";
 import { type Crowns, readCrowns } from "./canopy.ts";
 import type { ChunkLayer } from "./chunk-layer.ts";
 import { type CoverTable, coverTable } from "./cover-rules.ts";
-import { buildGroundCover, type CoverData, PATCH, PATCH_MARGIN } from "./ground-cover.ts";
+import {
+	buildGroundCover,
+	type CoverData,
+	PATCH,
+	PATCH_MARGIN,
+	type Setting,
+} from "./ground-cover.ts";
 import type { GroundPalette } from "./ground-colours.ts";
 import { readGroundWindow } from "./ground-window.ts";
 import type { JobRunner } from "./job-runner.ts";
@@ -41,6 +47,12 @@ export interface CoverStreamerOptions {
 	 * `undefined` if that is not known yet, in which case the patch waits.
 	 */
 	stonesAround?: (easting: number, northing: number, size: number) => StoneFoot[] | undefined;
+	/**
+	 * What is known of a square of samples, given its south-west one and its size,
+	 * or `undefined` if nothing is known yet, in which case the patch waits. It is
+	 * null if nothing ever will be.
+	 */
+	settingAround?: (i: number, j: number, size: number) => Setting | null | undefined;
 }
 
 /** Metres beyond the reach at which patches are built, and at which they are let go. */
@@ -125,15 +137,16 @@ export class CoverStreamer {
 			const from = [patch.i - PATCH_MARGIN, patch.j - PATCH_MARGIN] as const;
 			const window = readGroundWindow(streamer, ...from, size, patch.distance / 256);
 			const corner = [grid.toEasting(patch.i), grid.toNorthing(patch.j)] as const;
-			const { stonesAround = () => [] } = this.#options;
+			const { stonesAround = () => [], settingAround = () => null } = this.#options;
+			const setting = settingAround(...from, size);
 			const stones = stonesAround(...corner, metres);
 			const crowns = window && stones && this.#crowns(patch);
-			if (!window || !stones || !crowns) {
+			if (!window || !stones || !crowns || setting === undefined) {
 				k++;
 				continue;
 			}
 			this.#waiting.splice(k, 1);
-			void this.#build(patch, window, stones, crowns);
+			void this.#build(patch, window, stones, crowns, setting ?? undefined);
 		}
 	}
 
@@ -163,6 +176,7 @@ export class CoverStreamer {
 		window: Parameters<typeof buildGroundCover>[0]["window"],
 		stones: StoneFoot[],
 		crowns: Crowns,
+		setting: Setting | undefined,
 	): Promise<void> {
 		const { streamer, jobs, palette, density } = this.#options;
 		const { spacing } = streamer.grid;
@@ -178,6 +192,7 @@ export class CoverStreamer {
 				density,
 				stones,
 				crowns,
+				setting,
 			});
 			if (!this.#disposed) patch.data = data;
 		} catch (error) {

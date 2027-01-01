@@ -73,19 +73,73 @@ export function buildCanopy(crowns: Crowns, size: number, margin = 0): Float32Ar
 	return open.map((value) => 1 - value);
 }
 
-/** Light that reaches the ground, and how much of the ground is dead leaves. The ground's material agrees. */
-export const CANOPY = { dark: 0.62, litterFrom: 0.58, litterTo: 0.95, litterMost: 0.85 } as const;
+/** Metres around a place that leaves have to close over for it to be inside a wood. */
+const INSIDE = 9;
+/** How closed they have to be at the most open place around it: where it starts to count, and where it is all wood. */
+const CLOSED = [0.3, 0.6] as const;
+
+/**
+ * How far each sample is inside a wood, from 0 to 1, given what `buildCanopy`
+ * makes: 1 where leaves close over on every side. Beneath a row of trees, or an
+ * avenue, there is open sky not far off, and grass.
+ */
+export function buildWoods(
+	canopy: Float32Array,
+	size: number,
+	spacing: number,
+): Float32Array<ArrayBuffer> {
+	const woods = new Float32Array(size * size);
+	const around = Array.from({ length: 12 }, (_, n) => {
+		const angle = (n / 12) * Math.PI * 2;
+		return [Math.cos(angle), Math.sin(angle)] as const;
+	});
+	const last = size - 1;
+	for (let b = 0; b < size; b++) {
+		for (let a = 0; a < size; a++) {
+			// Where the crowns of a wood part there is still a wood, so one gap does not count.
+			if (canopy[b * size + a]! === 0) continue;
+			const closed: number[] = [];
+			for (const [x, y] of around) {
+				let most = 0;
+				for (const share of [0.7, 1]) {
+					const i = Math.min(last, Math.max(0, Math.round(a + (x * INSIDE * share) / spacing)));
+					const j = Math.min(last, Math.max(0, Math.round(b + (y * INSIDE * share) / spacing)));
+					most = Math.max(most, canopy[j * size + i]!);
+				}
+				closed.push(most);
+			}
+			closed.sort((p, q) => p - q);
+			const t = Math.min(1, Math.max(0, (closed[1]! - CLOSED[0]) / (CLOSED[1] - CLOSED[0])));
+			woods[b * size + a] = t * t * (3 - 2 * t);
+		}
+	}
+	return woods;
+}
+
+/**
+ * Light that is lost beneath leaves, at the edge of a wood or a single tree and
+ * inside a wood, and how much of the ground in a wood is dead leaves. The
+ * ground's material agrees.
+ */
+export const CANOPY = {
+	darkOutside: 0.3,
+	dark: 0.62,
+	litterFrom: 0.58,
+	litterTo: 0.95,
+	litterMost: 0.85,
+} as const;
 /** Last year's beech leaves, in linear light. */
 export const LITTER: readonly [number, number, number] = [0.2, 0.128, 0.068];
 
-/** Changes a colour in linear light to what it is beneath a canopy. */
-export function underCanopy(colour: number[], closed: number): void {
+/** Changes a colour in linear light to what it is beneath a canopy, and as far inside a wood as `buildWoods` has it. */
+export function underCanopy(colour: number[], closed: number, inside: number): void {
 	const t = Math.min(
 		1,
 		Math.max(0, (closed - CANOPY.litterFrom) / (CANOPY.litterTo - CANOPY.litterFrom)),
 	);
-	const litter = t * t * (3 - 2 * t) * CANOPY.litterMost;
+	const litter = t * t * (3 - 2 * t) * CANOPY.litterMost * inside;
+	const dark = CANOPY.darkOutside + (CANOPY.dark - CANOPY.darkOutside) * inside;
 	for (let n = 0; n < 3; n++) {
-		colour[n] = (colour[n]! + (LITTER[n]! - colour[n]!) * litter) * (1 - CANOPY.dark * closed);
+		colour[n] = (colour[n]! + (LITTER[n]! - colour[n]!) * litter) * (1 - dark * closed);
 	}
 }

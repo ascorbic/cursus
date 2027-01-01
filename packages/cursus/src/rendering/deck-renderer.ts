@@ -28,6 +28,9 @@ import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { buildDeckMesh } from "../streaming/deck-mesh.ts";
 import { buildGroundColours, type GroundPalette } from "../streaming/ground-colours.ts";
 import { buildSurfaces, SURFACE_PICTURES, surfaceTable } from "../streaming/ground-cover.ts";
+import { buildRoadField } from "../streaming/road-field.ts";
+import { RoadWays } from "../streaming/road-ways.ts";
+import { joinRoads } from "../streaming/roads.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { groundShade } from "./material.ts";
 import { groundPalette } from "./palette.ts";
@@ -60,6 +63,8 @@ export class DeckRenderer {
 	readonly #terrain: TerrainRenderer;
 	readonly #palette: GroundPalette;
 	readonly #shares: Float32Array<ArrayBuffer>;
+	readonly #sealed: ReadonlySet<number>;
+	readonly #ways: RoadWays;
 	readonly #originEast = uniform(0);
 	readonly #originNorth = uniform(0);
 	readonly #drawn = new Map<Deck, Drawn>();
@@ -73,6 +78,12 @@ export class DeckRenderer {
 		const { table } = fullManifest(features.world)!.classes;
 		this.#palette = groundPalette(table);
 		this.#shares = surfaceTable(table);
+		this.#sealed = new Set(
+			Object.entries(table).flatMap(([code, { name }]) =>
+				name === "tarmac" ? [Number(code)] : [],
+			),
+		);
+		this.#ways = new RoadWays(features);
 		this.#topMaterial = this.#createTopMaterial();
 		this.object.name = "decks";
 	}
@@ -176,7 +187,12 @@ export class DeckRenderer {
 			{ codes, palette: this.#palette, i, j, step: 1 },
 			{ intervals: size - 1, apron: 0 },
 		);
-		const surfaces = buildSurfaces({ codes, size, shares: this.#shares });
+		const surfaces = buildSurfaces({
+			codes,
+			size,
+			shares: this.#shares,
+			roads: this.#roadsOn(deck, codes, size),
+		});
 		const count = samples.length / 2;
 		const ground = new Float32Array(count * 4);
 		const shares = new Float32Array(count * 4);
@@ -205,6 +221,22 @@ export class DeckRenderer {
 			);
 		}
 		return { ground, shares, sorts };
+	}
+
+	/** Where the edges of the roads on a deck are, if the chunks around it have loaded. */
+	#roadsOn({ grid, i, j, record }: Deck, codes: Uint8Array, size: number) {
+		const metres = (size - 1) * grid.spacing;
+		const found = this.#ways.around(grid.toEasting(i), grid.toNorthing(j), metres);
+		if (!found) return undefined;
+		return buildRoadField({
+			roads: joinRoads(found.ways.filter(({ id }) => record.carries.includes(id))),
+			decks: [],
+			size,
+			spacing: grid.spacing,
+			isSealed: (a, b) => this.#sealed.has(codes[b * size + a]!),
+			isBuiltUp: () => false,
+			onDeck: true,
+		});
 	}
 
 	#createTopMaterial(detail?: DetailSurfaces): MeshLambertNodeMaterial {

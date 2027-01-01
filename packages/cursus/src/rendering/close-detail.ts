@@ -2,7 +2,9 @@ import { Group, type PerspectiveCamera } from "three/webgpu";
 import { fullManifest } from "../data/chunks.ts";
 import { readCrowns } from "../streaming/canopy.ts";
 import { CoverStreamer } from "../streaming/cover-streamer.ts";
-import { surfaceTable } from "../streaming/ground-cover.ts";
+import { type Setting, surfaceTable } from "../streaming/ground-cover.ts";
+import { SORT } from "../streaming/ground-surfaces.ts";
+import { RoadWays } from "../streaming/road-ways.ts";
 import { stonesAround } from "../streaming/stone-contact.ts";
 import { readGroundWindow } from "../streaming/ground-window.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
@@ -41,7 +43,11 @@ interface Made {
 	cover: CoverStreamer;
 	plants: CoverRenderer;
 	surfaces: DetailSurfaces;
-	window: { i: number; j: number } | undefined;
+	/** Where the square of ground with close-up texture is, and which chunks its roads are from. */
+	window: { i: number; j: number; changes: number } | undefined;
+	/** What was worked out with it, or null if that failed. */
+	setting: (Setting & { i: number; j: number }) | null | undefined;
+	roads: RoadWays | undefined;
 	busy: boolean;
 	stones: StoneRenderer | undefined;
 	/** Where the picture of the ground beside stones is, and which chunks it was made from. */
@@ -168,7 +174,8 @@ export class CloseDetail {
 	#make({ reach, density, textureSize, surfaceRange, stones: ranges }: DetailTier): Made {
 		const { streamer, jobs, terrain, features } = this.#options;
 		const palette = groundPalette(fullManifest(streamer.world)!.classes.table);
-		const cover = new CoverStreamer({
+		const roads = features && new RoadWays(features.features);
+		const cover: CoverStreamer = new CoverStreamer({
 			streamer,
 			jobs,
 			palette,
@@ -178,6 +185,7 @@ export class CloseDetail {
 			...(features && {
 				stonesAround: (easting, northing, size) =>
 					stonesAround(features.features.vectors, easting, northing, size),
+				settingAround: (i, j, size) => made.setting && cutSetting(made.setting, i, j, size),
 			}),
 		});
 		const plants = new CoverRenderer(cover, terrain);
@@ -191,6 +199,8 @@ export class CloseDetail {
 			plants,
 			surfaces,
 			window: undefined,
+			setting: undefined,
+			roads,
 			busy: false,
 			stones,
 			contact: undefined,
@@ -214,27 +224,47 @@ export class CloseDetail {
 		const snap = (at: number) => Math.round((at - WINDOW / 2) / MOVE) * MOVE;
 		const i = snap(grid.toI(easting));
 		const j = snap(grid.toJ(northing));
-		if (made.busy || (made.window?.i === i && made.window.j === j)) return;
+		const changes = made.roads?.changes ?? 0;
+		const { window: before } = made;
+		if (made.busy || (before?.i === i && before.j === j && before.changes === changes)) return;
 		const window = readGroundWindow(streamer, i, j, WINDOW, 0.5);
 		const [west, south] = [grid.toEasting(i), grid.toNorthing(j)];
 		const trees = features?.features.trees;
 		const crowns = trees
 			? readCrowns(trees, west, south, WINDOW, grid.spacing)
 			: new Float32Array();
-		if (!window || !crowns) return;
-		const shares = surfaceTable(fullManifest(streamer.world)!.classes.table);
+		const ways = made.roads?.around(west, south, (WINDOW - 1) * grid.spacing);
+		if (!window || !crowns || (made.roads && !ways)) return;
+		const { table } = fullManifest(streamer.world)!.classes;
+		const shares = surfaceTable(table);
+		const sorts = new Uint8Array(256);
+		for (const [code, { name }] of Object.entries(table)) {
+			if (name === "tarmac") sorts[Number(code)] = SORT.sealed;
+			if (name === "built_up" || name === "building") sorts[Number(code)] = SORT.builtUp;
+		}
 		made.busy = true;
 		jobs
-			.run("surfaces", { codes: window.codes, size: WINDOW, shares, crowns })
+			.run("surfaces", {
+				codes: window.codes,
+				size: WINDOW,
+				spacing: grid.spacing,
+				shares,
+				sorts,
+				crowns,
+				ways,
+			})
 			.then(
-				(pixels) => {
-					made.window = { i, j };
+				({ pictures, strokes, setting }) => {
+					made.window = { i, j, changes };
 					if (this.#made !== made) return;
-					made.surfaces.setWindow(pixels, i * grid.spacing, j * grid.spacing);
+					made.setting = { ...setting, i, j };
+					made.surfaces.setWindow(pictures, strokes, i * grid.spacing, j * grid.spacing);
 				},
 				(error: unknown) => {
 					this.#lastError = error;
-					made.window = { i, j };
+					made.window = { i, j, changes };
+					// Plants then go by the classes alone.
+					made.setting ??= null;
 				},
 			)
 			.finally(() => (made.busy = false));
@@ -284,4 +314,24 @@ export class CloseDetail {
 		made.cover.dispose();
 		made.surfaces.dispose();
 	}
+}
+
+/** A square of samples out of a larger one, or `undefined` if that does not have all of it. */
+function cutSetting(
+	from: Setting & { i: number; j: number },
+	i: number,
+	j: number,
+	size: number,
+): Setting | undefined {
+	const [west, south] = [i - from.i, j - from.j];
+	if (west < 0 || south < 0 || west + size > WINDOW || south + size > WINDOW) return undefined;
+	const cut = (values: Float32Array) => {
+		const part = new Float32Array(size * size);
+		for (let b = 0; b < size; b++) {
+			const start = (south + b) * WINDOW + west;
+			part.set(values.subarray(start, start + size), b * size);
+		}
+		return part;
+	};
+	return { edge: cut(from.edge), woods: cut(from.woods) };
 }

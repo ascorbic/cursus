@@ -29,9 +29,10 @@ export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	woodland: { colour: "#48592f", varies: 0.8 },
 	chalk_track: { colour: "#ebe6d6", varies: 0.3 },
 	path: { colour: "#b3a67f", varies: 0.5 },
-	// Main roads and streets are in good repair. The rest are bleached and patched.
-	tarmac: { colour: "#5e5e5d", varies: 0.1 },
-	worn_tarmac: { colour: "#7e7c78", varies: 0.2 },
+	// Main roads and streets are in good repair, but have been there for years and are bleached to a
+	// warm grey. The rest are paler still, broken and patched.
+	tarmac: { colour: "#827f79", varies: 0.15 },
+	worn_tarmac: { colour: "#98948a", varies: 0.25 },
 	// Worn ground on the chalk is pale and chalky, not the brown of ploughed soil.
 	bare_ground: { colour: "#c2b698", varies: 0.35 },
 	built_up: { colour: "#8f9678", varies: 0.5 },

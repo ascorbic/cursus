@@ -1,10 +1,11 @@
 import { forClass } from "../data/classes.ts";
 import type { GroundClass } from "../data/manifest.ts";
 import type { TileLayout } from "../data/tile.ts";
-import { buildCanopy, type Crowns, underCanopy } from "./canopy.ts";
+import { buildCanopy, buildWoods, type Crowns, underCanopy } from "./canopy.ts";
 import { type CoverRule, type CoverTable, MOST_PLANTS, type Plant, PLANTS } from "./cover-rules.ts";
 import { buildGroundColours, type GroundPalette } from "./ground-colours.ts";
 import type { GroundWindow } from "./ground-window.ts";
+import { FAR, type RoadField } from "./road-field.ts";
 import { contactShade, type StoneFoot } from "./stone-contact.ts";
 import { scatter, smoothScatter } from "./scatter.ts";
 
@@ -29,7 +30,23 @@ export interface CoverInput {
 	stones?: StoneFoot[];
 	/** Crowns over the patch and its margin, from the patch's corner. */
 	crowns?: Crowns | undefined;
+	/** What is known of the ground from further around it than the window is, for each of its samples. */
+	setting?: Setting | undefined;
 }
+
+/** What the ground beside roads and beneath trees is like, for a square of samples. */
+export interface Setting {
+	/** Metres to the edge of a sealed road, below 0 on it, as `RoadField` has it. */
+	edge: Float32Array<ArrayBuffer>;
+	/** How far inside a wood it is, 0 to 1, as `buildWoods` has it. */
+	woods: Float32Array<ArrayBuffer>;
+}
+
+/** Metres from the edge of a road by its own line within which the classes of the ground can be off. */
+const EDGE_OFF = 1.6;
+/** Metres from the edge of a road to where grass grows as thickly, and as high, as it does further off. */
+const VERGE_FILLS = 0.6;
+const VERGE_RISES = 1.3;
 
 /** Share of the light that is lost where a stone meets the ground. The ground's material loses as much. */
 export const CONTACT_SHADE = 0.8;
@@ -103,9 +120,13 @@ interface Sown {
  * same plant whenever and wherever the patch is built. Meant to run in a worker.
  */
 export function buildGroundCover(input: CoverInput): CoverData | undefined {
-	const { window, layout, spacing, table, palette, density, stones = [] } = input;
-	const { codes, samples, size } = window;
+	const { window, layout, spacing, table, palette, density, stones = [], setting } = input;
+	const { samples, size } = window;
 	const at = (a: number, b: number) => (b + PATCH_MARGIN) * size + a + PATCH_MARGIN;
+	/** What there would be without roads, where their own lines say where their edges are. */
+	const codes = setting
+		? besideRoads(window.codes, size, setting.edge, (code) => table.sealed[code]!)
+		: window.codes;
 	const ruleAt = (k: number): CoverRule | undefined => table.rules[codes[k]!];
 	let any = false;
 	for (let b = 0; b <= PATCH && !any; b++) {
@@ -138,7 +159,7 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 					const [x, y] = [a + da, b + db];
 					const out = PATCH + PATCH_MARGIN;
 					if (Math.min(x, y) < -PATCH_MARGIN || Math.max(x, y) > out) continue;
-					if (!table.way[codes[at(x, y)]!]) continue;
+					if (!table.way[window.codes[at(x, y)]!]) continue;
 					wayDistance[k] = Math.min(wayDistance[k]!, Math.hypot(da, db));
 				}
 			}
@@ -192,7 +213,8 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 		const [low, high] = rule.height;
 		const colour = [0, 1, 2, 3].map((channel) => between(picture, x, y, 4, channel) / 255);
 		for (let n = 0; n < 3; n++) colour[n] = linear(colour[n]!);
-		if (canopy) underCanopy(colour, between(canopy, x, y));
+		const inside = setting ? between(setting.woods, x, y) : 1;
+		if (canopy) underCanopy(colour, between(canopy, x, y), inside);
 		// Of the light that leaves let through, a stone beside it takes its share, as on the ground.
 		for (let n = 0; n < 3; n++) colour[n]! *= 1 - shade * CONTACT_SHADE;
 		sown.push({
@@ -223,9 +245,18 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 		if (!rule) return undefined;
 		// Little grows in deep shade.
 		const shade = canopy ? between(canopy, x, y) : 0;
-		const open = (1 - between(bare, x, y)) * (1 - 0.75 * shade * shade);
-		const verge = wayDistance[k]! <= PATCH_MARGIN;
-		return { rule: verge ? table.verge : rule, open };
+		const inside = setting ? between(setting.woods, x, y) : 1;
+		const open = (1 - between(bare, x, y)) * (1 - 0.75 * shade * shade * inside);
+		const edge = setting ? between(setting.edge, x, y) : FAR;
+		if (edge < 0.04) return undefined;
+		// What is sown stops short of a tree, and the grass beneath is never cut or grazed.
+		const wild = table.sown[codes[k]!]! && shade * (1 - inside) > 0.25;
+		const verge = wayDistance[k]! <= PATCH_MARGIN || wild;
+		return {
+			rule: verge ? table.verge : rule,
+			open: open * Math.sqrt(0.06 + 0.94 * smooth(edge / VERGE_FILLS)),
+			low: 0.3 + 0.7 * smooth(edge / VERGE_RISES),
+		};
 	};
 
 	const cells = Math.round(PATCH * spacing * PER_METRE);
@@ -241,7 +272,7 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 			let y = (b + scatter(cellX, cellY, 3)) * cell;
 			const found = growing(x, y, cellX, cellY);
 			if (!found) continue;
-			const { rule, open } = found;
+			const { rule, open, low } = found;
 			// Thinner towards a worn edge, and then shorter.
 			if (scatter(cellX, cellY, 4) * MOST_PLANTS >= rule.density * open * open) continue;
 			if (rule.rows !== undefined) {
@@ -257,7 +288,7 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 			const tall = 0.75 + 0.5 * smoothScatter((west + x) / 2.3, (south + y) / 2.3, 7);
 			// The reach is by rank among the plants that there would be at full density.
 			const reach = reachOf(rank);
-			add(x, y, rule, plant, rule.dry, reach, cellX, cellY, 10, tall * (0.45 + 0.55 * open));
+			add(x, y, rule, plant, rule.dry, reach, cellX, cellY, 10, tall * low * (0.45 + 0.55 * open));
 		}
 	}
 
@@ -275,7 +306,7 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 			const y = (b + scatter(cellX, cellY, 32)) * bed;
 			const found = growing(x, y, cellX, cellY);
 			if (!found) continue;
-			const { rule, open } = found;
+			const { rule, open, low } = found;
 			let chance = scatter(cellX, cellY, 33) * FLOWERS_PER_METRE ** 2;
 			for (const flower of rule.flowers) {
 				const salt = 40 + PLANTS.indexOf(flower.plant);
@@ -287,13 +318,47 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 				chance -= here;
 				if (chance >= 0) continue;
 				const reach = 0.25 + 0.75 * reachOf(rank);
-				add(x, y, flower, flower.plant, 0.2, reach, cellX, cellY, 50, 1);
+				add(x, y, flower, flower.plant, 0.2, reach, cellX, cellY, 50, low);
 				break;
 			}
 		}
 	}
 	if (sown.length === 0) return undefined;
 	return pack(sown, input);
+}
+
+function smooth(value: number): number {
+	const t = Math.min(1, Math.max(0, value));
+	return t * t * (3 - 2 * t);
+}
+
+/**
+ * Classes of ground with the nearest other one in place of a sealed way, near
+ * enough to the edge of a road that what the road's own line says counts instead.
+ */
+function besideRoads(
+	codes: Uint8Array,
+	size: number,
+	edge: Float32Array,
+	isSealed: (code: number) => boolean,
+): Uint8Array<ArrayBuffer> {
+	const found = new Uint8Array(codes);
+	for (let k = 0; k < codes.length; k++) {
+		if (edge[k]! > EDGE_OFF || !isSealed(codes[k]!)) continue;
+		const [x, y] = [k % size, Math.floor(k / size)];
+		let nearest = Infinity;
+		// On the road itself, only the samples beside it matter.
+		const look = edge[k]! > -EDGE_OFF - 1 ? 3 : 0;
+		for (let b = Math.max(0, y - look); b <= Math.min(size - 1, y + look); b++) {
+			for (let a = Math.max(0, x - look); a <= Math.min(size - 1, x + look); a++) {
+				const code = codes[b * size + a]!;
+				const distance = (a - x) ** 2 + (b - y) ** 2;
+				if (distance >= nearest || code === 0 || isSealed(code)) continue;
+				[nearest, found[k]] = [distance, code];
+			}
+		}
+	}
+	return found;
 }
 
 /** Candidates along a metre for flowers. */
@@ -411,23 +476,34 @@ export interface SurfaceInput {
 	size: number;
 	/** From `surfaceTable`. */
 	shares: Float32Array<ArrayBuffer>;
+	/** Where sealed roads are by their own lines, which then say where their edges are. */
+	roads?: RoadField | undefined;
+	/** From `buildCanopy` and `buildWoods`, if they have been made already. */
+	canopy?: { closed: Float32Array; woods: Float32Array } | undefined;
 }
 
 /** Metres from the middle of a track that the second layer's red channel can hold. */
 export const TRACK_REACH = 4;
 /** Samples around one that are looked at to find the middle of a track. */
 const TRACK_LOOK = 5;
+/**
+ * Metres from the edge of a road, on both sides, over which the share of tarmac
+ * goes from all to none. It does so evenly, so that the edge is exactly where
+ * the share is a half, wherever that is between samples.
+ */
+export const EDGE_SPAN = 2;
 /** Samples each way along a road that its edge is smoothed over. */
 const EDGE_LOOK = 6;
 /** Pictures that `buildSurfaces` makes. */
 export const SURFACE_PICTURES = 3;
 
 /**
-/**
  * Turns a square of classes into `SURFACE_PICTURES` pictures, one after the
  * other: the shares of `SURFACES`, blended between classes as the ground's
- * colours are; the distance from the middle of a chalk track, in red, with how
- * far leaves close over the ground in green; and for tarmac, the share that is
+ * colours are; the distance from the middle of a chalk track, in red, or how far
+ * across a road it is from its middle, with how far leaves close over the ground
+ * in green, the share that vehicles run on in blue, which leaves pavements out,
+ * and how far inside a wood it is in alpha; and for tarmac, the share that is
  * in good repair, in red, and which way the road runs, in green and blue, as the
  * cosine and sine of twice its angle about a middle of 128, with the share that
  * is chalky soil in alpha. Meant to run in a worker.
@@ -437,9 +513,12 @@ export function buildSurfaces({
 	size,
 	shares,
 	crowns,
+	roads,
+	canopy: made,
 }: SurfaceInput): Uint8Array<ArrayBuffer> {
 	const pictures = new Uint8Array(size * size * 4 * SURFACE_PICTURES);
-	const canopy = crowns?.length ? buildCanopy(crowns, size) : undefined;
+	const canopy = made?.closed ?? (crowns?.length ? buildCanopy(crowns, size) : undefined);
+	const woods = made?.woods ?? (canopy && buildWoods(canopy, size, 1));
 	const inside = (n: number) => Math.min(size - 1, Math.max(0, n));
 	const has = (surface: number) => (a: number, b: number) =>
 		a >= 0 &&
@@ -468,14 +547,26 @@ export function buildSurfaces({
 			const from = (b * size + a) * SHARES;
 			const k = (b * size + a) * 4;
 			for (let n = 0; n < SHARES; n++) sum[n] = blended[from + n]!;
-			const turn = sum[TARMAC]! > 0 ? alongWay(isRoad, a, b)?.angle : undefined;
-			if (turn !== undefined && sum[TARMAC]! < 1) smoothEdge(blended, size, a, b, turn, sum);
+			const sample = b * size + a;
+			const known = roads !== undefined && roads.edge[sample]! < EDGE_SPAN;
+			let turn: number | undefined;
+			if (known) {
+				turn = roads.angle[sample]!;
+				takeEdge(blended, size, a, b, roads, sum);
+			} else if (sum[TARMAC]! > 0) {
+				turn = alongWay(isRoad, a, b)?.angle;
+				if (turn !== undefined && sum[TARMAC]! < 1) smoothEdge(blended, size, a, b, turn, sum);
+			}
 			for (let n = 0; n < 4; n++) pictures[k + n] = Math.round(sum[n]! * 255);
 			const middle = (sum[CHALK]! > 0 ? alongWay(isTrack, a, b)?.away : undefined) ?? TRACK_REACH;
-			pictures[size * size * 4 + k] = Math.round(
-				(Math.min(middle, TRACK_REACH) / TRACK_REACH) * 255,
-			);
-			if (canopy) pictures[size * size * 4 + k + 1] = Math.round(canopy[b * size + a]! * 255);
+			const second = size * size * 4 + k;
+			const isAcross = known && sum[CHALK] === 0;
+			const out = isAcross ? roads.across[sample]! : Math.min(middle, TRACK_REACH) / TRACK_REACH;
+			pictures[second] = Math.round(out * 255);
+			if (canopy) pictures[second + 1] = Math.round(canopy[sample]! * 255);
+			const driven = known ? edgeShare(roads.carriageway[sample]!) : sum[TARMAC]!;
+			pictures[second + 2] = Math.round(driven * 255);
+			if (woods) pictures[second + 3] = Math.round(woods[sample]! * 255);
 			const road = size * size * 8 + k;
 			pictures[road] = Math.round(sum[GOOD]! * 255);
 			pictures[road + 3] = Math.round(sum[CHALKY]! * 255);
@@ -484,6 +575,53 @@ export function buildSurfaces({
 		}
 	}
 	return pictures;
+}
+
+/** Share of tarmac at some metres from its edge. */
+function edgeShare(metres: number): number {
+	return Math.min(1, Math.max(0, 0.5 - metres / (2 * EDGE_SPAN)));
+}
+
+/** Samples around one that are looked at for what is beside a road. */
+const BESIDE_LOOK = 4;
+
+/**
+ * Puts the share of tarmac that a road's own line gives into `sum`. The rest is
+ * shared out as the ground beside the road is, by the classes of the nearest
+ * samples that have any.
+ */
+function takeEdge(
+	blended: Float32Array,
+	size: number,
+	a: number,
+	b: number,
+	roads: RoadField,
+	sum: Float32Array,
+): void {
+	const sample = b * size + a;
+	const sealed = edgeShare(roads.edge[sample]!);
+	const before = sum[TARMAC]!;
+	const repair = before > 0.05 ? sum[GOOD]! / before : roads.good[sample]!;
+	let others = 1 - before;
+	// Not on the road itself, where nothing else shows.
+	const look = sealed < 1 && others < 0.02 ? BESIDE_LOOK : 0;
+	if (look > 0) {
+		others = 0;
+		for (let n = 0; n < SHARES; n++) sum[n] = 0;
+		for (let y = Math.max(0, b - look); y <= Math.min(size - 1, b + look); y++) {
+			for (let x = Math.max(0, a - look); x <= Math.min(size - 1, a + look); x++) {
+				const k = (y * size + x) * SHARES;
+				const weight = (1 - blended[k + TARMAC]!) / (1 + (x - a) ** 2 + (y - b) ** 2) ** 2;
+				if (weight <= 0) continue;
+				others += weight * (1 - blended[k + TARMAC]!);
+				for (let n = 0; n < SHARES; n++) sum[n]! += blended[k + n]! * weight;
+			}
+		}
+	}
+	const scale = others > 0 ? (1 - sealed) / others : 0;
+	for (let n = 0; n < SHARES; n++) sum[n]! *= scale;
+	sum[TARMAC] = sealed;
+	sum[GOOD] = sealed * repair;
 }
 
 /**

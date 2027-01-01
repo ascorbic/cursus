@@ -545,10 +545,10 @@ describe("canopy", () => {
 	it("darkens the ground, and turns it to dead leaves only where it is closed", () => {
 		const grass = [0.2, 0.3, 0.1];
 		const open = [...grass];
-		underCanopy(open, 0);
+		underCanopy(open, 0, 1);
 		expect(open).toEqual(grass);
 		const wood = [...grass];
-		underCanopy(wood, 1);
+		underCanopy(wood, 1, 1);
 		expect(wood[1]).toBeLessThan(grass[1]!);
 		expect(wood[0]! / wood[1]!).toBeGreaterThan(1);
 		expect(wood[0]).toBeGreaterThan(LITTER[0] * (1 - CANOPY.dark) * 0.9);

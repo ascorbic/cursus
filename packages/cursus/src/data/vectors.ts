@@ -88,6 +88,19 @@ export interface WayRecord extends BaseRecord {
 	tunnel: boolean;
 	/** Above 0 passes over what is on the ground, and below 0 passes under it. */
 	layer: number;
+	/** Name or variant of the ground class that it is made of, such as `worn_tarmac`, or null if the world is from before it was said. */
+	ground: string | null;
+	/** Type of road or path as the source has it, such as `tertiary`, or null if it is not known. */
+	highway: string | null;
+	/** How many lanes it has, both ways together, or null if it is not known. */
+	lanes: number | null;
+	/** False if the source says that no lines are painted on it. */
+	laneMarkings: boolean;
+	/** Which sides have a pavement, along the whole way from part 0, or null if it is not known. */
+	sidewalk: "no" | "left" | "right" | "both" | null;
+	/** In miles an hour, or null if it is not known. */
+	speedLimit: number | null;
+	roundabout: boolean;
 }
 
 /**
@@ -186,7 +199,8 @@ function checkRecords(
  * Solids from before there was a `minHeight` all stand on the ground, and the
  * material of blocks from before there was a `material` is not known. Blocks
  * with no `taper`, `lean` or `slope` are their footprints raised straight up.
- * Only chunks with decks have a list of them.
+ * Ways from before there was a `ground`, a `highway` and the fields after them
+ * say nothing of those. Only chunks with decks have a list of them.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
@@ -205,6 +219,15 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	}
 	for (const solids of [decoded.blocks, decoded.buildings]) {
 		for (const solid of solids) solid.minHeight ??= 0;
+	}
+	for (const way of decoded.ways) {
+		way.ground ??= null;
+		way.highway ??= null;
+		way.lanes ??= null;
+		way.laneMarkings ??= true;
+		way.sidewalk ??= null;
+		way.speedLimit ??= null;
+		way.roundabout ??= false;
 	}
 	for (const block of decoded.blocks) {
 		block.material ??= null;

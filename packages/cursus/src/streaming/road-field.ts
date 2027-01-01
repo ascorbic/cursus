@@ -1,0 +1,344 @@
+import {
+	deckAt,
+	placeAt,
+	type Point,
+	type Road,
+	type RoadDeck,
+	type RoadWay,
+	STREET,
+} from "./roads.ts";
+
+/** Metres from the edge of a road across its pavement. */
+export const PAVEMENT = 1.7;
+/** What a field has where no road is near, in metres. */
+export const FAR = 9;
+
+/** Radius of the corner where two roads meet, by the lesser of them: a street, or a way into a yard. */
+const CORNERS = { street: 4, other: 2 } as const;
+/** Metres from where two roads meet within which the corner between them is rounded. */
+const MEETING = 25;
+/** Metres each way along a street that decide whether its pavement goes on, and how much must be built up. */
+const LOOK = 12;
+const BUILT_UP = 0.6;
+
+export interface FieldInput {
+	roads: readonly Road[];
+	decks: readonly RoadDeck[];
+	/** Samples along a side, and metres between them. Positions are from the south-west sample. */
+	size: number;
+	spacing: number;
+	/** Whether there is a sealed way at a sample by the classes of the ground, south row first. */
+	isSealed: (a: number, b: number) => boolean;
+	/** Whether the ground at a sample is built up. */
+	isBuiltUp: (a: number, b: number) => boolean;
+	/** For the surface of a deck, and not for the ground. */
+	onDeck?: boolean;
+}
+
+/** Where sealed roads are, from their own lines, for each sample of a square. */
+export interface RoadField {
+	size: number;
+	/** Metres to the nearest edge of tarmac, pavements too: below 0 on it, and up to `FAR`. */
+	edge: Float32Array<ArrayBuffer>;
+	/** The same to the edge of where vehicles go. */
+	carriageway: Float32Array<ArrayBuffer>;
+	/** How far across the nearest road it is from its middle, as a share of half its width. */
+	across: Float32Array<ArrayBuffer>;
+	/** Which way the nearest road runs, as an angle from east, and whether it is in good repair. */
+	angle: Float32Array<ArrayBuffer>;
+	good: Uint8Array<ArrayBuffer>;
+}
+
+/** Which sides of a way have a pavement, from left to right along the way as it was drawn. */
+export type Pavement = "yes" | "if built up" | "no";
+
+/**
+ * A road has the pavements that the map gives it. Where it says nothing, only a
+ * residential street in good repair can have them, and only on a side that is
+ * built up.
+ */
+export function pavementsOf(way: RoadWay): [left: Pavement, right: Pavement] {
+	const { sidewalk } = way;
+	if (sidewalk !== null) {
+		const has = (side: string) => (sidewalk === side || sidewalk === "both" ? "yes" : "no");
+		return [has("left"), has("right")];
+	}
+	return way.highway === "residential" && way.good ? ["if built up", "if built up"] : ["no", "no"];
+}
+
+/**
+ * Distance to the edge of two roads together, given the distance to each, with
+ * the corner between them rounded to a radius.
+ */
+export function roundedCorner(a: number, b: number, radius: number): number {
+	const [u, v] = [Math.max(radius - a, 0), Math.max(radius - b, 0)];
+	return Math.min(a, b, Math.max(radius, Math.min(a, b)) - Math.hypot(u, v));
+}
+
+/** Calls `each` with every sample within reach of a line, and where it is from the line's start. */
+function around(
+	size: number,
+	spacing: number,
+	[x0, y0]: Point,
+	[x1, y1]: Point,
+	reach: number,
+	each: (k: number, x: number, y: number) => void,
+): void {
+	const range = (p: number, q: number) => [
+		Math.max(0, Math.ceil((Math.min(p, q) - reach) / spacing)),
+		Math.min(size - 1, Math.floor((Math.max(p, q) + reach) / spacing)),
+	];
+	const [west, east] = range(x0, x1) as [number, number];
+	const [south, north] = range(y0, y1) as [number, number];
+	for (let b = south; b <= north; b++) {
+		for (let a = west; a <= east; a++) {
+			each(b * size + a, a * spacing - x0, b * spacing - y0);
+		}
+	}
+}
+
+/**
+ * Works out how far each sample is from the edge of a sealed road, by the roads'
+ * own lines and widths. A stretch counts only where the classes of the ground
+ * have a sealed way along its middle too, so bridges and tunnels that leave no
+ * mark on the ground are left out, and so is what a deck carries above it.
+ */
+export function buildRoadField(input: FieldInput): RoadField {
+	const { roads, decks, size, spacing, isSealed, isBuiltUp, onDeck = false } = input;
+	const count = size * size;
+	const field = {
+		size,
+		edge: new Float32Array(count).fill(FAR),
+		carriageway: new Float32Array(count).fill(FAR),
+		across: new Float32Array(count).fill(1),
+		angle: new Float32Array(count),
+		good: new Uint8Array(count),
+	};
+	/** For the nearest two roads to each sample: the distance, that for rounding corners, and which. */
+	const nearest = [0, 1].map(() => ({
+		away: new Float32Array(count).fill(FAR),
+		rounding: new Float32Array(count).fill(FAR),
+		road: new Int16Array(count).fill(-1),
+	})) as [Nearest, Nearest];
+	const pavement = new Float32Array(count).fill(FAR);
+
+	const inside = (n: number) => Math.min(size - 1, Math.max(0, Math.round(n / spacing)));
+	const sealedAt = ([x, y]: Point) => {
+		const [a, b] = [inside(x), inside(y)];
+		for (let db = -1; db <= 1; db++) {
+			for (let da = -1; da <= 1; da++) {
+				const [i, j] = [a + da, b + db];
+				if (i >= 0 && j >= 0 && i < size && j < size && isSealed(i, j)) return true;
+			}
+		}
+		return false;
+	};
+	const metres = (size - 1) * spacing;
+	const near = roads.map(({ bounds: [west, south, east, north], half }) => {
+		const reach = half + FAR;
+		return west < metres + reach && south < metres + reach && east > -reach && north > -reach;
+	});
+
+	for (const [index, road] of roads.entries()) {
+		if (!near[index]) continue;
+		const { line, along, ways, half } = road;
+		const reach = half + FAR;
+		for (let k = 1; k < line.length; k++) {
+			const [from, to] = [line[k - 1]!, line[k]!];
+			const length = along[k]! - along[k - 1]!;
+			const [dx, dy] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+			const { way } = ways[k - 1]!;
+			const outside = (n: 0 | 1) =>
+				Math.max(from[n], to[n]) < -reach || Math.min(from[n], to[n]) > metres + reach;
+			if (outside(0) || outside(1)) continue;
+			for (const [start, end] of runs(length, spacing, (at) => {
+				const point: Point = [from[0] + dx * at, from[1] + dy * at];
+				if (!onDeck && deckAt(decks, point, way.id, spacing) === "on") return false;
+				return sealedAt(point);
+			})) {
+				const first: Point = [from[0] + dx * start, from[1] + dy * start];
+				const last: Point = [from[0] + dx * end, from[1] + dy * end];
+				around(size, spacing, first, last, reach, (sample, x, y) => {
+					const t = x * dx + y * dy;
+					const over = t - Math.min(end - start, Math.max(0, t));
+					const away = Math.hypot(over, y * dx - x * dy) - half;
+					if (away >= FAR) return;
+					// Beyond the end of a road there is nothing to round a corner with, or the far side of
+					// the road that it meets would bulge.
+					const at = along[k - 1]! + start + t;
+					const short = Math.max(0, 2 - at, at - road.length + 2);
+					const rounding = away + 2 * short;
+					if (keep(nearest, sample, index, away, rounding)) {
+						field.angle[sample] = Math.atan2(dy, dx);
+						field.good[sample] = way.good ? 1 : 0;
+						field.across[sample] = Math.min(1, (away + half) / half);
+					}
+				});
+			}
+		}
+		if (!onDeck) {
+			layPavements(road, { size, spacing, sealedAt, isBuiltUp, metres, inside }, pavement);
+		}
+	}
+
+	const meets = meetings(roads, near);
+	const [first, second] = nearest;
+	for (let k = 0; k < count; k++) {
+		let away = first.away[k]!;
+		const [a, b] = [first.road[k]!, second.road[k]!];
+		const here = b < 0 ? undefined : meets.get(a * roads.length + b);
+		const [x, y] = [(k % size) * spacing, Math.floor(k / size) * spacing];
+		if (here?.some(([u, v]) => Math.hypot(x - u, y - v) < MEETING)) {
+			const streets = Math.min(roads[a]!.rank, roads[b]!.rank) >= STREET;
+			const radius = streets ? CORNERS.street : CORNERS.other;
+			away = Math.min(away, roundedCorner(first.rounding[k]!, second.rounding[k]!, radius));
+		}
+		field.carriageway[k] = away;
+		field.edge[k] = Math.min(away, pavement[k]!);
+	}
+	return field;
+}
+
+interface Nearest {
+	away: Float32Array;
+	rounding: Float32Array;
+	road: Int16Array;
+}
+
+/** Puts a road among the two nearest to a sample, and says whether it is the nearest at this place. */
+function keep(
+	[first, second]: readonly [Nearest, Nearest],
+	k: number,
+	road: number,
+	away: number,
+	rounding: number,
+): boolean {
+	const set = (to: Nearest, value: number, round: number, which: number) => {
+		to.away[k] = value;
+		to.rounding[k] = round;
+		to.road[k] = which;
+	};
+	if (first.road[k] === road) {
+		first.rounding[k] = Math.min(first.rounding[k]!, rounding);
+		if (away >= first.away[k]!) return false;
+		first.away[k] = away;
+		return true;
+	}
+	if (away < first.away[k]!) {
+		// What was nearest is now second. If this road was second, that is where it comes from.
+		const before = second.road[k] === road ? second.rounding[k]! : FAR;
+		set(second, first.away[k]!, first.rounding[k]!, first.road[k]!);
+		set(first, away, Math.min(rounding, before), road);
+		return true;
+	}
+	if (second.road[k] === road) {
+		second.away[k] = Math.min(second.away[k]!, away);
+		second.rounding[k] = Math.min(second.rounding[k]!, rounding);
+	} else if (away < second.away[k]!) set(second, away, rounding, road);
+	return false;
+}
+
+/** Stretches of a length, in steps of about `step`, along which something holds. */
+export function runs(
+	length: number,
+	step: number,
+	holds: (at: number) => boolean,
+): [start: number, end: number][] {
+	const count = Math.max(1, Math.ceil(length / step));
+	const found: [number, number][] = [];
+	for (let n = 0; n < count; n++) {
+		const [start, end] = [(n / count) * length, ((n + 1) / count) * length];
+		if (!holds((start + end) / 2)) continue;
+		const before = found.at(-1);
+		if (before && before[1] > start - 1e-6) before[1] = end;
+		else found.push([start, end]);
+	}
+	return found;
+}
+
+/** Where each pair of roads have a node in common, both ways round. */
+function meetings(roads: readonly Road[], near: readonly boolean[]): Map<number, Point[]> {
+	const at = new Map<string, number[]>();
+	const pairs = new Map<number, Point[]>();
+	for (const [index, road] of roads.entries()) {
+		if (!near[index]) continue;
+		for (const { id, at: along } of road.nodes) {
+			const here = at.get(id) ?? [];
+			const { point } = placeAt(road, along);
+			for (const other of here) {
+				for (const pair of [index * roads.length + other, other * roads.length + index]) {
+					pairs.set(pair, [...(pairs.get(pair) ?? []), point]);
+				}
+			}
+			here.push(index);
+			at.set(id, here);
+		}
+	}
+	return pairs;
+}
+
+interface Street {
+	size: number;
+	spacing: number;
+	metres: number;
+	sealedAt: (point: Point) => boolean;
+	isBuiltUp: (a: number, b: number) => boolean;
+	inside: (n: number) => number;
+}
+
+/** Adds the distance to the edge of each pavement of a road. They end square with it. */
+function layPavements(
+	road: Road,
+	{ size, spacing, metres, sealedAt, isBuiltUp, inside }: Street,
+	pavement: Float32Array,
+): void {
+	if (road.ways.every(({ way }) => pavementsOf(way).every((side) => side === "no"))) return;
+	const wide = road.half + PAVEMENT;
+	const count = Math.max(1, Math.ceil(road.length / spacing));
+	const step = road.length / count;
+	for (const side of [1, -1] as const) {
+		/** For each step, whether the map has a pavement here, and how built up the far side of one is. */
+		const known = new Uint8Array(count);
+		const built = new Float32Array(count + 1);
+		for (let n = 0; n < count; n++) {
+			const { point, direction, piece } = placeAt(road, (n + 0.5) * step);
+			const { way, reversed } = road.ways[piece]!;
+			const pavements = pavementsOf(way);
+			const mine = pavements[(side === 1) === reversed ? 1 : 0];
+			known[n] = mine === "no" ? 0 : mine === "yes" ? 2 : 1;
+			let up = 0;
+			if (mine === "if built up") {
+				const out = side * (wide + 1);
+				const x = inside(point[0] - direction[1] * out);
+				up = isBuiltUp(x, inside(point[1] + direction[0] * out)) ? 1 : 0;
+			}
+			built[n + 1] = built[n]! + up;
+		}
+		const look = Math.round(LOOK / step);
+		const has = (n: number) => {
+			if (known[n] !== 1) return known[n] === 2;
+			const [from, to] = [Math.max(0, n - look), Math.min(count, n + look + 1)];
+			return built[to]! - built[from]! >= BUILT_UP * (to - from);
+		};
+		for (let n = 0; n < count; n++) {
+			if (!has(n)) continue;
+			const from = placeAt(road, n * step);
+			const [x0, y0] = from.point;
+			const off = (p: number) => p < -FAR - wide || p > metres + FAR + wide;
+			if (off(x0) || off(y0)) continue;
+			const to = placeAt(road, (n + 1) * step).point;
+			if (!sealedAt([(x0 + to[0]) / 2, (y0 + to[1]) / 2])) continue;
+			const length = Math.hypot(to[0] - x0, to[1] - y0) || 1;
+			const [dx, dy] = [(to[0] - x0) / length, (to[1] - y0) / length];
+			// Steps overlap a little, so that none shows on the outside of a bend.
+			const more = [n > 0 && has(n - 1) ? 0.5 : 0, n < count - 1 && has(n + 1) ? 0.5 : 0] as const;
+			around(size, spacing, from.point, to, wide + 2.5, (k, x, y) => {
+				const t = x * dx + y * dy;
+				const out = (y * dx - x * dy) * side;
+				const ends = Math.max(-more[0] - t, t - length - more[1]);
+				const away = Math.max(out - wide, -out, ends);
+				if (away < pavement[k]!) pavement[k] = away;
+			});
+		}
+	}
+}
