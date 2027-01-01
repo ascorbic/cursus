@@ -105,6 +105,8 @@ Bark is chosen in `streaming/tree-barks.ts`: by genus where the world gives one,
 
 So about three in five trees like those of the avenue have ivy, fewer in woods, fewer beeches, and no thorns. Which ones do, and how far up it goes, comes from a hash of the tree's position. The colours of oak, birch, spruce and larch, and of a pine's upper trunk, are from general knowledge: no photograph that was looked at shows them near enough.
 
+Every building that is loaded has its published roof, and walls with windows and doors, in place of a plain solid. Apart from the shape of the roof, and materials where the record gives them, all of that is invented: it goes by the building's size and roof, by whether its neighbours are alike, and by its ID, so it is always the same. A row of houses that touch is of one build (unless a chunk's edge cuts the row), a big low building is a metal shed, and only small steep roofs are thatched. The shares of each material are those that photographs show in Tilshead and Larkhill. With detail `off`, buildings are level solids. Collision follows the walls and the slopes of the roof, without the overhang, at every level.
+
 Close to, a tree has all its leaves; they thin out and grow larger with distance, and beyond 200 m (`high`) or 90 m (`low`) it is a card, drawn in the client from the same model. Where trees are very thick, cards start nearer, so that there are never more than 1,800 or 400 of the detailed ones. The camera is only used to leave out trees that are not in view.
 
 `features.index` has every feature that is loaded, by ID. It holds each one once, though a building is in every chunk that it touches, and `wayLines` joins up a way that was cut at the edges of chunks.

@@ -119,6 +119,9 @@ Then, by kind:
 |                          | `height`       | Height of its top above `base`.                                                                                               |
 |                          | `minHeight`    | Height of its underside above `base`. `0` if it stands on the ground.                                                         |
 |                          | `heightSource` | `measured`, `inferred` or `authored`.                                                                                         |
+| `buildings`              | `roofs`        | List of [roofs](#roofs), the largest part's first. Empty if its roof is not known.                                            |
+|                          | `wall`         | What its walls were seen to be made of, or null.                                                                              |
+|                          | `cover`        | What was seen to cover its roof, or null.                                                                                     |
 | `blocks`                 | `material`     | `sarsen`, `bluestone`, `sandstone`, or null if it is not known.                                                               |
 |                          | `taper`        | By how much its top is smaller than its footprint, in thousandths. `0` if they are the same size.                             |
 |                          | `lean`         | `[east, north]`: how far the middle of its top is from the middle of its footprint. `[0, 0]` if it is upright.                |
@@ -147,9 +150,32 @@ Then, by kind:
 - Chunks published before `material` was added do not have it, and a client reads it as null there. A client must expect materials that it does not know, and draw them as it draws null.
 - A block goes from its `footprint`, at its underside, to its top in straight lines. The outline of its top is the footprint made smaller by `taper` about the centroid of its outer ring, and then moved by `lean`. The top is a plane with the given `slope`, and `height` is that of its highest corner; its lowest is always above the underside. So a block with no `taper`, `lean` or `slope` is its footprint raised straight up, which is how blocks published before the fields were added are read: a missing field is `0` or `[0, 0]`. The `bounds` of a block are around both its footprint and its top. A client from before the change draws every block straight up, and nothing else is different. How a client softens a stone's edges is its own affair, within about a decimetre of this shape.
 - Ways published before `ground`, `highway`, `lanes`, `laneMarkings`, `sidewalk`, `speedLimit` and `roundabout` were added do not have them. A client reads `laneMarkings` as `true` there, `roundabout` as `false`, and the others as null. `ground` is what the way itself is made of, and is there for one that leaves no mark on the ground too, such as a tunnel. What is underfoot is still what the class tiles say.
+- Chunks published before `roofs`, `wall` and `cover` were added do not have them. A client reads them there as an empty list, null and null, and so sees what it saw before.
 - A polygon is `{"outer": [[east, north], ...], "holes": [...]}`. The outer ring runs anticlockwise and the holes clockwise, and the first point is not repeated at the end.
 - Only nodes of the [way graph](features.md#the-way-graph) are named in `nodes`: those where a way ends or meets another. That is enough to rebuild the graph, as two ways join only where they have a name in common. Every other vertex is null, and so is a point where the way was cut, unless one of those nodes is exactly there.
 - Heights along a way are those of its [smoothed centreline](features.md#way-profiles). The ground beside it can differ, where the cap on smoothing was reached or the way crosses a site, so place things on the terrain and not on these heights.
+
+### Roofs
+
+A building with `roofs` has walls that go up to them from its footprint. Each roof covers one part of the footprint. The parts cover it between them and do not overlap, and most buildings have only one.
+
+| Field       | Value                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `form`      | `flat`, `gabled`, `hipped` or `mono-pitch`.                                                                                                                        |
+| `direction` | Tenths of a degree clockwise from north, from `0` to `3599`: the line of the ridge, or the way up a roof with one slope. `0` if it is flat, when it means nothing. |
+| `hips`      | `[start, end]`: whether a hipped roof slopes down to each end of its ridge. `end` is the one that `direction` points to.                                           |
+| `eaves`     | Height of its lowest edge above `base`.                                                                                                                            |
+| `ridge`     | Height of its highest line above `base`. The same as `eaves` if it is flat.                                                                                        |
+| `source`    | `measured` or `inferred`.                                                                                                                                          |
+| `outline`   | Ring of the part that it covers, anticlockwise, or null if that is the whole footprint.                                                                            |
+
+- Measure the part along `direction` and across it. A ridge runs along the middle of the part, and the roof falls in a plane from there to `eaves` at the furthest point on either side. A `mono-pitch` rises from `eaves` at one extreme along `direction` to `ridge` at the other.
+- A hip is a plane that rises from `eaves` at its end of the part to `ridge` as far in as half the width of the part. If that is further than there is room for, it reaches `ridge` half way along the part where both ends have one, and at the other end where only one has. A roof is as high, everywhere, as the lowest of its planes.
+- `height` means what it did before there were roofs: the level top of the building as a plain solid. It is near the highest `ridge` but need not equal it. A building with no `roofs` is level at `height`.
+- `inferred` roofs are likely shapes and not measurements: see [features.md](features.md#roofs). Overhangs, chimneys, windows and doors are not in the data.
+- `wall` is `brick`, `render`, `banded` (brick and flint), `weatherboard` or `metal`, and `cover` is `red_tile`, `brown_tile`, `grey_tile`, `slate`, `thatch`, `metal` or `felt`. Both are null for nearly every building, and a client then chooses for itself. It must expect words that it does not know, and treat them as null.
+
+A client from before roofs were added ignores them, and draws buildings as it did.
 
 ### Decks
 
