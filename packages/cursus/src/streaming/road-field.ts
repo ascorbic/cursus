@@ -15,6 +15,8 @@ export const FAR = 9;
 
 /** Radius of the corner where two roads meet, by the lesser of them: a street, or a way into a yard. */
 const CORNERS = { street: 4, other: 2 } as const;
+/** Furthest along a road from where its edge meets another's that the corner starts, in metres. */
+const MOST_CORNER = 8;
 /** Metres from where two roads meet within which the corner between them is rounded. */
 const MEETING = 25;
 /** Metres each way along a street that decide whether its pavement goes on, and how much must be built up. */
@@ -69,13 +71,30 @@ export function pavementsOf(way: RoadWay): [left: Pavement, right: Pavement] {
 		: ["no", "no"];
 }
 
+/** Radius of the corner between two roads. */
+export function cornerRadius(a: Pick<Road, "rank">, b: Pick<Road, "rank">): number {
+	return Math.min(a.rank, b.rank) >= STREET ? CORNERS.street : CORNERS.other;
+}
+
 /**
  * Distance to the edge of two roads together, given the distance to each, with
- * the corner between them rounded to a radius.
+ * the corner between them rounded to a radius. `facing` is the cosine of the
+ * angle between the directions straight out from each. Where the roads meet at a
+ * sharp angle the radius is less, so that the corner does not start more than
+ * `MOST_CORNER` metres along them.
  */
-export function roundedCorner(a: number, b: number, radius: number): number {
-	const [u, v] = [Math.max(radius - a, 0), Math.max(radius - b, 0)];
-	return Math.min(a, b, Math.max(radius, Math.min(a, b)) - Math.hypot(u, v));
+export function roundedCorner(a: number, b: number, radius: number, facing = 0): number {
+	const edge = Math.min(a, b);
+	// The roads go on from each other, or are side by side, so there is no corner.
+	if (Math.abs(facing) > 0.985) return edge;
+	// The tangent of half the angle of the ground between the roads.
+	const wedge = Math.sqrt((1 + facing) / (1 - facing));
+	const r = Math.min(radius, MOST_CORNER * wedge);
+	const [u, v] = [r - a, r - b];
+	// Between the places where the corner leaves the edge of each road, the edge is part of a circle.
+	if (u <= v * facing || v <= u * facing) return edge;
+	const away = Math.sqrt((u * u + v * v - 2 * u * v * facing) / (1 - facing * facing));
+	return Math.min(edge, r - away);
 }
 
 /** Calls `each` with every sample within reach of a line, and where it is from the line's start. */
@@ -122,6 +141,8 @@ export function buildRoadField(input: FieldInput): RoadField {
 		away: new Float32Array(count).fill(FAR),
 		rounding: new Float32Array(count).fill(FAR),
 		road: new Int16Array(count).fill(-1),
+		east: new Float32Array(count),
+		north: new Float32Array(count),
 	})) as [Nearest, Nearest];
 	const pavement = new Float32Array(count).fill(FAR);
 
@@ -164,14 +185,18 @@ export function buildRoadField(input: FieldInput): RoadField {
 				around(size, spacing, first, last, reach, (sample, x, y) => {
 					const t = x * dx + y * dy;
 					const over = t - Math.min(end - start, Math.max(0, t));
-					const away = Math.hypot(over, y * dx - x * dy) - half;
+					const side = y * dx - x * dy;
+					const middle = Math.hypot(over, side);
+					const away = middle - half;
 					if (away >= FAR) return;
 					// Beyond the end of a road there is nothing to round a corner with, or the far side of
 					// the road that it meets would bulge.
 					const at = along[k - 1]! + start + t;
 					const short = Math.max(0, 2 - at, at - road.length + 2);
 					const rounding = away + 2 * short;
-					if (keep(nearest, sample, index, away, rounding)) {
+					const east = (over * dx - side * dy) / (middle || 1);
+					const north = (over * dy + side * dx) / (middle || 1);
+					if (keep(nearest, sample, { road: index, away, rounding, east, north })) {
 						field.angle[sample] = Math.atan2(dy, dx);
 						field.good[sample] = way.good ? 1 : 0;
 						field.across[sample] = Math.min(1, (away + half) / half);
@@ -192,9 +217,10 @@ export function buildRoadField(input: FieldInput): RoadField {
 		const here = b < 0 ? undefined : meets.get(a * roads.length + b);
 		const [x, y] = [(k % size) * spacing, Math.floor(k / size) * spacing];
 		if (here?.some(([u, v]) => Math.hypot(x - u, y - v) < MEETING)) {
-			const streets = Math.min(roads[a]!.rank, roads[b]!.rank) >= STREET;
-			const radius = streets ? CORNERS.street : CORNERS.other;
-			away = Math.min(away, roundedCorner(first.rounding[k]!, second.rounding[k]!, radius));
+			const radius = cornerRadius(roads[a]!, roads[b]!);
+			const facing = first.east[k]! * second.east[k]! + first.north[k]! * second.north[k]!;
+			const corner = roundedCorner(first.rounding[k]!, second.rounding[k]!, radius, facing);
+			away = Math.min(away, corner);
 		}
 		field.carriageway[k] = away;
 		field.edge[k] = Math.min(away, pavement[k]!);
@@ -206,38 +232,61 @@ interface Nearest {
 	away: Float32Array;
 	rounding: Float32Array;
 	road: Int16Array;
+	/** The direction straight out from the road. */
+	east: Float32Array;
+	north: Float32Array;
+}
+
+/** What a road is to a sample: how far its edge is, and the direction straight out from it. */
+interface Reach {
+	road: number;
+	away: number;
+	rounding: number;
+	east: number;
+	north: number;
 }
 
 /** Puts a road among the two nearest to a sample, and says whether it is the nearest at this place. */
-function keep(
-	[first, second]: readonly [Nearest, Nearest],
-	k: number,
-	road: number,
-	away: number,
-	rounding: number,
-): boolean {
-	const set = (to: Nearest, value: number, round: number, which: number) => {
-		to.away[k] = value;
-		to.rounding[k] = round;
-		to.road[k] = which;
+function keep([first, second]: readonly [Nearest, Nearest], k: number, found: Reach): boolean {
+	const { road, away, rounding } = found;
+	const round = (to: Nearest, { rounding: value, east, north }: Omit<Reach, "road" | "away">) => {
+		to.rounding[k] = value;
+		to.east[k] = east;
+		to.north[k] = north;
+	};
+	const copy = (to: Nearest, from: Nearest) => {
+		to.away[k] = from.away[k]!;
+		to.road[k] = from.road[k]!;
+		round(to, { rounding: from.rounding[k]!, east: from.east[k]!, north: from.north[k]! });
 	};
 	if (first.road[k] === road) {
-		first.rounding[k] = Math.min(first.rounding[k]!, rounding);
+		if (rounding < first.rounding[k]!) round(first, found);
 		if (away >= first.away[k]!) return false;
 		first.away[k] = away;
 		return true;
 	}
 	if (away < first.away[k]!) {
 		// What was nearest is now second. If this road was second, that is where it comes from.
-		const before = second.road[k] === road ? second.rounding[k]! : FAR;
-		set(second, first.away[k]!, first.rounding[k]!, first.road[k]!);
-		set(first, away, Math.min(rounding, before), road);
+		const isSecond = second.road[k] === road && second.rounding[k]! < rounding;
+		const before = {
+			rounding: second.rounding[k]!,
+			east: second.east[k]!,
+			north: second.north[k]!,
+		};
+		copy(second, first);
+		round(first, isSecond ? before : found);
+		first.away[k] = away;
+		first.road[k] = road;
 		return true;
 	}
 	if (second.road[k] === road) {
 		second.away[k] = Math.min(second.away[k]!, away);
-		second.rounding[k] = Math.min(second.rounding[k]!, rounding);
-	} else if (away < second.away[k]!) set(second, away, rounding, road);
+		if (rounding < second.rounding[k]!) round(second, found);
+	} else if (away < second.away[k]!) {
+		second.away[k] = away;
+		second.road[k] = road;
+		round(second, found);
+	}
 	return false;
 }
 

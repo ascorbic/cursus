@@ -311,7 +311,10 @@ export function placeAt({ line, along }: Pick<Road, "line" | "along">, at: numbe
 }
 
 /** Metres from a point to the nearest place on a road's line, and how far along that is. */
-export function nearestOn(road: Road, [x, y]: Point): { away: number; at: number } {
+export function nearestOn(
+	road: Pick<Road, "line" | "along">,
+	[x, y]: Point,
+): { away: number; at: number } {
 	let [away, at] = [Infinity, 0];
 	const { line, along } = road;
 	for (let k = 1; k < line.length; k++) {

@@ -51,17 +51,7 @@ export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
 		isBuiltUp: (a, b) => sorts[codes[b * size + a]!] === SORT.builtUp,
 	});
 	const metres = (size - 1) * spacing;
-	const edgeAt = ([x, y]: readonly [number, number]) => {
-		const [a, b] = [Math.floor(x / spacing), Math.floor(y / spacing)];
-		if (a < 0 || b < 0 || a >= size - 1 || b >= size - 1) return FAR;
-		const [u, v] = [x / spacing - a, y / spacing - b];
-		const k = b * size + a;
-		const { carriageway } = roads;
-		const south = carriageway[k]! * (1 - u) + carriageway[k + 1]! * u;
-		const north = carriageway[k + size]! * (1 - u) + carriageway[k + size + 1]! * u;
-		return south * (1 - v) + north * v;
-	};
-	const strokes = packStrokes(buildLines({ roads: all, decks, metres, spacing, edgeAt }), metres);
+	const strokes = packStrokes(buildLines({ roads: all, decks, metres, spacing }), metres);
 	// Dead leaves do not lie on or beside a road, even one through a wood.
 	for (let k = 0; k < woods.length; k++) {
 		woods[k]! *= Math.min(1, Math.max(0, (roads.edge[k]! - 2) / 4));

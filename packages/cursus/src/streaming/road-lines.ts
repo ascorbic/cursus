@@ -1,4 +1,6 @@
 import { scatter } from "./scatter.ts";
+import { type Junctions, type Mouth, readJunctions } from "./junctions.ts";
+import { type Markings, markingsOf } from "./road-rules.ts";
 import {
 	deckAt,
 	nearestOn,
@@ -6,8 +8,6 @@ import {
 	type Point,
 	type Road,
 	type RoadDeck,
-	type RoadWay,
-	rankOf,
 	STREET,
 } from "./roads.ts";
 
@@ -56,9 +56,23 @@ const LANE = [
 	{ every: 6, painted: 1 / 3 },
 	{ every: 9, painted: 2 / 9 },
 ] as const satisfies Pattern[];
-/** Across the mouth of a side road, and for giving way. */
+/**
+ * Across the end of a side road: diagrams 1003A and 1009A, which are for giving
+ * way and for the rest of its width. An edge line goes past a way into somewhere
+ * in the marks of diagram 1010. Manual, chapter 3, 3.2.3 and chapter 5, 2.5.4.
+ */
 const MOUTH: Pattern = { every: 0.9, painted: 2 / 3 };
-const SOLID: Pattern = { every: 0, painted: 1 };
+const ACCESS: Pattern = { every: 2, painted: 1 / 2 };
+/** Half the width of each line of diagram 1003A, and metres between the middles of the two. */
+const GIVE_WAY = { half: 0.1, apart: 0.5 } as const;
+/** Shortest line for giving way across half a road: manual, chapter 3, 3.2.3. If it would be less, it goes all the way. */
+const LEAST_HALF = 2.75;
+/**
+ * The triangle of diagram 1023A: its length, the widths of its base and of the
+ * sides, and metres from there to the line. Manual, chapter 3, 3.2.5: it can be as
+ * much as `most` from the line.
+ */
+const TRIANGLE = { length: 3.75, width: 1.25, base: 0.6, side: 0.2, back: 2.1, most: 15 } as const;
 
 /** Metres before a junction, or a sharp bend, that a centre line gives a warning. */
 const WARN = [30, 50] as const;
@@ -69,8 +83,6 @@ const BEND = 20;
 const EDGE_IN = 0.3;
 /** Half the width of the narrowest road with a joint down its middle, in metres. */
 const SEAMED = 2.5;
-/** Narrowest lane that can have a line beside it, in metres. */
-const LANE_WIDTH = 2.5;
 /** Patterns are made to fit whole marks between junctions that are at least this many marks apart. */
 const LEAST_MARKS = 3;
 /** Metres between places along a road that are looked at. */
@@ -78,46 +90,6 @@ const STEP = 1;
 /** Most that a stroke is off a curve, and its greatest length, in metres. */
 const OFF = 0.015;
 const LONGEST = 40;
-
-/** What is painted along a way. */
-export interface Markings {
-	centre: boolean;
-	/** Lines between lanes that go the same way. */
-	lanes: number;
-	edges: boolean;
-	fast: boolean;
-}
-
-const NONE: Markings = { centre: false, lanes: 0, edges: false, fast: false };
-
-/**
- * Which lines a way has. None if it is worn, if the map says that it has none,
- * or if it is a way into somewhere and not a street or road.
- */
-export function markingsOf(way: RoadWay): Markings {
-	const rank = rankOf(way);
-	const { highway, lanes, reference, oneWay, width } = way;
-	if (!way.good || !way.laneMarkings || rank < STREET) return NONE;
-	const major = way.class === "way.road.major";
-	const limit = way.speedLimit ?? (major ? 60 : 30);
-	const fast = limit > 40;
-	// Of the lanes, only those that there is room for.
-	const room = lanes !== null && width / lanes >= LANE_WIDTH ? lanes : 1;
-	// Photographs show none on a smaller road, even a `tertiary` one, unless its lanes are mapped.
-	const through = major || (lanes ?? 0) >= 2;
-	// Other main roads here have only the line down the middle.
-	const isMain =
-		highway === null
-			? major && /^[AM]\d/.test(reference ?? "")
-			: /^(motorway|trunk)$/.test(highway);
-	return {
-		centre: oneWay === "no" && !way.roundabout && through && lanes !== 1,
-		lanes: oneWay !== "no" && major && !way.roundabout ? room - 1 : 0,
-		// In a town or village the kerb is the edge.
-		edges: isMain && limit > 30,
-		fast,
-	};
-}
 
 /** Finds the roads near a place quickly. */
 class Nearby {
@@ -150,112 +122,47 @@ class Nearby {
 	}
 }
 
-/** Where a road stops for another that it meets. */
-interface Stop {
-	/** Metres along it to the edge of the other, and which way from there is away from the junction. */
-	at: number;
-	away: 1 | -1;
-	node: number;
-	/** The road that it gives way to, or undefined if neither has priority. */
-	to: Road | undefined;
-}
-
-/** What the junctions along a road do to its lines. */
-interface Junctions {
-	stops: Stop[];
-	/** Metres along it to where another street meets it. */
-	at: number[];
-	/** Roads that give way to this one. */
-	yielding: Set<Road>;
-}
-
 /**
- * Decides who gives way. A roundabout has priority, and then the road of higher
- * rank. Where a road of some importance ends at the side of one that is its
- * equal, the one that ends gives way.
+ * How marks are spaced along a road, with whole ones between junctions. Where the
+ * road stops at a line across its end, the last of them goes right up to that.
  */
-function readJunctions(roads: readonly Road[]): Map<Road, Junctions> {
-	const meeting = new Map<string, { road: Road; at: number; ends: boolean }[]>();
-	const found = new Map<Road, Junctions>();
-	for (const road of roads) {
-		found.set(road, { stops: [], at: [], yielding: new Set() });
-		for (const { id, at } of road.nodes) {
-			const here = meeting.get(id) ?? [];
-			here.push({ road, at, ends: at < 0.01 || at > road.length - 0.01 });
-			meeting.set(id, here);
-		}
-	}
-	for (const here of meeting.values()) {
-		const streets = here.filter(({ road, at }) => rankAt(road, at) >= STREET);
-		if (new Set(streets.map(({ road }) => road)).size < 2) continue;
-		for (const { road, at, ends } of streets) {
-			const mine = found.get(road)!;
-			const rank = rankAt(road, at);
-			mine.at.push(at);
-			const others = streets.filter((other) => other.road !== road);
-			const over = others
-				.filter((other) => {
-					const its = rankAt(other.road, other.at);
-					return its > rank || (ends && !other.ends && its === rank && rank > STREET);
-				})
-				.sort((a, b) => rankAt(b.road, b.at) - rankAt(a.road, a.at))[0];
-			const crossing = others.find((other) => !other.ends && !ends);
-			const to = over?.road;
-			const blocked =
-				to ?? (crossing && rankAt(crossing.road, crossing.at) === rank && crossing.road);
-			if (!blocked) continue;
-			if (to) found.get(to)!.yielding.add(road);
-			for (const away of [1, -1] as const) {
-				const edge = leaves(road, at, away, blocked);
-				if (edge !== undefined) mine.stops.push({ at: edge, away, node: at, to });
-			}
-		}
-	}
-	return found;
-}
-
-/** The rank of a road at a place along it. */
-function rankAt(road: Road, at: number): number {
-	const { piece } = placeAt(road, at);
-	return Math.max(rankOf(road.ways[piece]!.way), rankOf(road.ways[Math.max(0, piece - 1)]!.way));
-}
-
-/** Metres along a road to where it comes out of another, going one way from where they meet. */
-function leaves(road: Road, from: number, away: 1 | -1, other: Road): number | undefined {
-	for (let gone = 0.25; gone < 40; gone += 0.25) {
-		const at = from + away * gone;
-		if (at < 0 || at > road.length) return undefined;
-		if (nearestOn(other, placeAt(road, at).point).away > other.half + 0.1) return at;
-	}
-	return undefined;
-}
-
-/** Metres along a road to the start of each mark, with whole marks between junctions. */
-function rhythm(road: Road, junctions: readonly number[], { every }: Pattern) {
-	const fixed = [0];
-	for (const at of [...junctions].sort((a, b) => a - b)) {
+function rhythm(road: Road, { at: meetings, stops }: Junctions, { every }: Pattern) {
+	const fixed = [{ at: 0, stops: false }];
+	const places = [
+		...meetings
+			.filter((at) => !stops.some(({ node }) => node === at))
+			.map((at) => ({ at, stops: false })),
+		...stops.map(({ at, away }) => ({ at, stops: away === -1 })),
+	];
+	for (const place of places.sort((a, b) => a.at - b.at)) {
 		const room = LEAST_MARKS * every;
-		if (at - fixed.at(-1)! >= room && road.length - at >= room) fixed.push(at);
+		if (place.at - fixed.at(-1)!.at >= room && road.length - place.at >= room) fixed.push(place);
+		// The end of a road that gives way counts however little is left of it beyond that.
+		else if (place.stops && place.at - fixed.at(-1)!.at >= every) fixed.push(place);
+		else if (stops.some(({ at, away }) => away === 1 && at === place.at) && place.at < room) {
+			fixed[0] = place;
+		}
 	}
-	fixed.push(road.length);
+	fixed.push({ at: road.length, stops: false });
 	return (at: number): { often: number; phase: number } => {
 		let k = 0;
-		while (k < fixed.length - 2 && fixed[k + 1]! <= at) k++;
-		const [start, end] = [fixed[k]!, fixed[k + 1]!];
-		const count = Math.max(1, Math.round((end - start) / every));
-		const often = count / Math.max(end - start, 1e-3);
+		while (k < fixed.length - 2 && fixed[k + 1]!.at <= at) k++;
+		const [start, end] = [fixed[k]!.at, fixed[k + 1]!.at];
+		// Before a junction marks are long, and the gap after the last one is left out.
+		const less = fixed[k + 1]!.stops ? 1 - WARNING : 0;
+		const count = Math.max(1, Math.round((end - start) / every + less));
+		const often = (count - less) / Math.max(end - start, 1e-3);
 		return { often, phase: (at - start) * often };
 	};
 }
 
 export interface LineInput {
+	/** Every sealed road, as a way into a yard breaks the line along the edge of a main road too. */
 	roads: readonly Road[];
 	decks: readonly RoadDeck[];
 	/** Metres along each side of the square that lines are wanted in, and between the samples of decks. */
 	metres: number;
 	spacing: number;
-	/** Metres to the edge of where vehicles go at a place, below 0 on it. */
-	edgeAt: (point: Point) => number;
 }
 
 /** Everything that is painted on the roads of a square. */
@@ -263,14 +170,14 @@ export function buildLines(input: LineInput): Stroke[] {
 	const { roads, metres } = input;
 	const strokes: Stroke[] = [];
 	const streets = roads.filter(({ rank }) => rank >= STREET);
-	const junctions = readJunctions(streets);
+	const junctions = readJunctions(roads);
 	const nearby = new Nearby(streets, 6);
 	for (const road of streets) {
 		const [west, south, east, north] = road.bounds;
 		if (west > metres || south > metres || east < 0 || north < 0) continue;
 		const marks = road.ways.map(({ way }) => markingsOf(way));
 		const here = junctions.get(road)!;
-		giveWay(road, here, input, strokes);
+		for (const mouth of here.mouths) crossMouth(road, mouth, marks, input, strokes);
 		alongRoad(road, marks, here, nearby, input, strokes);
 	}
 	return strokes;
@@ -280,14 +187,15 @@ export function buildLines(input: LineInput): Stroke[] {
 function alongRoad(
 	road: Road,
 	marks: readonly Markings[],
-	{ stops, at: meetings, yielding }: Junctions,
+	junctions: Junctions,
 	nearby: Nearby,
 	input: LineInput,
 	strokes: Stroke[],
 ): void {
+	const { stops, mouths, warned } = junctions;
 	const inJunction = (at: number) =>
 		stops.some(({ at: edge, away, node }) =>
-			away === 1 ? at > node - 0.01 && at < edge + 0.6 : at < node + 0.01 && at > edge - 0.6,
+			away === 1 ? at > node - 0.01 && at < edge : at < node + 0.01 && at > edge,
 		);
 	const turn = (at: number) => {
 		const a = placeAt(road, Math.max(0, at - BEND / 2)).direction;
@@ -296,10 +204,10 @@ function alongRoad(
 	};
 	const warns = (at: number, fast: boolean) => {
 		const reach = WARN[fast ? 1 : 0];
-		return meetings.some((each) => Math.abs(each - at) < reach) || turn(at) > SHARP;
+		return warned.some((each) => Math.abs(each - at) < reach) || turn(at) > SHARP;
 	};
 	const beats = [CENTRE, LANE].map((patterns) =>
-		patterns.map((pattern) => rhythm(road, meetings, pattern)),
+		patterns.map((pattern) => rhythm(road, junctions, pattern)),
 	);
 
 	const good = road.ways.map(({ way }) => way.good);
@@ -350,6 +258,7 @@ function alongRoad(
 
 	for (const side of [1, -1]) {
 		const offset = side * (road.half - EDGE_IN);
+		const mine = mouths.filter((mouth) => mouth.side === side);
 		trace(
 			road,
 			input,
@@ -357,20 +266,15 @@ function alongRoad(
 			offset,
 			(at, { edges, fast }, point) => {
 				if (!edges) return undefined;
+				// What is across the end of another road is not this line; see `crossMouth`.
+				if (mine.some(({ from, to }) => at > from && at < to)) return undefined;
 				for (const other of nearby.at(point)) {
-					if (other === road || nearestOn(other, point).away > other.half) continue;
-					// The edge goes on in short marks past a road that gives way, and is not on any other.
-					if (!yielding.has(other)) return undefined;
-					return {
-						half: 0.05,
-						often: 1 / MOUTH.every,
-						phase: at / MOUTH.every,
-						painted: MOUTH.painted,
-					};
+					if (other !== road && nearestOn(other, point).away <= other.half) return undefined;
 				}
-				return { half: fast ? 0.075 : 0.05, often: 0, phase: 0, painted: SOLID.painted };
+				return { half: fast ? 0.075 : 0.05, often: 0, phase: 0, painted: 1 };
 			},
 			marks,
+			mine.flatMap(({ from, to }) => [from, to]),
 		);
 	}
 }
@@ -408,10 +312,7 @@ function mendRoad(road: Road, { metres, decks, spacing }: LineInput, strokes: St
 			const room = road.half - 2 * half - 0.5;
 			const out = isLane ? road.half * 0.5 : half + 0.25 + random(6) * Math.max(0, room);
 			const offset = (random(5) < 0.5 ? 1 : -1) * (reversed ? -out : out);
-			const spot = (at: number): Point => {
-				const { point, direction } = placeAt(road, at);
-				return [point[0] - direction[1] * offset, point[1] + direction[0] * offset];
-			};
+			const spot = (at: number) => beside(road, at, offset);
 			const [from, to] = [spot(start), spot(start + length)];
 			if (outside(0, from, to) || outside(1, from, to)) continue;
 			if ([from, to].some((point) => deckAt(decks, point, way.id, spacing))) continue;
@@ -422,6 +323,17 @@ function mendRoad(road: Road, { metres, decks, spacing }: LineInput, strokes: St
 	}
 }
 
+/** The place some metres to the left of the middle of a road. */
+function beside(road: Road, at: number, offset: number): Point {
+	const { point, direction } = placeAt(road, at);
+	return [point[0] - direction[1] * offset, point[1] + direction[0] * offset];
+}
+
+function levelAt(decks: readonly RoadDeck[], point: Point, way: string, spacing: number) {
+	const deck = deckAt(decks, point, way, spacing);
+	return deck === "on" ? LEVELS.deck : deck === "under" ? LEVELS.ground : LEVELS.both;
+}
+
 /** Adds strokes along a road, some metres to the left of its middle, wherever `styleAt` gives one. */
 function trace(
 	road: Road,
@@ -430,21 +342,23 @@ function trace(
 	offset: number,
 	styleAt: (at: number, marks: Markings, point: Point, piece: number) => Style | undefined,
 	marks: readonly Markings[],
+	/** Places along the road where a step has to end, for what starts or stops exactly there. */
+	breaks: readonly number[] = [],
 ): void {
-	const place = (at: number): Point => {
-		const { point, direction } = placeAt(road, at);
-		return [point[0] - direction[1] * offset, point[1] + direction[0] * offset];
-	};
+	const place = (at: number) => beside(road, at, offset);
 	let open: { stroke: Stroke; start: number; points: Point[] } | undefined;
 	const close = () => {
 		if (open) strokes.push(open.stroke);
 		open = undefined;
 	};
 	const count = Math.max(1, Math.ceil(road.length / STEP));
-	const step = road.length / count;
+	const steps = Array.from({ length: count + 1 }, (_, n) => (n * road.length) / count);
+	if (breaks.length > 0) steps.push(...breaks.filter((at) => at > 0 && at < road.length));
+	steps.sort((a, b) => a - b);
 	const margin = 2;
-	for (let n = 0; n < count; n++) {
-		const [start, end] = [n * step, (n + 1) * step];
+	for (const [n, end] of steps.entries()) {
+		const start = steps[n - 1] ?? end;
+		if (end - start < 1e-6) continue;
 		const middle = placeAt(road, (start + end) / 2);
 		const point = place((start + end) / 2);
 		const out = (value: number) => value < -margin || value > metres + margin;
@@ -458,8 +372,7 @@ function trace(
 		}
 		// Of the pattern, it is where the marks are at the start of the step that counts.
 		const phase = style.phase - ((end - start) / 2) * style.often;
-		const deck = deckAt(decks, point, road.ways[middle.piece]!.way.id, spacing);
-		const level = deck === "on" ? LEVELS.deck : deck === "under" ? LEVELS.ground : LEVELS.both;
+		const level = levelAt(decks, point, road.ways[middle.piece]!.way.id, spacing);
 		const to = place(end);
 		if (open) {
 			const { stroke } = open;
@@ -488,53 +401,134 @@ function isStraight([x0, y0]: Point, [x1, y1]: Point, points: readonly Point[]):
 	);
 }
 
-/** The two broken lines across the side of a road that comes up to a junction where it gives way. */
-function giveWay(road: Road, { stops }: Junctions, input: LineInput, strokes: Stroke[]): void {
-	for (const { at, away, to } of stops) {
-		const { point, direction, piece } = placeAt(road, at);
-		const { way, reversed } = road.ways[piece]!;
-		if (!to || !way.good || !way.laneMarkings || rankOf(way) < STREET) continue;
-		if ([0, 1].some((n) => point[n]! < 0 || point[n]! > input.metres)) continue;
-		const flow = way.oneWay === "no" ? 0 : (way.oneWay === "forward") !== reversed ? 1 : -1;
-		// Nobody comes up to it on a road that leads away.
-		if (flow === away) continue;
-		const out: Point = [direction[0] * away, direction[1] * away];
-		// To the left of someone who is driving towards the junction.
-		const left: Point = [out[1], -out[0]];
-		const edge = nearestOn(to, point);
-		const along = placeAt(to, edge.at).direction;
-		const facing = along[0] * left[0] + along[1] * left[1];
-		// It lies along the edge of the other road, unless the two meet at too sharp an angle.
-		const line: Point =
-			Math.abs(facing) < 0.5 ? left : [along[0] * Math.sign(facing), along[1] * Math.sign(facing)];
-		for (const back of [0.15, 0.65]) {
-			const base: Point = [point[0] + out[0] * back, point[1] + out[1] * back];
-			const reach = (sign: 1 | -1) => {
-				let gone = 0;
-				const next = (by: number): Point => [
-					base[0] + line[0] * by * sign,
-					base[1] + line[1] * by * sign,
-				];
-				while (gone < road.half * 2 && input.edgeAt(next(gone + 0.25)) < -0.15) gone += 0.25;
-				return gone;
-			};
-			const [from, upTo] = [flow === 0 ? 0 : -reach(-1), reach(1)];
-			if (upTo - from < 0.9) continue;
-			// Whole marks, with one at each end.
-			const count = Math.max(1, Math.round((upTo - from) / MOUTH.every));
-			const often = (count - 1 + MOUTH.painted) / (upTo - from);
-			const spot = (by: number): Point => [base[0] + line[0] * by, base[1] + line[1] * by];
-			strokes.push({
-				from: spot(from),
-				to: spot(upTo),
-				half: 0.1,
-				often,
-				phase: 0,
-				painted: MOUTH.painted,
-				level: LEVELS.both,
-			});
-		}
+/**
+ * Paints what goes across the end of a road where it meets one that goes past,
+ * which is all along the edge of that one, at whatever angle they meet. Traffic
+ * keeps left, so it comes up to the line on the half that is further along the
+ * other road if it comes in from that road's left, and otherwise on the other half.
+ */
+function crossMouth(
+	road: Road,
+	mouth: Mouth,
+	marks: readonly Markings[],
+	input: LineInput,
+	strokes: Stroke[],
+): void {
+	const { side, at, giveWay } = mouth;
+	const { edges, fast } = marks[placeAt(road, at).piece]!;
+	if (!giveWay && !edges) return;
+	// Everything continues the line along the edge, or the edge itself if there is none.
+	const half = edges && fast ? 0.075 : 0.05;
+	const edge = edges ? road.half - EDGE_IN - half : road.half;
+	const lay = (out: number, from: number, to: number, pattern: Pattern, width: number) =>
+		dash(road, side * (edge + out), from, to, pattern, width, input, strokes);
+	if (!giveWay) {
+		lay(half, mouth.from, mouth.to, ACCESS, half);
+		return;
 	}
+	const ends = (from: number, to: number): [near: number, far: number] =>
+		side === 1 ? [at, to] : [at, from];
+	const [, far] = ends(mouth.from, mouth.to);
+	const whole = giveWay.whole || Math.abs(far - at) < LEAST_HALF;
+	for (const [row, [from, to]] of [[mouth.from, mouth.to] as const, mouth.back].entries()) {
+		const end = ends(from, to)[1];
+		const out = GIVE_WAY.half + row * GIVE_WAY.apart;
+		const [start, stop] = whole ? [from, to] : [Math.min(at, end), Math.max(at, end)];
+		lay(out, start, stop, MOUTH, GIVE_WAY.half);
+	}
+	if (whole) return;
+	const gap = MOUTH.every * (1 - MOUTH.painted);
+	if (side === 1) lay(half, mouth.from, at - gap, MOUTH, half);
+	else lay(half, at + gap, mouth.to, MOUTH, half);
+	if (giveWay.triangle)
+		pointBack(road, mouth, edge + GIVE_WAY.apart + 2 * GIVE_WAY.half, input, strokes);
+}
+
+/** Adds a line of whole marks along a road, with one at each end. */
+function dash(
+	road: Road,
+	offset: number,
+	from: number,
+	to: number,
+	{ every, painted }: Pattern,
+	half: number,
+	input: LineInput,
+	strokes: Stroke[],
+): void {
+	const count = Math.round((to - from) / every + 1 - painted);
+	if (count < 1) return;
+	const each = (to - from) / (count - 1 + painted);
+	/** Marks from one to before another, in as few strokes as follow the road. */
+	const lay = (first: number, last: number) => {
+		const [start, end] = [from + first * each, from + (last - 1 + painted) * each];
+		const ends = [beside(road, start, offset), beside(road, end, offset)] as const;
+		const between = Array.from({ length: 2 * (last - first) - 1 }, (_, k) =>
+			beside(road, start + ((k + 1) * (end - start)) / (2 * (last - first)), offset),
+		);
+		if (last - first > 1 && !isStraight(...ends, between)) {
+			const middle = (first + last) >> 1;
+			lay(first, middle);
+			lay(middle, last);
+			return;
+		}
+		const often = (last - first - 1 + painted) / distance(...ends);
+		paint(
+			{ from: ends[0], to: ends[1], half, often, phase: 0, painted },
+			road,
+			start,
+			input,
+			strokes,
+		);
+	};
+	lay(0, count);
+}
+
+const distance = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+/** Adds a stroke, on the deck or the ground as the road is there, if any of it is in the square. */
+function paint(
+	stroke: Omit<Stroke, "level">,
+	road: Road,
+	at: number,
+	{ decks, metres, spacing }: LineInput,
+	strokes: Stroke[],
+): void {
+	const { from, to } = stroke;
+	const isOut = ([0, 1] as const).some(
+		(axis) => Math.max(from[axis], to[axis]) < -1 || Math.min(from[axis], to[axis]) > metres + 1,
+	);
+	if (isOut) return;
+	const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+	const { way } = road.ways[placeAt(road, at).piece]!;
+	strokes.push({ ...stroke, level: levelAt(decks, middle, way.id, spacing) });
+}
+
+/** The triangle in the lane that comes up to a line for giving way, with its point towards who sees it. */
+function pointBack(
+	past: Road,
+	{ minor, stop, away }: Mouth,
+	edge: number,
+	input: LineInput,
+	strokes: Stroke[],
+): void {
+	// Left of someone who comes up to the junction is right of the way from it.
+	const lane = (-away * minor.half) / 2;
+	const end = away === 1 ? minor.length : 0;
+	let gone = TRIANGLE.back;
+	while (nearestOn(past, beside(minor, stop + away * gone, lane)).away < edge + TRIANGLE.back) {
+		gone += 0.25;
+		if (gone > TRIANGLE.most) return;
+	}
+	if (Math.abs(end - stop) < gone + TRIANGLE.length) return;
+	const solid = { often: 0, phase: 0, painted: 1 };
+	const at = (back: number) => stop + away * (gone + back);
+	const spot = (back: number, out: number) => beside(minor, at(back), lane + out);
+	const { base, side, length, width } = TRIANGLE;
+	const middle = (width - side) / 2;
+	const add = (from: Point, to: Point, half: number) =>
+		paint({ ...solid, from, to, half }, minor, at(0), input, strokes);
+	add(spot(base / 2, -width / 2), spot(base / 2, width / 2), base / 2);
+	for (const sign of [1, -1]) add(spot(base / 2, sign * middle), spot(length, 0), side / 2);
 }
 
 /** Numbers in a pixel of the picture of strokes, pixels along its side, and metres along a cell. */
