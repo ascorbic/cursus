@@ -26,7 +26,7 @@ The area of interest is British National Grid (EPSG:27700) eastings 385000–430
 | Books on Stonehenge, 1876 and 1895       | W. Long; E. Barclay          | Out of copyright            | Used for the heights of a few stones.                                                       |
 | Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Used for the widths of tracks, for worn ground and for which woods are evergreen; measured. |
 | Land Cover Map 2025                      | UKCEH                        | Non-commercial, restrictive | Rejected.                                                                                   |
-| Mapillary                                | Mapillary                    | CC BY-SA (images)           | Reference for facts only.                                                                   |
+| Mapillary                                | Mapillary                    | CC BY-SA (images)           | Used for facts, at scale, and as a reference for appearance; no image kept or published.    |
 | Historic Ordnance Survey maps            | National Library of Scotland | Varies by layer             | Later; check each layer.                                                                    |
 
 OGL is the Open Government Licence, which allows reuse and derived data with attribution. ODbL is the Open Database Licence, which adds share-alike terms. Required attribution statements for all sources are collected in [ATTRIBUTION.md](../ATTRIBUTION.md).
@@ -267,7 +267,15 @@ Open, but it barely covers the area and does not cover the first tile.
 
 ### Mapillary
 
-Street-level photographs contributed by users, under CC BY-SA. Nothing was found that addresses using them as reference for hand-made 3D models. The cautious reading: looking at photographs to learn facts such as storeys and materials is low risk; taking textures or close reconstructions from them would make the result a derivative under the same licence. The terms also ban unapproved scraping. Image coverage of the area was not checked.
+Street-level photographs contributed by users, under CC BY-SA. Used in two ways, decided on 1 January 2027:
+
+- **For facts, at any scale.** What a photograph shows (needles or broad leaves, bare in winter, brick or flint, a centre line or none) is recorded with the photograph's date and who looked. Nothing of the image goes into the published world. The first use was 19 places where sources disagreed about trees: see `pipeline/tests/fixtures/spot-checks.json`.
+- **As a reference for appearance.** What a road, a verge or a wall looks like here, to aim the invented surfaces at.
+
+No image is kept, copied into the repository or published, and no texture or close reconstruction is taken from one: that would make the result a derivative under the same licence. Mapillary's own detections (traffic signs and other map features) are not used in published data: the terms for data derived from the images have not been confirmed.
+
+- **Access:** a documented API (`https://graph.mapillary.com` for images, searched by area, date and direction; `https://tiles.mapillary.com` for coverage), which needs a client token from Mapillary's developer dashboard. Limits are 10,000 searches a minute for an application. The terms ban unapproved scraping, so photographs are fetched through the API only.
+- **Coverage:** the public roads carry photographs, many from winter; military roads and tracks do not. Of 23 places looked for near disputed trees, 16 had photographs within 60 m.
 
 - **Pages:** <https://www.mapillary.com/terms>, <https://www.mapillary.com/osm>
 
