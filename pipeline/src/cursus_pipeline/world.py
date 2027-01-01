@@ -16,6 +16,7 @@ from typing import Any
 import brotli
 
 from cursus_pipeline import (
+    backdrop,
     classes,
     geofabrik,
     heights,
@@ -407,6 +408,17 @@ class World:
             }
         )
 
+    def bake_backdrop(self) -> dict[str, str]:
+        """Empty if OS Terrain 50 is not mirrored, as a world need not have a backdrop."""
+        if not backdrop.mirrored(self.store):
+            return {}
+        for tile in filter(backdrop.at_edge, self.tiles):
+            self.ground(tile)
+        *earlier, last = backdrop.plan(self.build, self.tiles).items()
+        for label, task in earlier:
+            self._run(label, task)
+        return self._bake(dict([last]))
+
     def bake_redirects(self) -> dict[str, str]:
         return self._bake({"bake redirects": redirects_task(self.build, self.authored)})
 
@@ -495,7 +507,7 @@ class World:
         self.check()
         height_files, class_files = self.bake_heights(), self.bake_classes()
         vector_files, tree_files = self.bake_vectors(), self.bake_trees()
-        redirect_files = self.bake_redirects()
+        land_files, redirect_files = self.bake_backdrop(), self.bake_redirects()
         ((_, redirects),) = redirect_files.items()
         manifest = world_manifest(
             self.build,
@@ -509,8 +521,10 @@ class World:
             },
             redirects=redirects,
         )
+        if land_files:
+            manifest["backdrop"] = backdrop.describe(self.build, land_files)
         files = {
-            BLOB: height_files,
+            BLOB: {**height_files, **land_files},
             CLASS_BLOB: class_files,
             JSON_BLOB: {**vector_files, **redirect_files},
             TREE_BLOB: tree_files,

@@ -17,10 +17,12 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from fake_sources import terrain50_tile, terrain50_zip
 from numpy.typing import NDArray
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 
+from cursus_pipeline import backdrop, os_terrain50
 from cursus_pipeline.authored import Authored
 from cursus_pipeline.osgb import to_degrees
 from cursus_pipeline.store import LocalStore
@@ -389,6 +391,23 @@ def osm_key(tile: Tile, snapshot: str = SNAPSHOT) -> str:
     return f"source/osm/overpass/features-v1/{snapshot}/{tile.os_name}.json"
 
 
+def far_land(easting: Metres, northing: Metres) -> Metres:
+    """Heights that OS Terrain 50 has: they fall to the north-east, with ridges from north to south.
+    The client's tests have the same sum."""
+    found: Metres = 300 - easting / 2000 - northing / 4000 + ((easting % 9000) - 4500) ** 2 / 1e6
+    return found
+
+
+@cache
+def terrain50() -> bytes:
+    tiles = {}
+    for west in range(backdrop.LAND_WEST, backdrop.LAND_EAST, 10_000):
+        for south in range(backdrop.LAND_SOUTH, backdrop.LAND_NORTH, 10_000):
+            name = Tile(west, south).os_name[:4]
+            tiles[name] = terrain50_tile((west, south), far_land)
+    return terrain50_zip(tiles)
+
+
 def mirror(store: LocalStore) -> None:
     """Fill the source layer with the whole synthetic world."""
     shutil.copytree(FIXTURE / "source", store.root / "source", dirs_exist_ok=True)
@@ -397,6 +416,7 @@ def mirror(store: LocalStore) -> None:
         put(store, dsm_key(tile), raster_zip(tile, "FZ_DSM", surface))
         for key, body in cover_pages(tile).items():
             put(store, key, json.dumps(body).encode())
+    put(store, os_terrain50.KEY, terrain50())
 
 
 def authored(directory: Path, snapshot: str = SNAPSHOT) -> Authored:

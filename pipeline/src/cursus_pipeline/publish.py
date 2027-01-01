@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from cursus_pipeline import classes, heights, vectors
+from cursus_pipeline import backdrop, classes, heights, vectors
 from cursus_pipeline.errors import CursusError, DamagedObjectError
 from cursus_pipeline.heights import TileId
 from cursus_pipeline.store import LayeredStore, hash_file
@@ -148,15 +148,22 @@ def blob_path(digest: str, kind: Kind = BLOB) -> str:
     return f"{kind.directory}/{name[:2]}/{name}{kind.suffix}"
 
 
-def plan_release(build: Build, tiles: Mapping[TileId, str]) -> Release:
-    """Lay out a version 0 world, which has only heights, given the hash of each of its tiles."""
+def plan_release(
+    build: Build, tiles: Mapping[TileId, str], land: Mapping[str, str] | None = None
+) -> Release:
+    """Lay out a version 0 world, which has only heights, given the hash of each of its tiles, and
+    those of the files of its backdrop, by store key, if it has one."""
     manifest = heights.manifest(
         game=build.game,
         style=build.style,
         reconstruction=build.reconstruction.name,
         tiles=tiles,
     )
-    return lay_out(build, manifest, {BLOB: {build.key(tile): each for tile, each in tiles.items()}})
+    files = {build.key(tile): each for tile, each in tiles.items()}
+    if land:
+        manifest["backdrop"] = backdrop.describe(build, land)
+        files |= land
+    return lay_out(build, manifest, {BLOB: files})
 
 
 def lay_out(
@@ -202,11 +209,14 @@ def publish(
     store: LayeredStore,
     destination: Destination,
     *,
+    land: Mapping[str, str] | None = None,
     workers: int = 1,
 ) -> Published:
-    """Publish a version 0 world, given the hash of each of its tiles."""
-    release = plan_release(build, tiles)
-    return publish_release(release, len(tiles), store, destination, workers=workers)
+    """Publish a version 0 world, given what `plan_release` needs."""
+    release = plan_release(build, tiles, land)
+    return publish_release(
+        release, len(tiles) + len(land or ()), store, destination, workers=workers
+    )
 
 
 def publish_release(

@@ -31,7 +31,7 @@ from cursus_pipeline.world import GAME, World
 if TYPE_CHECKING:
     from cursus_pipeline.terrain_cli import Commands
 
-BAKED = ("heights", "classes", "vectors", "trees", "redirects")
+BAKED = ("heights", "classes", "vectors", "trees", "backdrop", "redirects")
 
 
 def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:

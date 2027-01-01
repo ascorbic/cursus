@@ -358,7 +358,7 @@ def test_publish_and_check_commands(
     assert cursus("publish", "terrain", "--to-bucket", "--workers", "4") == 0
     size = sum(len(content) for content, _ in bucket.objects.values())
     output = capsys.readouterr().out
-    assert f"published {COUNT} tiles as {COUNT} blobs to bucket/public/" in output
+    assert f"published {COUNT} files as {COUNT} blobs to bucket/public/" in output
     assert f"uploaded  {COUNT + 2} files, {size:,} bytes" in output
     assert "kept      0 files" in output
     assert all(each.startswith("public/") for each in bucket.objects)

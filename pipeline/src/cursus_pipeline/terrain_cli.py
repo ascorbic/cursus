@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from cursus_pipeline import backdrop
 from cursus_pipeline.config import BUCKET_VARIABLE, open_store
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.heights import TileId
@@ -12,7 +13,13 @@ from cursus_pipeline.public_bucket import PREFIX, Findings, PublicBucket, check
 from cursus_pipeline.publish import Directory, Published, plan_release, publish
 from cursus_pipeline.store import MAX_CONNECTIONS, LayeredStore, S3Store, Store
 from cursus_pipeline.tasks import Result
-from cursus_pipeline.terrain import BLOCK_LEVEL, RECONSTRUCTIONS, Build, Stages
+from cursus_pipeline.terrain import (
+    BLOCK_LEVEL,
+    RECONSTRUCTIONS,
+    Build,
+    Stages,
+    reconstructed_tiles,
+)
 from cursus_pipeline.tiles import Tile, parse_tile
 
 WORKERS = 16
@@ -139,7 +146,9 @@ def add_commands(commands: "Commands") -> "dict[str, Commands]":
         "y is 0 to 6, and a block with no terrain does nothing",
     )
     part.add_argument(
-        "--coarse", action="store_true", help=f"bake only the levels above {BLOCK_LEVEL}"
+        "--coarse",
+        action="store_true",
+        help=f"bake only the levels above {BLOCK_LEVEL}, and the backdrop",
     )
     bake.set_defaults(command=_bake)
 
@@ -243,8 +252,18 @@ def _reconstruct(options: argparse.Namespace) -> int:
 def _bake(options: argparse.Namespace) -> int:
     build = _build(options)
     blocks = [] if options.coarse else options.block
-    _start(options)[1].bake(build, blocks=blocks, coarse=options.block is None)
+    store, stages = _start(options)
+    stages.bake(build, blocks=blocks, coarse=options.block is None)
+    if options.block is None:
+        _bake_backdrop(build, store, options)
     return 0
+
+
+def _bake_backdrop(build: Build, store: LayeredStore, options: argparse.Namespace) -> None:
+    tiles = reconstructed_tiles(store, build.reconstruction)
+    backdrop.bake(build, tiles, store, report, force=options.force, verify=options.verify)
+    if not backdrop.mirrored(store):
+        print("no backdrop: see `cursus ingest os-terrain-50`")
 
 
 def _publish(options: argparse.Namespace) -> int:
@@ -261,6 +280,7 @@ def _terrain(options: argparse.Namespace) -> int:
     stages.observe(options.tile)
     stages.reconstruct(build.reconstruction, options.tile)
     stages.bake(build)
+    _bake_backdrop(build, store, options)
     _write_release(store, stages, destination, options)
     return 0
 
@@ -293,11 +313,16 @@ def _write_release(
     options: argparse.Namespace,
 ) -> None:
     build = _build(options)
+    tiles, land = stages.baked(build), _baked_backdrop(build, store)
     print_published(
-        publish(build, stages.baked(build), store, destination, workers=options.workers),
+        publish(build, tiles, store, destination, land=land, workers=options.workers),
         destination,
-        "tiles",
+        "files",
     )
+
+
+def _baked_backdrop(build: Build, store: LayeredStore) -> dict[str, str] | None:
+    return backdrop.baked(build, reconstructed_tiles(store, build.reconstruction), store)
 
 
 def print_published(
@@ -320,7 +345,8 @@ def _check(options: argparse.Namespace) -> int:
     # With the remote store, looking up a bake can upload the work that it was made from.
     store = LayeredStore(opened.local)
     build = _build(options)
-    release = plan_release(build, Stages(store, report).baked(build))
+    tiles = Stages(store, report).baked(build)
+    release = plan_release(build, tiles, _baked_backdrop(build, store))
     return print_findings(check(release, store, bucket, workers=options.workers), bucket)
 
 

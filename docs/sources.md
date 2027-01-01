@@ -69,7 +69,11 @@ A merged national product (2022): DTM, first-return DSM and last-return DSM. Not
 
 ### Ordnance Survey OS Terrain 50
 
-A 50 m height grid for Great Britain, used as the backdrop beyond the area of interest. OGL. See the Ordnance Survey section for download.
+A 50 m height grid of bare ground for Great Britain, used as the backdrop beyond the area of interest. OGL. See the Ordnance Survey section for download.
+
+- **Registration (measured):** the text grids give the corner of a tile, and each height is at the **centre** of its 50 m cell. The GML beside them gives the corner as the origin of the grid, which reads as if heights were there. Against lidar over `SU14SW`, heights taken at centres differ with a standard deviation of 0.40 m, and at corners 1.4 m.
+- **Vertical datum (measured):** the same as the lidar's, Ordnance Datum Newlyn. The mean difference over `SU14SW` is -0.002 m and the largest 7.4 m.
+- **Range:** heights are to 0.1 m. Tidal flats are below zero, and tiles that are all sea are left out.
 
 ## Vegetation
 
@@ -159,6 +163,7 @@ OS Terrain 50 (July 2026), OS OpenMap Local (October 2026) and OS Open Roads (Oc
   - Nothing in the open products names Bulford Camp; OS Open Names records only the village of Bulford, with an extent that takes in the camp.
 - **Coverage:** Great Britain, in 100 km squares. The area of interest needs both `SU` and `ST`.
 - **Download (tested):** a keyless API at `https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads`, which lists the files on offer with their MD5 hashes. Ask for `area=SU` with the shapefile format; asking for GeoPackage by area returns not found. By area, OpenMap Local comes as shapefile (139 MB for `SU`), GML or GeoTIFF; GeoPackage is only offered for the whole of Great Britain (3.5 GB). Responses include MD5 hashes.
+- **OS Terrain 50 (tested):** the same API, under `Terrain50`, only offers the whole of Great Britain. The text grid is 162 MB: 2,858 ZIPs of 10 km tiles in one ZIP.
 - **Pages:** <https://api.os.uk/downloads/v1/products>, <https://www.ordnancesurvey.co.uk/opendata>
 
 ### OpenStreetMap

@@ -375,6 +375,8 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "bake-classes-coarse": {"classes", "heights", *shared},
         "bake-vectors": {"vectors", "heights", "tables"},
         "bake-trees": {"vectors", "heights", "tables"},
+        "observe-terrain50": {"backdrop", "os_terrain50", "tiles"},
+        "bake-backdrop": {"backdrop", "heights", *shared},
         "bake-redirects": {"world", "heights", "identity"},
     }
 

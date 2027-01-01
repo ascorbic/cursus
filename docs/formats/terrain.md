@@ -2,7 +2,7 @@
 
 **Status:** Provisional. Written in phase 1 for the first tile and due to be frozen in phase 3 after testing at full extent. Until the freeze this specification can change; the manifest's `version` field identifies which version a world uses.
 
-This document defines the terrain height grid, the binary tile format, the baked and published layouts, and the release manifest. It does not yet cover material classes, placements or vector data.
+This document defines the terrain height grid, the binary tile format, the baked and published layouts, and the release manifest. It also defines the [backdrop](#backdrop), the land beyond the area that is only for the view. It does not yet cover material classes, placements or vector data.
 
 ## Coordinates and lattice
 
@@ -181,6 +181,72 @@ The manifest is written deterministically, so identical input produces an identi
 
 A client must read these numbers from the manifest rather than assuming them, and must reject a manifest whose `format` or `version` it does not recognise.
 
+The manifest may also have a [`backdrop`](#backdrop) entry.
+
+## Backdrop
+
+A world may come with a **backdrop**: the land around the area of interest, coarse and getting coarser with distance, so that the horizon does not end at the edge of the lattice. It is only for the view. Nothing collides with it and nobody can walk on it.
+
+It is optional, in version `0` and version `1` manifests alike. A client must load a world without one, and a client that does not know of it can ignore the entry, so it can be published before every client is updated. It depends on the ground along the edge of the lattice and on nothing else of the world, so reconstructions, games and styles with the same ground there share its files.
+
+### Where its heights are
+
+In the following, `W = (width - 1) * spacing` and `H = (height - 1) * spacing` are the sides of the lattice in metres (`44999` and `24999`), and positions are in metres from its first sample.
+
+The heights are in rows that go round the lattice. The row at **offset** `d` follows a rectangle that is `d` metres outside the edge on all four sides, or inside it if `d` is negative. Each row has the four sides in this order, one after the other, and each side has both of its corners:
+
+| Side  | Runs           | Length `S` | Position of the height at stop `t` |
+| ----- | -------------- | ---------- | ---------------------------------- |
+| South | West to east   | `W`        | `(t + d * (2 * t / W - 1), -d)`    |
+| North | West to east   | `W`        | `(t + d * (2 * t / W - 1), H + d)` |
+| West  | South to north | `H`        | `(-d, t + d * (2 * t / H - 1))`    |
+| East  | South to north | `H`        | `(W + d, t + d * (2 * t / H - 1))` |
+
+The stops of a side are `t = min(k * s, S)` for `k = 0..ceil(S / s)`, where `s` is the `spacing` of the file. So they are `s` metres apart at the edge, except for the last two, and spread out as the rows get longer.
+
+There are two files:
+
+- **`edge`** has one row, at offset `0`, with a stop every `8` m. These are the published heights of the lattice at those samples, exactly. Where the lattice has no data they are filled in.
+- **`land`** has a row for each number in `rows`, innermost first, with a stop every `64` m. `64` is a multiple of `8`, so each of its stops is also a stop of the edge.
+  - Rows with a **positive** offset are the land outside, `50` m apart at first and then further apart, up to `25,000` m. Its heights are those of OS Terrain 50, which it is made from, except that within `600` m of the edge they are shifted to meet the terrain. The terrain is never changed to meet them.
+  - Rows with an offset of **zero or less** are the **floor**: a surface just under the terrain, from `256` m inside up to the edge. It is at least `0.5` m below the terrain at every level of detail.
+
+### How to draw it
+
+Join each row to the next, and the floor's last row, at offset `0`, straight up to the `edge` row above it. Join the `edge` row in turn to the first row outside. The result is one sheet that passes under the edge of the terrain, up it, and away.
+
+At levels `0` to `3` the terrain has a sample at every stop of the edge but the last of a side, and so meets it exactly there. The sheet hides what is left:
+
+- Between stops, and at coarser levels, the terrain's edge can be lower than the backdrop's. The upright part is behind that chink.
+- Level `L` has no samples beyond the last multiple of `2^L`, so on the north and east sides coarse levels stop short of the edge, by up to `199` m at level `8`. The floor shows there.
+
+The land has no end of its own: a client has to fade it into the sky before the last row.
+
+### Files and manifest entry
+
+Both files hold unsigned 16-bit integers arranged as [`uint16-delta-planes`](#arrangement-of-the-bytes), with the number of columns and rows that follows from the above in place of `259` by `259`, and then Brotli-compressed. Heights are `offset + value * scale`. There is no no-data value. They are published as blobs like any other.
+
+```json
+{
+	"backdrop": {
+		"encoding": "uint16-delta-planes",
+		"blobSuffix": ".u16.br",
+		"edge": { "spacing": 8, "scale": 0.005, "offset": 0, "hash": "<hash>" },
+		"land": {
+			"spacing": 64,
+			"scale": 0.1,
+			"offset": -50,
+			"rows": [-256, -192, -128, -64, 0, 50, 100, 25000],
+			"hash": "<hash>"
+		}
+	}
+}
+```
+
+(`rows` is shortened here: there are 85.) OS Terrain 50 is given to the nearest `0.1` m, which is why the land has a coarser step than the edge. Its `offset` allows for tidal flats, which are below zero.
+
+A client must reject an `encoding` that it does not know, and `rows` that do not rise, have no `0`, or have nothing after it. In the pipeline's data store the files are `backdrop/edge.u16.br` and `backdrop/land.u16.br`, beside `heights/`.
+
 ## Worked example
 
 The first tile is Ordnance Survey square `SU14SW`: eastings `410000`–`415000`, northings `140000`–`145000`. Its samples occupy lattice indices `i = 25000..29999` and `j = 5000..9999`.
@@ -206,6 +272,7 @@ The format comes with automated tests checking that:
 - tiles agree at corners where four tiles meet
 - levels agree: every level `L + 1` sample equals the level `L` sample at the same lattice position
 - each tile's apron equals the neighbouring tiles' interior samples
+- the backdrop's edge equals the published samples along the edge of the lattice, and its floor is below every level
 
 ## Open questions
 

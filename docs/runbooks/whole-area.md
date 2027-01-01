@@ -39,7 +39,7 @@ It should say `remote: configured` and show objects under `source/ea` in the rem
 uv run cursus tiles | awk 'NR>1 {print $1}' | xargs uv run cursus ingest all --tile
 ```
 
-- It fetches four lidar products for each of the 45 tiles (about 9 GB), the two Ordnance Survey squares (about 255 MB), the two OpenStreetMap extracts (about 100 MB), and the habitat, crop, tree and woodland data for each tile.
+- It fetches four lidar products for each of the 45 tiles (about 9 GB), the two Ordnance Survey squares (about 255 MB), OS Terrain 50 (162 MB), the two OpenStreetMap extracts (about 100 MB), and the habitat, crop, tree and woodland data for each tile.
 - The lidar service builds each ZIP on request, so first requests are slow and sometimes answer "not found" before succeeding. The pipeline retries these.
 - OpenStreetMap is two files for the whole area, about 100 MB, both of the same day. To get the day that `authored/sources.json` pins rather than the latest, add `--date` with its date. Do not use `cursus ingest overpass` for this: that service is for small queries, and blocks machines that send it many.
 - One failed source or tile does not stop the rest, but the command then exits with status 1. Run the same command again; only what is missing is fetched. Report anything that still fails after three runs, with the message.

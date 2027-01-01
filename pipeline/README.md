@@ -71,6 +71,7 @@ The share of missing pixels and the lowest and highest values of each raster go 
 | `trees-outside-woodland` | `source/fr/trees_outside_woodland/v2/<layer>/<tile>/<start>.json`                     |
 | `forest-inventory`       | `source/fc/national_forest_inventory_england/2025-20260909/<tile>/<start>.json`       |
 | `os-openmap-local`       | `source/os/openmap_local/2026-10/shapefile/<square>.zip`, for the whole 100 km square |
+| `os-terrain-50`          | `source/os/terrain50/2026-07/ascii-grid/GB.zip`, for the whole of Great Britain       |
 | `openstreetmap`          | `source/osm/geofabrik/<date>/<region>.osm.pbf`, with its boundary in `<region>.poly`  |
 | `overpass`               | `source/osm/overpass/features-v1/<date>/<tile>.json`, in longitude and latitude       |
 
@@ -87,18 +88,20 @@ Each object is a response exactly as it arrived. For a source that is fetched by
 
 The output is described in the [terrain format](../docs/formats/terrain.md). Each stage skips what is up to date, and without `--tile` covers every tile whose terrain is mirrored.
 
-| Stage       | One task per              | Reads                                                   | Writes                                                                                   |
-| ----------- | ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Observe     | Source tile               | The most recent mirrored ZIP                            | `work/terrain/measured/tile=…/year=…/dtm.tif`                                            |
-| Reconstruct | Source tile               | The measured terrain                                    | `ground.tif` and `coverage.json` under `work/terrain/reconstruction=…/tile=…/`           |
-| Bake        | Block: a level 4 tile     | The ground of the source tiles it touches, at most four | Levels 0 to 4 of that block, under `runtime/…/heights/`                                  |
-| Bake        | Whole area, levels 5 to 8 | The level 4 tiles                                       | Levels 5 to 8                                                                            |
-| Publish     | Not a task                | Every baked tile                                        | Blobs, the manifest and then the pointer. Files already there with that content are kept |
+| Stage       | One task per              | Reads                                                   | Writes                                                                                       |
+| ----------- | ------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Observe     | Source tile               | The most recent mirrored ZIP                            | `work/terrain/measured/tile=…/year=…/dtm.tif`                                                |
+| Reconstruct | Source tile               | The measured terrain                                    | `ground.tif` and `coverage.json` under `work/terrain/reconstruction=…/tile=…/`               |
+| Bake        | Block: a level 4 tile     | The ground of the source tiles it touches, at most four | Levels 0 to 4 of that block, under `runtime/…/heights/`                                      |
+| Bake        | Whole area, levels 5 to 8 | The level 4 tiles                                       | Levels 5 to 8                                                                                |
+| Bake        | Whole area, the backdrop  | OS Terrain 50, and the ground along the edge            | The [land beyond the area](../docs/formats/terrain.md#backdrop), under `runtime/…/backdrop/` |
+| Publish     | Not a task                | Every baked tile                                        | Blobs, the manifest and then the pointer. Files already there with that content are kept     |
 
 - **Blocks** nest exactly in the quadtree, so each runtime tile belongs to one. Source tiles do not: a runtime tile can straddle four.
 - **Coverage** lists the runtime tiles that a source tile has data for. Bake reads it to know which files to declare, because a tile without data is not written.
 - **Missing source tiles** are no data. When one arrives, the blocks it touches have a new input and are baked again, then the coarse levels are, and the rest is skipped.
 - **Stale work is refused.** Bake and publish stop if the terrain they would use is not what the current code and sources give, and say what to run. After a change to code that the terrain tasks' [keys](#tasks) cover, that means running without `--tile`.
+- **The backdrop** is baked with the coarse levels, and only if OS Terrain 50 is mirrored (`cursus ingest os-terrain-50`). Without it a world is published with no backdrop. Two smaller tasks come first: one crops OS Terrain 50 to the land around the area, and one for each source tile at the edge keeps the ground along it. It is in `backdrop.py`, which the keys of the other terrain tasks do not cover.
 - **Tiles that lose their data** stay in the `runtime` layer, which has no deletion, but are left out of the next manifest.
 
 To split a bake into jobs, reconstruct every tile, run `cursus bake terrain --block X,Y` for each block (x from 0 to 10, y from 0 to 6), and then `cursus bake terrain --coarse` and `cursus publish terrain`. A block with no terrain does nothing. If the jobs are on different machines, run `cursus store push runtime` after each, and `cursus store pull runtime` before baking the coarse levels.
@@ -136,7 +139,7 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | `cursus reconstruct solids`                                                                              | `solids.py`                |
 | `cursus reconstruct classes`                                                                             | `classes.py`               |
 | `cursus reconstruct trees`                                                                               | `trees.py`                 |
-| `cursus bake world`, with `--layer` for some of `heights`, `classes`, `vectors`, `trees` and `redirects` | `classes.py`, `vectors.py` |
+| `cursus bake world`, with `--layer` for some of `heights`, `classes`, `vectors`, `trees`, `backdrop` and `redirects` | `classes.py`, `vectors.py` |
 | `cursus publish world`, `cursus check world`                                                             | `world.py`, `publish.py`   |
 | `cursus identity append`, `cursus identity check`, `cursus identity apply`                               | `identity.py`              |
 | `cursus identity review`                                                                                 | `review.py`                |

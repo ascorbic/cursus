@@ -24,11 +24,12 @@ All the layers of a world are in one release, so they always change together. Bl
 | Ground classes | `.u8.br`    | Raw 8-bit ground class tiles, Brotli-compressed.                                                      | `application/octet-stream` |
 | Vectors        | `.json.br`  | Per-chunk vector records as JSON, Brotli-compressed.                                                  | `application/json`         |
 | Trees          | `.trees.br` | Per-chunk fixed-size binary tree records, Brotli-compressed.                                          | `application/octet-stream` |
+| Backdrop       | `.u16.br`   | Heights of the [land beyond the area](terrain.md#backdrop), if the world has it.                      | `application/octet-stream` |
 | Redirects      | `.json.br`  | The [redirect table](#redirect-table), Brotli-compressed.                                             | `application/json`         |
 
 Every blob is served with `Content-Encoding: br` and is cacheable forever.
 
-In the pipeline's data store the baked files are in `runtime/game=<game>/style=<style>/reconstruction=<name>/`, at `heights/<L>/<x>/<y>.u16.br`, `classes/<L>/<x>/<y>.u8.br`, `vectors/<x>/<y>.json.br`, `trees/<x>/<y>.trees.br` and `redirects.json.br`.
+In the pipeline's data store the baked files are in `runtime/game=<game>/style=<style>/reconstruction=<name>/`, at `heights/<L>/<x>/<y>.u16.br`, `classes/<L>/<x>/<y>.u8.br`, `vectors/<x>/<y>.json.br`, `trees/<x>/<y>.trees.br`, `backdrop/<edge or land>.u16.br` and `redirects.json.br`.
 
 A world covers a set of source tiles. It has their ground, and the features that they [own](features.md#ownership-and-coverage), whole, wherever those reach.
 
