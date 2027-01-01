@@ -1,5 +1,5 @@
 import type { Deck } from "../data/deck.ts";
-import type { Polygon } from "../data/vectors.ts";
+import type { BarrierRecord, Polygon } from "../data/vectors.ts";
 import { type Feature, siteArea, siteDistance, wayDistance } from "./feature-index.ts";
 import type { FeatureStreamer } from "./feature-streamer.ts";
 import { inPolygon } from "./polygon.ts";
@@ -200,11 +200,50 @@ export function castToDeck(ray: Ray, deck: Deck, range: number): number | undefi
 	return undefined;
 }
 
-/** The building or stone that a ray meets first within `range` metres. */
+/** The bounds of a barrier, which are of its middle, with its width. */
+function widened({ bounds, widths }: BarrierRecord): [number, number, number, number] {
+	const half = Math.max(...widths) / 2;
+	return [bounds[0] - half, bounds[1] - half, bounds[2] + half, bounds[3] + half];
+}
+
+/** Distance along a ray to a hedge, a fence or a wall, or `undefined` if it misses. In centimetres. */
+export function castToBarrier(
+	{ line, heights, widths }: BarrierRecord,
+	ray: Parameters<typeof castToPrism>[3],
+): number | undefined {
+	let nearest = Infinity;
+	for (let k = 1; k < line.length; k++) {
+		const [from, to] = [line[k - 1]!, line[k]!];
+		const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+		const half = Math.max(widths[k - 1]!, widths[k]!) / 2;
+		const [x, y] = [(-(to[1] - from[1]) / length) * half, ((to[0] - from[0]) / length) * half];
+		const outline: Polygon = {
+			outer: [
+				[from[0] - x, from[1] - y],
+				[to[0] - x, to[1] - y],
+				[to[0] + x, to[1] + y],
+				[from[0] + x, from[1] + y],
+			],
+			holes: [],
+		};
+		const top = Math.max(from[2] + heights[k - 1]!, to[2] + heights[k]!);
+		const t = castToPrism(outline, Math.min(from[2], to[2]), top, ray);
+		if (t !== undefined && t < nearest) nearest = t;
+	}
+	return nearest === Infinity ? undefined : nearest;
+}
+
+/** Whether what is behind a barrier can be seen through it. */
+function seeThrough({ class: name, form }: BarrierRecord): boolean {
+	return name === "barrier.fence" && form !== "boards";
+}
+
+/** The building, stone, hedge or wall that a ray meets first within `range` metres, and the first fence. */
 function pickSolid(features: FeatureStreamer, ray: Ray, range: number) {
 	const { grid } = features.vectors;
 	let id: string | undefined;
 	let nearest = range * 100;
+	let fence: { id: string; distance: number } | undefined;
 	for (const { x, y, data } of features.vectors.loaded) {
 		const local = {
 			x: (ray.easting - grid.toEasting(x, 0)) * 100,
@@ -223,8 +262,22 @@ function pickSolid(features: FeatureStreamer, ray: Ray, range: number) {
 				id = solid.id;
 			}
 		}
+		for (const barrier of data!.records.barriers) {
+			if (!crosses(widened(barrier), local, nearest)) continue;
+			const t = castToBarrier(barrier, local);
+			if (t === undefined || t >= nearest) continue;
+			if (seeThrough(barrier)) {
+				if (t / 100 < (fence?.distance ?? Infinity)) fence = { id: barrier.id, distance: t / 100 };
+				continue;
+			}
+			nearest = t;
+			id = barrier.id;
+		}
 	}
-	return id === undefined ? undefined : { id, distance: nearest / 100 };
+	return {
+		solid: id === undefined ? undefined : { id, distance: nearest / 100 },
+		fence: fence && fence.distance < nearest / 100 ? fence : undefined,
+	};
 }
 
 /**
@@ -279,9 +332,10 @@ export function featureOnGround(
 }
 
 /**
- * Finds what a line of sight points at: the first building or stone that it
- * meets, or else whatever is on the ground where it lands. Trees do not get in
- * the way. `undefined` if it points at the sky, or too far off.
+ * Finds what a line of sight points at: the first building, stone, hedge or wall
+ * that it meets, or else whatever is on the ground where it lands. Trees do not
+ * get in the way, and nor do fences that can be seen through: one counts only if
+ * there is nothing behind it but plain ground or the sky. `undefined` if it points at the sky, or too far off.
  */
 export function pickFeature(
 	features: FeatureStreamer,
@@ -295,25 +349,27 @@ export function pickFeature(
 		const met = castToDeck(ray, deck, surface ?? range);
 		if (met !== undefined) [surface, onDeck] = [met, deck];
 	}
-	const solid = pickSolid(features, ray, surface ?? range);
-	const distance = solid?.distance ?? surface;
+	const { solid, fence } = pickSolid(features, ray, surface ?? range);
+	const distance = solid?.distance ?? surface ?? fence?.distance;
 	if (distance === undefined) return undefined;
-	const easting = ray.easting + ray.east * distance;
-	const northing = ray.northing + ray.north * distance;
-	const height = ray.height + ray.up * distance;
+	const at = (away: number) => ({
+		easting: ray.easting + ray.east * away,
+		northing: ray.northing + ray.north * away,
+		height: ray.height + ray.up * away,
+		distance: away,
+	});
+	const { easting, northing, height } = at(distance);
 	// At one position there are the ways on a deck, and those on the ground beneath.
 	let among = onDeck?.record.carries;
 	for (const deck of onDeck ? [] : features.decks.near(easting, northing)) {
 		const top = deck.heightAt(easting, northing);
 		if (top !== undefined && height < top) among = deck.record.under;
 	}
-	return {
-		feature: solid
-			? features.index.get(solid.id)
-			: featureOnGround(features, easting, northing, REACH + distance * SPREAD, among),
-		easting,
-		northing,
-		height,
-		distance,
-	};
+	const feature = solid
+		? features.index.get(solid.id)
+		: surface === undefined
+			? undefined
+			: featureOnGround(features, easting, northing, REACH + distance * SPREAD, among);
+	if (!feature && fence) return { feature: features.index.get(fence.id), ...at(fence.distance) };
+	return { feature, ...at(distance) };
 }

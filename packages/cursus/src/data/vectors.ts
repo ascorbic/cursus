@@ -192,7 +192,7 @@ export interface BarrierRecord extends BaseRecord {
 	material: string | null;
 }
 
-export type VectorRecord = BuildingRecord | BlockRecord | SiteRecord | WayRecord;
+export type VectorRecord = BuildingRecord | BlockRecord | SiteRecord | WayRecord | BarrierRecord;
 
 /** The features in a chunk. Each list is in order of ID and then part. */
 export interface VectorChunk {

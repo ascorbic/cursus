@@ -1,5 +1,6 @@
 import type { ChunkGrid } from "../data/chunks.ts";
 import type {
+	BarrierRecord,
 	BuildingRecord,
 	Confidence,
 	SiteRecord,
@@ -9,7 +10,7 @@ import type {
 } from "../data/vectors.ts";
 import { polygonArea, polygonDistance, segmentDistance } from "./polygon.ts";
 
-export type FeatureKind = "building" | "stone" | "site" | "way";
+export type FeatureKind = "building" | "stone" | "site" | "way" | "barrier";
 
 /** A record, and the chunk that its positions are relative to. */
 export interface Placed<R extends VectorRecord = VectorRecord> {
@@ -33,12 +34,14 @@ export interface Feature {
 	readonly sites: readonly Placed<SiteRecord>[];
 	/** Pieces of a way in order of part. Those in chunks that are not loaded are missing. */
 	readonly ways: readonly Placed<WayRecord>[];
+	/** Stretches of a hedge, a fence or a wall, in the same way. */
+	readonly barriers: readonly Placed<BarrierRecord>[];
 }
 
 /** A stretch of a way, in world coordinates: metres east, north and above datum. */
 export type WayLine = [easting: number, northing: number, height: number | null][];
 
-type List = "solids" | "sites" | "ways";
+type List = "solids" | "sites" | "ways" | "barriers";
 
 interface Entry {
 	id: string;
@@ -55,6 +58,7 @@ const LISTS = [
 	["blocks", "solids"],
 	["sites", "sites"],
 	["ways", "ways"],
+	["barriers", "barriers"],
 ] as const;
 
 /**
@@ -79,7 +83,12 @@ export class FeatureIndex {
 			for (const record of chunk[from]) {
 				let entry = this.#entries.get(record.id);
 				if (!entry) {
-					const copies = { solids: new Map(), sites: new Map(), ways: new Map() };
+					const copies = {
+						solids: new Map(),
+						sites: new Map(),
+						ways: new Map(),
+						barriers: new Map(),
+					};
 					entry = { id: record.id, copies, feature: undefined, building: false };
 					this.#entries.set(record.id, entry);
 				}
@@ -103,8 +112,8 @@ export class FeatureIndex {
 				const left = copies.get(record.part)?.filter((copy) => copy.x !== x || copy.y !== y);
 				if (left && left.length > 0) copies.set(record.part, left);
 				else copies.delete(record.part);
-				const { solids, sites, ways } = entry.copies;
-				if (solids.size + sites.size + ways.size === 0) this.#entries.delete(record.id);
+				const used = Object.values(entry.copies).some((each) => each.size > 0);
+				if (!used) this.#entries.delete(record.id);
 			}
 		}
 	}
@@ -159,6 +168,9 @@ export class FeatureIndex {
 		for (const way of feature.ways) {
 			each(way, (east, north) => Math.max(0, wayDistance(way.record, east, north)));
 		}
+		for (const barrier of feature.barriers) {
+			each(barrier, (east, north) => barrierDistance(barrier.record, east, north));
+		}
 		return nearest;
 	}
 }
@@ -180,6 +192,22 @@ export function wayDistance({ line, width }: WayRecord, east: number, north: num
 	return nearest - width / 2;
 }
 
+/** Centimetres from a position in a barrier's chunk to the barrier: 0 on it. */
+export function barrierDistance(
+	{ line, widths }: BarrierRecord,
+	east: number,
+	north: number,
+): number {
+	let nearest = Infinity;
+	for (let k = 1; k < line.length; k++) {
+		const [x0, y0] = line[k - 1]!;
+		const [x1, y1] = line[k]!;
+		const half = Math.max(widths[k - 1]!, widths[k]!) / 2;
+		nearest = Math.min(nearest, segmentDistance(east, north, x0, y0, x1, y1) - half);
+	}
+	return Math.max(0, nearest);
+}
+
 /** Square centimetres inside a site's outline, or 0 if it is a point. */
 export function siteArea(site: SiteRecord): number {
 	return site.outline ? polygonArea(site.outline) : 0;
@@ -191,10 +219,16 @@ function assemble({ id, copies, building }: Entry): Feature {
 	const solids = inOrder<BuildingRecord>("solids");
 	const sites = inOrder<SiteRecord>("sites");
 	const ways = inOrder<WayRecord>("ways");
-	const { record } = (solids[0] ?? sites[0] ?? ways[0])!;
+	const barriers = inOrder<BarrierRecord>("barriers");
+	const { record } = (solids[0] ?? sites[0] ?? ways[0] ?? barriers[0])!;
+	const kind = (): FeatureKind => {
+		if (solids.length > 0) return building ? "building" : "stone";
+		if (sites.length > 0) return "site";
+		return ways.length > 0 ? "way" : "barrier";
+	};
 	return {
 		id,
-		kind: solids.length > 0 ? (building ? "building" : "stone") : sites.length > 0 ? "site" : "way",
+		kind: kind(),
 		class: record.class,
 		name: record.name,
 		state: record.state,
@@ -203,5 +237,6 @@ function assemble({ id, copies, building }: Entry): Feature {
 		solids,
 		sites,
 		ways,
+		barriers,
 	};
 }

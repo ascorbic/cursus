@@ -43,13 +43,18 @@ class Openings:
     gate: float = 3.6
     narrow: float = 1.2
     footgates: tuple[str, ...] = ("barrier=kissing_gate", "barrier=stile")
-    # No part of a barrier stands nearer to a road than this. Lidar shows the branches
+    # No part of a barrier stands nearer to a road or a track than this. Lidar shows the branches
     # that hang over it too, and the map can be out by a metre or two. So it is moved away, but no
     # further than `moved`, and then made narrower, but no narrower than `least`. What is still on
     # the road is left out.
     verge: float = 0.3
     moved: float = 3.0
     least: float = 0.8
+    # Tracks are drawn roughly, often along the hedge itself and now on one side of it and now on
+    # the other. So a barrier may be moved further off one, and always to the side that most of it
+    # is on already. Stretches beside a track that are this many vertices apart are one.
+    moved_off_track: float = 4.5
+    apart: int = 5
     # The body of an overgrown hedge, without its longest branches.
     widest: float = 4.0
     # Anything shorter between two gaps is a post.
@@ -113,7 +118,7 @@ def beside_roads(
     points, halves = points.copy(), halves.copy()
     least = np.minimum(halves, options.least / 2)
     for way in ways:
-        # Tracks are drawn too roughly to say what is beside them.
+        # Tracks are for `beside_tracks`, and a path can go right beside anything.
         if not way.class_.startswith("way.road.") or any(
             way.attrs.get(each) for each in ("bridge", "tunnel", "layer")
         ):
@@ -131,6 +136,61 @@ def beside_roads(
         points += away * step[:, None]
         room = np.hypot(*(points - nearest).T) - edge
         halves = np.where(beside, np.minimum(halves, room), halves)
+    return points, np.where(halves < least - 1e-6, 0, halves)
+
+
+def beside_tracks(
+    points: NDArray[np.float64],
+    halves: NDArray[np.float64],
+    ways: Sequence[Version],
+    widths: Mapping[str, float],
+    options: Openings,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """The same for the tracks that a barrier runs along, all together, as one that goes on past a
+    junction is another way."""
+    tracks = [
+        each.geometry
+        for each in ways
+        if each.class_ == "way.track"
+        and not any(each.attrs.get(name) for name in ("bridge", "tunnel", "layer"))
+    ]
+    if not tracks:
+        return points, halves
+    points, halves = points.copy(), halves.copy()
+    least = np.minimum(halves, options.least / 2)
+    ahead = np.gradient(points, axis=0)
+    ahead /= np.maximum(np.hypot(*ahead.T), 1e-9)[:, None]
+    left = np.stack([-ahead[:, 1], ahead[:, 0]], axis=1)
+    places = shapely.points(points)
+    away = np.array([shapely.distance(each, places) for each in tracks])
+    nearest = away.argmin(axis=0)
+    # How far the nearest track is to the left, where there is one alongside.
+    offset = np.full(len(points), np.nan)
+    for index, track in enumerate(tracks):
+        mine = np.flatnonzero(nearest == index)
+        along = shapely.line_locate_point(track, places[mine])
+        start, end, here = (
+            shapely.get_coordinates(
+                shapely.line_interpolate_point(track, np.clip(along + step, 0, track.length))
+            )
+            for step in (-0.5, 0.5, 0)
+        )
+        way = end - start
+        parallel = np.abs((way * ahead[mine]).sum(axis=1)) >= np.hypot(*way.T) * np.cos(
+            np.radians(options.angle)
+        )
+        beside = parallel & (along > 0) & (along < track.length)
+        across = ((here - points[mine]) * left[mine]).sum(axis=1)
+        offset[mine[beside]] = across[beside]
+    edge = widths["way.track"] / 2 + options.verge
+    close = np.flatnonzero(np.abs(offset) < edge + halves)
+    for run in np.split(close, np.flatnonzero(np.diff(close) > options.apart) + 1):
+        if not run.size:
+            continue
+        side = 1.0 if offset[run].sum() >= 0 else -1.0
+        short = np.clip(edge + halves[run] - side * offset[run], 0, options.moved_off_track)
+        points[run] -= side * short[:, None] * left[run]
+        halves[run] = np.minimum(halves[run], side * offset[run] + short - edge)
     return points, np.where(halves < least - 1e-6, 0, halves)
 
 
@@ -235,7 +295,8 @@ def raised(
         )
         # Whoever drew it by hand put it where it is meant to be.
         if version.basis != "asserted":
-            points, halves = beside_roads(points, wide / 2, ways, widths, options)
+            points, halves = beside_tracks(points, wide / 2, ways, widths, options)
+            points, halves = beside_roads(points, halves, ways, widths, options)
             wide = halves * 2
         grounds = _samples(ground, points)
         kept = np.logical_and(np.isfinite(grounds), wide > 0)

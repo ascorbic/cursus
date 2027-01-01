@@ -236,6 +236,42 @@ describe("pickFeature", () => {
 		expect(over?.feature?.id).not.toBe(COTTAGE);
 	});
 
+	it("meets a hedge, and a wall, where they are", () => {
+		// The hedge is 2 m wide along northing 142,278, and the wall is south of the cottage.
+		const low = ground.surfaceAt(414_975, 142_277)! + 1;
+		const hedge = look([414_975, 142_270, low], [414_975, 142_290, low])!;
+		expect(hedge.feature).toMatchObject({ kind: "barrier", confidence: "inferred" });
+		expect(hedge.feature!.class).toBe("barrier.hedge");
+		expect(hedge.northing).toBeGreaterThan(142_276);
+		expect(hedge.northing).toBeLessThan(142_278);
+		const [record] = hedge.feature!.barriers;
+		expect(record!.record.heightSource).toBe("measured");
+		const { index } = features;
+		expect(index.distanceTo(hedge.feature!, 414_975, 142_278)).toBe(0);
+		expect(index.distanceTo(hedge.feature!, 414_975, 142_270)).toBeCloseTo(7, 0);
+		const top = ground.surfaceAt(414_880, 142_196)! + 1;
+		const wall = look([414_880, 142_190, top], [414_880, 142_200, top])!;
+		expect(wall.feature).toMatchObject({ kind: "barrier", class: "barrier.wall" });
+		// Over the top of it there is the cottage.
+		const over = look([414_880, 142_190, top + 1], [414_880, 142_204, top + 1])!;
+		expect(over.feature!.id).toBe(COTTAGE);
+	});
+
+	it("sees through a fence, unless there is nothing behind it", () => {
+		// It is along easting 415,098. Behind it is plain grass, and the track.
+		const eye = ground.surfaceAt(415_094, 142_149)! + 1;
+		const sky = look([415_094, 142_149, eye], [415_104, 142_149, eye + 0.3])!;
+		expect(sky.feature).toMatchObject({ kind: "barrier", class: "barrier.fence" });
+		expect(sky.easting).toBeCloseTo(415_098, 0);
+		// Aslant through the fence, to where the track is on the other side.
+		const [from, to] = [[415_092, 142_178] as const, [415_106, 142_188.4] as const];
+		const through = look(
+			[...from, ground.surfaceAt(...from)! + 1],
+			[...to, ground.surfaceAt(...to)!],
+		)!;
+		expect(through.feature!.id).toBe(TRACK);
+	});
+
 	it("looks through the gap under a lintel, and meets the lintel from below", () => {
 		const north = [415_153, 142_230] as const;
 		const south = [415_153, 142_190] as const;

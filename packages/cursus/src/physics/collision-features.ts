@@ -267,11 +267,14 @@ export class CollisionFeatures {
 					const width = Math.max(barrier.widths[k - 1]!, barrier.widths[k]!);
 					const distance = Math.max(0, middle - width / 2) / 100;
 					if (distance > reach) continue;
+					const top =
+						Math.max(from[2] + barrier.heights[k - 1]!, to[2] + barrier.heights[k]!) / 100;
 					yield {
 						key: `barrier/${barrier.id}/${barrier.part}/${k}`,
 						distance,
 						bottom: -Infinity,
-						top: Math.max(from[2] + barrier.heights[k - 1]!, to[2] + barrier.heights[k]!) / 100,
+						top,
+						stand: top,
 						reaches: () => true,
 						create: () => describeStretch(barrier, k, grid.toEasting(x, 0), grid.toNorthing(y, 0)),
 					};

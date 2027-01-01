@@ -1,6 +1,9 @@
 import type { Feature } from "@ascorbic/cursus/streaming";
 
 const CLASSES: Readonly<Record<string, string>> = {
+	"barrier.fence": "fence",
+	"barrier.hedge": "hedge",
+	"barrier.wall": "wall",
 	building: "building",
 	"site.barrow": "barrow",
 	"site.monument": "monument",
@@ -21,6 +24,27 @@ export function describeClass(name: string): string {
 export function describeFeature(feature: Pick<Feature, "class" | "name" | "ways">): string {
 	const reference = feature.ways[0]?.record.reference;
 	return feature.name ?? reference ?? `A ${describeClass(feature.class)}`;
+}
+
+const SOURCES: Readonly<Record<string, string>> = {
+	measured: "measured in lidar",
+	mapped: "as mapped",
+	authored: "drawn by hand",
+	inferred: "a usual height",
+};
+
+/** How high a hedge, a fence or a wall is, what says so, and what says that it is there. */
+export function describeBarrier(feature: Pick<Feature, "barriers" | "confidence">): string[] {
+	const records = feature.barriers.map(({ record }) => record);
+	if (records.length === 0) return [];
+	const heights = records.flatMap((record) => record.heights);
+	const metres = (height: number) => (height / 100).toFixed(1);
+	const [low, high] = [metres(Math.min(...heights)), metres(Math.max(...heights))];
+	const sources = new Set(records.map(({ heightSource }) => SOURCES[heightSource] ?? heightSource));
+	return [
+		`${low === high ? low : `${low} to ${high}`} m high (${[...sources].join(", ")})`,
+		feature.confidence === "inferred" ? "Found in lidar, and not on the map" : "On the map",
+	];
 }
 
 const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];

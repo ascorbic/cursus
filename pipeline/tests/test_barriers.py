@@ -77,8 +77,9 @@ def test_openings() -> None:
     ((_, start), (end, _)) = spans(stretches(fence, slanted))
     assert end - start == pytest.approx(6.5 * 2**0.5, abs=0.2)
     # A track that is drawn along it, on one side and then the other, does not take it away.
-    along = version("way.track", [(20, 49), (60, 51), (100, 49), (120, 50.5)])
-    assert spans(stretches(fence, along)) == [(20, 120)]
+    along = version("way.track", [(0, 49.4), (60, 50.4), (100, 49.4), (160, 50)])
+    ((start, end),) = spans(stretches(fence, along))
+    assert (start, end) == pytest.approx((20, 120), abs=0.2)
     # Nor does what passes over it.
     assert spans(stretches(fence, replace(road, attrs={"bridge": True}))) == [(20, 120)]
 
@@ -104,6 +105,26 @@ def test_nothing_stands_on_a_road() -> None:
     assert shapely.get_coordinates(stretches(fence, nearer)[0].geometry)[:, 1].min() > 140_052
     path = version("way.path", [(0, 49.8), (160, 49.8)])
     assert set(shapely.get_coordinates(stretches(fence, path)[0].geometry)[:, 1]) == {140_050}
+
+
+def test_a_hedge_is_kept_off_a_track_that_is_drawn_along_it() -> None:
+    hedge = version("barrier.hedge", LINE, width=2.0)
+    # Mostly to the south of it, in two ways that join, and for a while to the north.
+    track = [
+        version("way.track", [(0, 49), (70, 48.8)]),
+        replace(version("way.track", [(70, 48.8), (90, 50.4), (160, 49.2)]), feature="f_2"),
+    ]
+    (moved,) = stretches(hedge, *track)
+    surface = shapely.union_all([each.geometry for each in track]).buffer(1.5)
+    body = shapely.LineString(moved.geometry).buffer(0.95, cap_style="flat")
+    assert body.intersection(surface).area < 0.5
+    # All of it is on one side, and none is left out.
+    assert shapely.get_coordinates(moved.geometry)[:, 1].min() > CORNER[1] + 51
+    assert moved.geometry.length == pytest.approx(100, abs=1)
+    # One that is clear of it, or that only ends at it, leaves it alone.
+    for other in ([(0.0, 46.0), (160.0, 46.0)], [(60.0, 20.0), (60.0, 49.9)]):
+        (still,) = stretches(hedge, version("way.track", other))
+        assert set(shapely.get_coordinates(still.geometry)[:, 1]) == {CORNER[1] + 50}
 
 
 def test_gates() -> None:

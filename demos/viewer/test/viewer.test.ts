@@ -1,5 +1,6 @@
 import type { World } from "@ascorbic/cursus/data";
 import { describe, expect, it } from "vite-plus/test";
+import { describeBarrier, describeClass } from "../src/describe.ts";
 import { FrameStats } from "../src/frame-stats.ts";
 import { readSettings } from "../src/settings.ts";
 import { hazeDensity } from "../src/sky.ts";
@@ -141,5 +142,23 @@ describe("startingPlace", () => {
 		expect(startingPlace(world(true))).toEqual({ easting: 412520.5, northing: 142552.5 });
 		expect(startingPlace(world(false))).toEqual({ easting: 407500, northing: 147500 });
 		expect(startingPlace(world(false, false))).toBeUndefined();
+	});
+});
+
+describe("describing a barrier", () => {
+	const feature = (heights: number[], heightSource: string, confidence: string) =>
+		({ confidence, barriers: [{ x: 0, y: 0, record: { heights, heightSource } }] }) as never;
+
+	it("says how high it is, what says so, and whether it is on the map", () => {
+		expect(describeClass("barrier.hedge")).toBe("hedge");
+		expect(describeBarrier(feature([180, 236, 210], "measured", "inferred"))).toEqual([
+			"1.8 to 2.4 m high (measured in lidar)",
+			"Found in lidar, and not on the map",
+		]);
+		expect(describeBarrier(feature([120, 120], "inferred", "mapped"))).toEqual([
+			"1.2 m high (a usual height)",
+			"On the map",
+		]);
+		expect(describeBarrier({ confidence: "mapped", barriers: [] })).toEqual([]);
 	});
 });
