@@ -412,7 +412,7 @@ def test_a_fill_has_the_class_of_its_road(bridge: bool) -> None:
     found = decks_near(TILE, Ways(ways), lidar, WIDTHS)
     decks = [replace(each, treatment="fill") for each in found]
     water = np.full((5000, 5000), CODES["water"], dtype=np.uint8)
-    codes = paint_ways(water, TILE, ways, WIDTHS, 0.5, decks)
+    codes = paint_ways(water, TILE, ways, WIDTHS, decks)
     row, column = CORNER[1] - 200 - TILE.northing, CORNER[0] + 200 - TILE.easting
     across = codes[row - 11 : row + 11, column]
     assert (across == CODES["tarmac"]).all()
@@ -591,8 +591,8 @@ def test_what_passes_beneath_keeps_its_class_and_nothing_grows_there() -> None:
     decks = decks_near(TILE, Ways(ways), lidar, WIDTHS)
     (slab,) = slabs_of(ways, decks, inside_tile(cut))
     grass = np.full((5000, 5000), CODES["grassland"], dtype=np.uint8)
-    codes = paint_ways(grass, TILE, ways, WIDTHS, 0.5, decks)
-    below = paint_ways(grass, TILE, ways[:1], WIDTHS, 0.5, decks)
+    codes = paint_ways(grass, TILE, ways, WIDTHS, decks)
+    below = paint_ways(grass, TILE, ways[:1], WIDTHS, decks)
     codes = paint_beneath(codes, below, TILE, slab)
     row, column = CORNER[1] - 200 - TILE.northing, CORNER[0] + 200 - TILE.easting
     assert codes[row, column] == CODES["chalk_track"]

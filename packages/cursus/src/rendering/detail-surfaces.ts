@@ -107,6 +107,9 @@ function colour(css: string) {
 
 /** The colours that ways have in the ground's picture. */
 const WAY_CHALK = colour(GROUND_COLOURS.chalk_track!.colour);
+const GRASSY_TRACK = colour(GROUND_COLOURS.grassy_track!.colour);
+/** Between the wheels of a track that is seldom used. */
+const UNUSED_GRASS = colour(GROUND_COLOURS.rough_grassland!.colour);
 const TARMAC = colour(GROUND_COLOURS.tarmac!.colour);
 const WORN_TARMAC = colour(GROUND_COLOURS.worn_tarmac!.colour);
 const CHALK = colour("#a8a497");
@@ -690,7 +693,10 @@ export class DetailSurfaces {
 
 			const wayShare = shares.y.add(shares.z).toVar();
 			const inWindow = smoothstep(0.5, 0.42, edge.x.max(edge.y)).mul(this.#strength).toVar();
-			const verge = this.#windowAtLayer(square, 3).x.mul(inWindow).toVar();
+			const last = this.#windowAtLayer(square, 3).toVar();
+			const verge = last.x.mul(inWindow).toVar();
+			/** Of the track here, how much has grass between the wheels. */
+			const grassy = (own ? float(0) : last.y.div(shares.y.max(0.01)).clamp()).toVar();
 			const sward = own
 				? undefined
 				: this.#sward(normal, smoothstep(0.3, 0.6, wayShare).mul(inWindow), verge);
@@ -758,7 +764,8 @@ export class DetailSurfaces {
 			// picture's blend is undone beside them, or their colour would spread on to the grass.
 			const isWay = smoothstep(0, soft, over).mul(near).toVar();
 			const spread = shares.y.add(shares.z).mul(near).mul(0.6).min(0.45).toVar();
-			const ways = WAY_CHALK.mul(shares.y)
+			const ways = mix(WAY_CHALK, GRASSY_TRACK, grassy)
+				.mul(shares.y)
 				.add(mix(WORN_TARMAC, TARMAC, repair.clamp()).mul(shares.z))
 				.div(shares.y.add(shares.z).max(0.01));
 			const shown = base(
@@ -836,13 +843,13 @@ export class DetailSurfaces {
 						0.12,
 						shares.y.oneMinus().mul(1.1).add(noise.y.mul(0.5)).sub(light.mul(1.1)).sub(0.38),
 					).mul(rut.oneMinus());
-					close.assign(
-						mix(
-							picture,
-							mix(chalk, picture.mul(light.mul(0.8).add(0.95)), creeping.mul(0.8)),
-							isWay,
-						),
-					);
+					// Down the middle it is never driven on. `out` is from the middle of a rut. Between
+					// samples the distance can be as much as 0.5 where the middle is, so all nearer than
+					// that has to be grass, or there would be a bead of it at each sample on the middle.
+					const unused = smoothstep(-0.18, -0.35, out.add(light.mul(0.3))).mul(grassy);
+					const turf = UNUSED_GRASS.mul(light.mul(0.8).add(0.95)).mul(noise.y.mul(0.3).add(1));
+					const surface = mix(chalk, picture.mul(light.mul(0.8).add(0.95)), creeping.mul(0.8));
+					close.assign(mix(picture, mix(surface, turf, unused.mul(0.85)), isWay));
 				})
 					.ElseIf(isTarmac, () => {
 						// Earth and grit gather at the sides, more where a road is not looked after.

@@ -67,6 +67,7 @@ The table so far:
 | `16` | `temporary_grass` | `45`     | Grass sown as a crop.                                                             |
 | `17` | `rough_grassland` | `35`     | Unimproved grass, fen and felled woods, with no claim that it is chalk grassland. |
 | `18` | `worn_tarmac`     | `105`    | Sealed way that is cracked and patched. A sort of `tarmac`.                       |
+| `19` | `grassy_track`    | `95`     | Unsealed way with grass between the wheels, all across. A sort of `chalk_track`.  |
 
 A class can be a **sort** of an older one. Its entry in the manifest then has the older class as its `name`, and its own name as its `variant`: code `18` is `{ "name": "tarmac", "priority": 105, "variant": "worn_tarmac" }`. So two codes can have one name. A client looks for the `variant` first and then the `name`, and one that knows neither this sort nor the field draws it as tarmac. In the other direction, a world from before there were two grades has all of its sealed ways under code `2`, which a newer client draws as tarmac in good repair.
 

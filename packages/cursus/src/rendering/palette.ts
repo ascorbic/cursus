@@ -32,6 +32,8 @@ export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	scrub: { colour: "#47522f", varies: 0.9 },
 	woodland: { colour: "#384526", varies: 0.8 },
 	chalk_track: { colour: "#aeaa9c", varies: 0.3 },
+	// Two wheel lines and the grass between them, as they are together from further off.
+	grassy_track: { colour: "#999782", varies: 0.5 },
 	path: { colour: "#8e8569", varies: 0.5 },
 	// Main roads and streets are in good repair, but have been there for years and are bleached to a
 	// warm grey. The rest are paler still, broken and patched.

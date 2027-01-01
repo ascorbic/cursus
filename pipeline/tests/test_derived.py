@@ -241,6 +241,7 @@ def test_the_surface_of_a_way(class_: str, attrs: Attributes, expected: Laid) ->
         # How smooth it is does not make a sealed way of a loose one.
         ({"highway": "residential", "surface": "gravel", "smoothness": "good"}, "chalk_track"),
         ({"highway": "track", "smoothness": "bad"}, "chalk_track"),
+        ({"highway": "track", "tracktype": "grade4"}, "grassy_track"),
     ],
 )
 def test_the_grade_of_tarmac(tags: dict[str, str], expected: str) -> None:
@@ -268,21 +269,57 @@ def test_the_better_road_wins_at_a_junction(order: tuple[str, str]) -> None:
 
 def painted(under: str, *ways: Version) -> NDArray[np.uint8]:
     codes = np.full((TILE_SIZE, TILE_SIZE), CODES[under], dtype=np.uint8)
-    return paint_ways(codes, TILE, ways, PROFILES.widths, PAINTING.grass_centre)
+    return paint_ways(codes, TILE, ways, PROFILES.widths)
 
 
-def test_a_poor_track_is_two_lines_with_grass_between() -> None:
-    """In one piece where one way ends and the next begins."""
+@pytest.mark.parametrize("degrees", [0, 17, 30, 40, 45, 50, 63, 90, 128, 155])
+@pytest.mark.parametrize("grade", [3, 4])
+def test_a_track_goes_on_without_a_break_at_any_angle(grade: int, degrees: float) -> None:
+    """Whatever draws it blends each sample with those around it. Where wheels run, more than half
+    of that has to be track all along, or it looks like a row of patches."""
+    along = np.array([np.cos(np.radians(degrees)), np.sin(np.radians(degrees))])
+    middle = np.array([X + 100.3, Y + 100.8])
     first, second = (
-        version("way.track", shapely.LineString([(X + a, Y + 20.5), (X + b, Y + 20.5)]),
-                {"grade": 4}, feature=f"f_{a}")
-        for a, b in ((10, 50), (50, 90))
+        version("way.track", shapely.LineString([middle + along * a, middle + along * b]),
+                {"grade": grade}, feature=f"f_{a}")
+        for a, b in ((-80, 0), (0, 80))
     )  # fmt: skip
-    chalk, grass, arable = (CODES[name] for name in ("chalk_track", "grassland", "arable"))
-    codes = painted("arable", first, second)
-    for column in range(15, 85):
-        assert codes[18:23, column].tolist() == [arable, chalk, grass, chalk, arable], column
-    assert painted("chalk_grassland", first)[20, 30] == CODES["chalk_grassland"]
+    name = "grassy_track" if grade == 4 else "chalk_track"
+    codes = painted("winter_cereal", first, second)
+    assert set(np.unique(codes).tolist()) == {CODES["winter_cereal"], CODES[name]}
+    track = (codes[:220, :220] == CODES[name]).astype(float)
+    for axis in (0, 1):
+        track = (np.roll(track, 1, axis) + 2 * track + np.roll(track, -1, axis)) / 4
+    places = np.arange(-78, 78, 0.25)[:, None] * along + middle - [X, Y]
+    for side in (-0.85, 0, 0.85):
+        spots = places + side * np.array([-along[1], along[0]])
+        assert between(track, spots).min() > 0.5, side
+    # It is as wide everywhere, as near as samples can say.
+    slices = [
+        painted_length(codes == CODES[name], middle - [X, Y], along, start)
+        for start in range(-70, 70, 10)
+    ]
+    assert min(slices) > 2.5 and max(slices) < 3.5
+
+
+def between(values: NDArray[np.float64], spots: NDArray[np.float64]) -> NDArray[np.float64]:
+    """What is at some places, from the four samples around each."""
+    (column, row), (across, up) = np.floor(spots - 0.5).astype(int).T, np.mod(spots - 0.5, 1).T
+    below, above = (
+        values[each, column] * (1 - across) + values[each, column + 1] * across
+        for each in (row, row + 1)
+    )
+    found: NDArray[np.float64] = below * (1 - up) + above * up
+    return found
+
+
+def painted_length(
+    mask: NDArray[np.bool_], middle: NDArray[np.float64], along: NDArray[np.float64], start: float
+) -> float:
+    """The mean width of what is in a mask over 10 m of a line."""
+    rows, columns = np.nonzero(mask[:220, :220])
+    at = (columns + 0.5 - middle[0]) * along[0] + (rows + 0.5 - middle[1]) * along[1]
+    return float(((at >= start) & (at < start + 10)).sum()) / 10
 
 
 def test_grass_ways_leave_grass_and_water_alone() -> None:
@@ -315,9 +352,7 @@ def test_farmed_land_stops_short_of_a_sealed_road(
     half = PROFILES.widths[class_] / 2
     for under in ("winter_cereal", "chalk_grassland"):
         codes = np.full((TILE_SIZE, TILE_SIZE), CODES[under], dtype=np.uint8)
-        beside = paint_ways(
-            codes, TILE, [road], PROFILES.widths, PAINTING.grass_centre, verges=PAINTING.verges
-        )[50:, 50]
+        beside = paint_ways(codes, TILE, [road], PROFILES.widths, verges=PAINTING.verges)[50:, 50]
         count = sum(half < n + 0.5 <= half + verge for n in range(50))
         farmed = under == "winter_cereal"
         assert (beside == CODES["grassland"]).sum() == (count if farmed else 0)

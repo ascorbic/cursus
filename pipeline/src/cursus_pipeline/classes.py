@@ -85,6 +85,9 @@ TABLE = (
     GroundClass(17, "rough_grassland", 35),
     # Cracked and patched, where `tarmac` is in good repair.
     GroundClass(18, "worn_tarmac", 105, sort_of="tarmac"),
+    # Two lines where wheels run, with grass between them. It is one class over all of the track, as
+    # lines a metre wide would come and go on samples a metre apart. What draws it adds the grass.
+    GroundClass(19, "grassy_track", 95, sort_of="chalk_track"),
 )
 CODES = {each.name: each.code for each in TABLE}
 NO_DATA = 0
@@ -148,8 +151,8 @@ class Laid(Enum):
     """How a way marks the ground. The later ones go on top where two meet."""
 
     GRASS = "grass"
-    # Two lines of chalk or stone, where wheels run, with grass between them.
-    WHEELS = "wheels"
+    # Chalk or stone where wheels run, with grass between them.
+    WHEELS = "grassy_track"
     PATH = "path"
     CHALK = "chalk_track"
     WORN = "worn_tarmac"
@@ -164,8 +167,6 @@ class Laid(Enum):
 class Painting:
     """How ways and observed cover are turned into ground classes. All provisional. In metres."""
 
-    # Half the grass down the middle of a track that is two wheel lines.
-    grass_centre: float = 0.5
     # Width of water that is mapped only as a line.
     water: Mapping[str, float] = field(
         default_factory=lambda: {"river": 10.0, "canal": 10.0, "stream": 2.0}
@@ -186,9 +187,9 @@ class Painting:
 
 PAINTING = Painting()
 # The one class that a way has all over a deck, for those whose marks on the ground are in parts.
-ON_DECK = {Laid.GRASS: "grassland", Laid.WHEELS: "chalk_track"}
+ON_DECK = {Laid.GRASS: "grassland"}
 # The classes that go on under a deck.
-PASSES = ("tarmac", "worn_tarmac", "chalk_track", "path", "water")
+PASSES = ("tarmac", "worn_tarmac", "chalk_track", "grassy_track", "path", "water")
 
 
 def laid(way: Version | Observation) -> Laid:
@@ -240,7 +241,6 @@ def paint_ways(
     tile: Tile,
     ways: Iterable[Version],
     widths: Mapping[str, float],
-    grass: float,
     decks: Iterable[Deck] = (),
     outlines: Mapping[str, Sequence[shapely.Geometry]] = MappingProxyType({}),
     verges: Mapping[str, float] = MappingProxyType({}),
@@ -254,34 +254,27 @@ def paint_ways(
     ways, decks = list(ways), list(decks)
     grounded = grounded_by(decks)
     found: dict[Laid, list[shapely.Geometry]] = {kind: [] for kind in Laid}
-    lines, beside = [], []
+    beside = []
     for way in sorted(ways, key=lambda each: each.feature):
         bridge, tunnel, layer = (way.attrs.get(name) for name in ("bridge", "tunnel", "layer"))
         if not rests(way.feature, bridge, tunnel, layer, grounded):
             continue
         kind = laid(way)
         found[kind] += outlines.get(way.feature) or [way.geometry.buffer(widths[way.class_] / 2)]
-        if kind is Laid.WHEELS:
-            lines.append(way.geometry.buffer(grass))
         if kind.is_sealed and (verge := verges.get(way.class_)):
             beside.append(way.geometry.buffer(widths[way.class_] / 2 + verge))
     farmed = np.isin(codes, [CODES[name] for name in FARMED])
     uncut = burn(tile, [(each, 1) for each in beside]) == 1
     codes = np.where(uncut & farmed, np.uint8(CODES["grassland"]), codes)
-    grassed = burn(tile, [(each, 1) for each in (*found[Laid.GRASS], *found[Laid.WHEELS])]) == 1
+    grassed = burn(tile, [(each, 1) for each in found[Laid.GRASS]]) == 1
     kept = np.isin(codes, [CODES[name] for name in (*GRASSY, "water")])
     codes = np.where(grassed & ~kept, np.uint8(CODES["grassland"]), codes)
-    # All of them together, so that the grass does not stop where one way ends and the next begins.
-    wheels = shapely.union_all(found[Laid.WHEELS]).difference(shapely.union_all(lines))
     marks = burn(
         tile,
         [
-            *([] if wheels.is_empty else [(wheels, CODES["chalk_track"])]),
-            *(
-                (shape, CODES[kind.value])
-                for kind in (Laid.PATH, Laid.CHALK, Laid.WORN, Laid.TARMAC)
-                for shape in found[kind]
-            ),
+            (shape, CODES[kind.value])
+            for kind in (Laid.WHEELS, Laid.PATH, Laid.CHALK, Laid.WORN, Laid.TARMAC)
+            for shape in found[kind]
         ],
     )
     return paint_decks(np.where(marks == NO_DATA, codes, marks), tile, ways, decks)
@@ -744,7 +737,7 @@ def classes_task(
         decks = tables.read(context.input("decks"), Deck)
         slabs = tables.read(context.input("slabs"), Slab)
         cover = codes
-        rest = (widths, options.grass_centre, decks, outlines, options.verges)
+        rest = (widths, decks, outlines, options.verges)
         codes = paint_ways(cover, tile, ways, *rest)
         for slab in slabs:
             lower = [way for way in ways if way.feature not in slab.carries]

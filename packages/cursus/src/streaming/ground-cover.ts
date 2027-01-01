@@ -631,13 +631,17 @@ function linear(value: number): number {
 export const SURFACES = ["turf", "chalk", "tarmac", "soil"] as const;
 type SurfaceName = (typeof SURFACES)[number];
 /** Numbers for each class in `surfaceTable`: its shares of `SURFACES`, then how much of it is each of `SORTS`. */
-const SHARES = SURFACES.length + 2;
+const SHARES = SURFACES.length + 3;
 const CHALK = SURFACES.indexOf("chalk");
 const TARMAC = SURFACES.indexOf("tarmac");
 const GOOD = SURFACES.length;
 const CHALKY = GOOD + 1;
-/** Parts of a surface that look different: tarmac in good repair, and soil with the chalk showing. */
-const SORTS = ["good", "chalky"] as const;
+const GRASSY = CHALKY + 1;
+/**
+ * Parts of a surface that look different: tarmac in good repair, soil with the
+ * chalk showing, and tracks with grass between the wheels.
+ */
+const SORTS = ["good", "chalky", "grassy"] as const;
 
 /** What each class is made of close up. Those not here have no detail. */
 const SURFACE_OF: Readonly<
@@ -657,6 +661,7 @@ const SURFACE_OF: Readonly<
 	bare_ground: { soil: 1, chalky: 1 },
 	path: { turf: 0.4, soil: 0.6 },
 	chalk_track: { chalk: 1 },
+	grassy_track: { chalk: 1, grassy: 1 },
 	tarmac: { tarmac: 1, good: 1 },
 	worn_tarmac: { tarmac: 1 },
 };
@@ -714,7 +719,8 @@ export const SURFACE_PICTURES = 4;
  * and how far inside a wood it is in alpha; and for tarmac, the share that is
  * in good repair, in red, and which way the road runs, in green and blue, as the
  * cosine and sine of twice its angle about a middle of 128, with the share that
- * is chalky soil in alpha; and how far it is a verge, in red. Meant to run in a worker.
+ * is chalky soil in alpha; and how far it is a verge, in red, with the share
+ * that is a track with grass down its middle in green. Meant to run in a worker.
  */
 export function buildSurfaces({
 	codes,
@@ -780,6 +786,7 @@ export function buildSurfaces({
 			pictures[road] = Math.round(sum[GOOD]! * 255);
 			pictures[road + 3] = Math.round(sum[CHALKY]! * 255);
 			if (verge) pictures[size * size * 12 + k] = Math.round(verge[sample]! * 255);
+			pictures[size * size * 12 + k + 1] = Math.round(sum[GRASSY]! * 255);
 			pictures[road + 1] = 128 + (turn === undefined ? 0 : Math.round(Math.cos(turn * 2) * 127));
 			pictures[road + 2] = 128 + (turn === undefined ? 0 : Math.round(Math.sin(turn * 2) * 127));
 		}

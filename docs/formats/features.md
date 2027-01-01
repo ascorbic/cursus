@@ -703,7 +703,7 @@ Living England's built-up land is above the crop map because crop cells are `69`
 | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | A sealed surface: `asphalt`, `concrete`, `paved`, `paving_stones`, `sett`, `chipseal` or `metal`                                    | Tarmac, of one of two grades           |
 | Surface `grass`, or track grade 5                                                                                                   | Grass                                  |
-| Track grade 4                                                                                                                       | Two wheel lines, with grass in between |
+| Track grade 4                                                                                                                       | `grassy_track`                         |
 | A loose surface: `gravel`, `fine_gravel`, `pebblestone`, `compacted`, `dirt`, `earth`, `ground`, `mud`, `rock`, `sand` or `unpaved` | `chalk_track`                          |
 | Track grade 2 or 3                                                                                                                  | `chalk_track`                          |
 | Track grade 1, or the class of a road                                                                                               | Tarmac, of one of two grades           |
@@ -712,7 +712,7 @@ Living England's built-up land is above the crop map because crop cells are `69`
 
 **Verges.** Maps of crops go up to a road or across it, but farmed land stops short. So farmed classes (`arable`, the cereals, `oilseed_rape` and `temporary_grass`) are `grassland` within `5` m of the edge of a sealed `way.road.major`, and within `2.5` m of that of a sealed `way.road.minor`. Nothing else beside a road is changed.
 
-Grass ways turn what is under them into `grassland`, apart from water and the classes that are grass already. The two lines of a grade 4 track are each `1` m wide, with `1` m of grass between them, and are `chalk_track`. Tunnels, ways on another layer and bridges over a gap that is not filled do not mark the ground. Where a [gap under a deck](#gaps-under-decks) is filled, all of the fill between its ends has the class of the way on it, in place of the water or track beneath. Where ways meet, `tarmac` is on top, then `worn_tarmac`, then chalk, then paths, so the better road goes on unbroken through a junction.
+Grass ways turn what is under them into `grassland`, apart from water and the classes that are grass already. A grade 4 track has grass between its wheels, but is `grassy_track` all the way across: lines `1` m wide would come and go on samples `1` m apart, in a pattern that depends on the angle of the track. Whatever draws it puts the grass down the middle. Tunnels, ways on another layer and bridges over a gap that is not filled do not mark the ground. Where a [gap under a deck](#gaps-under-decks) is filled, all of the fill between its ends has the class of the way on it, in place of the water or track beneath. Where ways meet, `tarmac` is on top, then `worn_tarmac`, then chalk, then paths, so the better road goes on unbroken through a junction.
 
 **Grades of tarmac.** `tarmac` is in good repair, and `worn_tarmac` is cracked and patched. The map seldom says how good a surface is, so the grade mostly goes by who looks after the road. The first of these that applies:
 
@@ -732,7 +732,7 @@ Bare chalk is placed from the map in this way and no other. An experiment on the
 
 A reconstruction that admits the `bareness` layer uses it for three things, all of them in the ground classes task. Nothing else reads it, and nothing is published at its resolution. Every number here is a parameter in `worn.Wear`.
 
-**Widths.** A track that is drawn as `chalk_track`, all over or as two lines, is cut into pieces of about `50` m.
+**Widths.** A track that is drawn as `chalk_track` or `grassy_track` is cut into pieces of about `50` m.
 
 - The bare ground across each is added up, out to `18` m on each side. What counts is how much barer it is than the land from `24` to `46` m away, and only where no other unsealed way is nearer.
 - A piece takes the median of itself and its two neighbours, rounded to `2` m, up to `12` m. None is narrower than its class, because a tree over a track hides it, and `3` m cannot be told from `2`. Where less than half can be seen, it is as its class.

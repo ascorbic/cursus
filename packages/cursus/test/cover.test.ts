@@ -40,13 +40,15 @@ const NAMES = [
 	"bare_ground",
 	"something_new",
 	"worn_tarmac",
+	"grassy_track",
 ];
+const SORT_OF: Record<string, string> = { worn_tarmac: "tarmac", grassy_track: "chalk_track" };
 const TABLE: Record<string, GroundClass> = Object.fromEntries(
 	NAMES.map((name, code) => [
 		String(code),
-		name === "worn_tarmac"
-			? { name: "tarmac", variant: name, priority: code }
-			: { name, priority: code },
+		SORT_OF[name] === undefined
+			? { name, priority: code }
+			: { name: SORT_OF[name], variant: name, priority: code },
 	]).slice(1),
 );
 const code = (name: string) => NAMES.indexOf(name);
@@ -302,6 +304,17 @@ describe("buildSurfaces", () => {
 		for (let a = 0; a < size; a++) expect(share(pictures, a, 9, "soil")).toBe(1);
 	});
 
+	it("says which tracks have grass down the middle, and that they are tracks all the way across", () => {
+		const pictures = build((a) =>
+			a < 13 ? "winter_cereal" : a < 16 ? "grassy_track" : "chalk_track",
+		);
+		const grassy = (a: number) => pictures[(size * size * 3 + 9 * size + a) * 4 + 1]! / 255;
+		expect([11, 14, 15, 16, 17].map(grassy)).toEqual(
+			[0, 1, 0.75, 0.25, 0].map((value) => Math.round(value * 255) / 255),
+		);
+		for (const a of [14, 15, 16]) expect(share(pictures, a, 9, "chalk")).toBe(1);
+	});
+
 	it("finds which way a road runs, whatever its grade", () => {
 		const east = build((_, b) => (b >= 12 && b <= 17 ? "tarmac" : "grassland"));
 		expect(road(east, 16, 13).angle).toBeCloseTo(0, 1);
@@ -337,7 +350,7 @@ describe("buildSurfaces", () => {
 		const made = surfaceTable(table);
 		const bare = Object.keys(table).filter(
 			(code) =>
-				made.subarray(Number(code) * 6, Number(code) * 6 + 4).reduce((a, b) => a + b) < 0.99,
+				made.subarray(Number(code) * 7, Number(code) * 7 + 4).reduce((a, b) => a + b) < 0.99,
 		);
 		expect(bare.map((code) => table[code]!.name).sort()).toEqual(["building", "water"]);
 	});
