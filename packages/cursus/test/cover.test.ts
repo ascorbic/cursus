@@ -152,6 +152,41 @@ describe("buildGroundCover", () => {
 		expect(light((d) => d < 0.15)).toBeLessThan(light((d) => d > 2) * 0.75);
 	});
 
+	it("darkens what is beside a stone as much under a tree as in the open", () => {
+		const outline: [number, number][] = [
+			[5, 5],
+			[8, 5],
+			[8, 8],
+			[5, 8],
+		];
+		const stones = [{ outline, height: 4 }];
+		const crowns = new Float32Array([6.5, 6.5, 12]);
+		const base = input(() => "chalk_grassland");
+		/** Linear green of each plant that there is, by where it stands. */
+		const greens = (more: Partial<CoverInput>) => {
+			const data = buildGroundCover({ ...base, ...more })!;
+			return new Map(
+				plants(data).map(({ x, north }, n) => [
+					`${x},${north}`,
+					(data.ground[n * 4 + 1]! / 255) ** 2,
+				]),
+			);
+		};
+		const [open, stone, tree, both] = [
+			greens({}),
+			greens({ stones }),
+			greens({ crowns }),
+			greens({ stones, crowns }),
+		];
+		expect(both.size).toBeLessThan(Math.min(stone.size, tree.size));
+		expect(both.size).toBeGreaterThan(100);
+		for (const [place, green] of both) {
+			expect(stone.has(place) && tree.has(place)).toBe(true);
+			expect(green).toBeCloseTo((stone.get(place)! * tree.get(place)!) / open.get(place)!, 1);
+			expect(green).toBeLessThanOrEqual(tree.get(place)!);
+		}
+	});
+
 	it("keeps crops to their rows", () => {
 		// Rows run along (5, 12) / 13 and are 0.25 m apart.
 		const offsets = plants(buildGroundCover(input(() => "winter_cereal")))
