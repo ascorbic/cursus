@@ -36,6 +36,7 @@ export const OPENING = {
 	hall: 5,
 	shop: 6,
 	plain: 7,
+	church: 8,
 } as const;
 
 export type HouseKind =
@@ -236,6 +237,8 @@ function kindOf(building: BuildingRecord, size: Size, amongHouses: boolean): Hou
 	if (use !== null && Object.hasOwn(USES, use)) {
 		const kind = USES[use]!;
 		if (kind === "barn" && measured && wideAndLow) return "shed";
+		// Those on farms that can be seen from a road are of sheets, unless they are small.
+		if (use === "farm_shed" && area > 200) return "shed";
 		// A workshop is often an old building, and not a shed.
 		if (use === "industrial_shed" && measured && width < 11 && pitch > 0.45) return "barn";
 		// There are stores and garages in barracks too, which are wide for how high they are.
@@ -299,7 +302,7 @@ function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKi
 		const roof: Cover = level && size.area < 900 ? "felt" : "metal";
 		return made(at(1) < 0.85 ? "metal" : "brick", roof, false);
 	}
-	if (kind === "canopy" || kind === "tank") return made("metal", "metal");
+	if (kind === "canopy" || kind === "tank") return made("metal", "metal", true);
 	if (kind === "utility") return made("brick", level ? "felt" : "brown_tile", false);
 	if (kind === "outbuilding") {
 		const wall = pick<Wall>(at(1), [

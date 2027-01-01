@@ -186,7 +186,15 @@ function openingsOf(house: House, part: RoofPart, edge: Edge, front: boolean): O
 		}
 		case "hall":
 			if (metres < 3) return BLANK;
-			return { ...some(OPENING.hall, Math.round(metres / 3.4)), storeys: 1 };
+			return {
+				...some(
+					building.use === "church" || building.use === "chapel" ? OPENING.church : OPENING.hall,
+					Math.round(metres / 3.4),
+				),
+				storeys: 1,
+				// Its windows go most of the way up the wall.
+				storey: Math.min(part.eaves, 500),
+			};
 		case "utility":
 			if (!front || metres < 1.4) return BLANK;
 			return { ...some(OPENING.plain, 1), storeys: 1 };

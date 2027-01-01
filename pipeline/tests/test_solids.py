@@ -1,5 +1,6 @@
 """The shapes of stones: a taper, a lean and a slope, and what each does to a published block."""
 
+from collections import Counter
 from dataclasses import replace
 from typing import Any
 
@@ -9,7 +10,7 @@ import shapely
 
 from cursus_pipeline import authored
 from cursus_pipeline.solids import fabric, type_of
-from cursus_pipeline.tables import COVERS, ROOFS, SHAPE, WALLS, Roof, Solid
+from cursus_pipeline.tables import COVERS, ROOFS, SHAPE, USES, WALLS, Roof, Solid
 from cursus_pipeline.vectors import Chunk, solid_record
 
 CHUNK = Chunk(0, 0)
@@ -160,6 +161,7 @@ def test_what_was_seen_from_the_road_is_in_words_that_are_known() -> None:
         assert each["wall"] is None or each["wall"] in WALLS
         assert each["cover"] is None or each["cover"] in COVERS
         assert each["form"] is None or each["form"] in ROOFS
+        assert each["use"] is None or each["use"] in USES
 
 
 def test_most_roofs_are_what_was_seen_from_the_road() -> None:
@@ -168,3 +170,23 @@ def test_most_roofs_are_what_was_seen_from_the_road() -> None:
     # every building that photographs show in three villages. Most of the rest are hips that were
     # taken for gables.
     assert found["right"] / found.total() > 0.8, found
+
+
+def test_uses_are_what_was_seen_from_the_road_or_not_known() -> None:
+    found = sum(building_checks.uses(building_checks.read()).values(), Counter())
+    assert found.total() >= 40
+    # Better not to know than to be wrong.
+    assert found["right"] / (found["right"] + found["wrong"]) > 0.9, found
+    assert found["right"] / found.total() > 0.65, found
+
+
+def test_a_canopy_is_held_up_and_its_record_says_so() -> None:
+    building = replace(PLAIN, record="building", class_="building", material=None)
+    canopy = replace(building, use="canopy", use_source="seen", open=True, min_height=3.5)
+    record = solid_record(CHUNK, canopy)
+    assert (record["use"], record["useSource"], record["open"]) == ("canopy", "seen", True)
+    assert (record["minHeight"], record["storeys"]) == (350, None)
+    assert solid_record(CHUNK, replace(building, storeys=1.5))["storeys"] == 15
+    assert solid_record(CHUNK, building)["open"] is False
+    # A stone has none of these.
+    assert not {"use", "storeys", "open"} & solid_record(CHUNK, PLAIN).keys()

@@ -45,7 +45,7 @@ function among(at: Node<"float">, ...colours: readonly string[]): Node<"vec3"> {
 
 /** Quiet colours that shops and canopies are painted in. */
 function fasciaOf(at: Node<"float">): Node<"vec3"> {
-	return among(at, "#3f5f4a", "#31465e", "#7a3530", "#5a5f63", "#8d8a80", "#2f3134");
+	return among(at, "#47705a", "#3f5f86", "#96403a", "#8c9094", "#b3ad9c", "#54706e");
 }
 
 const LAYER = Object.fromEntries(HOUSE_LAYERS.map((name, k) => [name, k])) as Record<
@@ -250,7 +250,7 @@ export function createHouseMaterial(
 			})
 			.ElseIf(is(FASCIA), () => {
 				// Plain paint, as a name or a sign would be somebody's.
-				face.assign(mix(fasciaOf(tint), colour("#d9d7d0"), 0.12));
+				face.assign(mix(fasciaOf(tint), colour("#d9d7d0"), 0.25));
 			})
 			.Else(() => {
 				face.assign(mix(colour("#3b3631"), colour("#dcdad1"), fabric.w.div(255)));
@@ -274,7 +274,8 @@ export function createHouseMaterial(
 				const y = v.sub(level.mul(storey)).toVar();
 				const random = hash(bay.add(level.mul(17)).add(tint.mul(4096).floor())).toVar();
 				const isModern = isKind(OPENING.modern).toVar();
-				const isHall = isKind(OPENING.hall).toVar();
+				const isChurch = isKind(OPENING.church).toVar();
+				const isHall = isKind(OPENING.hall).or(isChurch).toVar();
 				// Only the ground floor of a shop has shop windows.
 				const isShop = isKind(OPENING.shop).and(level.equal(0)).toVar();
 				const isPlain = isKind(OPENING.plain).toVar();
@@ -309,7 +310,7 @@ export function createHouseMaterial(
 				const head = select(
 					isWide,
 					storey.sub(0.35).min(select(isKind(OPENING.shed), float(4.2), float(2.1))),
-					select(isHall.and(isDoor.not()), storey.sub(0.45).min(3.4), storey.sub(0.3).min(2.08)),
+					select(isHall.and(isDoor.not()), storey.sub(0.45).min(4.2), storey.sub(0.3).min(2.08)),
 				).toVar();
 				const there = level
 					.greaterThanEqual(0)
@@ -318,7 +319,15 @@ export function createHouseMaterial(
 					// Old houses were never so regular.
 					.and(isPlain.and(isDoor.not()).not())
 					.and(isKind(OPENING.cottage).and(isDoor.not()).and(random.lessThan(0.13)).not());
-				const aside = abs(x).sub(half).toVar();
+				// A church's come to a point.
+				const point = y
+					.sub(head.sub(half.mul(1.7)))
+					.max(0)
+					.mul(0.55);
+				const aside = abs(x)
+					.sub(half)
+					.add(select(isChurch.and(isDoor.not()), point, float(0)))
+					.toVar();
 				/** In metres out of the opening. */
 				const out = aside.max(sill.sub(y)).max(y.sub(head)).toVar();
 				const soft = blur.mul(0.6).add(0.002).toVar();
