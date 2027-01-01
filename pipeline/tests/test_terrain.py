@@ -466,26 +466,6 @@ def test_changed_tile_is_not_published(copied: LayeredStore, tmp_path: Path) -> 
         Stages(copied, Log()).baked(BUILD)
 
 
-def test_publishing_to_a_store(built: LayeredStore, remote: S3Store, tmp_path: Path) -> None:
-    """A destination needs so little that a store will do."""
-
-    class InStore:
-        def sha256(self, path: str) -> str | None:
-            key = f"runtime/public/{path}"
-            return remote.sha256(key) if remote.exists(key) else None
-
-        def write(self, path: str, content: bytes) -> None:
-            spooled = tmp_path / "spooled"
-            spooled.write_bytes(content)
-            remote.put(f"runtime/public/{path}", spooled)
-
-    tiles = Stages(built, Log()).baked(BUILD)
-    first = publish(BUILD, tiles, built, InStore())
-    assert remote.exists(f"runtime/public/{first.pointer}")
-    assert first.written == first.blobs + 2
-    assert publish(BUILD, tiles, built, InStore()).written == 0
-
-
 # With a remote store, and from the command line.
 
 

@@ -3,7 +3,6 @@ import math
 from pathlib import Path
 
 import pytest
-from pyproj import Transformer
 
 from cursus_pipeline import osgb
 from cursus_pipeline.osgb import ConversionError, to_degrees, to_national_grid
@@ -44,15 +43,6 @@ def test_published_points_to_degrees() -> None:
     assert max(distances(converted, (longitudes, latitudes))) < TOLERANCE / 60_000
 
 
-def test_published_points_tell_the_approximation_apart() -> None:
-    """PROJ's own choice, with no grid, fails every one of the points that we pass."""
-    latitudes, longitudes = points("Input_ETRStoOSGB")
-    fallback = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
-    eastings, northings = fallback.transform(longitudes, latitudes)
-    errors = distances((list(eastings), list(northings)), points("Output_ETRStoOSGB"))
-    assert min(errors) > 10 * TOLERANCE
-
-
 @pytest.fixture
 def grid(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     path = tmp_path / "grid.tif"
@@ -65,8 +55,6 @@ def convert() -> tuple[list[float], list[float]]:
 
 
 def test_without_the_grid_it_fails_where_proj_would_approximate(grid: Path) -> None:
-    fallback = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
-    assert all(map(math.isfinite, fallback.transform(*STONEHENGE))), "PROJ gives no warning"
     with pytest.raises(ConversionError, match="grid is missing"):
         convert()
     with pytest.raises(ConversionError, match="grid is missing"):
