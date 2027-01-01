@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { loadWorld } from "../src/data.ts";
 import { CollisionTerrain, LocalFrame, Walker, type WalkerOptions } from "../src/physics.ts";
 import { InlineJobRunner, TileStreamer } from "../src/streaming.ts";
-import { syntheticHeight } from "../scripts/synthetic-world.ts";
+import { syntheticHeight, WHOLE_AREA, wholeAreaHeight } from "../scripts/synthetic-world.ts";
 import { memoryWorld, plane, POINTER_URL, tick } from "./helpers.ts";
 
 const STILL = { east: 0, north: 0, run: false, jump: false };
@@ -104,6 +104,46 @@ describe("CollisionTerrain", () => {
 		terrain.reposition();
 		check();
 		world.free();
+	});
+});
+
+describe("Walker at the extremes of the area", () => {
+	const { i1, j1 } = WHOLE_AREA;
+	it.each([
+		["south-west", 0, 0, -1, -1],
+		["north-east", i1 - 500, j1 - 500, 1, 1],
+		["easting 400000", 14750, 9800, 1, 0],
+	] as const)("stays on the ground, and in the world, at the %s", async (_, i, j, east, north) => {
+		const range = { i0: i, i1: i + 500, j0: j, j1: j + 500 };
+		const streamer = await createStreamer(wholeAreaHeight, range);
+		const { grid } = streamer;
+		const { walker, frame } = await createWalker(
+			streamer,
+			grid.toEasting(i + 250.25),
+			grid.toNorthing(j + 250.25),
+			{ runSpeed: 22, shiftDistance: 40 },
+		);
+		for (let k = 0; k < 60 * 20; k++) {
+			frame({ ...STILL, east, north, run: true });
+			if (k % 10 === 0) await tick();
+			const { easting, northing, height } = walker.position;
+			const ground = streamer.heightAt(easting, northing);
+			expect(ground).toBeDefined();
+			expect(height - ground!).toBeGreaterThanOrEqual(-1e-6);
+			// Running off a raised letter leaves the player up to its 2 m in the air.
+			expect(height - ground!).toBeLessThan(2.1);
+		}
+		expect(walker.originShifts).toBeGreaterThan(3);
+		// It stops just short of the last sample in the direction it runs.
+		expect(walker.blocked).toBe(true);
+		const edge = grid.toEasting(east > 0 ? range.i1 : range.i0);
+		expect(Math.abs(edge - walker.position.easting)).toBeLessThan(1);
+		// The surface is the published heights, to the 5 mm they are stored in.
+		const sample = [i + 200, j + 200] as const;
+		expect(streamer.heightAt(grid.toEasting(sample[0]), grid.toNorthing(sample[1]))).toBeCloseTo(
+			wholeAreaHeight(...sample)!,
+			2,
+		);
 	});
 });
 

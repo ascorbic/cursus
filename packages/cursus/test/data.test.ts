@@ -12,10 +12,16 @@ import {
 	tileId,
 	tileLayout,
 	type TileSource,
-	type World,
+	World,
 	type WorldManifest,
 } from "../src/data.ts";
-import { encodeHeight, syntheticHeight } from "../scripts/synthetic-world.ts";
+import {
+	encodeHeight,
+	releaseFiles,
+	syntheticHeight,
+	tilesCovering,
+	WHOLE_AREA,
+} from "../scripts/synthetic-world.ts";
 import { BASE, memoryWorld, POINTER_URL } from "./helpers.ts";
 
 const HASH = "a".repeat(64);
@@ -246,5 +252,38 @@ describe("gridReference", () => {
 		expect(gridReference(530047.9, 180422.9, 3)).toBe("TQ 300 804");
 		expect(gridReference(432000, 1180000, 2)).toBe("HU 32 80");
 		expect(gridReference(-1, 0)).toBeUndefined();
+	});
+
+	it("changes square at easting 400000, within the area", () => {
+		expect(gridReference(399999.99, 145000)).toBe("ST 99999 45000");
+		expect(gridReference(400000, 145000)).toBe("SU 00000 45000");
+		expect(gridReference(385000.5, 135000.5)).toBe("ST 85000 35000");
+		expect(gridReference(429999.5, 159999.5)).toBe("SU 29999 59999");
+	});
+});
+
+describe("a world of the whole area", () => {
+	it("indexes every tile", () => {
+		const addresses = tilesCovering(WHOLE_AREA);
+		const tiles: Record<string, Record<string, string>> = {};
+		for (const [k, { level, x, y }] of addresses.entries()) {
+			(tiles[level] ??= {})[`${x},${y}`] = k.toString(16).padStart(64, "0");
+		}
+		const manifest = releaseFiles(tiles)[0]!.bytes;
+		const world = new World(parseManifest(JSON.parse(new TextDecoder().decode(manifest))), BASE);
+		expect(world.tiles).toHaveLength(23_056);
+		for (const [k, { level, x, y }] of addresses.entries()) {
+			if (Number.parseInt(world.tileHash(level, x, y) ?? "", 16) !== k) {
+				expect.fail(`Wrong hash for tile ${level}/${x},${y}`);
+			}
+		}
+		expect(world.tileHash(0, 176, 0)).toBeUndefined();
+		expect(world.tileHash(0, 0, 98)).toBeUndefined();
+		expect(world.bounds()).toEqual({
+			minE: 385000.5,
+			minN: 135000.5,
+			maxE: 429999.5,
+			maxN: 159999.5,
+		});
 	});
 });
