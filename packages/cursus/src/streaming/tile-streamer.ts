@@ -44,7 +44,7 @@ export interface StreamerStats {
 	pending: number;
 	/** Tiles being downloaded or decoded. */
 	active: number;
-	/** Tiles waiting to be retried after a failure. */
+	/** Tiles wanted in the last frame whose latest download failed. */
 	failed: number;
 	bytes: number;
 }
@@ -61,7 +61,6 @@ export class TileStreamer implements TileSource {
 	readonly #layout: TileLayout;
 	readonly #entries = new Map<number, TileEntry>();
 	readonly #missing: TileEntry[] = [];
-	readonly #failed = new Set<TileEntry>();
 	readonly #queue: RequestQueue<TileEntry>;
 	readonly #pool: MemoryPool<TileEntry>;
 	readonly #now: () => number;
@@ -103,18 +102,19 @@ export class TileStreamer implements TileSource {
 			onError: (entry, error) => {
 				entry.failures++;
 				entry.retryAt = this.#now() + Math.min(1000 * 2 ** (entry.failures - 1), 30_000);
-				this.#failed.add(entry);
 				this.#lastError = error;
 			},
 		});
 	}
 
 	get stats(): StreamerStats {
+		let failed = 0;
+		for (const entry of this.#missing) if (!entry.tile && entry.failures > 0) failed++;
 		return {
 			loaded: this.#pool.count,
 			pending: this.#queue.pendingCount,
 			active: this.#queue.activeCount,
-			failed: this.#failed.size,
+			failed,
 			bytes: this.#pool.bytes,
 		};
 	}
@@ -161,7 +161,7 @@ export class TileStreamer implements TileSource {
 
 	endFrame(): void {
 		this.#queue.cancelUnless(this.#keep);
-		const now = this.#failed.size > 0 ? this.#now() : 0;
+		const now = this.#now();
 		for (let k = 0; k < this.#missing.length; k++) {
 			const entry = this.#missing[k]!;
 			if (entry.tile || (entry.failures > 0 && entry.retryAt > now)) continue;
@@ -189,7 +189,6 @@ export class TileStreamer implements TileSource {
 		signal.throwIfAborted();
 		entry.tile = new HeightTile(this.grid, entry.level, entry.x, entry.y, decoded);
 		entry.failures = 0;
-		this.#failed.delete(entry);
 		this.#pool.add(entry, this.grid.tileBytes, this.#frame);
 	}
 }

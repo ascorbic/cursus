@@ -190,6 +190,25 @@ describe("TileStreamer", () => {
 		await frame([[97, 19, 1]]);
 		expect(streamer.stats).toMatchObject({ loaded: 1, failed: 0 });
 	});
+
+	it("does not count failures among tiles no longer wanted", async () => {
+		const { memory, world, streamer, frame, advance } = await setup();
+		const hash = world.tileHash(0, 97, 19)!;
+		const path = `blobs/${hash.slice(0, 2)}/${hash}.u16.br`;
+		const bytes = memory.files.get(path)!;
+		memory.files.delete(path);
+		await frame([[97, 19, 1]]);
+		expect(streamer.stats.failed).toBe(1);
+		await frame([[98, 20, 1]]);
+		expect(streamer.stats).toMatchObject({ loaded: 1, failed: 0 });
+		// Coming back counts it again, and still waits before retrying.
+		memory.files.set(path, bytes);
+		await frame([[97, 19, 1]]);
+		expect(streamer.stats).toMatchObject({ loaded: 1, failed: 1 });
+		advance(1001);
+		await frame([[97, 19, 1]]);
+		expect(streamer.stats).toMatchObject({ loaded: 2, failed: 0 });
+	});
 });
 
 describe("buildTerrainMesh", () => {
