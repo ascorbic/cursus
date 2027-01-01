@@ -10,8 +10,9 @@ This is a pnpm workspace monorepo:
 
 - `packages/` — publishable TypeScript packages (currently `packages/cursus`, published name `@ascorbic/cursus`).
 - `demos/` — apps (currently `demos/viewer`, private, named `@demo/viewer`).
-- `pipeline/` — Python data pipeline, outside the pnpm workspace (not created yet).
+- `pipeline/` — Python data pipeline, outside the pnpm workspace (package `cursus_pipeline`, command `cursus`). Currently holds storage, the hash-keyed task runner and Environment Agency lidar ingest; see [pipeline/README.md](pipeline/README.md).
 - `docs/` — the project plan (`plan.md`) and the data source register (`sources.md`). Update the register when a source, its licence or its download method changes.
+- `ATTRIBUTION.md` — data licence and required attribution statements for every source.
 - `authored/` — hand-made inputs kept in git: zone boundaries now, overrides and terrain edits later. GeoJSON in British National Grid (EPSG:27700), not latitude and longitude.
 - `data/` — gitignored local data cache. Bulk data lives in Cloudflare R2 and must never be committed.
 
@@ -45,6 +46,35 @@ Package level (within `packages/`):
 ## TypeScript configuration
 
 The root `tsconfig.json` uses strict mode, target `ES2024`, `module: "preserve"` with `bundler` resolution, `noUncheckedIndexedAccess` and `noImplicitOverride` enabled, and `noEmit` (declarations are emitted by `vp pack`). Each package has a `tsconfig.json` that extends the root one.
+
+## Pipeline
+
+The pipeline lives in `pipeline/` and is a Python 3.12 project managed with `uv` (package `cursus_pipeline`, command `cursus`). CI for it is `.github/workflows/pipeline.yml`.
+
+From `pipeline/`:
+
+- `uv sync` — install dependencies (fetches Python 3.12 if needed)
+- `uv run cursus --help` — run the `cursus` CLI
+- `uv run pytest` — run tests
+- `uv run ruff check` — lint
+- `uv run ruff format` — format
+- `uv run mypy` — type check
+
+Rules for working on the pipeline:
+
+- Bulk data lives under `data/` (gitignored) and in the R2 bucket; never commit it.
+- Objects under `source/` are immutable once written.
+- A task's key does not detect code changes: when you change what a task computes, raise its version.
+- Credentials come from environment variables only: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, or `CURSUS_R2_ACCESS_KEY_ID` and `CURSUS_R2_SECRET_ACCESS_KEY` (alongside `CURSUS_DATA_DIR`, `CURSUS_R2_BUCKET` and `CURSUS_R2_ENDPOINT` for store configuration). Never write credentials to code, config files, logs, records or test fixtures. A local `.env` file is gitignored.
+- Tests must not touch the network or the bucket.
+- Every conversion into British National Grid must use the Ordnance Survey OSTN15 correction grid and fail without it.
+
+## Data licensing
+
+The Cursus world data is published under the Open Database Licence (ODbL) 1.0 (with individual contents under DbCL 1.0); code is MIT licensed.
+
+- When a source is added or its terms change, update [docs/sources.md](docs/sources.md) and [ATTRIBUTION.md](ATTRIBUTION.md) in the same change.
+- Do not add a source whose terms conflict with ODbL or forbid redistribution.
 
 ## Deferred setup
 

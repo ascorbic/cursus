@@ -2,30 +2,37 @@
 
 Every dataset Cursus uses or has considered, with its licence, what it covers and how to get it. The [plan](plan.md) says how each one is used.
 
-Checked against the publishers' own pages on 1 January 2027. "Tested" means the live service was queried or a file was downloaded that day. Anything else was read from the publisher's page and not exercised. Licence readings are a developer's reading, not legal advice.
+First checked against the publishers' own pages on 1 January 2027; the entries marked as measured were then fetched and inspected over the first tile the same day. "Tested" means the live service was queried or a file was downloaded that day. Anything else was read from the publisher's page and not exercised. Licence readings are a developer's reading, not legal advice.
 
-The area of interest is British National Grid eastings 385000–430000, northings 135000–160000: 45 tiles of 5 km. The first tile is `SU14SW`, which the Environment Agency's download service calls `SU1040`.
+The area of interest is British National Grid (EPSG:27700) eastings 385000–430000, northings 135000–160000: 45 tiles of 5 km. The first tile is `SU14SW`, which the Environment Agency's download service calls `SU1040`. Areas below are given in hectares (ha).
 
 ## Summary
 
-| Source                                   | Publisher                    | Licence                     | Status                          |
-| ---------------------------------------- | ---------------------------- | --------------------------- | ------------------------------- |
-| National LIDAR Programme (per survey)    | Environment Agency           | OGL                         | Used. All 45 tiles, tested.     |
-| LIDAR Composite 1 m                      | Environment Agency           | OGL                         | Not used; mixes surveys.        |
-| Vegetation Object Model                  | Environment Agency           | OGL                         | Used as a cross-check.          |
-| Vertical Aerial Photography              | Environment Agency           | OGL                         | Barely covers the area.         |
-| OS Terrain 50, OpenMap Local, Open Roads | Ordnance Survey              | OGL                         | Used.                           |
-| Living England 2022-23                   | Natural England              | OGL                         | Used.                           |
-| Priority Habitats Inventory              | Natural England              | OGL                         | Used.                           |
-| Crop Map of England 2025                 | Rural Payments Agency        | OGL                         | Used for crop type only.        |
-| Trees Outside Woodland v2                | Forest Research              | OGL                         | Used as a cross-check.          |
-| National Forest Inventory England 2025   | Forestry Commission          | OGL                         | Used for woodland type.         |
-| OpenStreetMap                            | OpenStreetMap                | ODbL                        | Candidate; one source per type. |
-| Land Cover Map 2025                      | UKCEH                        | Non-commercial, restrictive | Rejected.                       |
-| Mapillary                                | Mapillary                    | CC BY-SA (images)           | Reference for facts only.       |
-| Historic Ordnance Survey maps            | National Library of Scotland | Varies by layer             | Later; check each layer.        |
+| Source                                   | Publisher                    | Licence                     | Status                                                                             |
+| ---------------------------------------- | ---------------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| National LIDAR Programme (per survey)    | Environment Agency           | OGL                         | Used. All 45 tiles, tested.                                                        |
+| LIDAR Composite 1 m                      | Environment Agency           | OGL                         | Not used; mixes surveys.                                                           |
+| Vegetation Object Model                  | Environment Agency           | OGL                         | Used as a cross-check.                                                             |
+| Vertical Aerial Photography              | Environment Agency           | OGL                         | Barely covers the area.                                                            |
+| OS Terrain 50, OpenMap Local, Open Roads | Ordnance Survey              | OGL                         | Used (Terrain 50 for backdrop; OpenMap Local to fill OpenStreetMap building gaps). |
+| Living England 2022-23                   | Natural England              | OGL                         | Fallback only; measured.                                                           |
+| Priority Habitats Inventory              | Natural England              | OGL                         | Used: the chalk grassland source; measured.                                        |
+| Crop Map of England 2025                 | Rural Payments Agency        | OGL                         | Used for crop type and grass split; measured.                                      |
+| Trees Outside Woodland v2                | Forest Research              | OGL                         | Used as a cross-check, paired with the forest inventory; measured.                 |
+| National Forest Inventory England 2025   | Forestry Commission          | OGL                         | Used for woodland type; tested.                                                    |
+| OpenStreetMap                            | OpenStreetMap                | ODbL                        | Used for roads, tracks, paths and buildings; measured.                             |
+| Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Candidate for ground colour; pixels not inspected.                                 |
+| Land Cover Map 2025                      | UKCEH                        | Non-commercial, restrictive | Rejected.                                                                          |
+| Mapillary                                | Mapillary                    | CC BY-SA (images)           | Reference for facts only.                                                          |
+| Historic Ordnance Survey maps            | National Library of Scotland | Varies by layer             | Later; check each layer.                                                           |
 
-OGL is the Open Government Licence, which allows reuse and derived data with attribution. ODbL is the Open Database Licence, which adds share-alike terms.
+OGL is the Open Government Licence, which allows reuse and derived data with attribution. ODbL is the Open Database Licence, which adds share-alike terms. Required attribution statements for all sources are collected in [ATTRIBUTION.md](../ATTRIBUTION.md).
+
+## Environment Agency spatial data downloads
+
+The habitat, crop and tree datasets hosted on the Environment Agency portal can be fetched by bounding box (tested) from `https://environment.data.gov.uk/spatialdata/<service>/wfs` using a standard WFS 2.0 (Web Feature Service, an HTTP interface for querying vector map features) `GetFeature` request with `srsName=EPSG:27700`, a `bbox` in the same system and `outputFormat=application/json`. Results include everything that intersects the box and are not clipped to it.
+
+One quirk: the host that the dataset pages link to for full files did not resolve; the same documents were available under <https://environment.data.gov.uk/file-management-open/data-sets/>.
 
 ## Elevation
 
@@ -72,44 +79,62 @@ A 50 m height grid for Great Britain, used as the backdrop beyond the area of in
 
 ### Forest Research National Trees Outside Woodland Map, version 2
 
-- **What it is:** polygons for lone trees, groups of trees and small woodlands, for canopy over 3 m tall and 5 square metres, with mean, minimum, maximum and standard deviation of height. Report dated 26 August 2026. Version 1 (April 2025) is superseded.
+- **What it is:** polygons for four feature types — lone trees, groups of trees, small woodlands and "NFI OHC" (overhanging canopy connected to a wood in the National Forest Inventory) — for canopy over 3 m tall and 5 square metres. Attributes are an ID, type, area, mean, minimum, maximum and standard deviation of height, and lidar year; there is no species or leaf type. Report dated 26 August 2026. Version 1 (April 2025) is superseded.
+- **Measured on the first tile:** 2,044 lone trees, 814 groups, 632 overhang pieces and 81 small woodlands. 34 geometries on the first tile are invalid and need repair.
 - **Caveats:**
+  - Used as a cross-check for trees detected from the project's own canopy height model (the National Forest Inventory gives woodland type). By design this map leaves out woods that are in the National Forest Inventory, so it is paired with the forest inventory when checking belts, clumps and lone trees.
   - Version 2 deliberately removes hedgerows, using a national hedgerow map that is not openly published.
   - It drops canopy that looked felled by summer 2023.
-  - No species or broadleaf-versus-conifer attribute was seen.
+  - OpenStreetMap and OS MasterMap were used to mask out non-trees.
+  - The publisher warns of false positives such as caravans and power lines.
   - It is derived from the same lidar as everything else here, so it is not independent evidence that a tree exists.
-- **Licence, download:** OGL; regional ZIPs (`South_West_Trees_Outside_Woodlands_v2.zip`), WMS, WFS.
+- **Licence, download (tested):** OGL; bounding-box download works via the Environment Agency WFS pattern above. Regional ZIPs (`South_West_Trees_Outside_Woodlands_v2.zip`) and WMS are also listed.
 - **Page:** <https://environment.data.gov.uk/dataset/bcf02d42-7467-44f2-aa23-43819c9a3526>
 
 ### Forestry Commission National Forest Inventory England 2025
 
-- **What it is:** woodland of 0.5 hectares and over, classed as conifer, broadleaved, mixed, coppice, shrub, young trees, felled and others. Updated yearly.
-- **Caveat:** small woods and lone trees are below its threshold and get no type from it.
-- **Licence, download:** OGL; an ArcGIS Open Data portal. Scripted download was not tested.
-- **Page:** <https://www.data.gov.uk/dataset/00dff3fe-048e-48ef-b898-541709c43560/national-forest-inventory-england-2025>
+- **What it is:** woodland of 0.5 ha and over, classed as conifer, broadleaved, mixed, coppice, shrub, young trees, felled and others. Updated yearly.
+- **Measured across the area:** 3,167 features in total: broadleaved 5,693 ha, conifer 1,389 ha, mixed 746 ha, young trees 501 ha, felled 471 ha and shrub 233 ha. No coppice class appears in this area.
+- **Caveats:**
+  - Small woods and lone trees are below its threshold and get no type from it.
+  - The layer also holds clearings inside woods marked "Non woodland", so filter on the woodland category.
+- **Licence, download (tested):** OGL. Scripted bounding-box download works with no key by paging an ArcGIS feature service query at `https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/National_Forest_Inventory_England_2025/FeatureServer/0/query`, using an envelope in EPSG:27700 and `resultOffset` paging, 1,000 features at a time.
+- **Pages:** <https://data-forestry.opendata.arcgis.com/datasets/4687c9a05d75479c882aa6c49cbf932b/about>, <https://www.data.gov.uk/dataset/00dff3fe-048e-48ef-b898-541709c43560/national-forest-inventory-england-2025>
 
 ## Land cover and land use
 
 ### Natural England Living England 2022-23
 
-- **What it is:** broad habitat polygons predicted by machine learning from 10 m satellite imagery, with a minimum mapped area of 300 square metres.
-- **Licence:** OGL, with a long mandatory attribution string naming many third parties.
-- **Download:** GeoPackage, shapefile, GeoJSON, WMS, WFS, and direct ZIPs.
-- **Not checked:** its content over the Plain.
+- **What it is:** broad habitat polygons predicted by machine learning from 10 m satellite imagery, with a minimum mapped area of 300 square metres. It is served in zones; the area falls in zone 12.
+- **Measured on the first tile:** 2,428 polygons across ten broad classes, led by arable and horticultural (1,191 ha), unimproved grassland (893 ha), built-up areas and gardens (161 ha) and broadleaved woodland (148 ha).
+- **Caveats:**
+  - It has no chalk (calcareous) grassland class at all: it separates "unimproved" from "improved and semi-improved" grassland only.
+  - Polygons are image segments, not fields: median 0.72 ha, with every vertex on a 10 m grid, so edges are stepped.
+  - Its arable class is copied from an earlier crop map rather than modelled: 37% of crop-map cells inside it are grass in the 2025 crop map.
+  - Each polygon carries a five-step reliability field and, where modelled, candidate classes with probabilities.
+  - Conclusion: a fallback for broad classes, not a ground map on its own.
+- **Licence:** OGL. Its required attribution is long and includes OpenStreetMap, which was one of its inputs, though the publisher nonetheless releases the dataset under OGL (see [ATTRIBUTION.md](../ATTRIBUTION.md)).
+- **Download (tested):** bounding-box WFS via the Environment Agency pattern above; GeoPackage, shapefile, GeoJSON, WMS and direct ZIPs are also offered.
 - **Page:** <https://environment.data.gov.uk/dataset/042f14b2-3076-420d-b604-9657c0398fae>
 
 ### Natural England Priority Habitats Inventory (England)
 
-- **What it is:** polygons of priority habitats, including lowland calcareous grassland, the key class here. Revised 15 September 2026 and updated twice a year.
-- **Licence:** OGL. Some content from Cumbria is CC BY 4.0, which does not affect this area.
-- **Not checked:** its content over the Plain.
+- **What it is:** polygons of priority habitats, including lowland calcareous grassland, which is the chalk grassland source here. Revised 15 September 2026. The publisher's page contradicts itself on updates: its summary says twice a year, while its metadata says none planned.
+- **Measured:** 176 features on the first tile and 9,042 across the area. Lowland calcareous grassland covers 574 ha of the first tile and 22,490 ha of the area, with sharp edges. Other habitats in the area include deciduous woodland (5,631 ha), good quality semi-improved grassland (743 ha), grazing marsh (562 ha) and lowland meadows (176 ha).
+- **Comparison with Living England (first tile):** where the two overlap, 83% of the inventory's chalk grassland is "unimproved grassland" in Living England, but only 53% of Living England's unimproved grassland is chalk grassland in the inventory, so "unimproved" must not be read as "chalk".
+- **Caveat:** each polygon names the survey behind it, and the evidence varies in age.
+- **Licence, download (tested):** OGL (some content from Cumbria is CC BY 4.0, which does not affect this area); bounding-box WFS via the Environment Agency pattern above.
 - **Page:** <https://environment.data.gov.uk/dataset/92b43165-0dd0-4e69-a712-1e49bb5aa0d0>
 
 ### Rural Payments Agency Crop Map of England 2025
 
-- **What it is:** about 32 million hexagonal cells for England, each classed as one of 15 or more crops, grassland or non-farmed cover, from satellite radar. Updated annually.
-- **Caveat:** cells are roughly 0.4 hectares, so field edges come out jagged. It gives crop type, not field boundaries. No open source of field boundaries has been identified.
-- **Licence, download:** OGL; by county (Wiltshire), WMS, WFS.
+- **What it is:** about 32 million regular hexagonal cells for England (40 m sides, 0.416 ha each, centres 69.3 m apart), each classed as one of 15 or more crops, grassland or non-farmed cover, using Sentinel-1 radar refined with Sentinel-2 optical imagery. Updated annually.
+- **Measured on the first tile:** 6,248 cells. The commonest classes are grass, temporary grassland, winter wheat, trees and scrub, winter barley and cover crop.
+- **Caveats:**
+  - Large fields of wheat, barley, oats and temporary grass show as clear blocks; cover crop, maize and fallow are mostly speckle along edges and should be filtered.
+  - Because cells are 0.416 ha hexagons, field edges come out jagged. It gives crop type, not field boundaries; no open source of field boundaries has been identified.
+  - Each cell carries a probability (median 0.56). The publisher states 97% accuracy when taken as the majority class per land parcel, so single cells are less reliable.
+- **Licence, download (tested):** OGL. The area needs Hampshire as well as Wiltshire; the WFS service's "Prediction" layer returns both in one query using the Environment Agency pattern above. County downloads and WMS are also listed.
 - **Page:** <https://environment.data.gov.uk/dataset/04dc895b-e25d-485d-9b0c-d912a0259da8>
 
 ### UKCEH Land Cover Map 2025: rejected
@@ -124,27 +149,63 @@ Free for non-commercial use, but derived products may only be published under a 
 
 OS Terrain 50 (July 2026), OS OpenMap Local (October 2026) and OS Open Roads (October 2026).
 
-- **Licence:** OGL. Attribution: "Contains OS data © Crown copyright and database right (year)".
-- **Caveats for OpenMap Local:**
+- **Licence:** OGL. Attribution: "Contains OS data © Crown copyright and database right 2026".
+- **Caveats for OpenMap Local and open products:**
   - Building outlines are generalised and may merge several buildings into one. There is no height attribute.
   - Woodland polygons have no conifer or broadleaf attribute, and small woods are omitted.
+  - Nothing in the open products names Bulford Camp; OS Open Names records only the village of Bulford, with an extent that takes in the camp.
 - **Coverage:** Great Britain, in 100 km squares. The area of interest needs both `SU` and `ST`.
 - **Download (tested):** a keyless API, for example `https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads?area=SU&format=GeoPackage&redirect`. By area, OpenMap Local comes as shapefile (139 MB for `SU`), GML or GeoTIFF; GeoPackage is only offered for the whole of Great Britain (3.5 GB). Responses include MD5 hashes.
 - **Pages:** <https://api.os.uk/downloads/v1/products>, <https://www.ordnancesurvey.co.uk/opendata>
 
 ### OpenStreetMap
 
-A candidate source for roads, tracks and individual buildings. Its licence, ODbL, has share-alike terms. What the OpenStreetMap Foundation's guidance says:
+Measured comparison against the Ordnance Survey open products over the first tile (`SU14SW`):
+
+| Feature          | Ordnance Survey open data | OpenStreetMap                              | Result                                                                                              |
+| ---------------- | ------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Public roads     | 65 km                     | 34 km of roads plus 42 km of service roads | Equivalent: 100% mutual match within 15 m, median offset about 1 m                                  |
+| Tracks and paths | No such class             | 61 km                                      | 72% of OpenStreetMap track and path length has no Ordnance Survey counterpart                       |
+| Buildings        | 1,249 polygons, 29.0 ha   | 1,619 polygons, 30.0 ha                    | Equal completeness (each lacks 2–3% of the other's area); OpenStreetMap separates individual houses |
+
+Notes from the comparison:
+
+- About half the Ordnance Survey network is restricted access roads, which OpenStreetMap records as service roads or tracks, so roads and tracks cannot be taken from different sources without duplicated ways and broken junctions.
+- 21% of Ordnance Survey building polygons contain two or more OpenStreetMap buildings (whole terraces merged).
+- Neither source gives usable building heights or road widths; OpenStreetMap has surface on about half of road and path length and track grade on about half of track length.
+- OpenStreetMap also maps things the Ordnance Survey open products lack on this tile: 116 barrows as polygons, the individual stones, 50.5 km of fences, 4.3 km of hedges, field and meadow polygons of mixed quality (many parcel-sized, some undivided blocks of 50 to 150 ha), and the military boundaries.
+
+Cautions:
+
+- A count-only check across the 23 five-kilometre squares that are at least half core suggests OpenStreetMap buildings are clearly incomplete in three of them; together those three squares hold about 3% of the core's buildings by Ordnance Survey count.
+- It contains 9.2 km of proposed road for the A303 tunnel scheme, which must be excluded.
+- The first tile is unusually well mapped, so completeness elsewhere is unmeasured.
+- Converting its coordinates to British National Grid without OSTN15 (the Ordnance Survey's official coordinate correction grid) was 0.9 m out, silently.
+
+OpenStreetMap is adopted for roads, tracks, paths and buildings (see [Decisions made](plan.md#decisions-made) in the plan).
+
+Its licence, ODbL, has share-alike terms. What the OpenStreetMap Foundation's guidance says:
 
 - Share-alike does not reach other data if, within an area, each feature type comes entirely from OpenStreetMap or entirely from elsewhere.
 - It does apply if both are mixed within one feature type, for example filling gaps in Ordnance Survey buildings with OpenStreetMap buildings. Keeping them in separate layers does not avoid this.
 - A published result that is intended for extracting the original data is a database, not an image. The guidance does not mention 3D meshes or game tiles; semantic vector tiles look more like a database.
 
-So the rule is one source per feature type, and any layer that comes from OpenStreetMap is published under ODbL.
+Cursus publishes its world data — the work-layer database, the baked runtime tiles, and the hand-made inputs in `authored/` — under the [Open Database Licence (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), with its individual contents under the [Database Contents Licence (DbCL) 1.0](https://opendatacommons.org/licenses/dbcl/1-0/), credited to Matt Kane and to every source. Because the whole dataset is under ODbL, sources may be combined within a feature type; in particular, squares where OpenStreetMap is short of buildings can be filled from Ordnance Survey data. Anyone who publishes a database built from the Cursus world data must share it under the same terms and keep the credits, while game code and art are unaffected.
 
 - **Pages:** <https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline>, <https://osmfoundation.org/wiki/Licence/Community_Guidelines/Horizontal_Map_Layers_-_Guideline>, <https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline>
 
 ## Imagery and reference
+
+### Copernicus Sentinel-2
+
+10 m satellite imagery, a candidate for ground colour.
+
+- **Licence:** free and open, allowing adaptation and redistribution, with the credit "Contains modified Copernicus Sentinel data [Year]".
+- **Download:** keyless access routes found:
+  - Quarterly cloud-free mosaics mirrored at Source Cooperative (<https://data.source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics/>): about 165 to 191 MB per band per tile, cloud-optimised so a window can be read without downloading the file. Supplied in UTM zone 30N (Universal Transverse Mercator, a metric map projection), so it needs reprojecting; the area falls on tiles `30UWB` and `30UXB`.
+  - Single dates through the Earth Search catalogue at <https://earth-search.aws.element84.com/v1/search>.
+- **Not checked:** no pixels have been inspected.
+- **Page:** <https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice>
 
 ### Environment Agency Vertical Aerial Photography
 
@@ -186,8 +247,8 @@ For later period settings. Out of copyright does not mean free of terms: many sc
 
 ## Not yet verified
 
-- Content of Living England and the Priority Habitats Inventory over the Plain.
 - Gaps inside lidar tiles.
-- Scripted download of the National Forest Inventory.
-- How well OpenStreetMap maps tracks and individual buildings in the area, compared with the Ordnance Survey products.
-- Any satellite source for ground colour, such as Sentinel-2. None has been checked.
+- OpenStreetMap completeness away from the first tile, especially the three squares that look short of buildings.
+- Whether any track is missing from both sources.
+- Sentinel-2 pixels.
+- The reuse terms of the historic map scans (noted in that entry above).
