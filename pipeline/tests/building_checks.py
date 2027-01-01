@@ -1,13 +1,13 @@
 """Buildings that someone has looked at in a street-level photograph, and what is made of them.
 
-`fixtures/buildings-seen.json` has one a line: the feature and where it is, the photograph's
+`fixtures/buildings-seen.json` has for each: the feature and where it is, the photograph's
 Mapillary id and date, how sure it is that the photograph shows that building, and what was seen:
 the `wall` and `cover` in the words of `tables.FABRIC`, the `form` of the roof in those of
 `tables.ROOFS`, and the `storeys`. What could not be seen is null. `roof` is what the pipeline
 makes of it: the form, whether that is measured or inferred, and the heights of its eaves and ridge.
 
 To add one, put in what was seen, and then run this file where the solids of its tile are built,
-which fills in the roofs and says how often they are right. They were chosen because a photograph
+which fills in the roofs and says how often they are right, and `pnpm fix`. They were chosen because a photograph
 shows them, so they are all beside public roads. No photograph is kept.
 """
 
@@ -55,8 +55,7 @@ def main() -> None:
             if roofs
             else None
         )
-    lines = ",\n".join("\t" + json.dumps(each) for each in checks)
-    CHECKS.write_text(f"[\n{lines}\n]\n")
+    CHECKS.write_text(json.dumps(checks, indent="\t") + "\n")
     print(dict(agreement(checks)))
 
 
