@@ -126,7 +126,7 @@ cursus world --to-bucket             # for every tile whose terrain is mirrored,
 
 It needs, for each tile, terrain and surface lidar of the same year, and the OpenStreetMap snapshot that `authored/sources.json` pins. A snapshot made of an extract is named `geofabrik-england-<date>`, and one from Overpass is only a date.
 
-To observe an extract, one task (`osm_elements.py`) first cuts it into a file of elements for each tile, using [pyosmium](https://osmcode.org/pyosmium/). It runs once for a snapshot, and its output is in the `work` layer, so other machines need not have the extract. It has two steps:
+To observe an extract, one task (`osm_elements.py`) first cuts it into a file of elements for each tile, using [pyosmium](https://osmcode.org/pyosmium/). It runs once for a snapshot, and its output is in the `work` layer, so other machines need not download the extract or cut it again. The extract must still be in the store they share: a world is not built from a snapshot whose source is not mirrored, and the cut's key is worked out from the extract. It has two steps:
 
 1. **Narrow** the extract to what has a node within 5 km of the tiles. This reads all of England, but never holds a position for what is further away. Ways that are kept have all of their nodes, and relations have all of their ways, however far away those are. For England on an M1 with 8 GB, the whole task takes five minutes and 1.0 GB of memory.
 2. **Cut** the small file that is left. Each tile gets every element whose bounding box reaches it or the margin around it, whole.
