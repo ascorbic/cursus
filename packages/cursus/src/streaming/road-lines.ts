@@ -570,7 +570,11 @@ export function packStrokes(strokes: readonly Stroke[], metres: number): Float32
 		}
 	}
 	let next = cells.length;
-	for (const [k, here] of cells.entries()) {
+	for (const [k, all] of cells.entries()) {
+		// Where there are too many, it is paint that has to stay.
+		const spare = all.length > MOST_STROKES ? all.filter(({ kind }) => kind !== undefined) : [];
+		const less = new Set(spare.slice(0, all.length - MOST_STROKES));
+		const here = all.filter((stroke) => !less.has(stroke));
 		const count = Math.min(here.length, MOST_STROKES, Math.floor((width * height - next) / 2));
 		pixels.set([next, count], k * 4);
 		for (const { from, to, phase, often, half, painted, level, kind, tone } of here.slice(
