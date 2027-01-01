@@ -67,7 +67,7 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
         parser.set_defaults(command=run)
         return parser
 
-    def each_tile(make: Callable[[World, Tile], None]) -> Callable[[argparse.Namespace], int]:
+    def each_tile(make: Callable[[World, Tile], object]) -> Callable[[argparse.Namespace], int]:
         def run(options: argparse.Namespace) -> int:
             world = _world(options)
             for tile in world.tiles:
@@ -104,6 +104,7 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
         ("shaped", "terrain after restorations and landforms", each_tile(World.shaped)),
         ("decks", "gaps under ways where the survey has no bridge", each_tile(World.decks)),
         ("centrelines", "heights along ways", each_tile(World.centrelines)),
+        ("slabs", "surfaces of decks", each_tile(World.slabs)),
         ("ground", "finished terrain, smoothed along ways", each_tile(World.ground)),
         ("solids", "heights of buildings and stones", each_tile(World.solids)),
         ("classes", "ground classes", each_tile(World.classes)),

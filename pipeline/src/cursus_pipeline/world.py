@@ -25,6 +25,7 @@ from cursus_pipeline import (
     identity,
     registration,
     sentinel2,
+    slabs,
     solids,
     tables,
     trees,
@@ -47,8 +48,10 @@ from cursus_pipeline.review import Review, compare
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tables import (
     KINDS,
+    Deck,
     GraphEdge,
     Observation,
+    Slab,
     Version,
     polygons,
     read,
@@ -325,7 +328,13 @@ class World:
             for source in canopies:
                 self.observe_canopy(source)
         owners = decks.neighbours(tile, self.surveys)
-        task = decks.decks_task(self.plan.name, tile, sources, owners, canopies, PROFILES.widths)
+        water = {}
+        if LAYER in self.plan.observations:
+            mapped = [each for each in owners if each in self.mapped]
+            water = {each: table_key(LAYER, self.snapshot, each, "touches") for each in mapped}
+        task = decks.decks_task(
+            self.plan.name, tile, sources, owners, canopies, PROFILES.widths, water
+        )
         self._run(f"decks {tile.os_name}", task)
 
     def centrelines(self, tile: Tile) -> None:
@@ -337,15 +346,33 @@ class World:
         task = centreline_task(self.plan.name, tile, sources)
         self._run(f"centrelines {tile.os_name}", task)
 
-    def ground(self, tile: Tile) -> None:
-        """Finished terrain."""
-        self.decks(tile)
-        self.features()
-        ways = self._features("way", tile, "touches")
-        names = {way.owner_tile for way in ways}
+    def _owners(self, tile: Tile) -> list[Tile]:
+        """The tiles whose ways come near one, whose centrelines this finishes."""
+        names = {way.owner_tile for way in self._features("way", tile, "touches")}
         owners = [each for each in sorted(self.surveys) if each.ea_name in names]
         for owner in owners:
             self.centrelines(owner)
+        return owners
+
+    def slabs(self, tile: Tile) -> list[Slab]:
+        """The finished surfaces of the decks that touch a tile."""
+        self.decks(tile)
+        found = self._table(decks.decks_key(self.plan.name, tile), Deck)
+        outlines = [deck.outline for deck in found if deck.treatment == "deck" and deck.outline]
+        # With room for the samples around them.
+        around = near(self.surveys, outlines, 2 + slabs.MARGIN)
+        owners: set[Tile] = set()
+        for each in sorted(around):
+            self.decks(each)
+            owners |= set(self._owners(each))
+        task = slabs.slabs_task(self.plan.name, tile, around, owners)
+        self._run(f"slabs {tile.os_name}", task)
+        return self._table(decks.slabs_key(self.plan.name, tile), Slab)
+
+    def ground(self, tile: Tile) -> None:
+        """Finished terrain."""
+        self.slabs(tile)
+        owners = self._owners(tile)
         self._run(f"ground {tile.os_name}", ground_task(self.plan.name, tile, owners))
 
     def solids(self, tile: Tile) -> None:
@@ -443,6 +470,8 @@ class World:
 
     def bake_vectors(self) -> dict[str, str]:
         members: dict[Chunk, set[Tile]] = defaultdict(set)
+        # The tiles of this world that the decks in a chunk are on, as they have its classes.
+        decked: dict[Chunk, set[Tile]] = defaultdict(set)
         for tile in self.tiles:
             self.solids(tile)
             self.centrelines(tile)
@@ -450,10 +479,17 @@ class World:
             paths = {name: self.store.local_path(key) for name, key in keys.items()}
             for chunk in vectors.read_records([paths]):
                 members[chunk].add(tile)
+            for slab in self.slabs(tile):
+                for chunk in vectors.chunks_of(slab.geometry):
+                    decked[chunk] |= {tile, *near(self.tiles, [slab.geometry], 2 + slabs.MARGIN)}
+        for tile in sorted({tile for tiles in decked.values() for tile in tiles}):
+            self.classes(tile)
         return self._bake(
             {
-                f"bake vectors {chunk.x},{chunk.y}": vectors.vectors_task(self.build, chunk, owners)
-                for chunk, owners in sorted(members.items())
+                f"bake vectors {chunk.x},{chunk.y}": vectors.vectors_task(
+                    self.build, chunk, members[chunk], decked.get(chunk, ())
+                )
+                for chunk in sorted({*members, *decked})
             }
         )
 
@@ -610,6 +646,7 @@ def notices(details: Mapping[str, Any]) -> list[str]:
         if details.get(name):
             found.append(f"{details[name]} {text}")
     for name, text in (
+        ("spanned", "gaps under ways are left open under a deck"),
         ("filled", "gaps under ways are filled"),
         ("refused", "gaps under ways look like decks but are left, as the record explains"),
     ):

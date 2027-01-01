@@ -1,7 +1,9 @@
 """Decks: where the survey has taken the bridge out from under a road, and what closes the gap.
 
 The terrain model leaves out bridge decks, so a road that crosses one falls into a trench. This
-finds those gaps, and gives each a patch of heights that carries the road straight across.
+finds those gaps, and gives each a patch of heights that carries the road straight across. Where
+something passes beneath, or the gap is long, the patch is a deck, apart from the ground: `slabs`
+makes those. Otherwise the ground is filled.
 
 A gap is looked for along every road and track, on a grid of distances from the way's start. What is
 found depends only on the terrain, the surface and the ways within a fixed distance of the place,
@@ -14,6 +16,7 @@ beneath, or the first returns do, by staying at the level of the road while the 
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
+from types import MappingProxyType
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -26,7 +29,7 @@ from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.canopy import canopy_key
 from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.tables import Deck, Version, owner_of
+from cursus_pipeline.tables import Deck, Observation, Version, owner_of
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain_edits import shaped_key
 from cursus_pipeline.tiles import Tile
@@ -77,6 +80,13 @@ class Finding:
     # the road over this much at its ends.
     shoulder: float = 2.5
     lap: float = 3.0
+    # A gap is filled and has no deck if it is no longer than this, and nothing passes beneath, or
+    # if it is so shallow that there would be no opening under a deck.
+    fill: float = 5.0
+    opening: float = 1.0
+    # How far the outline of a deck goes on along the road past each end of its gap, so that it
+    # covers what distant terrain, drawn with fewer samples, makes of the gap.
+    overlap: float = 8.0
 
     def params(self) -> dict[str, Json]:
         return asdict(self)
@@ -94,6 +104,13 @@ SCALES = (12.0, 24.0, 48.0, 104.0)
 REACH = 200.0
 # How many samples have their heights read at once.
 RUN = 128
+# How far past the sides of what closes a gap a deck has heights. Its cells are cut to its outline,
+# and need all their corners, which are this far out at most.
+OVERHANG = 2.0
+# Ways are followed this far beyond a tile, so that every road on a deck that touches it is found.
+AROUND = 128
+# Water that is led past fields. A road goes over it on a pipe or a bank, and not on a bridge.
+DITCHES = frozenset({"ditch", "drain"})
 
 
 def level_of(way: Version) -> float:
@@ -608,15 +625,29 @@ def _top(row: Row, along: Metres, surface: Metres, options: Finding) -> Metres:
     return np.where(own, surface, top)
 
 
-def patch(axis: Axis, span: Span, lidar: Lidar, options: Finding) -> tuple[Box, Metres, Mask]:
-    """The heights that close a gap, on the lattice. NaN where the ground stays as it is.
+class Patch(NamedTuple):
+    """What closes a gap, on the lattice."""
 
-    The fill only raises the ground. It is in full across the gap, and fades into the road over the
-    lap at each end. Also gives the samples of the gap just beside the fill, which no road shapes.
+    box: Box
+    # NaN where the ground stays as it is.
+    metres: Metres
+    # The samples of the gap just beside that, which no road shapes.
+    beside: Mask
+    # The heights that a deck would have there, as far out as its cells reach.
+    overhang: Metres
+
+
+def patch(axis: Axis, span: Span, lidar: Lidar, options: Finding) -> Patch:
+    """The heights that close a gap.
+
+    They only raise the ground. They are in full across the gap, and fade into the road over the
+    lap at each end.
     """
     lowest, highest = min(span.rows), max(span.rows)
-    first = min(row.first for row in span.rows.values()) - options.lap
-    last = max(row.last for row in span.rows.values()) + options.lap
+    # As far as the outline of a deck goes, and the shoulders around that.
+    room = max(options.lap, options.overlap) + options.shoulder
+    first = min(row.first for row in span.rows.values()) - room
+    last = max(row.last for row in span.rows.values()) + room
     line = np.arange(first, last + 1, 1.0)
     # As far as the shoulder of a way at the edge of the fill can reach.
     wider = 2 * options.shoulder
@@ -631,6 +662,7 @@ def patch(axis: Axis, span: Span, lidar: Lidar, options: Finding) -> tuple[Box, 
     along, aside = axis.place(points, first - 5, last + 5)
     inside = (aside >= lowest - 0.5) & (aside <= highest + 0.5)
     outside = ~inside & (aside >= lowest - wider) & (aside <= highest + wider)
+    over = ~inside & (aside >= lowest - OVERHANG) & (aside <= highest + OVERHANG)
     aside = np.clip(aside, lowest, highest)
     lower = np.minimum(np.floor(aside).astype(int), highest - 1) if highest > lowest else (
         np.full(len(aside), lowest))  # fmt: skip
@@ -656,15 +688,21 @@ def patch(axis: Axis, span: Span, lidar: Lidar, options: Finding) -> tuple[Box, 
     start, end = (across(ends[row, each], ends[following, each]) for each in (0, 1))
     beyond = np.maximum(np.maximum(start - along, along - end), 0)
     inside &= beyond < options.lap
+    over &= beyond < options.lap
     ground = lidar.terrain.read(box).astype(np.float64).ravel()
     fade = np.clip(beyond / options.lap, 0, 1)
     fade = 1 - fade * fade * (3 - 2 * fade)
     hole = ~np.isfinite(ground) & (beyond == 0)
     outside &= (beyond == 0) & ~(top - ground <= options.below)
-    raised = inside & ((top > ground) | hole)
+    above = (top > ground) | hole
     metres = np.where(hole, top, ground + fade * (top - ground))
     shape = (box.rows, box.columns)
-    return box, np.where(raised, metres, np.nan).reshape(shape), outside.reshape(shape)
+    return Patch(
+        box,
+        np.where(inside & above, metres, np.nan).reshape(shape),
+        outside.reshape(shape),
+        np.where(over & above, metres, np.nan).reshape(shape),
+    )
 
 
 def outline(axis: Axis, span: Span) -> shapely.Polygon:
@@ -680,6 +718,33 @@ def outline(axis: Axis, span: Span) -> shapely.Polygon:
         *(axis.beside(np.array([np.interp(a, counts, lasts)]), a)[0] for a in asides[::-1]),
     ]
     shape = shapely.Polygon(ring)
+    return shape if shape.is_valid else shapely.Polygon(shape.convex_hull)
+
+
+def deck_outline(axis: Axis, span: Span, options: Finding) -> shapely.Polygon:
+    """A deck, from side to side without the shoulders, and on along the road past the gap.
+
+    Its ends are straight, though those of the gap are ragged, and its sides follow the way.
+    """
+    asides = np.array([each for each in sorted(span.rows) if -span.right <= each <= span.left])
+
+    def end(name: str, sign: int) -> np.poly1d:
+        """Distance along the way by distance aside: a line that is past the gap on every row."""
+        places = np.array([getattr(span.rows[int(each)], name) for each in asides])
+        line = np.poly1d(np.polyfit(asides, places, 1) if len(asides) > 1 else [places[0]])
+        line += sign * (options.overlap + float((sign * (places - line(asides))).max()))
+        return line
+
+    first, last = end("first", -1), end("last", 1)
+
+    def side(aside: float) -> Metres:
+        start, stop = float(first(aside)), float(last(aside))
+        along = np.linspace(start, stop, max(int(np.ceil(stop - start)) + 1, 2))
+        return axis.beside(along, aside)
+
+    ring = shapely.Polygon([*side(-span.right), *side(span.left)[::-1]])
+    # A straight side keeps only its ends.
+    shape = ring.simplify(0.05)
     return shape if shape.is_valid else shapely.Polygon(shape.convex_hull)
 
 
@@ -721,8 +786,37 @@ def _runs_along(axis: Axis, row: Row, other: Version, shape: shapely.Polygon) ->
     return float(np.ptp(along)) >= 0.6 * row.length
 
 
-def decks_of(way: Version, ways: Ways, lidar: Lidar, within: shapely.Polygon,
-             widths: Mapping[str, float], options: Finding = FINDING) -> list[Deck]:  # fmt: skip
+class Water:
+    """The water near a tile, where the map shows any."""
+
+    def __init__(self, rows: Iterable[Observation] = ()) -> None:
+        chosen = {
+            row.obs_id: row
+            for row in rows
+            if row.class_ == "water.area"
+            or (row.class_ == "water.line" and row.tags.get("waterway") not in DITCHES)
+        }
+        self._rows = [chosen[each] for each in sorted(chosen)]
+        self._tree = shapely.STRtree([row.geometry for row in self._rows])
+
+    def across(self, line: shapely.Geometry) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """What a line crosses: water in the open, and water in a culvert."""
+        found: tuple[list[str], list[str]] = [], []
+        for index in sorted(self._tree.query(line, "intersects")):
+            row = self._rows[index]
+            found[row.tags.get("tunnel", "no") != "no"].append(row.obs_id)
+        return tuple(found[0]), tuple(found[1])
+
+
+def decks_of(
+    way: Version,
+    ways: Ways,
+    lidar: Lidar,
+    within: shapely.Polygon,
+    widths: Mapping[str, float],
+    options: Finding,
+    water: Water,
+) -> list[Deck]:
     """Every gap along a way near a place, and the bridges on it that have none."""
     axis = ways.axis(way)
     along = np.arange(np.ceil(axis.along[0] / STEP), np.floor(axis.along[-1] / STEP) + 1) * STEP
@@ -736,7 +830,7 @@ def decks_of(way: Version, ways: Ways, lidar: Lidar, within: shapely.Polygon,
     found = []
     for gap in gaps(along, ground, surface, axis.length, mapped, options):
         if gap.refused is None:
-            found.append(_fill(way, axis, ways, lidar, gap, half, options))
+            found.append(_closed(way, axis, ways, lidar, gap, half, options, water))
         else:
             row = gap.row
             line = shapely.LineString(axis.at(np.array([row.first, row.last + STEP])))
@@ -746,19 +840,79 @@ def decks_of(way: Version, ways: Ways, lidar: Lidar, within: shapely.Polygon,
     return found
 
 
+def same_deck(one: Deck, other: Deck) -> bool:
+    """Whether one deck closes two gaps: each carries the other's way, and they are in one place."""
+    return (
+        one.way in other.carries
+        and other.way in one.carries
+        and bool(one.geometry.intersects(other.geometry))
+    )
+
+
+def grouped(decks: Iterable[Deck]) -> list[list[Deck]]:
+    """Gaps that are closed, with those that share a deck together. All are in a fixed order."""
+    chosen = {(deck.way, deck.start): deck for deck in decks if deck.treatment in CLOSED}
+    groups: list[list[Deck]] = []
+    for name in sorted(chosen):
+        deck = chosen[name]
+        joined = [group for group in groups if any(same_deck(deck, each) for each in group)]
+        groups = [group for group in groups if group not in joined]
+        whole = [*(each for group in joined for each in group), deck]
+        groups.append(sorted(whole, key=lambda each: (each.way, each.start)))
+    return sorted(groups, key=lambda group: (group[0].way, group[0].start))
+
+
+def treatment(group: Sequence[Deck], passing: bool, options: Finding) -> str:
+    """Whether the roads on one deck get it, or the ground is raised to them.
+
+    It is a deck if a way or open water passes beneath, or if the gap is longer than a culvert or
+    a ditch would make. A gap with no more than a culvert in it is filled, whatever its length,
+    and so is one too shallow for anything to be under a deck.
+    """
+    if passing or any(each.water for each in group):
+        return "deck"
+    if any(each.culverts for each in group) or max(each.depth for each in group) < options.opening:
+        return "fill"
+    return "deck" if max(each.length for each in group) > options.fill else "fill"
+
+
 def decks_near(
-    tile: Tile, ways: Ways, lidar: Lidar, widths: Mapping[str, float], options: Finding = FINDING
+    tile: Tile,
+    ways: Ways,
+    lidar: Lidar,
+    widths: Mapping[str, float],
+    options: Finding = FINDING,
+    water: Water | None = None,
 ) -> list[Deck]:
-    """Every gap that touches a tile, whoever owns the way."""
+    """Every gap that touches a tile, whoever owns the way, and any others on the same deck."""
     # Far enough that each is seen whole, with its sides.
     within = shapely.box(*tile.bounds).buffer(REACH + 100, join_style="mitre")
-    return [
+    water = water or Water()
+    found = [
         deck
         for way in ways.ways
-        if can_carry(way) and tables.touches(way.geometry, tile)
-        for deck in decks_of(way, ways, lidar, within, widths, options)
-        if tables.touches(deck.geometry, tile, 8)
+        if can_carry(way) and tables.touches(way.geometry, tile, AROUND)
+        for deck in decks_of(way, ways, lidar, within, widths, options, water)
     ]
+
+    def near(deck: Deck) -> bool:
+        return tables.touches(deck.outline or deck.geometry, tile, 8) or tables.touches(
+            deck.geometry, tile, 8
+        )
+
+    lines = {way.feature: way.geometry for way in ways.ways}
+    kept = [deck for deck in found if deck.treatment not in CLOSED and near(deck)]
+    for group in grouped(found):
+        if any(map(near, group)):
+            # A way that only brushes the shoulder of the road does not go under it.
+            passing = any(
+                each.outline is not None and lines[way].intersects(each.outline)
+                for each in group
+                for way in each.under
+            )
+            chosen = treatment(group, passing, options)
+            kept += [replace(each, treatment=chosen) for each in group]
+    return kept
 
 
 def _deck(way: Version, gap: Gap, shape: shapely.Polygon, treatment: str) -> Deck:
@@ -775,6 +929,8 @@ def _deck(way: Version, gap: Gap, shape: shapely.Polygon, treatment: str) -> Dec
         refused=gap.refused,
         carries=(way.feature,),
         under=(),
+        water=(),
+        culverts=(),
         height_source="inferred",
         misfit=row.misfit,
         off=row.off,
@@ -783,6 +939,8 @@ def _deck(way: Version, gap: Gap, shape: shapely.Polygon, treatment: str) -> Dec
         columns=0,
         heights=(),
         beside=(),
+        overhang=(),
+        outline=None,
         geometry=shape,
         owner_tile=owner_of(shape).ea_name,
     )
@@ -796,35 +954,49 @@ def _whole(way: Version, half: float) -> Deck:
     return _deck(way, Gap(flat, ("mapped as a bridge",), None), shape, "none")
 
 
-def _fill(
-    way: Version, axis: Axis, ways: Ways, lidar: Lidar, gap: Gap, half: float, options: Finding
-) -> Deck:
-    span = follow(axis, lidar, gap.row, half, options)
-    box, metres, outside = patch(axis, span, lidar, options)
+def _closed(
+    way: Version, axis: Axis, ways: Ways, lidar: Lidar, gap: Gap, half: float, options: Finding,
+    water: Water,
+) -> Deck:  # fmt: skip
+    """A gap that is closed. Whether by a deck is settled later, with any others on the same one."""
+    row = gap.row
+    span = follow(axis, lidar, row, half, options)
+    box, metres, outside, overhang = patch(axis, span, lidar, options)
     shape = outline(axis, span)
-    shown = gap.row.shows_deck(options)
-    at_line = gap.row.like_road or abs(gap.row.off or 0) <= options.level
-    carried, under = related(way, axis, gap.row, shape, ways)
+    shown = row.shows_deck(options)
+    at_line = row.like_road or abs(row.off or 0) <= options.level
+    carried, under = related(way, axis, row, shape, ways)
+    # As for ways, the map may have the water some way from where it is.
+    reach = np.arange(row.first - options.astray, row.last + options.astray + STEP, STEP)
+    crossed, culverts = water.across(shapely.LineString(axis.at(reach)))
     return replace(
         _deck(way, gap, shape, "fill"),
         left=span.left,
         right=span.right,
         carries=carried,
         under=under,
+        water=crossed,
+        culverts=culverts,
         height_source="measured" if shown and at_line else "inferred",
         west=box.west,
         south=box.south,
         columns=box.columns,
         heights=tuple(metres.astype(np.float32).ravel().tolist()),
         beside=tuple(outside.ravel().tolist()),
+        overhang=tuple(overhang.astype(np.float32).ravel().tolist()),
+        outline=deck_outline(axis, span, options),
     )
 
 
 # What the later stages read.
 
 
+# The treatments that close a gap.
+CLOSED = ("deck", "fill")
+
+
 class Fill:
-    """The ground that closes one gap."""
+    """What closes one gap: a deck, or ground."""
 
     def __init__(self, deck: Deck) -> None:
         self.deck = deck
@@ -832,18 +1004,28 @@ class Fill:
         self.metres = np.array(deck.heights).reshape(self.box.rows, self.box.columns)
         self.covers: Mask = np.isfinite(self.metres)
         self.beside: Mask = np.array(deck.beside, dtype=np.bool_).reshape(self.metres.shape)
+        # Where what passes beneath would shape the road above, or the ends that the deck meets.
+        self.above: Mask = self.covers
+        if deck.outline is not None:
+            points = shapely.points(*np.meshgrid(*self.box.positions()))
+            near = shapely.dwithin(deck.outline, points, FINDING.shoulder)
+            self.above = self.covers | (near & ~self.beside)
+
+    @property
+    def is_deck(self) -> bool:
+        return self.deck.treatment == "deck"
 
     def barred(self, way: str) -> Mask | None:
         """Where a way has no say in the ground: one on the deck in what is left of the gap beside
-        it, and one under the deck in what is raised to carry those above."""
+        it, and one under the deck in all that carries those above."""
         if way in self.deck.under:
-            return self.covers
+            return self.above
         return self.beside if way in self.deck.carries else None
 
 
 def fills(decks: Iterable[Deck]) -> list[Fill]:
-    """Every gap that is filled, each of them once."""
-    chosen = {(deck.way, deck.start): deck for deck in decks if deck.treatment == "fill"}
+    """Every gap that is closed, each of them once."""
+    chosen = {(deck.way, deck.start): deck for deck in decks if deck.treatment in CLOSED}
     return [Fill(chosen[name]) for name in sorted(chosen)]
 
 
@@ -875,6 +1057,10 @@ class Joined(Mosaic):
 def decks_key(reconstruction: str, tile: Tile) -> str:
     within = f"work/reconstruct/reconstruction={reconstruction}/decks"
     return f"{within}/tile={tile.ea_name}/decks.parquet"
+
+
+def slabs_key(reconstruction: str, tile: Tile) -> str:
+    return decks_key(reconstruction, tile).replace("decks.parquet", "slabs.parquet")
 
 
 def neighbours(tile: Tile, tiles: Collection[Tile]) -> list[Tile]:
@@ -914,6 +1100,8 @@ def _said(deck: Deck) -> dict[str, Json]:
         "width": round(deck.left + deck.right, 1),
         "carries": list(deck.carries),
         "under": list(deck.under),
+        "water": list(deck.water),
+        "culverts": list(deck.culverts),
         "heights": deck.height_source,
         "misfit": round(deck.misfit, 3),
         "off": None if deck.off is None else round(deck.off, 3),
@@ -927,16 +1115,19 @@ def decks_task(
     owners: Collection[Tile],
     canopies: Mapping[Tile, Survey],
     widths: Mapping[str, float],
+    water: Mapping[Tile, str] = MappingProxyType({}),
     options: Finding = FINDING,
 ) -> Task:
     """Find the gaps that touch a tile, and what closes them.
 
     `sources` are the tiles whose terrain the ways here reach, `owners` are those whose ways count,
     and `canopies` the surveys of first returns, or nothing if the reconstruction admits none.
+    `water` has the keys of the `touches` tables of the layer that maps it, if that is admitted.
     """
     grounds = {each: f"ground_{each.ea_name.lower()}" for each in sorted(sources)}
     above = {each: f"canopy_{each.ea_name.lower()}" for each in sorted(canopies)}
     tables_of = {each: f"ways_{each.ea_name.lower()}" for each in sorted(owners)}
+    mapped = {f"water_{each.ea_name.lower()}": key for each, key in sorted(water.items())}
 
     def run(context: TaskContext) -> dict[str, Json]:
         ways = Ways(tables.read_all(map(context.input, tables_of.values()), Version))
@@ -945,19 +1136,20 @@ def decks_task(
             Mosaic({each: context.input(name) for each, name in above.items()}) as canopy,
         ):
             lidar = Lidar(terrain, canopy if above else None)
-            near = decks_near(tile, ways, lidar, widths, options)
+            rows = tables.read_all(map(context.input, mapped), Observation)
+            near = decks_near(tile, ways, lidar, widths, options, Water(rows))
         tables.write(context.output(decks_key(reconstruction, tile)), Deck, near)
         own = [each for each in near if each.owner_tile == tile.ea_name]
         own.sort(key=lambda each: (each.way, each.start))
         said: dict[str, Any] = {
             name: [_said(each) for each in own if each.treatment == treatment]
-            for name, treatment in (("filled", "fill"), ("refused", "refused"))
+            for name, treatment in (("spanned", "deck"), ("filled", "fill"), ("refused", "refused"))
         }
         return {**said, "whole_bridges": [each.way for each in own if each.treatment == "none"]}
 
     return Task(
         name="reconstruct-decks",
-        version="1",
+        version="2",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params={"widths": dict(widths), **options.params()},
         inputs={
@@ -967,6 +1159,7 @@ def decks_task(
                 name: feature_key(reconstruction, "way", each, "touches")
                 for each, name in tables_of.items()
             },
+            **mapped,
         },
         outputs=[decks_key(reconstruction, tile)],
         run=run,

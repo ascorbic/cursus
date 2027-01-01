@@ -232,7 +232,7 @@ def blocked_by(
         *((each.geometry.buffer(clearance), 1) for each in buildings),
         *((each.geometry.buffer(widths[each.class_] / 2), 1) for each in ways),
         *((each.geometry.buffer(clearance), 1) for each in sites if each.class_ in STANDING),
-        *((each.geometry, 1) for each in decks if each.treatment == "fill"),
+        *((each.geometry, 1) for each in decks if each.treatment in decking.CLOSED),
     ]
 
 

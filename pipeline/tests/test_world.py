@@ -16,7 +16,7 @@ from boundaries import check_boundaries
 from fakes import FakeS3Client
 from synthetic import EAST, WEST, Metres
 
-from cursus_pipeline import classes, config, decks, identity, tables, vectors, way_profiles
+from cursus_pipeline import classes, config, decks, heights, identity, tables, vectors, way_profiles
 from cursus_pipeline.authored import Authored
 from cursus_pipeline.cli import main
 from cursus_pipeline.heights import TileId
@@ -105,7 +105,7 @@ class Reader:
         return {
             (record["id"], record["part"]): record
             for digest in self.manifest["vectors"]["chunks"].values()
-            for record in json.loads(brotli.decompress(self.blob("vectors", digest)))[kind]
+            for record in json.loads(brotli.decompress(self.blob("vectors", digest))).get(kind, ())
         }
 
     def trees(self) -> dict[str, Any]:
@@ -255,11 +255,43 @@ def test_a_road_is_whole_over_a_lane_across_the_edge_of_the_tiles(built: Layered
     with Mosaic(paths["present"]) as present, Mosaic(paths["past"]) as past:
         now, then = present.read(box), past.read(box)
     assert road[:, x[0] < 200].any() and road[:, x[0] > 200].any()
-    assert np.abs(now - measured - cutting)[road].max() < 0.5
     assert np.allclose(then, measured, atol=1e-4)
-    # North of the deck the lane is open.
+    # Both tiles have the whole deck, and a chunk has it once.
+    both = [
+        tables.read(built.local_path(decks.slabs_key("present", tile)), tables.Slab)
+        for tile in (WEST, EAST)
+    ]
+    assert repr(both[0]) == repr(both[1]) and len(both[0]) == 1
+    world = Reader(built, "present")
+    ((name, record),) = world.records("decks").items()
+    assert name[0] == BYPASS and (record["carries"], record["under"]) == ([BYPASS], [LANE])
+    (west, south), columns = record["origin"], record["columns"]
+    across = Box(west, south, columns, len(record["heights"]) // columns)
+    surface = heights.decode(
+        np.cumsum(record["heights"]).reshape(across.rows, columns).astype(np.uint16)
+    )
+    shared = box.overlap(across)
+    assert shared
+    here, there = shared.within(box), shared.within(across)
+    on_deck = road[here]
+    assert on_deck.sum() == road.sum()
+    assert np.abs(surface[there] - measured[here] - cutting[here])[on_deck].max() < 0.5
+    assert set(np.array(record["classes"]).reshape(surface.shape)[there][on_deck]) == {2}
+    # Under it and beside it the lane is open, and only shaped along its line.
+    lower = np.array(record["open"]).reshape(surface.shape)[there] == 1
+    assert (lower & on_deck).sum() > 30
+    assert np.abs(now - measured)[here][lower & on_deck].max() <= 0.3 + 1e-4
     beyond = (y > 68) & (cutting > 1)
-    assert beyond.any() and np.allclose(now[beyond], measured[beyond], atol=1e-4)
+    assert beyond.any() and np.abs(now - measured)[beyond].max() <= 0.3 + 1e-4
+
+
+def test_a_world_without_decks_has_no_word_of_them(built: LayeredStore) -> None:
+    """So its files are what they were before there were any."""
+    for name, decked in (("present", {"29,6"}), ("past", set())):
+        world = Reader(built, name)
+        for key, digest in world.manifest["vectors"]["chunks"].items():
+            chunk = json.loads(brotli.decompress(world.blob("vectors", digest)))
+            assert chunk.keys() == {*vectors.RECORDS, *(("decks",) if key in decked else ())}
 
 
 def test_classes(built: LayeredStore) -> None:
@@ -355,6 +387,10 @@ def test_worn_ground_and_wide_tracks(built: LayeredStore) -> None:
     """The images have a disc worn bare by the track, and a stretch of the track 9 m wide."""
     codes = class_codes(built)
     bare, chalk = (classes.CODES[name] for name in ("bare_ground", "chalk_track"))
+    # Nor under the deck, where nothing grows.
+    dark = (slice(44, 68), slice(185, 215))
+    assert (codes[dark] == bare).any()
+    codes[dark] = 0
     y, x = np.nonzero(codes == bare)
     # In the disc, and broken up around its edge, and nowhere else.
     away = np.hypot(x + 0.5 - synthetic.YARD[0], y + 0.5 - synthetic.YARD[1])
@@ -362,9 +398,11 @@ def test_worn_ground_and_wide_tracks(built: LayeredStore) -> None:
     inner = np.hypot(*np.meshgrid(np.arange(400) + 0.5 - synthetic.YARD[0],
                                   np.arange(240) + 0.5 - synthetic.YARD[1])) < 12  # fmt: skip
     assert (codes[inner] == bare).mean() > 0.9
-    # Across the edge of the tiles as well as away from it, but not where the image is of turf.
+    # Across the edge of the tiles as well as away from it, but not where the image is of turf. The
+    # lane to the south is of chalk too.
     for column, least, most in ((150, 7, 11), (199, 7, 11), (200, 7, 11), (230, 7, 11), (45, 3, 5)):
-        assert least <= (codes[:, column] == chalk).sum() <= most, column
+        from_row = 80 if column in (199, 200) else 0
+        assert least <= (codes[from_row:, column] == chalk).sum() <= most, column
     record = publish(built, "present")[1]._results["classes SU14SW"].record["details"]
     assert record["tracks"]["wider"].keys() == {TRACK}
     assert set(record["worn"]) == {"painted", "on"}
@@ -378,8 +416,12 @@ def test_bareness_only_reaches_the_ground_classes(copied: LayeredStore, tmp_path
     with_it = class_codes(copied)
     _, _, ran = publish(copied, "present", files)
     assert {label.split(" ")[0] for label in ran} <= {"features", "classes", "bake"}
-    assert not any(label.startswith(("bake block", "bake vectors", "bake trees")) for label in ran)
+    # A deck takes the classes beside the road, so its chunk is looked at again.
+    assert not any(label.startswith(("bake block", "bake trees")) for label in ran)
+    assert {label for label in ran if label.startswith("bake vectors")} <= {"bake vectors 29,6"}
     without = class_codes(copied)
+    dark = (slice(44, 68), slice(185, 215))
+    with_it[dark] = without[dark] = 0
     assert (with_it == classes.CODES["bare_ground"]).sum() > 500
     assert not (without == classes.CODES["bare_ground"]).any()
     assert not publish(copied, "past", files)[2]
@@ -461,6 +503,15 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "reconstruct-shaped": {"terrain_edits", "authored", *shared},
         "reconstruct-decks": {"decks", "tables", *shared},
         "reconstruct-centrelines": {"way_profiles", "decks", "tables", *shared},
+        "reconstruct-slabs": {
+            "slabs",
+            "classes",
+            "decks",
+            "heights",
+            "tables",
+            "way_profiles",
+            *shared,
+        },
         "reconstruct-ground": {"way_profiles", "decks", "heights", "tables", *shared},
         "reconstruct-solids": {"solids", "decks", "tables", *shared},
         "reconstruct-classes": {
@@ -523,6 +574,7 @@ def test_a_junction_at_the_edge_of_a_tile(
         "sites": [feature_key("present", "site", tile, "touches") for tile in tiles],
         "shaped": [shaped_key("present", tile) for tile in tiles],
         "decks": [decks.decks_key("present", tile) for tile in tiles],
+        "slabs": [decks.slabs_key("present", tile) for tile in tiles],
         "ground": [ground_key(Reconstruction("present", edited=True), tile) for tile in tiles],
     }
     paths = {
@@ -541,12 +593,12 @@ def test_a_junction_at_the_edge_of_a_tile(
     box = Box.around((414_800, 142_050, 415_200, 142_290))
     closed = decks.fills(tables.read_all(paths["decks"].values(), tables.Deck))
     assert len(closed) == 1
-    with Mosaic(paths["shaped"]) as shaped, Mosaic(paths["ground"]) as ground:
-        surface, apart = decks.Joined(shaped, closed).read(box), ground.read(box)
+    (slab, _) = tables.read_all(paths["slabs"].values(), tables.Slab)
     found = way_profiles.Smoothed()
-    whole = way_profiles.along_ways(
-        surface, box, lines, shapes, way_profiles.PROFILES, found, closed
-    )
+    with Mosaic(paths["shaped"]) as shaped, Mosaic(paths["ground"]) as ground:
+        apart = ground.read(box)
+        shaping = way_profiles.Shaping(shaped, closed, lines, shapes, way_profiles.PROFILES)
+        whole = shaping.finished(box, [slab], found)
     assert found.changed > 1000
     assert np.array_equal(whole.astype(np.float32), apart, equal_nan=True)
 
@@ -665,8 +717,8 @@ def test_commands_for_each_stage(
 ) -> None:
     for layer in ("osm", "cover", "canopy"):
         assert cursus("observe", layer) == 0
-    for layer in ("features", "graph", "shaped", "decks", "centrelines", "ground", "solids",
-                  "classes", "trees"):  # fmt: skip
+    for layer in ("features", "graph", "shaped", "decks", "centrelines", "slabs", "ground",
+                  "solids", "classes", "trees"):  # fmt: skip
         assert cursus("reconstruct", layer, "--tile", "SU14SE", "--reconstruction", "past") == 0
     assert cursus("bake", "world", "--layer", "vectors", "trees") == 0
     assert cursus("world", "--local") == 0

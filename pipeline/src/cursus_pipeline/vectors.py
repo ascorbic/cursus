@@ -15,17 +15,27 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
-from cursus_pipeline import heights, tables
+from cursus_pipeline import classes, heights, rasters, tables
+from cursus_pipeline.decks import slabs_key
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.heights import ORIGIN_EAST, ORIGIN_NORTH, canonical_json
+from cursus_pipeline.rasters import Mosaic
 from cursus_pipeline.solids import solids_key
-from cursus_pipeline.tables import Centreline, Solid, Station, TreeColumns, Version, polygons
+from cursus_pipeline.tables import (
+    Centreline,
+    Slab,
+    Solid,
+    Station,
+    TreeColumns,
+    Version,
+    polygons,
+)
 from cursus_pipeline.tasks import Task, TaskContext
 from cursus_pipeline.terrain import Build
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.trees import trees_key
 from cursus_pipeline.versions import feature_key
-from cursus_pipeline.way_profiles import centreline_key
+from cursus_pipeline.way_profiles import box_of, centreline_key
 
 CHUNK_LEVEL = 2
 CHUNK_SIZE = heights.INTERVALS << CHUNK_LEVEL
@@ -47,7 +57,7 @@ TREE = np.dtype(
 assert TREE.itemsize == 16
 
 type Record = dict[str, Any]
-# The kinds of record in a chunk, by the name of their list.
+# The kinds of record that every chunk has a list of, by its name. One with decks has those too.
 RECORDS = ("blocks", "buildings", "sites", "ways")
 
 
@@ -320,6 +330,48 @@ def chunk_records(
     return chunks
 
 
+def deck_record(chunk: Chunk, slab: Slab, ground: Mosaic) -> Record:
+    """A deck, given the ground classes of the world that it is for.
+
+    Where it lies on the road at each end it has the classes of the ground, so that the two look
+    the same. Beside the ways on it, it goes on with what is beside the road there.
+    """
+    box = box_of(slab)
+    shape = (box.rows, box.columns)
+    lower, codes = np.array(slab.open).reshape(shape), np.array(slab.classes, dtype=np.uint8)
+    codes, beneath = codes.reshape(shape), ground.read(box)
+    inside = shapely.contains_xy(slab.geometry, *np.meshgrid(*box.positions()))
+    verge = beneath[inside & ~lower & ~np.isin(beneath, [0, *map(classes.code_of, NOT_VERGES)])]
+    beside = np.bincount(verge).argmax() if verge.size else classes.code_of("grassland")
+    codes = np.where(codes == classes.NO_DATA, np.uint8(beside), codes)
+    codes = np.where(~lower & (beneath != classes.NO_DATA), beneath, codes)
+    encoded = heights.encode(np.array(slab.heights, dtype=np.float32)).astype(np.int64)
+    return {
+        "id": slab.way,
+        "part": slab.part,
+        "class": slab.class_,
+        "name": slab.name,
+        "state": slab.state,
+        "version": slab.version,
+        "confidence": slab.confidence,
+        "bounds": _bounds(chunk, slab.geometry),
+        "outline": _polygon(chunk, slab.geometry),
+        "origin": [slab.west, slab.south],
+        "columns": slab.columns,
+        "heights": np.diff(encoded, prepend=0).tolist(),
+        "open": lower.ravel().astype(int).tolist(),
+        "classes": codes.ravel().tolist(),
+        "thickness": centimetres(slab.thickness),
+        "carries": list(slab.carries),
+        "under": list(slab.under),
+        "heightSource": slab.height_source,
+    }
+
+
+# Classes that do not go on across a deck beside its ways.
+NOT_VERGES = ("building", "tarmac", "chalk_track", "path", "water")
+
+
 def pack_vectors(records: Mapping[str, list[Record]]) -> bytes:
     packed: bytes = brotli.compress(canonical_json(records), **heights.BROTLI)
     return packed
@@ -395,31 +447,53 @@ def read_records(paths: Iterable[Mapping[str, Any]]) -> dict[Chunk, dict[str, li
     )
 
 
-def vectors_task(build: Build, chunk: Chunk, tiles: Collection[Tile]) -> Task:
-    """Bake a chunk, given the source tiles that own something in it."""
+def vectors_task(
+    build: Build, chunk: Chunk, tiles: Collection[Tile], decked: Collection[Tile] = ()
+) -> Task:
+    """Bake a chunk, given the source tiles that own something in it, and those of the world that
+    its decks are on. A chunk without decks has no list of them."""
     name = build.reconstruction.name
     sources = {
         tile: {f"{each}_{tile.ea_name.lower()}": key
                for each, key in vector_sources(name, tile).items()}
         for tile in sorted(tiles)
     }  # fmt: skip
+    slabs = {tile: f"slabs_{tile.ea_name.lower()}" for tile in sorted(decked)}
+    grounds = {tile: f"classes_{tile.ea_name.lower()}" for tile in sorted(decked)}
+
+    def decks(context: TaskContext) -> list[Record]:
+        # Every tile that a deck touches has it.
+        found = {
+            (slab.way, slab.part): slab
+            for slab in tables.read_all(map(context.input, slabs.values()), Slab)
+            if chunk in chunks_of(slab.geometry)
+        }
+        paths = {tile: context.input(name) for tile, name in grounds.items()}
+        with Mosaic(paths, "uint8", classes.NO_DATA) as ground:
+            return [deck_record(chunk, found[name], ground) for name in sorted(found)]
 
     def run(context: TaskContext) -> None:
         records = read_records(
             {each.split("_")[0]: context.input(each) for each in names}
             for names in sources.values()
-        )
-        context.output(vector_key(build, chunk)).write_bytes(pack_vectors(records[chunk]))
+        ).get(chunk, {name: [] for name in RECORDS})
+        if slabs:
+            records["decks"] = decks(context)
+        context.output(vector_key(build, chunk)).write_bytes(pack_vectors(records))
 
     return Task(
         name="bake-vectors",
         version="1",
         scope=build.scope,
         params={"chunk": list(chunk)},
-        inputs={each: key for names in sources.values() for each, key in names.items()},
+        inputs={
+            **{each: key for names in sources.values() for each, key in names.items()},
+            **{each: slabs_key(name, tile) for tile, each in slabs.items()},
+            **{each: classes.class_keys(name, tile)["classes"] for tile, each in grounds.items()},
+        },
         outputs=[vector_key(build, chunk)],
         run=run,
-        modules=[heights, tables],
+        modules=[classes, heights, rasters, tables] if slabs else [heights, tables],
     )
 
 

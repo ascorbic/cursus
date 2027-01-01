@@ -27,16 +27,16 @@ from cursus_pipeline import decks as decking
 from cursus_pipeline import heights, rasters, tables, way_profiles, worn
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
-from cursus_pipeline.decks import decks_key
+from cursus_pipeline.decks import decks_key, slabs_key
 from cursus_pipeline.errors import CursusError, TaskError
 from cursus_pipeline.heights import APRON, INTERVALS, LEVELS, SIDE, TileId, source_start
 from cursus_pipeline.rasters import Box, Mosaic, burn, write_raster
-from cursus_pipeline.tables import Deck, Observation, Version
+from cursus_pipeline.tables import Deck, Observation, Slab, Version
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import BLOCK_LEVEL, Build, Reconstruction, ground_key
 from cursus_pipeline.tiles import TILE_SIZE, Tile
 from cursus_pipeline.versions import feature_key
-from cursus_pipeline.way_profiles import PROFILES, is_on_ground
+from cursus_pipeline.way_profiles import PROFILES, box_of, grounded_by, is_on_ground, rests
 from cursus_pipeline.worn import WEAR, Piece, Shares, Unexplained, Wear
 
 type Codes = NDArray[np.uint8]
@@ -153,6 +153,10 @@ class Painting:
 
 
 PAINTING = Painting()
+# The one class that a way has all over a deck, for those whose marks on the ground are in parts.
+ON_DECK = {Laid.GRASS: "grassland", Laid.WHEELS: "chalk_track"}
+# The classes that go on under a deck.
+PASSES = ("tarmac", "chalk_track", "path", "water")
 
 
 def laid(way: Version | Observation) -> Laid:
@@ -188,18 +192,17 @@ def paint_ways(
     outlines: Mapping[str, Sequence[shapely.Geometry]] = MappingProxyType({}),
 ) -> Codes:
     """Put ways on top of whatever covers a tile. Those off the ground leave no mark, other than
-    bridges over a gap that is filled.
+    bridges over a gap that is closed.
 
     A way has the width of its class, unless `outlines` has the ground that it covers.
     """
     ways, decks = list(ways), list(decks)
-    grounded = way_profiles.on_filled_ground(decks)
+    grounded = grounded_by(decks)
     found: dict[Laid, list[shapely.Geometry]] = {kind: [] for kind in Laid}
     lines = []
     for way in sorted(ways, key=lambda each: each.feature):
         bridge, tunnel, layer = (way.attrs.get(name) for name in ("bridge", "tunnel", "layer"))
-        bears = bridge and not tunnel and way.feature in grounded
-        if not (is_on_ground(bridge, tunnel, layer) or bears):
+        if not rests(way.feature, bridge, tunnel, layer, grounded):
             continue
         kind = laid(way)
         found[kind] += outlines.get(way.feature) or [way.geometry.buffer(widths[way.class_] / 2)]
@@ -228,7 +231,6 @@ def paint_decks(codes: Codes, tile: Tile, ways: Iterable[Version], decks: Iterab
     """Give the ground that closes a gap the class of the road on it, from side to side, in place
     of the water or the track beneath."""
     kinds = {way.feature: laid(way) for way in ways}
-    names = {Laid.GRASS: "grassland", Laid.WHEELS: "chalk_track"}
     order = list(Laid)
     shapes = []
     for deck in decks:
@@ -236,9 +238,28 @@ def paint_decks(codes: Codes, tile: Tile, ways: Iterable[Version], decks: Iterab
         here = [kinds[way] for way in deck.carries if way in kinds]
         if deck.treatment == "fill" and here:
             kind = max(here, key=order.index)
-            shapes.append((deck.geometry, CODES[names.get(kind, kind.value)]))
+            shapes.append((deck.geometry, CODES[ON_DECK.get(kind, kind.value)]))
     marks = burn(tile, shapes)
     return np.where(marks == NO_DATA, codes, marks)
+
+
+def paint_beneath(codes: Codes, below: Codes, tile: Tile, slab: Slab) -> Codes:
+    """Give the ground in the gap under a deck the class of what passes there.
+
+    `below` has the tile without the ways on the deck. Nothing grows in the dark, so the ground
+    there is bare but for ways and water.
+    """
+    box, whole = box_of(slab), rasters.tile_box(tile)
+    shared = box.overlap(whole)
+    if shared is None:
+        return codes
+    codes, here, part = codes.copy(), shared.within(whole), shared.within(box)
+    dark = shapely.contains_xy(slab.geometry, *np.meshgrid(*shared.positions()))
+    kept = np.isin(below[here], [CODES[name] for name in PASSES])
+    under = np.where(dark & ~kept, np.uint8(CODES["bare_ground"]), below[here])
+    gap = np.array(slab.gap, dtype=np.bool_).reshape(box.rows, box.columns)[part]
+    codes[here] = np.where(gap, under, codes[here])
+    return codes
 
 
 # What covers the ground of a source tile: observed cover.
@@ -645,7 +666,13 @@ def classes_task(
                 "unexplained": {"line": kinds["line"], "patch": kinds["patch"]},
             }
         decks = tables.read(context.input("decks"), Deck)
-        codes = paint_ways(codes, tile, ways, widths, options.grass_centre, decks, outlines)
+        slabs = tables.read(context.input("slabs"), Slab)
+        cover = codes
+        codes = paint_ways(cover, tile, ways, widths, options.grass_centre, decks, outlines)
+        for slab in slabs:
+            lower = [way for way in ways if way.feature not in slab.carries]
+            below = paint_ways(cover, tile, lower, widths, options.grass_centre, decks, outlines)
+            codes = paint_beneath(codes, below, tile, slab)
         buildings = tables.read(context.input("buildings"), Version)
         codes[burn(tile, [(each.geometry, 1) for each in buildings]) == 1] = CODES["building"]
         valid = rasters.valid_samples(context.input("ground"))
@@ -666,7 +693,7 @@ def classes_task(
 
     return Task(
         name="reconstruct-classes",
-        version="2",
+        version="3",
         scope={"reconstruction": plan.name, "tile": tile.ea_name},
         params={
             "producer": plan.producers["classes"],
@@ -679,6 +706,7 @@ def classes_task(
         inputs={
             "ground": ground_key(edited, tile),
             "decks": decks_key(plan.name, tile),
+            "slabs": slabs_key(plan.name, tile),
             "ways": feature_key(plan.name, "way", tile, "touches"),
             "buildings": feature_key(plan.name, "building", tile, "touches"),
             **({"woods": feature_key(plan.name, "wood", tile, "touches")} if observed else {}),

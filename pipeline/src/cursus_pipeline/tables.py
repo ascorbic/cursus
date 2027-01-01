@@ -309,8 +309,8 @@ class Deck:
     # How far the deck goes to the left of the way and to the right, which can be past its edges.
     left: float
     right: float
-    # `fill` if the ground is raised to close the gap, `refused` if it is left, and `none` for a
-    # mapped bridge with no gap under it.
+    # `deck` if a surface of its own spans the gap, `fill` if the ground is raised to close it,
+    # `refused` if it is left, and `none` for a mapped bridge with no gap under it.
     treatment: str
     # What says that it is a deck, and why it is left all the same.
     why: tuple[str, ...]
@@ -318,6 +318,9 @@ class Deck:
     # The ways on it, this one among them, and those beneath.
     carries: tuple[str, ...]
     under: tuple[str, ...]
+    # Observations of the water that crosses here: in the open, and in a culvert.
+    water: tuple[str, ...]
+    culverts: tuple[str, ...]
     # `measured` if first returns show the deck, and `inferred` if it is only a curve.
     height_source: str
     # What the curve through the road on both sides leaves over there, and the median height of the
@@ -332,7 +335,42 @@ class Deck:
     heights: tuple[float, ...]
     # Which of the same samples lie in the gap beside the deck, where it stays open.
     beside: tuple[bool, ...]
-    # What is filled, between the ends of the gap: the deck, and a shoulder on each side.
+    # The heights that the deck would have just past the samples that close the gap.
+    overhang: tuple[float, ...]
+    # The deck from side to side, and on along the road for a way at each end. None without a gap.
+    outline: BaseGeometry | None
+    # What is closed, between the ends of the gap: the deck, and a shoulder on each side.
+    geometry: BaseGeometry
+    owner_tile: str
+
+
+@dataclass(frozen=True)
+class Slab:
+    """A deck with its finished surface, which is apart from the ground beneath."""
+
+    # The first of the ways that it is found from, and whole metres along that to the gap.
+    way: str
+    part: int
+    class_: str
+    name: str | None
+    state: str
+    version: str
+    confidence: str
+    carries: tuple[str, ...]
+    under: tuple[str, ...]
+    thickness: float
+    height_source: str
+    # Its surface, on the lattice: where that starts, how many samples there are in a row, and the
+    # rows from south to north. NaN where there is no terrain.
+    west: int
+    south: int
+    columns: int
+    heights: tuple[float, ...]
+    # For each of the same samples: whether the ground is left as it was surveyed, whether it is
+    # lower than the deck once finished, and the ground class of the way there, or 0 if none.
+    gap: tuple[bool, ...]
+    open: tuple[bool, ...]
+    classes: tuple[int, ...]
     geometry: BaseGeometry
     owner_tile: str
 
@@ -389,6 +427,8 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "why": _TEXTS,
         "carries": _TEXTS,
         "under": _TEXTS,
+        "water": _TEXTS,
+        "culverts": _TEXTS,
         "misfit": pa.float64(),
         "off": pa.float64(),
         "west": pa.int32(),
@@ -396,6 +436,21 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "columns": pa.int32(),
         "heights": pa.list_(pa.float32()),
         "beside": pa.list_(pa.bool_()),
+        "overhang": pa.list_(pa.float32()),
+        "outline": pa.binary(),
+    },
+    Slab: {
+        "part": pa.int32(),
+        "carries": _TEXTS,
+        "under": _TEXTS,
+        "thickness": pa.float64(),
+        "west": pa.int32(),
+        "south": pa.int32(),
+        "columns": pa.int32(),
+        "heights": pa.list_(pa.float32()),
+        "gap": pa.list_(pa.bool_()),
+        "open": pa.list_(pa.bool_()),
+        "classes": pa.list_(pa.uint8()),
     },
     Solid: {
         "part": pa.int32(),
@@ -413,6 +468,7 @@ _ORDER: Mapping[type, tuple[str, ...]] = {
     GraphEdge: ("way", "part"),
     Centreline: ("way", "part"),
     Deck: ("way", "start"),
+    Slab: ("way", "part"),
     Solid: ("record", "feature", "part"),
 }
 
@@ -456,7 +512,7 @@ def write(path: Path, row: type, rows: Iterable[Any]) -> int:
 
 def _cell(row: object, name: str) -> object:
     value = getattr(row, "class_" if name == "class" else name)
-    if name == "geometry":
+    if name in ("geometry", "outline"):
         return shapely.to_wkb(value)
     if name in ("attrs", "tags"):
         return json.dumps(value, sort_keys=True, ensure_ascii=False)
@@ -478,7 +534,7 @@ def _row[Row](row: type[Row], cells: dict[str, Any]) -> Row:
     values: dict[str, Any] = {}
     for name, value in cells.items():
         match name:
-            case "geometry":
+            case "geometry" | "outline":
                 value = shapely.from_wkb(value)
             case "attrs" | "tags":
                 value = json.loads(value)
@@ -488,7 +544,7 @@ def _row[Row](row: type[Row], cells: dict[str, Any]) -> Row:
                 value = tuple(Node(**each) for each in value)
             case "stations":
                 value = tuple(Station(**each) for each in value)
-            case "evidence" | "patched_by" | "why" | "carries" | "under" | "heights" | "beside":
+            case _ if isinstance(value, list):
                 value = tuple(value)
             case "class":
                 name = "class_"

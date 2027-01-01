@@ -19,9 +19,9 @@ from numpy.typing import NDArray
 from cursus_pipeline import decks as decking
 from cursus_pipeline import heights, rasters, tables
 from cursus_pipeline import tiles as tile_grid
-from cursus_pipeline.decks import Fill, Joined, decks_key, fills
+from cursus_pipeline.decks import Fill, Joined, decks_key, fills, slabs_key
 from cursus_pipeline.rasters import Box, Mosaic, write_raster
-from cursus_pipeline.tables import Centreline, Deck, GraphEdge, Station, Version, polygons
+from cursus_pipeline.tables import Centreline, Deck, GraphEdge, Slab, Station, Version, polygons
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, coverage_key, ground_key
 from cursus_pipeline.terrain_edits import shaped_key
@@ -165,23 +165,33 @@ def smooth(along: Metres, metres: Metres, wanted: Metres, options: Profiles) -> 
     return smoothed
 
 
-def on_filled_ground(decks: Iterable[Deck]) -> set[str]:
-    """The bridges that the ground now bears: every gap is filled, or there never was one."""
+def grounded_by(decks: Iterable[Deck]) -> set[str]:
+    """The ways that lie on a surface here, whatever their tags say.
+
+    Those are the bridges whose every gap is closed, or that have none, and what passes under a
+    deck: that is open to the ground beneath, even where the map has it as a tunnel.
+    """
     decks = list(decks)
     left = {deck.way for deck in decks if deck.treatment == "refused"}
-    return {deck.way for deck in decks} - left
+    beneath = {way for deck in decks if deck.treatment == "deck" for way in deck.under}
+    return ({deck.way for deck in decks} | beneath) - left
+
+
+def rests(
+    way: str, bridge: object, tunnel: object, layer: object, grounded: Collection[str]
+) -> bool:
+    """Whether a way lies on the ground or on a deck. `grounded` is from `grounded_by`."""
+    return is_on_ground(bridge, tunnel, layer) or (way in grounded and not (bridge and tunnel))
 
 
 def centreline(
     edge: GraphEdge, terrain: Mosaic, options: Profiles, grounded: Collection[str] = ()
 ) -> Centreline:
-    """Give heights to an edge. `grounded` are the bridges that lie on the ground after all."""
+    """Give heights to an edge. `grounded` are the ways that `grounded_by` finds."""
     places = _places(edge, options.spacing)
     points = np.array([place[:2] for place in places])
     along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(points, axis=0).T))])
-    on_ground = is_on_ground(edge.bridge, edge.tunnel, edge.layer) or (
-        edge.bridge and not edge.tunnel and edge.way in grounded
-    )
+    on_ground = rests(edge.way, edge.bridge, edge.tunnel, edge.layer, grounded)
     shapes_terrain = on_ground and edge.class_ != "way.path"
     metres = mean_heights(terrain, points, options.radius)
     if not on_ground:
@@ -248,7 +258,7 @@ def centreline_task(
 
     def run(context: TaskContext) -> dict[str, Json]:
         decks = tables.read_all(map(context.input, closed.values()), Deck)
-        grounded = on_filled_ground(decks)
+        grounded = grounded_by(decks)
         with Mosaic({each: context.input(name) for each, name in names.items()}) as shaped:
             terrain = Joined(shaped, fills(decks))
             lines = [
@@ -260,7 +270,7 @@ def centreline_task(
 
     return Task(
         name="reconstruct-centrelines",
-        version="2",
+        version="3",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params=options.params(),
         inputs={
@@ -373,6 +383,19 @@ def patches(lines: Iterable[Centreline], options: Profiles) -> list[Patch]:
     return found
 
 
+@dataclass(frozen=True)
+class Bar:
+    """Samples of a box that some ways have no say in, as `Fill` is for what closes a gap."""
+
+    box: Box
+    masks: Sequence[tuple[Collection[str], NDArray[np.bool_]]]
+    # Where every other way has none.
+    others: NDArray[np.bool_] | None = None
+
+    def barred(self, way: str) -> NDArray[np.bool_] | None:
+        return next((mask for ways, mask in self.masks if way in ways), self.others)
+
+
 class _Blend:
     """What the ways in a box ask of its samples.
 
@@ -382,7 +405,7 @@ class _Blend:
     is the nearest, which would leave a step on the inside of a bend.
     """
 
-    def __init__(self, box: Box, closed: Sequence[Fill] = ()) -> None:
+    def __init__(self, box: Box, closed: Sequence[Fill | Bar] = ()) -> None:
         self.box = box
         self._fills = [(each, shared) for each in closed if (shared := box.overlap(each.box))]
         shape = (box.rows, box.columns)
@@ -484,13 +507,13 @@ def along_ways(
     sites: Sequence[shapely.Polygon],
     options: Profiles,
     found: Smoothed,
-    closed: Sequence[Fill] = (),
+    closed: Sequence[Fill | Bar] = (),
 ) -> Metres:
     """Flatten the ground across every way in a box, and at the junctions of the ways.
 
     `lines` must always be in the same order, because adding in another order can change the last
     digit, and must have every edge that ends at a node in reach of the box. `closed` are the gaps
-    that the surface already has filled.
+    that the surface already has closed.
     """
     blend = _Blend(box, closed)
     for patch in patches(lines, options):
@@ -550,6 +573,60 @@ def _note(
                 entry.at = (float(eastings[columns[worst]]), float(northings[rows[worst]]))
 
 
+@dataclass(frozen=True)
+class Shaping:
+    """What makes the ground of some place out of the shaped terrain. A sample depends only on its
+    own position, so any box gives the same heights for it."""
+
+    shaped: Mosaic
+    closed: Sequence[Fill]
+    lines: Collection[Centreline]
+    sites: Sequence[shapely.Polygon]
+    options: Profiles
+
+    def joined(self, box: Box, found: Smoothed) -> Metres:
+        """The surface that the ways run on, with every gap closed. Decks are a part of it."""
+        surface = Joined(self.shaped, self.closed).read(box)
+        return along_ways(surface, box, self.lines, self.sites, self.options, found, self.closed)
+
+    def surveyed(self, box: Box) -> Metres:
+        """The terrain with its gaps open, apart from those that are filled."""
+        return Joined(self.shaped, self._filled).read(box)
+
+    def beneath(self, box: Box, gap: NDArray[np.bool_], under: Collection[str]) -> Metres:
+        """The ground under a deck, which only the ways that pass there shape."""
+        bar = Bar(box, [(under, np.zeros_like(gap))], gap)
+        closed: list[Fill | Bar] = [*self._filled, bar]
+        surface = self.surveyed(box)
+        return along_ways(surface, box, self.lines, self.sites, self.options, Smoothed(), closed)
+
+    def finished(self, box: Box, slabs: Iterable[Slab], found: Smoothed) -> Metres:
+        """The ground: the surface that the ways run on, and where a deck has that, what the survey
+        shows beneath."""
+        ground = self.joined(box, found)
+        for slab in slabs:
+            whole = box_of(slab)
+            if shared := box.overlap(whole):
+                gap = np.array(slab.gap).reshape(whole.rows, whole.columns)[shared.within(whole)]
+                here = shared.within(box)
+                ground[here] = np.where(gap, self.beneath(shared, gap, slab.under), ground[here])
+        return ground
+
+    @property
+    def _filled(self) -> list[Fill]:
+        return [each for each in self.closed if not each.is_deck]
+
+
+def box_of(slab: Slab) -> Box:
+    return Box(slab.west, slab.south, slab.columns, len(slab.heights) // slab.columns)
+
+
+def site_polygons(sites: Iterable[Version]) -> list[shapely.Polygon]:
+    """Every polygon of some sites, each site once."""
+    chosen = {site.feature: site for site in sites}
+    return [shape for name in sorted(chosen) for shape in polygons(chosen[name].geometry)]
+
+
 def ground_task(
     reconstruction: str, tile: Tile, owners: Collection[Tile], options: Profiles = PROFILES
 ) -> Task:
@@ -567,19 +644,16 @@ def ground_task(
             if tables.touches(line.geometry, tile)
         ]
         lines.sort(key=lambda each: (each.way, each.part))
-        sites = [
-            polygon
-            for site in tables.read(context.input("sites"), Version)
-            for polygon in polygons(site.geometry)
-        ]
+        sites = site_polygons(tables.read(context.input("sites"), Version))
         closed = fills(tables.read(context.input("decks"), Deck))
+        slabs = tables.read(context.input("slabs"), Slab)
         found = Smoothed()
         path = context.output(ground)
         with Mosaic({tile: context.input("shaped")}) as shaped:
-            joined = Joined(shaped, closed)
+            shaping = Shaping(shaped, closed, lines, sites, options)
 
             def finish(box: Box) -> Metres:
-                return along_ways(joined.read(box), box, lines, sites, options, found, closed)
+                return shaping.finished(box, slabs, found)
 
             write_raster(path, tile, "float32", np.nan, finish)
         coverage = heights.coverage(rasters.valid_samples(path), tile)
@@ -592,12 +666,13 @@ def ground_task(
 
     return Task(
         name="reconstruct-ground",
-        version="2",
+        version="3",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params=options.params(),
         inputs={
             "shaped": shaped_key(reconstruction, tile),
             "decks": decks_key(reconstruction, tile),
+            "slabs": slabs_key(reconstruction, tile),
             "sites": feature_key(reconstruction, "site", tile, "touches"),
             **{name: centreline_key(reconstruction, each) for each, name in names.items()},
         },
