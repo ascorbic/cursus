@@ -193,7 +193,12 @@ def test_a_mixed_wood_comes_out_mixed() -> None:
     assert [kind.habit for kind, _, _ in found if kind] == ["evergreen", "deciduous"]
 
 
-@pytest.mark.parametrize("check", spot_checks.read(), ids=lambda check: str(check["check"]))
+CHECKS = spot_checks.read()
+CHOSEN = [check for check in CHECKS if "sampled" not in check]
+SAMPLED = [check for check in CHECKS if "sampled" in check]
+
+
+@pytest.mark.parametrize("check", CHOSEN, ids=lambda check: str(check["check"]))
 def test_trees_that_someone_has_looked_at(check: dict[str, Any]) -> None:
     evidence = spot_checks.evidence_of(check)
     found = [TREE_KINDS[code] for code in decide(evidence, RULE).kind]
@@ -208,6 +213,38 @@ def test_trees_that_someone_has_looked_at(check: dict[str, Any]) -> None:
     else:
         other = {"evergreen": "deciduous", "deciduous": "evergreen"}[check["seen"]]
         assert habits and habits.count(other) < 0.2 * len(habits)
+
+
+# The least share of the sampled places of each habit that the rule has to get right, a little under
+# what it does now: 10 of 13, 87 of 90 and 3 of 20. Raise these when it does better.
+LEAST = {"evergreen": 0.7, "deciduous": 0.94, "mixed": 0.1}
+# The sampled places that it is known to get wrong, by why.
+WRONG = {
+    "pines among bare broadleaves, which lose enough greenness together to count as bare": {
+        *(101, 115, 128, 151, 166, 169, 173, 189, 191, 192, 194, 198, 199, 202, 207, 220),
+    },
+    "pines at the edge of a wood that is otherwise bare": {114, 136},
+    "pines with a few broadleaves, too few to see or to count": {155, 204},
+    "bare broadleaves with ivy, or with a few evergreens beyond": {141, 170, 174},
+}
+
+
+def test_the_rule_agrees_with_most_of_a_sample() -> None:
+    """What is wrong can stay so, but a change that gets another place wrong has to say so above,
+    and cannot get many wrong."""
+    places: dict[str, int] = {}
+    wrong: dict[str, dict[int, str]] = {habit: {} for habit in LEAST}
+    for check in SAMPLED:
+        found = [TREE_KINDS[code] for code in decide(spot_checks.evidence_of(check), RULE).kind]
+        says = spot_checks.verdict([kind.habit for kind in found if kind])
+        places[check["seen"]] = places.get(check["seen"], 0) + 1
+        if says != check["seen"]:
+            wrong[check["seen"]][check["check"]] = says
+    shares = {habit: 1 - len(wrong[habit]) / count for habit, count in places.items()}
+    assert all(shares[habit] >= least for habit, least in LEAST.items()), (shares, wrong)
+    known = set().union(*WRONG.values())
+    new = {check: says for each in wrong.values() for check, says in each.items()}
+    assert set(new) <= known, {check: says for check, says in new.items() if check not in known}
 
 
 def test_trees_outside_woods_get_nothing() -> None:

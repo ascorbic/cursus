@@ -4,10 +4,14 @@
 Grid, the date of the photograph, and what was seen: `evergreen`, `deciduous` or `mixed`. Give a
 `genus` only if that is sure, as then no other may be given there. Then run this file where the
 sources are mirrored and the trees of its tile are built, which fills in the trees within 30 m and
-what each source says of them. `test_genera.py` checks that the rule agrees.
+what each source says of them. `test_genera.py` checks the rule against them.
 
-They were chosen because the sources disagree there, so they say nothing of how often the rule is
-right.
+There are two sets. The first were chosen because the sources disagree there, and the rule was made
+to agree with all of them, so they say nothing of how often it is right. Those with `sampled`
+measure it: they are where street-level photographs show the trees of six tiles, whatever the rule
+says of them, and all but five were looked at without knowing that. They are only what a road goes
+by. Their `photo` is the identifier of a photograph on Mapillary, of which nothing is kept, `genus`
+is what the trees looked like, and `evergreens` the same for those of a mixed place.
 """
 
 import json
@@ -23,7 +27,7 @@ from cursus_pipeline.genera import INVENTORY, RULE, Evidence
 from cursus_pipeline.observe_osm import table_key
 from cursus_pipeline.pixels import Pixels
 from cursus_pipeline.species_map import NO_SPECIES, SPECIES
-from cursus_pipeline.tables import Observation
+from cursus_pipeline.tables import DECIDUOUS, EVERGREEN, MIXED, Observation
 from cursus_pipeline.tiles import TILE_SIZE, Tile
 from cursus_pipeline.trees import kinds_at, trees_key
 from cursus_pipeline.world import World
@@ -35,6 +39,15 @@ REACH = 30.0
 def read() -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = json.loads(CHECKS.read_text())
     return found
+
+
+def verdict(habits: list[str]) -> str:
+    """What the rule says of a place, given the habits that it gives the trees: one habit if at
+    least four in five have it, and otherwise mixed."""
+    for habit in (EVERGREEN, DECIDUOUS):
+        if habits.count(habit) >= 0.8 * len(habits):
+            return habit
+    return MIXED
 
 
 def evidence_of(check: dict[str, Any]) -> Evidence:
@@ -55,10 +68,13 @@ def main() -> None:
     authored = Authored(DIRECTORY)
     pins = authored.pins()
     checks = read()
+    observed = set()
     for check in checks:
         place = check["easting"], check["northing"]
         tile = Tile(*(each // TILE_SIZE * TILE_SIZE for each in place))
-        World(store, authored, "present", lambda *_: None, tiles=[tile]).observe_leaves(tile)
+        if tile not in observed:
+            World(store, authored, "present", lambda *_: None, tiles=[tile]).observe_leaves(tile)
+            observed.add(tile)
         trees = tables.read_trees(store.local_path(trees_key("present", tile)))
         near = np.hypot(trees["easting"] - place[0], trees["northing"] - place[1]) < REACH
         woods, mapped = (

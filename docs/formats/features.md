@@ -787,7 +787,7 @@ A tree is in a wood if it stands in a wood of the forest inventory that has not 
 
 `decided` is the position of the step in `DECIDED`, and `0` is a tree without a kind. `overruled` has a bit for each source that says another habit: `1` for the inventory and `2` for the species map. `4` marks larch that was set aside. The task's record counts all of these, and how many conifers of the inventory became deciduous.
 
-`pipeline/tests/fixtures/spot-checks.json` has trees that someone has looked at in photographs, in places where the sources disagree, and a test holds the rule to them. `spot_checks.py` beside it says how to add one.
+`pipeline/tests/fixtures/spot-checks.json` has trees that someone has looked at in photographs. Nineteen are in places where the sources disagree, and a test holds the rule to all of them. Another 123, wherever a street-level photograph shows the trees of a wood, measure it: the habit agrees with the photograph at 100 of them. It is right at 87 of the 90 that are all deciduous, but at only 3 of the 20 that have evergreens and deciduous trees together, as it calls most of those deciduous. A test sets the least share of each that it has to get right, and lists the places that it gets wrong. `spot_checks.py` beside the fixture says how to add one.
 
 #### Stones
 
