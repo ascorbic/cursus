@@ -249,6 +249,26 @@ def outlines(pieces: Sequence[Piece], options: Wear) -> list[shapely.Geometry]:
     return found
 
 
+def stop_at_roads(
+    outlines: Sequence[shapely.Geometry],
+    track: shapely.Geometry,
+    roads: Sequence[shapely.Geometry],
+) -> list[shapely.Geometry]:
+    """Take off what is across a road that a track only joins.
+
+    The end of a wide track is round and wider than the road, so it would come out on the far side.
+    """
+    if not roads:
+        return list(outlines)
+    cut = shapely.union_all(roads).buffer(0.01)
+    found: list[shapely.Geometry] = []
+    for outline in outlines:
+        parts = shapely.get_parts(outline.difference(cut))
+        kept = [each for each in parts if each.intersection(track).length > 0.5]
+        found += kept or [outline]
+    return found
+
+
 def _taper(piece: Piece, narrow: float, wide: float, width: float) -> shapely.Geometry:
     """From the width of a neighbour at one distance along a piece to its own at another."""
     ends = [

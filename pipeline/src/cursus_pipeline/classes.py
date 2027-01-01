@@ -540,6 +540,22 @@ def track_widths(
     return found
 
 
+def track_outlines(
+    pieces: Mapping[str, Sequence[Piece]], ways: Iterable[Version], options: Wear
+) -> dict[str, list[shapely.Geometry]]:
+    """The ground that each track covers, by feature, as far as the sealed ways that it joins."""
+    roads = [way.geometry for way in ways if lies_on_ground(way) and laid(way).is_sealed]
+    tree = shapely.STRtree(roads)
+    found = {}
+    for name, each in pieces.items():
+        track = shapely.union_all([piece.line for piece in each])
+        near = sorted(tree.query(track, "dwithin", options.most).tolist())
+        found[name] = worn.stop_at_roads(
+            worn.outlines(each, options), track, [roads[index] for index in near]
+        )
+    return found
+
+
 @dataclass
 class Worn:
     """What the evidence says of a tile, and what came of it, for the record."""
@@ -696,7 +712,7 @@ def classes_task(
             review = review_list(tile, seen.unexplained, codes)
             context.output(review_key(plan.name, tile)).write_bytes(heights.canonical_json(review))
             codes, showing = seen.on(codes)
-            outlines = {name: worn.outlines(each, wear) for name, each in seen.pieces.items()}
+            outlines = track_outlines(seen.pieces, ways, wear)
             kinds = Counter(each["properties"]["kind"] for each in review["features"])
             details = {
                 "worn": showing,

@@ -1,6 +1,7 @@
 """Bare ground seen from above, on small invented rasters."""
 
 from collections.abc import Callable
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,7 @@ from test_derived import observation, version
 
 from cursus_pipeline import worn
 from cursus_pipeline.bareness import BARENESS, bare_share, hidden_by, vegetation
-from cursus_pipeline.classes import CODES, PAINTING, review_list, track_widths
+from cursus_pipeline.classes import CODES, PAINTING, review_list, track_outlines, track_widths
 from cursus_pipeline.rasters import Box, Mosaic, write_raster
 from cursus_pipeline.sentinel2 import NO_DATA
 from cursus_pipeline.tables import Attributes
@@ -204,6 +205,32 @@ def test_a_wide_piece_tapers() -> None:
 
     assert [round(across(x)) for x in (40, 75, 110)] == [3, 11, 3]
     assert 4 < across(56) < 10 and 4 < across(94) < 10
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_a_wide_track_does_not_come_out_across_the_road_it_joins(split: bool) -> None:
+    """Its end is round, and 12 m wide, where the road is 5.5 m."""
+    track = shapely.LineString([(X - 50, Y - 20), (X, Y)])
+    pieces = {"f_track": [worn.Piece(track, 12.0, 12.0)]}
+    ends = [Y - 60, Y, Y + 60] if split else [Y - 60, Y + 60]
+    roads = [
+        version(
+            "way.road.minor", shapely.LineString([(X, south), (X, north)]), feature=f"f_{south}"
+        )
+        for south, north in pairwise(ends)
+    ]
+    far, near = shapely.Point(X + 4, Y), shapely.Point(X - 4, Y)
+    [alone] = track_outlines(pieces, [], WEAR)["f_track"]
+    assert alone.contains(far) and alone.contains(near)
+    joined = shapely.union_all(track_outlines(pieces, roads, WEAR)["f_track"])
+    assert not joined.intersects(far) and joined.contains(near)
+    # One that goes on across the road is on both sides of it.
+    over = shapely.LineString([(X - 50, Y), (X + 50, Y)])
+    crossing = track_outlines({"f_track": [worn.Piece(over, 12.0, 12.0)]}, roads, WEAR)["f_track"]
+    assert shapely.union_all(crossing).contains(shapely.MultiPoint([near, far]))
+    # Nor is anything cut where a track joins another.
+    other = [version("way.track", roads[0].geometry)]
+    assert track_outlines(pieces, other, WEAR)["f_track"] == [alone]
 
 
 # Worn ground.
