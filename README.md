@@ -1,6 +1,6 @@
 # Cursus
 
-Cursus is a faithful, open-data 3D model of Salisbury Plain in Wiltshire, England, built as a shared base world for browser games. It is a non-commercial personal project at an early stage.
+Cursus is a faithful, open-data 3D model of Salisbury Plain in Wiltshire, England, built as a shared base world for browser games. It is a non-commercial personal project at an early stage. A walkable viewer of the first tile's bare terrain is at <https://cursus.mk.gg>.
 
 Start with [docs/plan.md](docs/plan.md) for the architecture, data sources, phases and open decisions. [docs/sources.md](docs/sources.md) records every dataset, its licence and how it was verified.
 

@@ -45,7 +45,7 @@ Package level (within `packages/`):
 
 ## Viewer Worker
 
-`demos/viewer` deploys as the Cloudflare Worker `cursus-viewer`, using the `cf` CLI and the Cloudflare Vite plugin; do not add Wrangler or a Wrangler configuration file.
+`demos/viewer` deploys as the Cloudflare Worker `cursus-viewer`, at <https://cursus.mk.gg>, using the `cf` CLI and the Cloudflare Vite plugin; do not add Wrangler or a Wrangler configuration file.
 
 - `demos/viewer/cloudflare.config.ts` declares the Worker and its bindings. Read bindings with `import { env } from "cloudflare:workers"`. Account identifiers must not be committed: the account comes from `CLOUDFLARE_ACCOUNT_ID` at deploy time.
 - The Worker must serve only objects under `public/` in the bucket, which also holds private data.

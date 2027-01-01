@@ -2,7 +2,7 @@
 
 Cursus is a faithful, open-data 3D model of Salisbury Plain (the chalk plateau in Wiltshire, England), built as a shared base world on top of which several different browser games can be made. It is a non-commercial, personal project, hosted at [github.com/ascorbic/cursus](https://github.com/ascorbic/cursus). It is named after the Stonehenge Cursus, a roughly three-kilometre Neolithic earthwork on the Plain; the word means "course".
 
-The repository has its TypeScript tooling, a stub client package, and the data pipeline skeleton (storage, task runner and lidar ingest); the client and later pipeline stages are not implemented yet.
+Phase 0 is complete and phase 1 is under way. The pipeline mirrors every source and turns the first tile's lidar into published height tiles; the client streams and renders them; and a walkable viewer of the first tile's bare terrain is live at <https://cursus.mk.gg>. Phase 1's exit test, the frame-time measurement on a walk across the tile, has not yet been run.
 
 ## Principles
 

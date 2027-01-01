@@ -6,7 +6,9 @@ export default defineConfig({
 		name: "cursus-viewer",
 		entrypoint,
 		compatibilityDate: "2026-12-17",
-		workersDev: true,
+		// One public address. Cloudflare creates the DNS record and certificate on deploy.
+		domains: ["cursus.mk.gg"],
+		workersDev: false,
 		assets: {
 			notFoundHandling: "single-page-application",
 			// The Worker adds headers to every response, and must see /world/ first.
