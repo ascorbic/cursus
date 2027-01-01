@@ -31,7 +31,7 @@
 		"build": "vp pack",
 		"dev": "vp pack --watch",
 		"prepublishOnly": "node --run build",
-		"check:publish": "publint && attw --pack --ignore-rules=cjs-resolves-to-esm",
+		"check:publish": "publint && attw --pack --profile esm-only",
 		"generate-world": "node scripts/generate-world.ts",
 		"check-world": "node scripts/check-world.ts"
 	},
