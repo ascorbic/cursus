@@ -2,7 +2,7 @@
 
 **Status:** Provisional. Written for phase 2 and due to be frozen in phase 3 alongside the [terrain format](terrain.md) and the [feature model](features.md). Until the freeze this specification can change; the manifest's `version` field identifies which version a world uses.
 
-This document extends [version 0](terrain.md) with three more layers — ground classes, vectors and trees — plus a world-level redirect table for retired feature IDs. Terrain heights, the global lattice, coordinate reference system (`EPSG:27700`), vertical datum (`ODN`), deterministic JSON serialisation and hashing rules are unchanged and are not repeated here.
+This document extends [version 0](terrain.md) with three more layers — ground classes, vectors and trees — plus a world-level redirect table for feature IDs that the world no longer has. Terrain heights, the global lattice, coordinate reference system (`EPSG:27700`), vertical datum (`ODN`), deterministic JSON serialisation and hashing rules are unchanged and are not repeated here.
 
 The pipeline writes these formats in `classes.py`, `vectors.py` and `world.py`, and the client reads them in `packages/cursus/src/data/`. A small invented world in `packages/cursus/test/fixtures/synthetic-world` is written by the one and read by the other in their tests.
 
@@ -126,15 +126,17 @@ Then, by kind:
 
 ### Redirect table
 
-A published world also carries, once for the whole world and not per chunk, the **redirect table** of retired feature IDs and what became of them (see [features.md](features.md#identity)). Games use it to interpret old saves without silently moving saved state.
+A published world also carries, once for the whole world and not per chunk, the **redirect table** of the feature IDs that it had once and no longer has, and what became of them (see [features.md](features.md#identity)). Games use it to interpret old saves without silently moving saved state.
 
-It is one JSON blob, an object from each retired ID to its `fate` (`continues`, `merged`, `split` or `gone`) and a list of the IDs that it went `into`, any of which may be retired in turn:
+The table is that of one reconstruction. It has an ID only if the ledger says that this reconstruction had the feature and lost it, so retiring a modern feature changes nothing in a historic world that never contained it. It covers every source tile, whichever of them the world has.
+
+It is one JSON blob, an object from each such ID to its `fate` (`continues`, `merged`, `split` or `gone`) and a list of the IDs that it went `into`, any of which may be in the table in turn. Following them always comes to an end:
 
 ```json
 { "f_0123456789abcdef": { "fate": "merged", "into": ["f_fedcba9876543210"] } }
 ```
 
-It is always there, and is an empty object when nothing has been retired.
+It is always there, and is an empty object when nothing has gone. An ID is never both in the table and in the world. One that is in neither belongs to a place that the world does not cover.
 
 ## Trees
 
@@ -265,5 +267,4 @@ To be settled before the format is frozen in phase 3:
 - Chunk size (`1,024` m) and whether buildings and ways move from JSON to binary placement records after the phase 3 stress test.
 - How dense vegetation behaves under streaming and memory budgets.
 - Manifest size with four layers at full extent: about 1.3 MB, or 0.46 MB compressed, by an estimate with `48,000` files. It stays one JSON file unless the real one is much larger.
-- Whether the redirect table belongs in the manifest of a historic reconstruction, which then changes whenever a modern feature is retired.
 - Whether ground classes need a separate representation for narrow linear features at coarse levels.

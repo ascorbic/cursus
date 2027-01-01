@@ -179,42 +179,99 @@ If an element comes to stand for something else, its replacement cannot have the
 
 Deterministic minting alone is not enough, because sources change: an OpenStreetMap way can keep its identifier through a split, and a building's outline can be reused for its replacement. Identity therefore has a **ledger**, kept in git at `authored/identity/ledger.jsonl`. It has one JSON object a line, sorted by feature ID, for every feature of a persistent kind that has been published:
 
-| Field          | Meaning                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `feature`      | The feature ID.                                                                                                           |
-| `kind`         | Feature kind.                                                                                                             |
-| `founding`     | The observation and role that the ID was minted from, or null for an authored feature.                                    |
-| `observations` | The observations and roles that stand for the feature now. At first this is just the founding one.                        |
-| `tile`         | Source tile that owned it when it was recorded.                                                                           |
-| `at`, `size`   | A coarse fingerprint for a person to recognise it by: a position inside it, and its area or length, to the nearest metre. |
-| `status`       | `active` or `retired`.                                                                                                    |
-| `fate`, `into` | For a retired ID only: what became of it, from the table below, and a list of the IDs that it went into.                  |
+| Field             | Meaning                                                                                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `feature`         | The feature ID.                                                                                                                                                                                 |
+| `kind`            | Feature kind.                                                                                                                                                                                   |
+| `founding`        | The observation and role that the ID was minted from, or null for an authored feature.                                                                                                          |
+| `observations`    | The observations and roles that stand for the feature now. At first this is just the founding one.                                                                                              |
+| `tile`            | Source tile that owned it when it was recorded.                                                                                                                                                 |
+| `at`, `size`      | A coarse fingerprint: a position inside it, and its area or length, to the nearest metre. It helps a person to recognise the feature, and shows when its observation has become unlike it.      |
+| `status`          | `retired` once it is in no pinned source and no authored file, and `active` until then.                                                                                                         |
+| `fate`, `into`    | What became of it, from the table below, and a list of the IDs that it went into. Every retired ID has them. An active one has them if it has left some reconstructions and is still in others. |
+| `reconstructions` | Only with a fate: the names of the reconstructions that had the feature and no longer do.                                                                                                       |
 
 Decisions are edits to this file. There are two sorts:
 
-- **The ID stays.** When a source renumbers an element, put the new observation in `observations` in place of the old one. The feature keeps its ID, and nothing else has to change.
-- **The ID is retired,** with a fate:
+- **The ID stays.** When a source renumbers an element, put the new observation in `observations` in place of the old one. The feature keeps its ID, and nothing else has to change. An authored feature that a source later records can be treated in the same way. When an observation has changed a lot but still stands for the same feature, bring `tile`, `at` and `size` up to date.
+- **The ID goes,** with a fate:
 
-| Fate        | Goes into   | Meaning                                                                                               |
-| ----------- | ----------- | ----------------------------------------------------------------------------------------------------- |
-| `continues` | One ID      | The same feature, now under another ID: for example, an authored feature that a source later records. |
-| `merged`    | One ID      | Now part of another feature.                                                                          |
-| `split`     | Two or more | One feature became several.                                                                           |
-| `gone`      | None        | The feature is no longer present.                                                                     |
+| Fate        | Goes into   | Meaning                                                                                                            |
+| ----------- | ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `continues` | One ID      | The same feature, now under another ID: for example, an authored feature that takes the ID of a later observation. |
+| `merged`    | One ID      | Now part of another feature.                                                                                       |
+| `split`     | Two or more | One feature became several. All the parts have new IDs, including one that kept the element's identifier.          |
+| `gone`      | None        | The feature is no longer present.                                                                                  |
 
-### Ledger rules and snapshot review
+A replacement under a reused identifier is two rows: the old feature, which is `gone`, and the new one, founded on `#2`, with the element in its `observations`.
 
-- `cursus identity append` adds new IDs to the ledger, for review in git like any other change. It never changes what is there. `cursus identity check` lists what has to be decided.
-- Publishing fails if an active ledger ID is not present. Present means that the pinned snapshots or the authored files have the feature, in any version, and not that the reconstruction being published selects it: an ID may be absent from a reconstruction. IDs whose `tile` is not mirrored are not checked.
-- Publishing also fails if a feature is not in the ledger, if a retired ID turns up again, or if a feature's kind has changed.
-- Nothing is ever matched automatically by geometry.
-- Adopting a new source snapshot runs a review (not built yet) that compares the two snapshots and reports:
-  - observations that disappeared
-  - new observations overlapping disappeared ones
-  - observations that kept their identifier but changed suspiciously (moved, changed class, or changed shape beyond a threshold)
-- The review report proposes decisions; a person or agent writes them.
+Every ID in `into` has a row of its own, and following them never leads back to the start.
 
-A published world carries a **redirect table** of retired IDs, their fates and the IDs they went into, so a game can read an old save. It is made from the ledger alone, and is the same for every reconstruction. Saved state is never carried automatically through a split, merge or replacement: the game decides what to do with it.
+A feature can go from the present and stay in the past, such as a demolished house that has an authored version. Its ID is not retired. Its `observations` become empty, and it has a fate for the reconstructions that it has left:
+
+```json
+{
+	"feature": "f_e74d10d5413772a2",
+	"kind": "building",
+	"founding": "osm:way/9010#building",
+	"observations": [],
+	"tile": "SU1040",
+	"at": [414876, 142204],
+	"size": 96,
+	"status": "active",
+	"fate": "gone",
+	"into": [],
+	"reconstructions": ["present"]
+}
+```
+
+An entry has one fate, so a feature cannot yet become different things in different reconstructions.
+
+### Ledger rules
+
+`cursus identity append` adds new IDs to the ledger, for review in git like any other change. It never changes what is there, and refuses while something has to be decided, because the new observation may be what stands for a missing feature. `cursus identity check` lists what has to be decided.
+
+Publishing fails, and says what to do, if:
+
+- an active ID is not present. Present means that the pinned snapshots or the authored files have the feature, in any version, and not that the reconstruction being published selects it: an ID may be absent from a reconstruction.
+- nothing in the pinned snapshots stands for a feature that had an observation, even if the authored files still have the feature.
+- a feature's observation no longer fits its fingerprint: it is more than `5` m from `at`, or its size is more than double or less than half. Otherwise a source that reuses an identifier would move saved state to another thing without anyone noticing.
+- a feature is not in the ledger, a retired ID turns up again, or a feature's kind has changed.
+- the reconstruction has a feature that the ledger says it has lost, or an override removes a feature that has no fate for that reconstruction.
+
+The first three are not checked for an ID whose `tile` is not mirrored.
+
+### Snapshot review
+
+Before changing the pin in `authored/sources.json`, run `cursus identity review --to <snapshot> --proposals <file>` with the new snapshot mirrored. It compares the observations of active features in the pinned snapshot with the new one, over the tiles that have both, and reports:
+
+- observations that are gone, with the new ones of the same kind that overlap them, and those that were there before but have grown over them
+- observations that kept their identifier but changed suspiciously
+- new observations that overlap an authored feature that no source had
+- new observations that belong to a tile that is not mirrored
+
+A change is suspicious if any of these holds. They are provisional:
+
+| Change                | Threshold                                                                                                                                                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Class                 | Any change.                                                                                                                                                                                                                         |
+| Moved, or other shape | The old and new shapes share less than `60%` of the larger by area, or for ways less than `80%` by length, where a line counts as shared within `5` m of the other. Ways are held to more so that one cut in two is always noticed. |
+| Fingerprint           | It no longer fits, as above.                                                                                                                                                                                                        |
+| Owner                 | It now belongs to a tile that is not mirrored.                                                                                                                                                                                      |
+
+For each, the report proposes rows for the ledger, which the file has in the ledger's own form. It never changes the ledger. Nothing is ever matched automatically by geometry: overlaps are evidence for a proposal, and a person or agent makes the decision. So:
+
+1. Read the report, and edit the file until every row in it is right. The report shows the rows for choices that it does not propose, such as an authored feature that is the same as a new observation.
+2. Put the rows into the ledger with `cursus identity apply <file>`.
+3. Change the pin, and any authored files and overrides that name IDs which have gone.
+4. Run `cursus identity append` for what is wholly new, and then `cursus identity check`.
+5. Commit all of it together.
+
+Reviewing again with `--from` the old snapshot reports nothing that is settled, except a change of class, which leaves no trace in the ledger.
+
+### Redirects
+
+Each published world carries a [redirect table](world.md#redirect-table) of the IDs that it had once and no longer has, their fates and the IDs they went into, so that a game can read an old save. It is made from the ledger alone, out of the entries that name the reconstruction in `reconstructions`. Saved state is never carried automatically through a split, merge or replacement: the game decides what to do with it.
 
 ## Overrides
 
@@ -236,13 +293,16 @@ Hand corrections live under `authored/overrides/`, as JSON files:
 
 - `feature` and `version` say what it corrects.
 - `set` has the new values, by `class`, `state`, `geometry` (a GeoJSON geometry) or `attrs.<name>`, where null removes the attribute. In its place, `"remove": true` removes the version.
+- A way keeps the names of the nodes that its new geometry still goes through. Nothing joins it at its other vertices.
 - `digest` is of those fields as they were when the override was written. For a removal it is the version's whole `revision`. To get it, write anything and read the right value from the conflict report.
 - `revision` is optional: the version's whole `revision` at that time, so that changes elsewhere in it can be reported.
 - `note` is optional.
 
 An override conflicts only if the fields it changes have since changed upstream. A spelling fix to a name does not invalidate a hand-drawn footprint. Changes elsewhere in the version are reported, and the override is carried forward.
 
-All conflicts are listed in one report, at `work/reconstruct/reconstruction=<name>/features/report.json`. A conflict blocks publishing, not the rest of the run. An override that conflicts is not applied. Naming a version that does not exist is a conflict too, unless the version is `observed` and the feature's tile is not mirrored. Overrides of `observed` versions are ignored by a reconstruction that admits no observations.
+All conflicts are listed in one report, at `work/reconstruct/reconstruction=<name>/features/report.json`. The report also lists what was carried forward, and the features that were removed. A conflict blocks publishing, not the rest of the run. An override that conflicts is not applied. Naming a version that does not exist is a conflict too, unless the version is `observed` and the feature's tile is not mirrored. Overrides of `observed` versions are ignored by a reconstruction that admits no observations.
+
+An override follows the feature and not the source's identifier. It still applies after the source renumbers the element, and conflicts if the element comes to stand for something else. A geometry that moves a feature to another tile changes its owner, and the old owner has nothing of it. Removing a feature from a reconstruction needs a [fate](#identity) for that reconstruction in the ledger, so that saved games are told.
 
 ## Reconstructions
 
@@ -288,7 +348,7 @@ Two automated tests guard against modern data leaking into the past:
 - No task of a non-present reconstruction may declare a present-day observation as an input, other than the measured terrain.
 - Changing modern evidence that a reconstruction does not admit must leave its published manifest, and so every file that it refers to, the same.
 
-Modern evidence can still stop a historic reconstruction from being published, because the identity ledger is checked for all of them together. Nor are the ledger and the overrides themselves observations: the redirect table, which every world has, changes when a modern feature is retired.
+Modern evidence can still stop a historic reconstruction from being published, because the identity ledger is checked for all of them together. Once the decisions are made, they leave its manifest the same: its redirect table has only features that it had itself.
 
 Selected feature versions, after overrides, are written to:
 

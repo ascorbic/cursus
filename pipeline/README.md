@@ -33,6 +33,7 @@ uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` list
 | `cursus check terrain`                               | Compares what is published in the bucket with the local bake.        |
 | `cursus world --tile SU14SW`                         | Builds and publishes a whole world: every layer, in every stage.     |
 | `cursus identity append`                             | Adds new features to the identity ledger, for review in git.         |
+| `cursus identity review --to 2027-06-01`             | Compares two snapshots, and proposes what to put in the ledger.      |
 
 Every command has `--help`. The commands for single stages of a [whole world](#whole-worlds) are listed with it. A command that fails prints the reason and exits with a non-zero status.
 
@@ -128,11 +129,13 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | `cursus reconstruct trees`                                                                               | `trees.py`                 |
 | `cursus bake world`, with `--layer` for some of `heights`, `classes`, `vectors`, `trees` and `redirects` | `classes.py`, `vectors.py` |
 | `cursus publish world`, `cursus check world`                                                             | `world.py`, `publish.py`   |
-| `cursus identity append`, `cursus identity check`                                                        | `identity.py`              |
+| `cursus identity append`, `cursus identity check`, `cursus identity apply`                               | `identity.py`              |
+| `cursus identity review`                                                                                 | `review.py`                |
 
 - **`--reconstruction`** names a file in `authored/reconstructions/`. `--authored-dir` uses another directory in place of `authored/`.
 - **`--tile`** chooses the source tiles to build and release. Features and the way graph always cover every mirrored tile, and neighbours' terrain is made where a way or an edit needs it, so a tile's terrain is the same whether it is built alone or with others.
-- **Publishing is refused** while an override conflicts, or while the identity ledger does not account for a feature that has appeared or gone. The message lists everything there is to settle. Before the first release, run `cursus identity append` and commit the ledger.
+- **Publishing is refused** while an override conflicts, or while the identity ledger does not account for a feature that has appeared, gone or become something else. The message lists everything there is to settle. Before the first release, run `cursus identity append` and commit the ledger.
+- **To adopt a newer snapshot** of OpenStreetMap, mirror it and follow the steps under [Snapshot review](../docs/formats/features.md#snapshot-review).
 - **Nothing is deleted from the store.** A file that a build no longer makes stays in `runtime/`, and is left out of the next release.
 
 `World` in `world.py` is the place to see how the tasks fit together. `tables.py` has the columns of every table, and `authored.py` the shapes of the hand-made files.
