@@ -1,0 +1,679 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"review": {
+		"buildings": 1674,
+		"fitted": 623,
+		"in_areas": 1270,
+		"held_out": {
+			"standing": 1394,
+			"good": 623,
+			"off": [
+				1.55,
+				0.52
+			],
+			"share": [
+				0.872,
+				0.912
+			],
+			"below": [
+				0.179,
+				0.1
+			]
+		},
+		"refused": [
+			{
+				"name": "e4000-n1550",
+				"buildings": 4,
+				"shift": [
+					0.62,
+					0.51
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10",
+					"there are too few buildings to hold any out of the fit"
+				]
+			},
+			{
+				"name": "e4000-n1595",
+				"buildings": 3,
+				"shift": [
+					1.53,
+					-1.22
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4005-n1550",
+				"buildings": 6,
+				"shift": [
+					-0.14,
+					-0.11
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10",
+					"the shifts that its buildings need are too unlike each other: their spread is 1.01 m east and 0.73 m north, and may be 0.8 m",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			},
+			{
+				"name": "e4005-n1570",
+				"buildings": 6,
+				"shift": [
+					1.75,
+					-1.51
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4005-n1595",
+				"buildings": 71,
+				"shift": [
+					1.55,
+					-4.01
+				],
+				"reasons": [
+					"the shifts that its buildings need are too unlike each other: their spread is 0.32 m east and 1.33 m north, and may be 0.8 m",
+					"its shift is 4.30 m, and may be 3 m"
+				]
+			},
+			{
+				"name": "e4015-n1580",
+				"buildings": 5,
+				"shift": [
+					0.16,
+					-0.25
+				],
+				"reasons": [
+					"only 5 buildings fit well, and it takes 10",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			},
+			{
+				"name": "e4020-n1580",
+				"buildings": 3,
+				"shift": [
+					1.18,
+					-0.94
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4025-n1575",
+				"buildings": 6,
+				"shift": [
+					1.4,
+					-1.46
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4035-n1575",
+				"buildings": 6,
+				"shift": [
+					1.5,
+					-1.63
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10"
+				]
+			}
+		],
+		"committed": []
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4000-n1575",
+				"layer": "osm",
+				"east": 0.46,
+				"north": -0.27,
+				"fit": {
+					"buildings": 14,
+					"spread": [
+						0.2,
+						0.36
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 28,
+						"good": 14,
+						"off": [
+							0.68,
+							0.34
+						],
+						"share": [
+							0.917,
+							0.933
+						],
+						"below": [
+							0.036,
+							0.036
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							400000.0,
+							157500.0
+						],
+						[
+							400000.0,
+							158500.0
+						],
+						[
+							400500.0,
+							158500.0
+						],
+						[
+							400500.0,
+							157500.0
+						],
+						[
+							400000.0,
+							157500.0
+						]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4010-n1550",
+				"layer": "osm",
+				"east": -1.26,
+				"north": -0.38,
+				"fit": {
+					"buildings": 119,
+					"spread": [
+						0.34,
+						0.35
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 281,
+						"good": 119,
+						"off": [
+							1.38,
+							0.4
+						],
+						"share": [
+							0.866,
+							0.93
+						],
+						"below": [
+							0.142,
+							0.039
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							401000.0,
+							155000.0
+						],
+						[
+							401000.0,
+							156000.0
+						],
+						[
+							401500.0,
+							156000.0
+						],
+						[
+							401500.0,
+							156500.0
+						],
+						[
+							402000.0,
+							156500.0
+						],
+						[
+							402000.0,
+							155500.0
+						],
+						[
+							402500.0,
+							155500.0
+						],
+						[
+							402500.0,
+							155000.0
+						],
+						[
+							401000.0,
+							155000.0
+						]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4010-n1595",
+				"layer": "osm",
+				"east": 1.5,
+				"north": -1.02,
+				"fit": {
+					"buildings": 32,
+					"spread": [
+						0.12,
+						0.31
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 45,
+						"good": 32,
+						"off": [
+							1.89,
+							0.26
+						],
+						"share": [
+							0.822,
+							0.97
+						],
+						"below": [
+							0.289,
+							0.022
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							401000.0,
+							159500.0
+						],
+						[
+							401000.0,
+							160000.0
+						],
+						[
+							402000.0,
+							160000.0
+						],
+						[
+							402000.0,
+							159500.0
+						],
+						[
+							401000.0,
+							159500.0
+						]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4015-n1590",
+				"layer": "osm",
+				"east": 0.98,
+				"north": -1.43,
+				"fit": {
+					"buildings": 16,
+					"spread": [
+						0.5,
+						0.56
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 26,
+						"good": 16,
+						"off": [
+							1.83,
+							0.81
+						],
+						"share": [
+							0.904,
+							0.963
+						],
+						"below": [
+							0.115,
+							0.0
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							401500.0,
+							159000.0
+						],
+						[
+							401500.0,
+							159500.0
+						],
+						[
+							402000.0,
+							159500.0
+						],
+						[
+							402000.0,
+							159000.0
+						],
+						[
+							401500.0,
+							159000.0
+						]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4020-n1555",
+				"layer": "osm",
+				"east": -1.74,
+				"north": -0.14,
+				"fit": {
+					"buildings": 23,
+					"spread": [
+						0.39,
+						0.52
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 54,
+						"good": 23,
+						"off": [
+							1.77,
+							0.45
+						],
+						"share": [
+							0.854,
+							0.888
+						],
+						"below": [
+							0.148,
+							0.148
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							402000.0,
+							155500.0
+						],
+						[
+							402000.0,
+							156000.0
+						],
+						[
+							403000.0,
+							156000.0
+						],
+						[
+							403000.0,
+							155500.0
+						],
+						[
+							402000.0,
+							155500.0
+						]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4025-n1590",
+				"layer": "osm",
+				"east": 1.61,
+				"north": -1.43,
+				"fit": {
+					"buildings": 87,
+					"spread": [
+						0.34,
+						0.27
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 179,
+						"good": 87,
+						"off": [
+							2.15,
+							0.35
+						],
+						"share": [
+							0.809,
+							0.951
+						],
+						"below": [
+							0.385,
+							0.028
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							402500.0,
+							159000.0
+						],
+						[
+							402500.0,
+							160000.0
+						],
+						[
+							403000.0,
+							160000.0
+						],
+						[
+							403000.0,
+							159500.0
+						],
+						[
+							404000.0,
+							159500.0
+						],
+						[
+							404000.0,
+							160000.0
+						],
+						[
+							404500.0,
+							160000.0
+						],
+						[
+							404500.0,
+							158500.0
+						],
+						[
+							404000.0,
+							158500.0
+						],
+						[
+							404000.0,
+							159000.0
+						],
+						[
+							402500.0,
+							159000.0
+						]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4030-n1565",
+				"layer": "osm",
+				"east": -1.04,
+				"north": -0.49,
+				"fit": {
+					"buildings": 10,
+					"spread": [
+						0.36,
+						0.38
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 14,
+						"good": 10,
+						"off": [
+							1.23,
+							0.6
+						],
+						"share": [
+							0.874,
+							0.9
+						],
+						"below": [
+							0.214,
+							0.214
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							403000.0,
+							156500.0
+						],
+						[
+							403000.0,
+							157000.0
+						],
+						[
+							403500.0,
+							157000.0
+						],
+						[
+							403500.0,
+							156500.0
+						],
+						[
+							403000.0,
+							156500.0
+						]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4035-n1565",
+				"layer": "osm",
+				"east": -0.33,
+				"north": -0.3,
+				"fit": {
+					"buildings": 196,
+					"spread": [
+						0.43,
+						0.4
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 476,
+						"good": 196,
+						"off": [
+							0.67,
+							0.44
+						],
+						"share": [
+							0.918,
+							0.927
+						],
+						"below": [
+							0.084,
+							0.069
+						]
+					},
+					"lean": [
+						0.11,
+						0.0
+					]
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							403500.0,
+							156500.0
+						],
+						[
+							403500.0,
+							157500.0
+						],
+						[
+							405000.0,
+							157500.0
+						],
+						[
+							405000.0,
+							157000.0
+						],
+						[
+							404500.0,
+							157000.0
+						],
+						[
+							404500.0,
+							156500.0
+						],
+						[
+							403500.0,
+							156500.0
+						]
+					]
+				]
+			}
+		}
+	]
+}

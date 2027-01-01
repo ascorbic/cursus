@@ -1,0 +1,33 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"review": {
+		"buildings": 1,
+		"fitted": 1,
+		"in_areas": 0,
+		"held_out": {
+			"standing": 1,
+			"good": 1,
+			"off": [
+				1.8,
+				1.8
+			],
+			"share": [
+				0.668,
+				0.668
+			],
+			"below": [
+				1.0,
+				1.0
+			]
+		},
+		"refused": [],
+		"committed": []
+	},
+	"features": []
+}

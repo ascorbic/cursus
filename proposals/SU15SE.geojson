@@ -1,0 +1,78 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"review": {
+		"buildings": 76,
+		"fitted": 26,
+		"in_areas": 0,
+		"held_out": {
+			"standing": 66,
+			"good": 26,
+			"off": [
+				1.01,
+				1.01
+			],
+			"share": [
+				0.873,
+				0.873
+			],
+			"below": [
+				0.167,
+				0.167
+			]
+		},
+		"refused": [
+			{
+				"name": "e4150-n1500",
+				"buildings": 4,
+				"shift": [
+					-0.04,
+					-0.59
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4165-n1520",
+				"buildings": 4,
+				"shift": [
+					-0.83,
+					-0.42
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4185-n1510",
+				"buildings": 6,
+				"shift": [
+					-1.0,
+					-0.35
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4185-n1545",
+				"buildings": 3,
+				"shift": [
+					-1.0,
+					1.25
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			}
+		],
+		"committed": []
+	},
+	"features": []
+}

@@ -1,0 +1,221 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"review": {
+		"buildings": 383,
+		"fitted": 156,
+		"in_areas": 151,
+		"held_out": {
+			"standing": 357,
+			"good": 156,
+			"off": [
+				0.94,
+				0.87
+			],
+			"share": [
+				0.897,
+				0.901
+			],
+			"below": [
+				0.126,
+				0.126
+			]
+		},
+		"refused": [
+			{
+				"name": "e4200-n1365",
+				"buildings": 4,
+				"shift": [
+					-2.89,
+					2.21
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10",
+					"its shift is 3.64 m, and may be 3 m"
+				]
+			},
+			{
+				"name": "e4205-n1370",
+				"buildings": 18,
+				"shift": [
+					-0.07,
+					0.73
+				],
+				"reasons": [
+					"the shifts that its buildings need are too unlike each other: their spread is 1.24 m east and 0.77 m north, and may be 0.8 m",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			},
+			{
+				"name": "e4205-n1375",
+				"buildings": 4,
+				"shift": [
+					-0.96,
+					0.91
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4210-n1370",
+				"buildings": 4,
+				"shift": [
+					-0.25,
+					-0.14
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10",
+					"the shifts that its buildings need are too unlike each other: their spread is 2.59 m east and 2.07 m north, and may be 0.8 m",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			},
+			{
+				"name": "e4215-n1370",
+				"buildings": 6,
+				"shift": [
+					-1.63,
+					1.61
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4215-n1395",
+				"buildings": 3,
+				"shift": [
+					-0.72,
+					-0.5
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4220-n1380",
+				"buildings": 6,
+				"shift": [
+					-1.77,
+					2.61
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10",
+					"its shift is 3.15 m, and may be 3 m"
+				]
+			},
+			{
+				"name": "e4225-n1360",
+				"buildings": 3,
+				"shift": [
+					-0.5,
+					-0.81
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10",
+					"the shifts that its buildings need are too unlike each other: their spread is 0.10 m east and 0.88 m north, and may be 0.8 m",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			},
+			{
+				"name": "e4225-n1365",
+				"buildings": 4,
+				"shift": [
+					1.9,
+					-1.05
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4235-n1360",
+				"buildings": 3,
+				"shift": [
+					0.0,
+					1.47
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			}
+		],
+		"committed": []
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4200-n1390",
+				"layer": "osm",
+				"east": -0.31,
+				"north": -0.42,
+				"fit": {
+					"buildings": 77,
+					"spread": [
+						0.34,
+						0.47
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 143,
+						"good": 77,
+						"off": [
+							0.68,
+							0.46
+						],
+						"share": [
+							0.947,
+							0.957
+						],
+						"below": [
+							0.028,
+							0.028
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							420000.0,
+							139000.0
+						],
+						[
+							420000.0,
+							140000.0
+						],
+						[
+							420500.0,
+							140000.0
+						],
+						[
+							420500.0,
+							139500.0
+						],
+						[
+							421000.0,
+							139500.0
+						],
+						[
+							421000.0,
+							139000.0
+						],
+						[
+							420000.0,
+							139000.0
+						]
+					]
+				]
+			}
+		}
+	]
+}

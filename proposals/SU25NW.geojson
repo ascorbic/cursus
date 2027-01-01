@@ -1,0 +1,186 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"review": {
+		"buildings": 303,
+		"fitted": 97,
+		"in_areas": 166,
+		"held_out": {
+			"standing": 273,
+			"good": 97,
+			"off": [
+				1.01,
+				0.8
+			],
+			"share": [
+				0.886,
+				0.901
+			],
+			"below": [
+				0.099,
+				0.095
+			]
+		},
+		"refused": [
+			{
+				"name": "e4210-n1550",
+				"buildings": 3,
+				"shift": [
+					-1.75,
+					1.5
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4220-n1595",
+				"buildings": 3,
+				"shift": [
+					-0.58,
+					-0.42
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4225-n1580",
+				"buildings": 6,
+				"shift": [
+					-0.69,
+					-0.14
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4225-n1595",
+				"buildings": 4,
+				"shift": [
+					-0.98,
+					-0.82
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4235-n1565",
+				"buildings": 3,
+				"shift": [
+					0.25,
+					0.7
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10",
+					"the shifts that its buildings need are too unlike each other: their spread is 0.83 m east and 0.81 m north, and may be 0.8 m",
+					"there are too few buildings to hold any out of the fit"
+				]
+			},
+			{
+				"name": "e4240-n1560",
+				"buildings": 8,
+				"shift": [
+					-1.82,
+					-0.93
+				],
+				"reasons": [
+					"only 8 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4245-n1565",
+				"buildings": 4,
+				"shift": [
+					-0.16,
+					-0.3
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4245-n1570",
+				"buildings": 7,
+				"shift": [
+					0.47,
+					-0.5
+				],
+				"reasons": [
+					"only 7 buildings fit well, and it takes 10"
+				]
+			}
+		],
+		"committed": []
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4235-n1550",
+				"layer": "osm",
+				"east": -0.81,
+				"north": -0.5,
+				"fit": {
+					"buildings": 52,
+					"spread": [
+						0.63,
+						0.44
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 149,
+						"good": 52,
+						"off": [
+							1.01,
+							0.6
+						],
+						"share": [
+							0.888,
+							0.917
+						],
+						"below": [
+							0.054,
+							0.047
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							423500.0,
+							155000.0
+						],
+						[
+							423500.0,
+							156500.0
+						],
+						[
+							424000.0,
+							156500.0
+						],
+						[
+							424000.0,
+							155000.0
+						],
+						[
+							423500.0,
+							155000.0
+						]
+					]
+				]
+			}
+		}
+	]
+}

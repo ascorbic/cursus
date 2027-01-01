@@ -1,0 +1,172 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"review": {
+		"buildings": 159,
+		"fitted": 58,
+		"in_areas": 45,
+		"held_out": {
+			"standing": 142,
+			"good": 58,
+			"off": [
+				1.08,
+				1.06
+			],
+			"share": [
+				0.892,
+				0.899
+			],
+			"below": [
+				0.106,
+				0.106
+			]
+		},
+		"refused": [
+			{
+				"name": "e4270-n1450",
+				"buildings": 4,
+				"shift": [
+					-0.26,
+					-0.13
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			},
+			{
+				"name": "e4275-n1475",
+				"buildings": 3,
+				"shift": [
+					-1.01,
+					-0.39
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4280-n1495",
+				"buildings": 4,
+				"shift": [
+					-0.25,
+					-0.5
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4285-n1495",
+				"buildings": 3,
+				"shift": [
+					1.75,
+					-0.37
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10",
+					"the shifts that its buildings need are too unlike each other: their spread is 1.29 m east and 0.14 m north, and may be 0.8 m"
+				]
+			},
+			{
+				"name": "e4290-n1490",
+				"buildings": 7,
+				"shift": [
+					-1.25,
+					-0.75
+				],
+				"reasons": [
+					"only 7 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4295-n1460",
+				"buildings": 3,
+				"shift": [
+					0.93,
+					-1.12
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			}
+		],
+		"committed": []
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4275-n1470",
+				"layer": "osm",
+				"east": -0.56,
+				"north": -0.71,
+				"fit": {
+					"buildings": 17,
+					"spread": [
+						0.68,
+						0.18
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 42,
+						"good": 17,
+						"off": [
+							0.93,
+							0.61
+						],
+						"share": [
+							0.937,
+							0.949
+						],
+						"below": [
+							0.0,
+							0.024
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							427500.0,
+							147000.0
+						],
+						[
+							427500.0,
+							147500.0
+						],
+						[
+							428000.0,
+							147500.0
+						],
+						[
+							428000.0,
+							148000.0
+						],
+						[
+							428500.0,
+							148000.0
+						],
+						[
+							428500.0,
+							147000.0
+						],
+						[
+							427500.0,
+							147000.0
+						]
+					]
+				]
+			}
+		}
+	]
+}

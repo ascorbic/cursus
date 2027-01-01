@@ -1,0 +1,140 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"review": {
+		"buildings": 111,
+		"fitted": 49,
+		"in_areas": 35,
+		"held_out": {
+			"standing": 97,
+			"good": 49,
+			"off": [
+				1.01,
+				0.92
+			],
+			"share": [
+				0.905,
+				0.909
+			],
+			"below": [
+				0.093,
+				0.103
+			]
+		},
+		"refused": [
+			{
+				"name": "e4250-n1560",
+				"buildings": 6,
+				"shift": [
+					-0.17,
+					-1.0
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4280-n1595",
+				"buildings": 4,
+				"shift": [
+					-0.61,
+					-0.04
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4285-n1560",
+				"buildings": 3,
+				"shift": [
+					1.25,
+					-1.5
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4290-n1580",
+				"buildings": 8,
+				"shift": [
+					-1.31,
+					0.06
+				],
+				"reasons": [
+					"only 8 buildings fit well, and it takes 10"
+				]
+			}
+		],
+		"committed": []
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4270-n1585",
+				"layer": "osm",
+				"east": -0.38,
+				"north": 0.21,
+				"fit": {
+					"buildings": 16,
+					"spread": [
+						0.21,
+						0.32
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 31,
+						"good": 16,
+						"off": [
+							0.57,
+							0.43
+						],
+						"share": [
+							0.923,
+							0.928
+						],
+						"below": [
+							0.065,
+							0.097
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							427000.0,
+							158500.0
+						],
+						[
+							427000.0,
+							159500.0
+						],
+						[
+							427500.0,
+							159500.0
+						],
+						[
+							427500.0,
+							158500.0
+						],
+						[
+							427000.0,
+							158500.0
+						]
+					]
+				]
+			}
+		}
+	]
+}

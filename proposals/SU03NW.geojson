@@ -1,0 +1,298 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"review": {
+		"buildings": 690,
+		"fitted": 233,
+		"in_areas": 502,
+		"held_out": {
+			"standing": 583,
+			"good": 233,
+			"off": [
+				0.92,
+				0.48
+			],
+			"share": [
+				0.921,
+				0.941
+			],
+			"below": [
+				0.038,
+				0.024
+			]
+		},
+		"refused": [
+			{
+				"name": "e4000-n1395",
+				"buildings": 4,
+				"shift": [
+					-0.84,
+					-0.44
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4005-n1385",
+				"buildings": 3,
+				"shift": [
+					-0.29,
+					-0.3
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			},
+			{
+				"name": "e4015-n1390",
+				"buildings": 5,
+				"shift": [
+					-0.95,
+					-0.92
+				],
+				"reasons": [
+					"only 5 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4020-n1375",
+				"buildings": 5,
+				"shift": [
+					-0.78,
+					-0.51
+				],
+				"reasons": [
+					"only 5 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4030-n1365",
+				"buildings": 7,
+				"shift": [
+					-0.75,
+					-0.23
+				],
+				"reasons": [
+					"only 7 buildings fit well, and it takes 10",
+					"the shifts that its buildings need are too unlike each other: their spread is 1.01 m east and 0.52 m north, and may be 0.8 m",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			},
+			{
+				"name": "e4035-n1365",
+				"buildings": 3,
+				"shift": [
+					-1.0,
+					1.27
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10",
+					"there are too few buildings to hold any out of the fit"
+				]
+			},
+			{
+				"name": "e4045-n1360",
+				"buildings": 6,
+				"shift": [
+					-0.0,
+					-0.27
+				],
+				"reasons": [
+					"only 6 buildings fit well, and it takes 10",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			},
+			{
+				"name": "e4045-n1380",
+				"buildings": 3,
+				"shift": [
+					-0.57,
+					0.28
+				],
+				"reasons": [
+					"only 3 buildings fit well, and it takes 10"
+				]
+			}
+		],
+		"committed": []
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4000-n1375",
+				"layer": "osm",
+				"east": -0.78,
+				"north": -0.55,
+				"fit": {
+					"buildings": 99,
+					"spread": [
+						0.26,
+						0.3
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 220,
+						"good": 99,
+						"off": [
+							1.01,
+							0.29
+						],
+						"share": [
+							0.923,
+							0.965
+						],
+						"below": [
+							0.023,
+							0.009
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							400000.0,
+							137500.0
+						],
+						[
+							400000.0,
+							138000.0
+						],
+						[
+							400500.0,
+							138000.0
+						],
+						[
+							400500.0,
+							138500.0
+						],
+						[
+							401500.0,
+							138500.0
+						],
+						[
+							401500.0,
+							138000.0
+						],
+						[
+							401000.0,
+							138000.0
+						],
+						[
+							401000.0,
+							137500.0
+						],
+						[
+							401500.0,
+							137500.0
+						],
+						[
+							401500.0,
+							137000.0
+						],
+						[
+							400500.0,
+							137000.0
+						],
+						[
+							400500.0,
+							137500.0
+						],
+						[
+							400000.0,
+							137500.0
+						]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4025-n1370",
+				"layer": "osm",
+				"east": -0.24,
+				"north": -0.48,
+				"fit": {
+					"buildings": 89,
+					"spread": [
+						0.5,
+						0.3
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 215,
+						"good": 89,
+						"off": [
+							0.7,
+							0.51
+						],
+						"share": [
+							0.925,
+							0.94
+						],
+						"below": [
+							0.033,
+							0.019
+						]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							402500.0,
+							137000.0
+						],
+						[
+							402500.0,
+							137500.0
+						],
+						[
+							403500.0,
+							137500.0
+						],
+						[
+							403500.0,
+							138000.0
+						],
+						[
+							404000.0,
+							138000.0
+						],
+						[
+							404000.0,
+							137500.0
+						],
+						[
+							404500.0,
+							137500.0
+						],
+						[
+							404500.0,
+							137000.0
+						],
+						[
+							402500.0,
+							137000.0
+						]
+					]
+				]
+			}
+		}
+	]
+}

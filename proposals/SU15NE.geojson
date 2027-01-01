@@ -1,0 +1,153 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"review": {
+		"buildings": 709,
+		"fitted": 322,
+		"in_areas": 585,
+		"held_out": {
+			"standing": 643,
+			"good": 322,
+			"off": [
+				0.63,
+				0.42
+			],
+			"share": [
+				0.928,
+				0.937
+			],
+			"below": [
+				0.037,
+				0.037
+			]
+		},
+		"refused": [
+			{
+				"name": "e4150-n1590",
+				"buildings": 7,
+				"shift": [
+					-2.01,
+					-0.28
+				],
+				"reasons": [
+					"only 7 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4150-n1595",
+				"buildings": 8,
+				"shift": [
+					-1.13,
+					-0.54
+				],
+				"reasons": [
+					"only 8 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4160-n1575",
+				"buildings": 4,
+				"shift": [
+					0.48,
+					-0.87
+				],
+				"reasons": [
+					"only 4 buildings fit well, and it takes 10"
+				]
+			},
+			{
+				"name": "e4165-n1590",
+				"buildings": 7,
+				"shift": [
+					0.2,
+					0.34
+				],
+				"reasons": [
+					"only 7 buildings fit well, and it takes 10",
+					"the shift does not bring buildings that it was not fitted to any closer"
+				]
+			}
+		],
+		"committed": []
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4155-n1590",
+				"layer": "osm",
+				"east": 0.36,
+				"north": -0.31,
+				"fit": {
+					"buildings": 288,
+					"spread": [
+						0.39,
+						0.29
+					],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2019,
+					"held_out": {
+						"standing": 553,
+						"good": 288,
+						"off": [
+							0.59,
+							0.4
+						],
+						"share": [
+							0.932,
+							0.942
+						],
+						"below": [
+							0.022,
+							0.022
+						]
+					},
+					"lean": [
+						0.11,
+						-0.02
+					]
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[
+							415500.0,
+							159000.0
+						],
+						[
+							415500.0,
+							160000.0
+						],
+						[
+							417000.0,
+							160000.0
+						],
+						[
+							417000.0,
+							159500.0
+						],
+						[
+							416500.0,
+							159500.0
+						],
+						[
+							416500.0,
+							159000.0
+						],
+						[
+							415500.0,
+							159000.0
+						]
+					]
+				]
+			}
+		}
+	]
+}
