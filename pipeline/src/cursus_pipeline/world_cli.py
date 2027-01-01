@@ -186,12 +186,30 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
     )
     apply.add_argument("rows", type=Path, metavar="FILE", help="rows in the form of the ledger")
     apply.set_defaults(command=_apply)
+    match = actions.add_parser(
+        "match",
+        parents=[files],
+        help="find scheduled monuments that are sites which the ledger has already",
+        description="Find scheduled monuments that look like sites which the ledger has already, "
+        "and propose rows that give each such site the monument as another observation. Read every "
+        "one, and then use `apply`. Never changes the ledger.",
+    )
+    match.add_argument(
+        "--proposals", type=Path, metavar="FILE", help="write the proposed rows here, to edit"
+    )
+    match.set_defaults(command=_match)
     for name, summary, action in (
         ("append", "add new features to the ledger, for review in git", _append),
         ("check", "list what has to be decided before publishing", _problems),
     ):
         parser = actions.add_parser(name, parents=[files], help=summary, description=f"{summary}.")
         parser.set_defaults(command=action)
+        if name == "append":
+            parser.add_argument(
+                "--apart",
+                action="store_true",
+                help="even if `match` still proposes something: what is left is a new feature",
+            )
 
     shifts = commands.add_parser(
         "registration", help="areas whose buildings are shifted to fit the lidar"
@@ -284,6 +302,21 @@ def _review(options: argparse.Namespace) -> int:
     return 0
 
 
+def _match(options: argparse.Namespace) -> int:
+    found = _world(options).match()
+    for each in found.matches:
+        print(f'{each.row.feature}: {each.monument.obs_id} "{each.monument.attrs["name"]}"')
+        print(f"  is {each.site.obs_id}: {each.why}")
+    print(f"not matched, but with sites in or near them: {len(found.others)}")
+    for line in found.others:
+        print(f"  {line}")
+    if options.proposals:
+        rows = "".join(f"{each.row.line()}\n" for each in found.matches)
+        options.proposals.write_text(rows, "utf-8")
+        print(f"wrote {len(found.matches)} rows to {options.proposals}: edit, then use `apply`")
+    return 0
+
+
 def _write_ledger(path: Path, ledger: identity.Ledger) -> None:
     identity.check_ledger(ledger, path.name)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -308,6 +341,12 @@ def _append(options: argparse.Namespace) -> int:
     if waiting := identity.undecided(ledger, known, {tile.ea_name for tile in world.mapped}):
         listed = "\n".join(f"  {each}" for each in waiting)
         raise identity.IdentityError(f"settle these before adding new features:\n{listed}")
+    if not options.apart and (found := world.match().matches):
+        listed = "\n".join(f"  {each.monument.obs_id} is {each.site.obs_id}" for each in found)
+        raise identity.IdentityError(
+            "these look like features that the ledger has. Use `cursus identity match` and then "
+            f"`apply`, or say that the ones left are new with --apart:\n{listed}"
+        )
     ledger, added = identity.append(ledger, known)
     if added:
         _write_ledger(world.authored.ledger, ledger)

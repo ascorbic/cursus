@@ -10,7 +10,7 @@ Anyone who publishes a database built from the Cursus world data must share it u
 
 Games and other works that use the data can use this short credit line:
 
-> Cursus world data © Matt Kane, ODbL 1.0. Contains OpenStreetMap data © OpenStreetMap contributors, and public sector information from the Environment Agency, Ordnance Survey, Natural England, the Rural Payments Agency and the Forestry Commission, licensed under the Open Government Licence v3.0.
+> Cursus world data © Matt Kane, ODbL 1.0. Contains OpenStreetMap data © OpenStreetMap contributors, and public sector information from the Environment Agency, Ordnance Survey, Natural England, the Rural Payments Agency, the Forestry Commission and Historic England, licensed under the Open Government Licence v3.0.
 
 Link that credit to this file, which carries each publisher's full required statement (the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) allows linking to a list of statements where listing them all is impractical).
 
@@ -95,6 +95,34 @@ Used for the genera of trees in woods.
 - **Page:** <https://environment.data.gov.uk/dataset/0c7a4e86-5fb2-4e13-867b-3d24c332f257>
 
 > © Forestry Commission copyright and/or database right 2024. All rights reserved.
+
+### Historic England: National Heritage List for England
+
+Scheduled monuments and listed buildings, as they were on 1 January 2027: the outlines and names of monuments, and the names, grades and entry numbers of buildings.
+
+- **Publisher:** Historic England
+- **Licence:** Open Government Licence v3.0 (OGL)
+- **Page:** <https://historicengland.org.uk/listing/the-list/data-downloads/>
+
+> © Crown Copyright 2026. Contains Ordnance Survey data © Crown copyright and database right 2026. Released under OGL.
+>
+> Contains Historic England information licensed under the Open Government Licence v3.0. The data was obtained on 1 January 2027.
+
+Note: the first line is the publisher's own, from the data service. The wording in its separate terms page could not be read, and is [still to be confirmed](docs/sources.md#historic-england).
+
+### Historic England: Aerial Investigation Mapping
+
+The outlines, types and periods of earthworks and cropmarks drawn from aerial photographs and lidar, as they were on 1 January 2027.
+
+- **Publisher:** Historic England
+- **Licence:** Open Government Licence v3.0 (OGL)
+- **Page:** <https://historicengland.org.uk/listing/the-list/data-downloads/>
+
+> © Historic England 2026. Released under OGL.
+>
+> Contains Historic England information licensed under the Open Government Licence v3.0. The data was obtained on 1 January 2027.
+
+The same note applies.
 
 ### OpenStreetMap
 

@@ -44,6 +44,7 @@ export {
 	type DeckRecord,
 	decodeVectors,
 	type HeightSource,
+	type Listing,
 	loadRedirects,
 	loadVectorChunk,
 	type Polygon,

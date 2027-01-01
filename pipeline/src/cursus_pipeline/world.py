@@ -25,6 +25,7 @@ from cursus_pipeline import (
     greenness,
     hedges,
     heights,
+    heritage,
     historic_england,
     identity,
     observe_heritage,
@@ -373,10 +374,15 @@ class World:
 
     def features(self) -> None:
         observed = {}
-        # Only OpenStreetMap gives features an identity that lasts.
+        # OpenStreetMap and the scheduled monuments give features an identity that lasts. The
+        # others add to them.
         if LAYER in self.plan.observations:
             self.observe_osm()
             observed[LAYER] = (self.snapshot, self.mapped)
+        for name in observe_heritage.LAYERS:
+            if name in self.plan.observations:
+                self.observe_heritage(name)
+                observed[name] = (self._pin(name), self.mapped)
         task = features_task(
             self.plan, self.authored, sorted(self.surveys), observed, self.observe_hedges()
         )
@@ -645,9 +651,25 @@ class World:
 
     def known_features(self) -> tuple[Ledger, dict[str, Known]]:
         """The ledger, and every feature in the pinned sources and the authored files."""
-        rows = self._observations(self.snapshot, self.observe_osm(), "observations")
+        rows = self._founding()
         ledger = read_ledger(self.authored.ledger)
-        return ledger, identity.known_features(rows, self.authored.versions(), ledger)
+        mapped = {tile.ea_name for tile in self.mapped}
+        found = heritage.standing(rows, ledger, mapped)
+        return ledger, identity.known_features(found, self.authored.versions(), ledger)
+
+    def _founding(self) -> list[Observation]:
+        """Every observation that can found a feature, the most trusted source first."""
+        rows = self._observations(self.snapshot, self.observe_osm(), "observations")
+        if MONUMENTS in self.authored.pins():
+            for key in self.observe_heritage(MONUMENTS).values():
+                rows += self._table(key, Observation)
+        return rows
+
+    def match(self) -> heritage.Matching:
+        """Which scheduled monuments look like sites that the ledger has already."""
+        ledger = read_ledger(self.authored.ledger)
+        mapped = {tile.ea_name for tile in self.mapped}
+        return heritage.proposals(heritage.standing(self._founding(), ledger, mapped), ledger)
 
     def problems(self, ledger: Ledger, known: Mapping[str, Known]) -> list[str]:
         """What the ledger does not account for yet, whatever the reconstruction."""

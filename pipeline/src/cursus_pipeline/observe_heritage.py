@@ -3,6 +3,7 @@
 - A scheduled monument is a `site`, which can found a feature or stand for one that another source
   has: see `heritage.py`. Its outline is that of the law, and wraps the earthworks with a margin.
 - A listed building is a `listing`: a point that lies on the building, with its name and grade.
+  Walls, tombs and milestones are on the list too.
 - A `trace` is a bank or a ditch, or another mark of the past, drawn from aerial photographs and
   lidar, with the period and the type that the archaeologists gave it.
 
@@ -74,10 +75,33 @@ class HeritageLayer:
     read: Callable[[Mapping[str, Any]], Reading]
 
 
+_STRUCTURE = re.compile(
+    r"\b(monuments?|memorial|tombs?|headstones?|cross|milestone|walls?|railings|gates?|piers|"
+    r"steps|bridge|hatches|kiosk|pump|post)\b"
+)
+_BUILDING = re.compile(r"\b(house|cottages?|church|lodge|barns?|stables?|farm|inn|office)\b")
+
+
+def is_building(name: str) -> bool:
+    """Whether the name of a listing is of a building, and not of a wall, a tomb or the like.
+
+    Those stand against buildings, so their points can lie on one that is not listed itself.
+    """
+    what = re.split(r",| (?:at|in|near|of|on|opposite|over|to|west|with) ", name.lower())[0]
+    return not _STRUCTURE.search(what) or bool(_BUILDING.search(what))
+
+
+def name_of_kind(name: str) -> str:
+    """What comes in the name of a monument before it says where the thing is."""
+    return _WHERE.split(name, maxsplit=1)[0]
+
+
 def is_one_thing(name: str) -> bool:
     """Whether the name of a monument is that of a single thing, and not of a group."""
-    what = _WHERE.split(name, maxsplit=1)[0]
-    return not (re.search(rf"\b({_NUMBERS})\b", name, re.IGNORECASE) or _SEVERAL.search(what))
+    what = name_of_kind(name)
+    # Seven Barrow Cottages is a place.
+    number = re.match(rf"({_NUMBERS})\b", name.lower()) or re.search(rf"\b({_NUMBERS})\b", name)
+    return not (number or _SEVERAL.search(what))
 
 
 def is_barrow(name: str) -> bool:
@@ -111,13 +135,13 @@ def _monument(properties: Mapping[str, Any]) -> Reading:
 
 
 def _listing(properties: Mapping[str, Any]) -> Reading:
-    entry = str(properties["ListEntry"])
+    name, entry = in_words(properties["Name"]), str(properties["ListEntry"])
     return Reading(
         entry,
-        "listing",
+        "listing.building" if is_building(name) else "listing.structure",
         {
             "list_entry": entry,
-            "listed_name": in_words(properties["Name"]),
+            "listed_name": name,
             "listed_grade": str(properties["Grade"]),
         },
     )
@@ -140,7 +164,9 @@ def _trace(properties: Mapping[str, Any]) -> Reading:
 
 def terms(text: str | None) -> str | None:
     """Terms that the source has between backslashes, as a list in one string."""
-    return "; ".join(each.strip().lower() for each in (text or "").split("\\") if each) or None
+    found = (each.replace("<Null>", "").strip().lower() for each in (text or "").split("\\"))
+    # A few have a number stuck to their end, such as "village69001".
+    return "; ".join(re.sub(r"\d+$", "", each) for each in found if each) or None
 
 
 LAYERS: Mapping[str, HeritageLayer] = {

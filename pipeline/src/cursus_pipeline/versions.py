@@ -7,7 +7,7 @@ and because it only reads vectors.
 
 import hashlib
 import json
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -17,7 +17,7 @@ from shapely.affinity import translate
 from shapely.geometry import shape
 from shapely.geometry.base import BaseGeometry
 
-from cursus_pipeline import authored, hedges, identity, tables
+from cursus_pipeline import authored, hedges, heritage, identity, observe_heritage, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import (
     Authored,
@@ -172,6 +172,30 @@ def asserted_version(each: AuthoredVersion) -> Version:
             owner_tile="",
         )
     )
+
+
+def observed_versions(
+    rows: Iterable[Observation], ledger: Ledger, order: Sequence[str]
+) -> Iterator[Version]:
+    """The observed version of each feature, from all the observations that stand for it.
+
+    `order` has the layers, the most trusted first. What the first says counts, and the others add
+    the attributes that it does not have, and an outline if it has only a point.
+    """
+    found: dict[str, list[Observation]] = {}
+    for row in sorted(rows, key=lambda each: order.index(each.source)):
+        found.setdefault(ledger.resolve(row.founding), []).append(row)
+    for first, *others in found.values():
+        version = observed_version(first, ledger)
+        for each in others:
+            point = version.geometry.geom_type == "Point"
+            version = replace(
+                version,
+                attrs={**each.attrs, **version.attrs},
+                geometry=each.geometry if point else version.geometry,
+                evidence=(*version.evidence, each.obs_id),
+            )
+        yield version
 
 
 type VersionTable = dict[tuple[str, str], Version]
@@ -357,9 +381,13 @@ def choose(
     versions. `mapped` are the source tiles that the observations are from, and `areas` shift the
     buildings among them."""
     report = Report()
+    found = heritage.standing(rows, ledger, mapped)
+    observed = observed_versions(
+        [row for row in found if row.role in KINDS], ledger, plan.observations
+    )
     table = version_table(
         [
-            *(observed_version(row, ledger) for row in rows if row.role in KINDS),
+            *map(_finish, heritage.enrich(observed, found)),
             *(asserted_version(each) for each in versions),
         ]
     )
@@ -404,7 +432,13 @@ def features_task(
     overrides = files.files("overrides", ".json")
     versions = files.files("features", ".geojson")
     observations = {
-        f"{layer}_{tile.ea_name.lower()}": table_key(layer, snapshot, tile, "observations")
+        f"{layer}_{tile.ea_name.lower()}": table_key(
+            # What belongs to one tile can say something of what belongs to the next.
+            layer,
+            snapshot,
+            tile,
+            "touches" if layer in observe_heritage.LAYERS else "observations",
+        )
         for layer, (snapshot, available) in observed.items()
         for tile in sorted(available)
     }
@@ -471,5 +505,5 @@ def features_task(
             ),
         ],
         run=run,
-        modules=[authored, identity, tables, tile_grid],
+        modules=[authored, heritage, identity, observe_heritage, tables, tile_grid],
     )

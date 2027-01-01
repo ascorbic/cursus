@@ -1,0 +1,210 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_chinese_temple_amesbury",
+				"version": "listed",
+				"kind": "building",
+				"class": "building",
+				"attrs": {
+					"name": "Chinese Temple",
+					"list_entry": "1131080",
+					"listed_name": "Chinese Temple",
+					"listed_grade": "II*"
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1953-01-10"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"outline (mapped): OS OpenMap Local, October 2026, building 285532DE-5AA1-4BFD-B339-53470800C3BC",
+					"existence (surveyed): entry 1131080 on the National Heritage List for England, listed on 1953-01-10",
+					"note: The lidar shows only the trees over it, so its height is a guess."
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[414774.99, 141796.29],
+						[414778.82, 141803.63],
+						[414789.44, 141798.09],
+						[414785.61, 141790.75],
+						[414774.99, 141796.29]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_church_of_st_andrew_rollestone",
+				"version": "listed",
+				"kind": "building",
+				"class": "building",
+				"attrs": {
+					"name": "Church of St Andrew",
+					"list_entry": "1181917",
+					"listed_name": "Church of St Andrew",
+					"listed_grade": "II*"
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1952-02-18"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"outline (mapped): OS OpenMap Local, October 2026, building 7F3995FB-4F25-4B90-B94F-387A8DD42252",
+					"existence (surveyed): entry 1181917 on the National Heritage List for England, listed on 1952-02-18"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[407340.74, 143108.75],
+						[407339.82, 143117.36],
+						[407355.58, 143119.04],
+						[407356.49, 143110.42],
+						[407340.74, 143108.75]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_high_street_netheravon_114",
+				"version": "listed",
+				"kind": "building",
+				"class": "building",
+				"attrs": {
+					"name": "114, 115 and 116, High Street",
+					"list_entry": "1184852",
+					"listed_name": "114, 115 and 116, High Street",
+					"listed_grade": "II"
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1986-06-03"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"outline (mapped): OS OpenMap Local, October 2026, building 1F8EA168-3B95-4BF6-82A9-C2A585C35247",
+					"existence (surveyed): entry 1184852 on the National Heritage List for England, listed on 1986-06-03",
+					"note: OpenStreetMap has number 116, which was cut out of the outline."
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[414685.73, 148775.45],
+						[414684.6, 148782.61],
+						[414673.86, 148780.91],
+						[414669.88, 148801.82],
+						[414681.06, 148803.95],
+						[414686.45, 148775.59],
+						[414685.73, 148775.45]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_granary_elston_hill",
+				"version": "listed",
+				"kind": "building",
+				"class": "building",
+				"attrs": {
+					"name": "Granary to North of Elston Hill Farmhouse",
+					"list_entry": "1253515",
+					"listed_name": "Granary to North of Elston Hill Farmhouse",
+					"listed_grade": "II"
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1992-01-09"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"outline (mapped): OS OpenMap Local, October 2026, building CBB58494-7A40-4370-B47D-BED3A8E4E9D6",
+					"existence (surveyed): entry 1253515 on the National Heritage List for England, listed on 1992-01-09"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[406809.09, 145673.31],
+						[406809.94, 145679.89],
+						[406821.22, 145678.44],
+						[406820.37, 145671.86],
+						[406809.09, 145673.31]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_dovecote_shrewton_manor",
+				"version": "listed",
+				"kind": "building",
+				"class": "building",
+				"attrs": {
+					"name": "Dovecote in Garden to Rear of Shrewton Manor",
+					"list_entry": "1284762",
+					"listed_name": "Dovecote in Garden to Rear of Shrewton Manor",
+					"listed_grade": "II"
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1985-07-04"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"outline (mapped): OS OpenMap Local, October 2026, building 96236A26-CFD3-4C6D-9FB5-0179B5B2797F",
+					"existence (surveyed): entry 1284762 on the National Heritage List for England, listed on 1985-07-04"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[406948.98, 144075.51],
+						[406954.06, 144074.73],
+						[406953.22, 144069.27],
+						[406948.14, 144070.05],
+						[406948.98, 144075.51]
+					]
+				]
+			}
+		}
+	]
+}

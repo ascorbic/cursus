@@ -96,6 +96,8 @@ class Known:
     kind: str
     founding: str | None
     geometry: BaseGeometry
+    # Observations of less trusted sources that stand for it too.
+    others: tuple[str, ...] = ()
 
 
 class Ledger:
@@ -223,12 +225,18 @@ def _read_entry(fields: Fields) -> Entry:
 def known_features(
     observations: Iterable[Observation], versions: Iterable[AuthoredVersion], ledger: Ledger
 ) -> dict[str, Known]:
-    """Every feature there is. What a reconstruction selects does not matter here."""
+    """Every feature there is. What a reconstruction selects does not matter here.
+
+    Where several observations stand for one, the first of them says what it is like.
+    """
     known: dict[str, Known] = {}
     for each in observations:
         if each.role in KINDS:
             feature = ledger.resolve(each.founding)
-            known[feature] = Known(each.role, each.founding, each.geometry)
+            if first := known.get(feature):
+                known[feature] = replace(first, others=(*first.others, each.founding))
+            else:
+                known[feature] = Known(each.role, each.founding, each.geometry)
     for version in versions:
         known.setdefault(version.feature, Known(version.kind, None, version.geometry))
     return known
@@ -254,6 +262,12 @@ def undecided(ledger: Ledger, known: Mapping[str, Known], tiles: Collection[str]
             what = f"is no longer there, as nothing has {rested}"
         elif entry.observations and there.founding is None:
             what = f"is only in the authored files now, as nothing has {rested}"
+        elif (
+            there.founding
+            and len(entry.observations) > 1
+            and (missing := set(entry.observations) - {there.founding, *there.others})
+        ):
+            what = f"rests on less than it did, as nothing has {', '.join(sorted(missing))}"
         elif there.founding and not fits(entry, there.geometry):
             what = f"is no longer like its entry, now that {there.founding} has changed"
         elif entry.founding and not entry.observations and entry.fate is None:

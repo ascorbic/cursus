@@ -228,6 +228,9 @@ def solid_of(
         cover_source=cover_source,
         class_=version.class_,
         name=None if name is None else str(name),
+        list_entry=_text(attrs.get("list_entry")) if not block else None,
+        listed_name=_text(attrs.get("listed_name")) if not block else None,
+        listed_grade=_text(attrs.get("listed_grade")) if not block else None,
         state=version.state,
         version=version.version,
         # A source's outline of a stone says nothing of its shape.
@@ -240,6 +243,10 @@ def solid_of(
             f"{version.feature}: its top slopes down by {solid.drop:.2f} m, which is below its foot"
         )
     return solid
+
+
+def _text(value: object) -> str | None:
+    return None if value is None else str(value)
 
 
 def solids_key(reconstruction: str, tile: Tile) -> str:

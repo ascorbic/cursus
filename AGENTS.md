@@ -83,6 +83,7 @@ Rules for working on the pipeline:
 - Every conversion into British National Grid must use the Ordnance Survey OSTN15 correction grid and fail without it. Convert only through `cursus_pipeline.osgb`; the linter refuses `pyproj`, `rasterio.warp` and `rasterio.vrt` anywhere else.
 - The columns of work-layer tables are defined in `tables.py`, and the shapes of authored files in `authored.py`. Change those together with [docs/formats/features.md](docs/formats/features.md), and the published formats together with [docs/formats/world.md](docs/formats/world.md) and the client.
 - After a change to the synthetic world or to anything that alters published bytes, run `uv run python tests/bake_client_fixture.py`, which bakes the client's test fixture again. Never edit that fixture by hand.
+- Nothing in a build decides that two observations are the same feature. `cursus identity match` proposes which scheduled monuments are sites that the map has, and the ledger records it.
 - No task of a reconstruction that admits no observations may have a present-day observation as an input, other than the measured terrain.
 - The `source/` layer holds responses exactly as received. Filtering and cleaning happen in later stages.
 

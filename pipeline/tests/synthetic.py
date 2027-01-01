@@ -302,6 +302,58 @@ def cover_pages(tile: Tile) -> dict[str, dict[str, Any]]:
     return pages
 
 
+# What Historic England's service would send: entries on its list, and a ditch drawn from the air.
+ENCLOSURE = _rectangle(48, 46, 76, 74)
+HERITAGE: dict[str, tuple[list[Point], dict[str, Any]]] = {
+    "scheduled_monuments/1": (
+        # The barrow on the map, with a margin around it.
+        _rectangle(304, 44, 336, 76),
+        {"ListEntry": 9000001, "Name": "Bowl barrow known as the Fictional Barrow"},
+    ),
+    # Nothing on the map. The track runs through it.
+    "scheduled_monuments/2": (
+        ENCLOSURE,
+        {"ListEntry": 9000002, "Name": "Enclosure 100m south of the Made-up Cottage"},
+    ),
+    "aerial_mapping/1": (
+        BARROW,
+        {
+            "OBJECTID": 1,
+            "LAYER": "DITCH",
+            "PERIOD": "BRONZE AGE\\20TH CENTURY",
+            "MONUMENT_TYPE": "BOWL BARROW\\GUNPOST",
+            "EVIDENCE_1": "CROPMARK",
+            "HE_UID": "9000003",
+        },
+    ),
+    "listed_buildings/1": (
+        [(76, 154)],
+        {"ListEntry": 9000004, "Name": "COTTAGE OF THE IMAGINATION", "Grade": "II*"},
+    ),
+}
+
+
+def heritage_pages() -> dict[str, dict[str, Any]]:
+    """What the service would send for the whole area, by key."""
+    pages: dict[str, dict[str, Any]] = {}
+    for number, (name, (outline, properties)) in enumerate(HERITAGE.items()):
+        product = name.partition("/")[0]
+        ring = [[CORNER[0] + x, CORNER[1] + y] for x, y in (*outline, outline[0])]
+        key = f"source/he/{product}/{SNAPSHOT}/000000.json"
+        body = pages.setdefault(key, {"type": "FeatureCollection", "features": []})
+        body["features"].append(
+            {
+                "type": "Feature",
+                "id": number,
+                "geometry": {"type": "MultiPoint", "coordinates": ring[:1]}
+                if len(outline) == 1
+                else {"type": "Polygon", "coordinates": [ring]},
+                "properties": dict(properties),
+            }
+        )
+    return pages
+
+
 def responses(snapshot: str = SNAPSHOT) -> dict[Tile, dict[str, Any]]:
     """What the Overpass API would send for each tile."""
     found: dict[Tile, list[dict[str, Any]]] = {WEST: [], EAST: []}
@@ -590,6 +642,8 @@ def mirror(store: LocalStore) -> None:
         put(store, dsm_key(tile), raster_zip(tile, "FZ_DSM", surface))
         for key, body in cover_pages(tile).items():
             put(store, key, json.dumps(body).encode())
+    for key, body in heritage_pages().items():
+        put(store, key, json.dumps(body).encode())
     put(store, os_terrain50.KEY, terrain50())
     for key, content in images().items():
         put(store, key, content)

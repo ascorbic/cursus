@@ -51,7 +51,7 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
     "barrier": ("barrier.fence", "barrier.gate", "barrier.hedge", "barrier.wall"),
     "water": ("water.area", "water.line"),
     "landuse": ("landuse",),
-    "listing": ("listing",),
+    "listing": ("listing.building", "listing.structure"),
     "trace": (
         "trace.bank",
         "trace.ditch",
@@ -362,6 +362,10 @@ class Solid:
     cover_source: str | None
     class_: str
     name: str | None
+    # Of a listed building: its entry on the National Heritage List, and its name and grade there.
+    list_entry: str | None
+    listed_name: str | None
+    listed_grade: str | None
     state: str
     version: str
     confidence: str

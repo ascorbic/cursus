@@ -12,7 +12,9 @@
 		"bareness",
 		"species",
 		"greenness",
-		"monuments"
+		"monuments",
+		"listed",
+		"aerial"
 	],
 	"layers": {
 		"classes": { "producer": "classified", "evidence": "observed", "fallback": "grassland" },

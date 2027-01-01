@@ -14,7 +14,7 @@ import {
 import { loadWorld } from "../../../packages/cursus/src/data.ts";
 import { Checklist, saveKey, type Store, successors, type Visit } from "../src/checklist.ts";
 import { chooseVisits } from "../src/choose-visits.ts";
-import { describeDirection, describeFeature } from "../src/describe.ts";
+import { describeDirection, describeFeature, describeKind } from "../src/describe.ts";
 import { TapDetector } from "../src/taps.ts";
 
 const visit = (id: string): Visit => ({ id, label: `The ${id}`, easting: 1, northing: 2 });
@@ -151,6 +151,13 @@ describe("describing", () => {
 		);
 		expect(describeFeature({ class: "site.barrow", name: null, ways: [] })).toBe("A barrow");
 		expect(describeFeature({ class: "new.thing", name: null, ways: [] })).toBe("A new.thing");
+	});
+
+	it("gives the grade of a listed building", () => {
+		const inn = { class: "building", state: "intact" };
+		const listing = { entry: "1", grade: "II*", name: "The Inn" };
+		expect(describeKind({ ...inn, listing })).toBe("building, intact, listed grade II*");
+		expect(describeKind({ ...inn, listing: null })).toBe("building, intact");
 	});
 
 	it("gives distances and directions", () => {

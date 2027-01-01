@@ -168,6 +168,11 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
         record["type"] = solid.type
         record["wall"], record["wallSource"] = solid.wall, solid.wall_source
         record["cover"], record["coverSource"] = solid.cover, solid.cover_source
+        record["listing"] = solid.list_entry and {
+            "entry": solid.list_entry,
+            "grade": solid.listed_grade,
+            "name": solid.listed_name,
+        }
     return record
 
 

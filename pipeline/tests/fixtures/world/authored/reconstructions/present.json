@@ -11,7 +11,10 @@
 		"woods_nfi",
 		"bareness",
 		"species",
-		"greenness"
+		"greenness",
+		"monuments",
+		"listed",
+		"aerial"
 	],
 	"layers": {
 		"classes": { "producer": "classified", "evidence": "observed", "fallback": "grassland" },

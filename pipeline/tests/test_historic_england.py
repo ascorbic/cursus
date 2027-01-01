@@ -66,6 +66,7 @@ def test_a_layer_that_was_given_another_number_is_refused(
     ("name", "one", "barrow"),
     [
         ("Bowl barrow 475m north of The Avenue and west of Old King Barrows", True, True),
+        ("Bowl barrow 150m NNE of Seven Barrow Cottages", True, True),
         ("White Barrow, a long barrow", True, True),
         ("Bell barrow known as the Monarch of the Plain and south of The Cursus", True, True),
         ("Yarnbury camp (Yarnbury Castle)", True, False),

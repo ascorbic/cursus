@@ -47,6 +47,13 @@ export function describeBarrier(feature: Pick<Feature, "barriers" | "confidence"
 	];
 }
 
+/** What kind of thing a feature is, its state, and its grade if it is listed. */
+export function describeKind(feature: Pick<Feature, "class" | "state" | "listing">): string {
+	const { listing } = feature;
+	const grade = listing ? `, listed grade ${listing.grade}` : "";
+	return `${describeClass(feature.class)}, ${feature.state}${grade}`;
+}
+
 const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
 /** Distance and direction, such as `1.2 km NE`. `east` and `north` are in metres. */

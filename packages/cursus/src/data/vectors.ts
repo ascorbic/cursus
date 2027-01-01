@@ -54,6 +54,16 @@ export interface RoofRecord {
 	outline: Position[] | null;
 }
 
+/** An entry on the National Heritage List for England. */
+export interface Listing {
+	/** Number of the entry. */
+	entry: string;
+	/** `I`, `II*` or `II`. */
+	grade: string;
+	/** What the list calls it, which need not be the name in its record. */
+	name: string;
+}
+
 /** A footprint raised into a solid. It is whole in every chunk that it is in. */
 export interface BuildingRecord extends BaseRecord {
 	footprint: Polygon;
@@ -80,6 +90,11 @@ export interface BuildingRecord extends BaseRecord {
 	wallSource: "seen" | "mapped" | null;
 	cover: string | null;
 	coverSource: "seen" | "mapped" | null;
+	/**
+	 * Null for a building that is not listed. Missing for a stone, and in a world
+	 * from before it was said.
+	 */
+	listing?: Listing | null;
 }
 
 /** A stone, as a solid. The site that it is for has the same ID. */

@@ -218,9 +218,14 @@ class _Comparison:
         parts = [each for each in fresh if covered(each.geometry, shape) >= MOSTLY]
         around = [each for each in candidates if covered(shape, each.geometry) >= MOSTLY]
         rows: Sequence[Entry]
+        others = tuple(each for each in entry.observations if each != before.founding)
         if len(same) == 1:
             proposal = "the same feature under another identifier, so it keeps its ID"
             rows = [_refreshed(entry, before.founding, same[0])]
+        elif others:
+            # Its place and size then have to be those of what is left.
+            proposal = f"the same feature, which {', '.join(others)} still stands for"
+            rows = [replace(entry, observations=others)]
         elif len(parts) > 1:
             proposal, rows = self._left(entry, "split", [self._feature(each) for each in parts])
         elif around:

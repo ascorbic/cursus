@@ -3,6 +3,7 @@ import type {
 	BarrierRecord,
 	BuildingRecord,
 	Confidence,
+	Listing,
 	SiteRecord,
 	VectorChunk,
 	VectorRecord,
@@ -29,6 +30,8 @@ export interface Feature {
 	readonly state: string;
 	readonly version: string;
 	readonly confidence: Confidence;
+	/** Its entry on the National Heritage List, if it is a listed building. */
+	readonly listing: Listing | null;
 	/** Each polygon once, in order of part. */
 	readonly solids: readonly Placed<BuildingRecord>[];
 	readonly sites: readonly Placed<SiteRecord>[];
@@ -234,6 +237,7 @@ function assemble({ id, copies, building }: Entry): Feature {
 		state: record.state,
 		version: record.version,
 		confidence: record.confidence,
+		listing: solids[0]?.record.listing ?? null,
 		solids,
 		sites,
 		ways,

@@ -38,6 +38,8 @@ COTTAGE, BARROW, STONE = (
 TRACK, FOOTPATH, ROAD, BYPASS, LANE = (
     mint(f"osm:way/{each}#way") for each in (9001, 9002, 9003, 9004, 9005)
 )
+# A scheduled monument that the map does not have.
+ENCLOSURE = mint("monuments:9000002#site")
 WOOD = mint("osm:way/9030#wood")
 # What the map has as one stone, and what an authored file has in its place.
 TRILITHON = mint("osm:way/9022#site")
@@ -144,7 +146,12 @@ def test_present(built: LayeredStore) -> None:
         "measured",
         "intact",
     )
-    # An override puts its spelling right.
+    # It is on the National Heritage List, under another name. An override puts its spelling right.
+    assert cottage["listing"] == {
+        "entry": "9000004",
+        "grade": "II*",
+        "name": "Cottage of the Imagination",
+    }
     assert cottage["name"] == "Made-up Cottage"
     # As somebody saw it from the road, which an override says.
     assert (cottage["wall"], cottage["wallSource"]) == ("render", "seen")
@@ -154,7 +161,13 @@ def test_present(built: LayeredStore) -> None:
     assert [each["form"] for each in cottage["roofs"]] == ["flat"]
     assert cottage["version"] == "observed"
     replaced = {(each, 0) for each in (*UPRIGHTS, LINTEL, STUMP)}
-    assert world.records("sites").keys() == {(BARROW, 0), (STONE, 0), *replaced}
+    assert world.records("sites").keys() == {
+        *((BARROW, 0), (STONE, 0), (ENCLOSURE, 0)),
+        *replaced,
+    }
+    # The barrow has kept its ID and its name, and the enclosure is only on the list.
+    assert world.records("sites")[BARROW, 0]["name"] == "Fictional Barrow"
+    assert world.records("sites")[ENCLOSURE, 0]["outline"]
     stone = world.records("blocks")[STONE, 0]
     assert (stone["height"], stone["confidence"]) == (320, "conjectural")
     # Nothing that is only proposed. The track and the footpath are each cut in two.
@@ -264,6 +277,22 @@ def test_ground(built: LayeredStore) -> None:
         assert height(name, 205.5, 182.5) > before(205.5, 182.5) + 1
     assert height("present", 320.5, 60.5) == pytest.approx(before(320.5, 60.5), abs=1e-4)
     assert height("past", 320.5, 60.5) == pytest.approx(before(320.5, 60.5) + 1.5, abs=0.02)
+
+
+def test_scheduled_ground_is_left_as_it_was_surveyed(built: LayeredStore) -> None:
+    """The track runs through the enclosure, and is smoothed on both sides of it."""
+    box = Box.around((414_830, 142_090, 414_900, 142_130))
+    eastings, northings = box.positions()
+    x, y = np.meshgrid(eastings - synthetic.CORNER[0], northings - synthetic.CORNER[1])
+    path = built.local_path(ground_key(Reconstruction("present", edited=True), WEST))
+    with Mosaic({WEST: path}) as ground:
+        change = np.abs(ground.read(box) - synthetic.ground(x, y))
+    track = np.abs(y - 50 - (x - 30) * 2 / 7) < 1
+    (west, south), _, (east, north), _ = synthetic.ENCLOSURE
+    inside = (x > west) & (x < east) & (y > south) & (y < north)
+    assert (track & inside).sum() > 30 and change[inside].max() < 1e-4
+    clear = (x < west - 6) | (x > east + 6)
+    assert np.median(change[track & clear]) > 0.02
 
 
 def test_a_road_is_whole_over_a_lane_across_the_edge_of_the_tiles(built: LayeredStore) -> None:
@@ -537,6 +566,10 @@ def test_changing_modern_evidence_changes_only_the_present(copied: LayeredStore)
     edit_osm(copied, change)
     bare = synthetic.raster_zip(EAST, "FZ_DSM", synthetic.ground)
     synthetic.put(copied.local, synthetic.dsm_key(EAST), bare)
+    for key, body in synthetic.heritage_pages().items():
+        for feature in body["features"]:
+            feature["properties"] |= {"Name": "Bowl barrow", "Grade": "I", "PERIOD": "ROMAN"}
+        synthetic.put(copied.local, key, json.dumps(body).encode())
     past, _, ran = publish(copied, "past")
     assert past.manifest == before["past"] and past.written == 0
     assert all(label.startswith("observe") for label in ran)
@@ -569,7 +602,15 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         },
         "observe-hedges": {"hedges", "canopy", "rasters", "tables", "tiles"},
         "reconstruct-barriers": {"barriers", "hedges", "rasters", "tables", "tiles"},
-        "reconstruct-features": {"versions", "authored", "identity", "tables", "tiles"},
+        "reconstruct-features": {
+            "versions",
+            "authored",
+            "heritage",
+            "identity",
+            "observe_heritage",
+            "tables",
+            "tiles",
+        },
         "reconstruct-graph": {"waygraph", "tables"},
         "reconstruct-shaped": {"terrain_edits", "authored", *shared},
         "reconstruct-decks": {"decks", "tables", *shared},
@@ -595,6 +636,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             *shared,
         },
         "observe-species": {"species_map", "osgb", "pixels", "sentinel2", "tiles"},
+        "observe-heritage": {"observe_heritage", "tables", "tiles"},
         "observe-greenness": {"greenness", "osgb", "pixels", "sentinel2", "tiles"},
         "reconstruct-trees": {
             "trees",
@@ -857,7 +899,7 @@ def test_cover_has_to_be_mirrored_and_pinned(copied: LayeredStore, tmp_path: Pat
         World(copied, AUTHORED, "present", Log(), tiles=[EAST]).classes(EAST)
     files = synthetic.authored(tmp_path / "authored")
     (files.root / "sources.json").write_text('{"snapshots": {"osm": "2026-12-01"}}')
-    with pytest.raises(WorldError, match="pins no snapshot of habitat"):
+    with pytest.raises(WorldError, match="pins no snapshot of monuments"):
         World(copied, files, "present", Log(), tiles=[WEST]).classes(WEST)
 
 

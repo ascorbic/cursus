@@ -26,6 +26,8 @@ The area of interest is British National Grid (EPSG:27700) eastings 385000–430
 | Books on Stonehenge, 1876 and 1895       | W. Long; E. Barclay          | Out of copyright            | Used for the heights of a few stones.                                                       |
 | Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Used for the widths of tracks, for worn ground and for which woods are evergreen; measured. |
 | Land Cover Map 2025                      | UKCEH                        | Non-commercial, restrictive | Rejected.                                                                                   |
+| National Heritage List for England       | Historic England             | OGL                         | Used: scheduled monuments and listed buildings; measured.                                   |
+| Aerial Investigation Mapping             | Historic England             | OGL                         | Used for the periods, types and outlines of ancient sites; measured.                        |
 | Mapillary                                | Mapillary                    | CC BY-SA (images)           | Used for facts, at scale, and as a reference for appearance; no image kept or published.    |
 | Historic Ordnance Survey maps            | National Library of Scotland | Varies by layer             | Later; check each layer.                                                                    |
 
@@ -227,6 +229,25 @@ Cursus publishes its world data — the work-layer database, the baked runtime t
 - **Pages of the extracts:** <https://download.geofabrik.de/europe/united-kingdom/england.html>, <https://download.geofabrik.de/technical.html>
 - **Pages:** <https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline>, <https://osmfoundation.org/wiki/Licence/Community_Guidelines/Horizontal_Map_Layers_-_Guideline>, <https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline>
 
+## Heritage
+
+### Historic England
+
+Two datasets, from one ArcGIS service at `https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services`, which needs no key.
+
+- **National Heritage List for England:** points for listed buildings, and outlines for scheduled monuments, registered parks and battlefields, and World Heritage Sites. Each has a name, an entry number and, for some, a grade. It is corrected daily.
+- **Aerial Investigation Mapping:** each bank, ditch and other mark of the past that shows in aerial photographs or lidar, with its period, its type and whether it was an earthwork or a cropmark. Pieces of one thing share a record number.
+- **Measured across the area:** 3,105 listed entries, 709 scheduled monuments (2,761 ha), 9 parks, one World Heritage Site and no battlefield. The mapping has 3,626 pieces, and covers 31% of the area and 67% of the six tiles built so far. For most of the rest there is only an older survey, drawn by hand, which the service has as pictures.
+- **How far to trust it:**
+  - A scheduled outline is that of the law. It wraps the earthworks with a margin, can hold many barrows, and can cut across a field system that goes on. What is not scheduled is not therefore unimportant.
+  - A listing's point lies on its building: 106 of 116 on the six tiles fall within 2 m of a footprint. It marks one building, even where its name is of several. Walls, tombs and milestones are on the list too, and stand against buildings that are not.
+  - A record of the mapping has the periods and types of all that was ever there, in no order that ties one to the other, such as `BRONZE AGE\20TH CENTURY` and `GUNPOST\ROUND BARROW`.
+  - The dates on the list are those of decisions, not of when a thing was built.
+- **Licence:** OGL, as the service and the catalogue pages of both datasets say. They also point to Historic England's "Open Data Hub Terms and Conditions". **That page could not be read** on 1 January 2027, because the site answers programs with a challenge. Others who use the data quote a longer statement from it, which asks for the date that the data was obtained and for a pointer to Historic England's site for the latest. Someone should read the page in a browser and put its exact words in [ATTRIBUTION.md](../ATTRIBUTION.md).
+- **Mirrored by `cursus ingest historic-england`** (tested): each layer whole, for the whole area, about 50 MB in all, under `source/he/<product>/<date>/`. The date is that of retrieval, because the list has no releases. So a snapshot that is lost cannot be fetched again. Parks, battlefields and the World Heritage Site are mirrored, but nothing uses them yet.
+- **What is not in it:** the descriptions of listed buildings, which say what each is made of. They are only on the page of each entry. Those pages say that their text is under the OGL, but the site's challenge stopped an attempt to read them in a browser on 1 January 2027, and it was not tried again. Asking Historic England for the text as data is the better way.
+- **Pages:** <https://historicengland.org.uk/listing/the-list/data-downloads/>, <https://opendata-historicengland.hub.arcgis.com/>
+
 ## Imagery and reference
 
 ### Copernicus Sentinel-2
@@ -314,6 +335,7 @@ For later period settings. Out of copyright does not mean free of terms: many sc
 
 ## Not yet verified
 
+- The exact credit that Historic England asks for (noted in [that entry](#historic-england)).
 - OpenStreetMap completeness away from the first tile, especially the three squares that look short of buildings.
 - Whether any track is missing from both sources.
 - The reuse terms of the historic map scans (noted in that entry above).

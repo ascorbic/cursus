@@ -1,0 +1,16 @@
+{
+	"overrides": [
+		{
+			"feature": "f_2537789cbfb95ebf",
+			"version": "observed",
+			"set": {
+				"attrs.name": "114, 115 and 116, High Street",
+				"attrs.list_entry": "1184852",
+				"attrs.listed_name": "114, 115 and 116, High Street",
+				"attrs.listed_grade": "II"
+			},
+			"digest": "5dcbc9b5aa787ea34e1d49dd50a8587181bca267c2e7c2d83f9285717b59783b",
+			"note": "This is number 116. The point of its entry lies on 114, which is in authored/features/listed-buildings.geojson."
+		}
+	]
+}
