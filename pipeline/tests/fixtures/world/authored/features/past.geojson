@@ -46,42 +46,6 @@
 		{
 			"type": "Feature",
 			"properties": {
-				"feature": "a_barn",
-				"version": "standing",
-				"kind": "building",
-				"class": "building",
-				"attrs": {
-					"name": "Pretend Barn",
-					"height": 5
-				},
-				"valid_from": {
-					"kind": "approximate",
-					"earliest": "1800",
-					"latest": "1820"
-				},
-				"valid_to": {
-					"kind": "known",
-					"value": "1890"
-				},
-				"confidence": "mapped",
-				"evidence": ["an invented map of 1845"]
-			},
-			"geometry": {
-				"type": "Polygon",
-				"coordinates": [
-					[
-						[415085, 142244],
-						[415097, 142244],
-						[415097, 142257],
-						[415085, 142257],
-						[415085, 142244]
-					]
-				]
-			}
-		},
-		{
-			"type": "Feature",
-			"properties": {
 				"feature": "f_3e75152aaafb61ea",
 				"version": "old-line",
 				"kind": "way",

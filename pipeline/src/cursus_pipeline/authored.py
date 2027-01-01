@@ -478,6 +478,10 @@ class Authored:
             raise AuthoredError(f"there is no reconstruction {name!r}: there is {known or 'none'}")
         return read_plan(path)
 
+    def plans(self) -> list[Plan]:
+        """Every reconstruction there is."""
+        return [read_plan(path) for path in self.files("reconstructions", ".json").values()]
+
     def files(self, directory: str, suffix: str) -> dict[str, Path]:
         """Files of one kind, by a name that a task can give its input."""
         found = sorted((self.root / directory).glob(f"*{suffix}"))
@@ -490,6 +494,9 @@ class Authored:
 
     def versions(self) -> list[AuthoredVersion]:
         return self._read("features", ".geojson", read_versions)
+
+    def overrides(self) -> list[Override]:
+        return self._read("overrides", ".json", read_overrides)
 
     def edits(self, plan: Plan) -> list[TerrainEdit]:
         """The terrain edits of a reconstruction, in the order that they apply."""

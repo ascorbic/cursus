@@ -1,0 +1,154 @@
+{
+	"version": 0.6,
+	"generator": "pipeline/tests/synthetic.py: invented data, not OpenStreetMap",
+	"osm3s": {
+		"timestamp_osm_base": "2026-12-20T12:00:00Z",
+		"copyright": "Invented data"
+	},
+	"elements": [
+		{
+			"type": "way",
+			"id": 9001,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1779402,
+				"minlon": -1.789218,
+				"maxlat": 51.1788306,
+				"maxlon": -1.78435
+			},
+			"nodes": [800001, 800002, 800003, 800004, 800005],
+			"geometry": [
+				{
+					"lat": 51.1779402,
+					"lon": -1.789218
+				},
+				{
+					"lat": 51.1781183,
+					"lon": -1.7882158
+				},
+				{
+					"lat": 51.1783857,
+					"lon": -1.7869271
+				},
+				{
+					"lat": 51.1786536,
+					"lon": -1.7859244
+				},
+				{
+					"lat": 51.1788306,
+					"lon": -1.78435
+				}
+			],
+			"tags": {
+				"highway": "track",
+				"name": "Invented Track",
+				"tracktype": "grade3"
+			}
+		},
+		{
+			"type": "way",
+			"id": 9010,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1788736,
+				"minlon": -1.7885843,
+				"maxlat": 51.1790361,
+				"maxlon": -1.7882403
+			},
+			"nodes": [901000, 901001, 901002, 901003, 901000],
+			"geometry": [
+				{
+					"lat": 51.1788743,
+					"lon": -1.7885843
+				},
+				{
+					"lat": 51.1788736,
+					"lon": -1.788241
+				},
+				{
+					"lat": 51.1790355,
+					"lon": -1.7882403
+				},
+				{
+					"lat": 51.1790361,
+					"lon": -1.7885836
+				},
+				{
+					"lat": 51.1788743,
+					"lon": -1.7885843
+				}
+			],
+			"tags": {
+				"building": "hall",
+				"name": "Pretend Hall"
+			}
+		},
+		{
+			"type": "way",
+			"id": 9090,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1776707,
+				"minlon": -1.7893623,
+				"maxlat": 51.1777513,
+				"maxlon": -1.7842119
+			},
+			"nodes": [800031, 800032],
+			"geometry": [
+				{
+					"lat": 51.1776707,
+					"lon": -1.7893623
+				},
+				{
+					"lat": 51.1777513,
+					"lon": -1.7842119
+				}
+			],
+			"tags": {
+				"highway": "proposed",
+				"proposed": "trunk"
+			}
+		},
+		{
+			"type": "way",
+			"id": 9102,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1776676,
+				"minlon": -1.7876521,
+				"maxlat": 51.1793761,
+				"maxlon": -1.7876314
+			},
+			"nodes": [800013, 800014],
+			"geometry": [
+				{
+					"lat": 51.1776676,
+					"lon": -1.7876314
+				},
+				{
+					"lat": 51.1793761,
+					"lon": -1.7876521
+				}
+			],
+			"tags": {
+				"highway": "footway"
+			}
+		}
+	]
+}

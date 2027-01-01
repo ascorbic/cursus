@@ -75,7 +75,7 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
 
         return run
 
-    def once(make: Callable[[World], None]) -> Callable[[argparse.Namespace], int]:
+    def once(make: Callable[[World], object]) -> Callable[[argparse.Namespace], int]:
         def run(options: argparse.Namespace) -> int:
             make(_world(options))
             return 0
@@ -151,6 +151,29 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
 
     ledger = commands.add_parser("identity", help="the ledger of published feature IDs")
     actions = ledger.add_subparsers(title="commands", required=True, metavar="COMMAND")
+    review = actions.add_parser(
+        "review",
+        parents=[files],
+        help="compare two snapshots of OpenStreetMap, and propose what to put in the ledger",
+        description="Compare two snapshots of OpenStreetMap: what is gone, what overlaps it, and "
+        "what has changed suspiciously. Proposes rows for the ledger, but never changes it.",
+        epilog="example: cursus identity review --to 2027-06-01 --proposals proposals.jsonl",
+    )
+    review.add_argument("--from", dest="before", metavar="DATE", help="default: the pinned one")
+    review.add_argument("--to", dest="after", metavar="DATE", required=True)
+    review.add_argument(
+        "--proposals", type=Path, metavar="FILE", help="write the proposed rows here, to edit"
+    )
+    review.set_defaults(command=_review)
+    apply = actions.add_parser(
+        "apply",
+        parents=[files],
+        help="put reviewed rows into the ledger, in place of those of the same features",
+        description="Put rows into the ledger, in place of those of the same features. Read every "
+        "one of them first: this is what makes them decisions.",
+    )
+    apply.add_argument("rows", type=Path, metavar="FILE", help="rows in the form of the ledger")
+    apply.set_defaults(command=_apply)
     for name, summary, action in (
         ("append", "add new features to the ledger, for review in git", _append),
         ("check", "list what has to be decided before publishing", _problems),
@@ -209,13 +232,47 @@ def _check(options: argparse.Namespace) -> int:
     return print_findings(check(release, store, bucket, workers=options.workers), bucket)
 
 
+def _review(options: argparse.Namespace) -> int:
+    world = _world(options)
+    before, after = options.before or world.snapshot, options.after
+    found = world.review(before, after)
+    print(f"{before} compared with {after}:")
+    for line in found.lines():
+        print(line)
+    if options.proposals:
+        rows = found.rows().values()
+        options.proposals.write_text("".join(f"{each.line()}\n" for each in rows), "utf-8")
+        print(f"wrote {len(rows)} rows to {options.proposals}: edit them, then use `apply`")
+    return 0
+
+
+def _write_ledger(path: Path, ledger: identity.Ledger) -> None:
+    identity.check_ledger(ledger, path.name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(ledger.text(), encoding="utf-8")
+
+
+def _apply(options: argparse.Namespace) -> int:
+    path = Authored(options.authored_dir).ledger
+    before = identity.read_ledger(path)
+    after = before.with_rows(identity.read_rows(options.rows))
+    changed = [each for each in after.entries if after.entries[each] != before.entries.get(each)]
+    _write_ledger(path, after)
+    print(f"changed {len(changed)} features in {path}")
+    return 0
+
+
 def _append(options: argparse.Namespace) -> int:
     world = _world(options)
-    ledger, added = identity.append(*world.known_features())
+    ledger, known = world.known_features()
+    # A new observation may turn out to stand for a feature that is missing. Once it has an ID of
+    # its own, that can no longer be recorded.
+    if waiting := identity.undecided(ledger, known, {tile.ea_name for tile in world.mapped}):
+        listed = "\n".join(f"  {each}" for each in waiting)
+        raise identity.IdentityError(f"settle these before adding new features:\n{listed}")
+    ledger, added = identity.append(ledger, known)
     if added:
-        path = world.authored.ledger
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(ledger.text(), encoding="utf-8")
+        _write_ledger(world.authored.ledger, ledger)
     print(f"added {len(added)} features to {world.authored.ledger}")
     return 0
 
@@ -223,7 +280,7 @@ def _append(options: argparse.Namespace) -> int:
 def _problems(options: argparse.Namespace) -> int:
     world = _world(options)
     ledger, known = world.known_features()
-    found = identity.problems(ledger, known, {tile.ea_name for tile in world.mapped})
+    found = world.problems(ledger, known)
     print(f"{len(known)} features, {len(ledger.entries)} in the ledger, {len(found)} problems")
     for each in found:
         print(f"  {each}")

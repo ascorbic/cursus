@@ -192,6 +192,8 @@ class Report:
     elsewhere: list[dict[str, Any]] = field(default_factory=list)
     # Features that belong to a source tile with no terrain.
     unowned: list[str] = field(default_factory=list)
+    # Features that an override removed, and that have no other version to take its place.
+    removed: list[str] = field(default_factory=list)
 
 
 def apply_overrides(
@@ -274,6 +276,33 @@ def select(table: VersionTable, target: str, dates: DateRule) -> list[Version]:
     return [chosen[feature] for feature in sorted(chosen)]
 
 
+def choose(
+    plan: Plan,
+    rows: Iterable[Observation],
+    versions: Iterable[AuthoredVersion],
+    overrides: Iterable[Override],
+    ledger: Ledger,
+    mapped: Collection[str],
+) -> tuple[list[Version], Report]:
+    """The features of a reconstruction, out of the observations that it admits and the authored
+    versions. `mapped` are the source tiles that the observations are from."""
+    report = Report()
+    table = version_table(
+        [
+            *(observed_version(row, ledger) for row in rows if row.role in KINDS),
+            *(asserted_version(each) for each in versions),
+        ]
+    )
+    # An override of something observed means nothing where observations are not admitted.
+    patches = [each for each in overrides if plan.observations or each.version != "observed"]
+    absent = {each.feature for each in ledger.entries.values() if each.tile not in mapped}
+    patched = apply_overrides(table, patches, report, absent)
+    selected = select(patched, plan.target, plan.dates)
+    left = {each.feature for each in select(table, plan.target, plan.dates)}
+    report.removed = sorted(left - {each.feature for each in selected})
+    return selected, report
+
+
 # The task.
 
 
@@ -308,34 +337,14 @@ def features_task(
     ledger = {"ledger": files.ledger} if observations and files.ledger.is_file() else {}
 
     def run(context: TaskContext) -> dict[str, Json]:
-        report = Report()
-        entries = read_ledger(context.input("ledger")) if ledger else Ledger()
-        table = version_table(
-            [
-                *(
-                    observed_version(row, entries)
-                    for name in observations
-                    for row in tables.read(context.input(name), Observation)
-                    if row.role in KINDS
-                ),
-                *(
-                    asserted_version(each)
-                    for name in versions
-                    for each in read_versions(context.input(name))
-                ),
-            ]
+        selected, report = choose(
+            plan,
+            [row for name in observations for row in tables.read(context.input(name), Observation)],
+            [each for name in versions for each in read_versions(context.input(name))],
+            [each for name in overrides for each in read_overrides(context.input(name))],
+            read_ledger(context.input("ledger")) if ledger else Ledger(),
+            {tile.ea_name for _, available in observed.values() for tile in available},
         )
-        patches = [
-            each
-            for name in overrides
-            for each in read_overrides(context.input(name))
-            # An override of something observed means nothing where observations are not admitted.
-            if observations or each.version != "observed"
-        ]
-        mapped = {tile.ea_name for _, available in observed.values() for tile in available}
-        absent = {each.feature for each in entries.entries.values() if each.tile not in mapped}
-        table = apply_overrides(table, patches, report, absent)
-        selected = select(table, plan.target, plan.dates)
         names = {tile.ea_name for tile in tiles}
         report.unowned = [each.feature for each in selected if each.owner_tile not in names]
         kept = [each for each in selected if each.owner_tile in names]

@@ -15,7 +15,7 @@ from typing import Any
 
 import brotli
 
-from cursus_pipeline import classes, heights, identity, solids, trees, vectors
+from cursus_pipeline import classes, heights, identity, solids, tables, trees, vectors
 from cursus_pipeline.authored import Authored, Cover, Plan, TerrainEdit
 from cursus_pipeline.canopy import canopy_task, surface_surveys
 from cursus_pipeline.ea_lidar import Survey
@@ -24,8 +24,17 @@ from cursus_pipeline.heights import TileId
 from cursus_pipeline.identity import IdentityError, Known, Ledger, read_ledger
 from cursus_pipeline.observe_osm import LAYER, mirrored, observe_task, source_key, table_key
 from cursus_pipeline.publish import BLOB, CLASS_BLOB, JSON_BLOB, TREE_BLOB, Release, lay_out
+from cursus_pipeline.review import Review, compare
 from cursus_pipeline.store import LayeredStore
-from cursus_pipeline.tables import GraphEdge, Observation, Version, polygons, read, read_trees
+from cursus_pipeline.tables import (
+    KINDS,
+    GraphEdge,
+    Observation,
+    Version,
+    polygons,
+    read,
+    read_trees,
+)
 from cursus_pipeline.tasks import Result, Task, TaskContext, completed, run_task
 from cursus_pipeline.terrain import (
     Build,
@@ -41,7 +50,7 @@ from cursus_pipeline.terrain import observe_task as terrain_task
 from cursus_pipeline.terrain_edits import near, shape_task
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.vectors import Chunk
-from cursus_pipeline.versions import feature_key, features_task, report_key
+from cursus_pipeline.versions import choose, feature_key, features_task, report_key
 from cursus_pipeline.way_profiles import PROFILES, centreline_task, ground_task
 from cursus_pipeline.waygraph import graph_key, graph_task
 
@@ -134,21 +143,28 @@ class World:
         task = canopy_task(self.surveys[tile], self.surfaces[tile])
         self._run(f"observe canopy {tile.os_name}", task)
 
-    def observe_osm(self) -> None:
-        """Observe OpenStreetMap, wherever the pinned snapshot has been mirrored."""
-        if missing := [tile for tile in self.tiles if tile not in self.mapped]:
+    def observe_osm(self, snapshot: str | None = None) -> list[Tile]:
+        """Observe OpenStreetMap, wherever the pinned snapshot, or another one, has been mirrored.
+        Gives the tiles that have it."""
+        pinned = snapshot in (None, self.snapshot)
+        snapshot = snapshot or self.snapshot
+        mapped = self.mapped if pinned else mirrored(self.store, snapshot, sorted(self.surveys))
+        missing = [tile for tile in self.tiles if tile not in mapped]
+        if missing and (pinned or not mapped):
+            which = ", which sources.json pins," if pinned else ""
             raise WorldError(
-                f"OpenStreetMap as of {self.snapshot}, which sources.json pins, is not mirrored "
+                f"OpenStreetMap as of {snapshot}{which} is not mirrored "
                 f"for {', '.join(tile.os_name for tile in missing)}: there is no "
-                f"{source_key(self.snapshot, missing[0])}"
+                f"{source_key(snapshot, missing[0])}"
             )
-        names = {tile.ea_name for tile in self.mapped}
-        for tile in self.mapped:
-            label = f"observe osm {tile.os_name}"
-            result = self._run(label, observe_task(self.snapshot, tile, self.mapped))
+        names = {tile.ea_name for tile in mapped}
+        for tile in mapped:
+            label = f"observe osm {tile.os_name}" + ("" if pinned else f" as of {snapshot}")
+            result = self._run(label, observe_task(snapshot, tile, mapped))
             for owner, found in result.record["details"]["elsewhere"].items():
                 if owner not in names:
                     self._tell(f"left out: {len(found)} observations of {owner}, not mirrored")
+        return mapped
 
     # Reconstruct.
 
@@ -319,31 +335,71 @@ class World:
 
     # Publish.
 
+    def _observations(self, snapshot: str, tiles: Iterable[Tile], table: str) -> list[Observation]:
+        keys = [table_key(LAYER, snapshot, tile, table) for tile in tiles]
+        return [row for key in keys for row in self._table(key, Observation)]
+
     def known_features(self) -> tuple[Ledger, dict[str, Known]]:
         """The ledger, and every feature in the pinned sources and the authored files."""
-        self.observe_osm()
+        rows = self._observations(self.snapshot, self.observe_osm(), "observations")
         ledger = read_ledger(self.authored.ledger)
-        rows = [
-            row
-            for tile in self.mapped
-            for row in self._table(
-                table_key(LAYER, self.snapshot, tile, "observations"), Observation
-            )
-        ]
         return ledger, identity.known_features(rows, self.authored.versions(), ledger)
+
+    def problems(self, ledger: Ledger, known: Mapping[str, Known]) -> list[str]:
+        """What the ledger does not account for yet, whatever the reconstruction."""
+        mapped = {tile.ea_name for tile in self.mapped}
+        names = {plan.name for plan in self.authored.plans()}
+        return identity.problems(ledger, known, mapped, names)
+
+    def review(self, before: str, after: str) -> Review:
+        """Compare two snapshots, where both are mirrored."""
+        earlier, later = self.observe_osm(before), self.observe_osm(after)
+        both = [tile for tile in earlier if tile in later]
+        if not both:
+            raise WorldError(f"no tile has both the {before} and the {after} snapshot")
+        for tile in sorted(set(earlier) ^ set(later)):
+            self._tell(f"not compared: {tile.os_name}, which only one of the snapshots has")
+        # A tile's own response is complete only for what touches the tile itself, so whatever
+        # touches just its margin could be missing from one of them for no reason.
+        old = [
+            row
+            for tile in both
+            for row in self._observations(before, [tile], "touches")
+            if tables.touches(row.geometry, tile, 0)
+        ]
+        ledger, versions = read_ledger(self.authored.ledger), self.authored.versions()
+        rows = self._observations(before, earlier, "observations")
+        mapped = {tile.ea_name for tile in earlier}
+        shown = {}
+        for plan in self.authored.plans():
+            admitted = rows if LAYER in plan.observations else []
+            chosen, _ = choose(plan, admitted, versions, self.authored.overrides(), ledger, mapped)
+            shown[plan.name] = {each.feature: each.version for each in chosen}
+        new = self._observations(after, later, "touches")
+        return compare(old, new, ledger, versions, shown, {tile.ea_name for tile in later})
 
     def check(self) -> None:
         """Raise if anything has to be decided before this world is published."""
         self.features()
         with self.store.open(report_key(self.plan.name)) as stream:
             report = json.load(stream)
-        problems = [
-            f"{each['override']} on {each['feature']} {each['version']}: {each['reason']}"
-            + (f" (the digest is now {each['digest']})" if "digest" in each else "")
-            for each in report["conflicts"]
-        ]
         ledger, known = self.known_features()
-        problems += identity.problems(ledger, known, {tile.ea_name for tile in self.mapped})
+        problems = []
+        for each in report["conflicts"]:
+            line = f"{each['override']} on {each['feature']} {each['version']}: {each['reason']}"
+            if "digest" in each:
+                line += f" (the digest is now {each['digest']})"
+            elif (entry := ledger.entries.get(each["feature"])) and entry.fate:
+                line += f" (the ledger has it as {entry.outcome})"
+            problems.append(line)
+        problems += self.problems(ledger, known)
+        selected = {
+            each.feature
+            for kind in KINDS
+            for tile in self.surveys
+            for each in self._features(kind, tile, "features")
+        }
+        problems += identity.misplaced(ledger, self.plan.name, selected, report["removed"])
         if problems:
             listed = "\n".join(f"  {each}" for each in problems)
             raise IdentityError(
@@ -406,13 +462,13 @@ def _chunk_of(key: str, suffix: str) -> Chunk:
 
 
 def redirects_task(build: Build, files: Authored) -> Task:
-    """The table of retired feature IDs, which is the same for every chunk and reconstruction."""
+    """The table of the feature IDs that the reconstruction had once, and what became of them."""
     key = f"{build.prefix}/redirects{vectors.VECTOR_SUFFIX}"
     inputs = {"ledger": files.ledger} if files.ledger.is_file() else {}
 
     def run(context: TaskContext) -> None:
         ledger = read_ledger(context.input("ledger")) if inputs else Ledger()
-        content = heights.canonical_json(ledger.redirects())
+        content = heights.canonical_json(ledger.redirects(build.reconstruction.name))
         context.output(key).write_bytes(brotli.compress(content, **heights.BROTLI))
 
     return Task(

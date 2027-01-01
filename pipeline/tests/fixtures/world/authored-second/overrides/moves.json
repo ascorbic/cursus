@@ -1,0 +1,19 @@
+{
+	"overrides": [
+		{
+			"feature": "f_81c93ca10c534ef9",
+			"version": "observed",
+			"set": {
+				"geometry": {
+					"type": "LineString",
+					"coordinates": [
+						[415011, 142070],
+						[415009, 142260]
+					]
+				}
+			},
+			"digest": "fff43dd5b9eb50f9e3aa1a1a95aba1161f32b51aa87b5cafb471619b2d38f7f5",
+			"note": "The source has the footpath 70 m too far to the west, in the next tile."
+		}
+	]
+}

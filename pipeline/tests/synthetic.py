@@ -29,6 +29,7 @@ from cursus_pipeline.tiles import TILE_SIZE, Tile, parse_tile
 FIXTURE = Path(__file__).parent / "fixtures" / "world"
 WEST, EAST = parse_tile("SU14SW"), parse_tile("SU14SE")
 SNAPSHOT = "2026-12-01"
+SECOND = "2026-12-20"
 
 CORNER = (414_800, 142_050)
 SIZE = (400, 240)
@@ -92,6 +93,39 @@ AREAS: dict[int, tuple[list[Point], dict[str, str]]] = {
     9030: (_rectangle(30, 180, 60, 220), {"natural": "wood"}),
 }
 
+# The second snapshot: what it has in place of the first, where None is an element deleted. Its new
+# elements have numbers from 9100.
+SECOND_NODES: dict[int, Point] = {
+    13: (141, 20),
+    14: (139, 210),
+    22: (260, 175),
+    # Well to the north, in a source tile that is not mirrored.
+    33: (380, 210),
+    34: (380, 5_000),
+    35: (380, 10_000),
+}
+SECOND_WAYS: dict[int, tuple[list[int], dict[str, str]] | None] = {
+    # Renumbered: deleted, and drawn again almost where it was.
+    9002: None,
+    9102: ([13, 14], {"highway": "footway"}),
+    # Split: the identifier stays with the southern half.
+    9003: ([4, 22], WAYS[9003][1]),
+    9103: ([22, 21], WAYS[9003][1]),
+    # Its owner is outside the patch.
+    9105: ([33, 34, 35], {"highway": "bridleway"}),
+}
+SECOND_AREAS: dict[int, tuple[list[Point], dict[str, str]] | None] = {
+    # Replaced: another building has the identifier of the cottage.
+    9010: (_rectangle(74, 154, 98, 172), {"building": "hall", "name": "Pretend Hall"}),
+    # Merged: the barrow is now drawn with the stone in it.
+    9020: (_rectangle(306, 46, 334, 186), AREAS[9020][1]),
+    9021: None,
+    # Deleted.
+    9030: None,
+    # The barn of the invented past, which only an authored file had until now.
+    9140: (_rectangle(286, 195, 298, 206), {"building": "barn", "name": "Pretend Barn"}),
+}
+
 # Where the surface model has a tree, and how high. In the present, one is where the barn of the
 # invented past was, one is over the track and one is over the cottage, where none may be found.
 TREES: dict[Point, float] = {
@@ -108,10 +142,10 @@ TREES: dict[Point, float] = {
 DITCH = (185, 170, 215, 195)
 
 
-def responses() -> dict[Tile, dict[str, Any]]:
+def responses(snapshot: str = SNAPSHOT) -> dict[Tile, dict[str, Any]]:
     """What the Overpass API would send for each tile."""
     found: dict[Tile, list[dict[str, Any]]] = {WEST: [], EAST: []}
-    for number, (points, nodes, tags) in sorted(_elements().items()):
+    for number, (points, nodes, tags) in sorted(_elements(snapshot).items()):
         longitudes, latitudes = to_degrees(
             eastings=[CORNER[0] + x for x, _ in points],
             northings=[CORNER[1] + y for _, y in points],
@@ -147,25 +181,31 @@ def responses() -> dict[Tile, dict[str, Any]]:
         tile: {
             "version": 0.6,
             "generator": "pipeline/tests/synthetic.py: invented data, not OpenStreetMap",
-            "osm3s": {"timestamp_osm_base": f"{SNAPSHOT}T12:00:00Z", "copyright": "Invented data"},
+            "osm3s": {"timestamp_osm_base": f"{snapshot}T12:00:00Z", "copyright": "Invented data"},
             "elements": elements,
         }
         for tile, elements in found.items()
     }
 
 
-def _elements() -> dict[int, tuple[list[Point], list[int], dict[str, str]]]:
+def _elements(snapshot: str) -> dict[int, tuple[list[Point], list[int], dict[str, str]]]:
+    second = snapshot == SECOND
+    places = NODES | (SECOND_NODES if second else {})
+    ways = WAYS | (SECOND_WAYS if second else {})
+    areas = AREAS | (SECOND_AREAS if second else {})
     lines = {
-        number: ([NODES[node] for node in nodes], [800_000 + node for node in nodes], tags)
-        for number, (nodes, tags) in WAYS.items()
+        number: ([places[node] for node in way[0]], [800_000 + node for node in way[0]], way[1])
+        for number, way in ways.items()
+        if way
     }
     rings = {
         number: (
-            [*corners, corners[0]],
-            [number * 100 + index for index in (*range(len(corners)), 0)],
-            tags,
+            [*area[0], area[0][0]],
+            [number * 100 + index for index in (*range(len(area[0])), 0)],
+            area[1],
         )
-        for number, (corners, tags) in AREAS.items()
+        for number, area in areas.items()
+        if area
     }
     return {**lines, **rings}
 
@@ -242,8 +282,8 @@ def dsm_key(tile: Tile) -> str:
     return f"source/ea/national_lidar_programme_first_return_dsm/2021/{tile.ea_name}.zip"
 
 
-def osm_key(tile: Tile) -> str:
-    return f"source/osm/overpass/features-v1/{SNAPSHOT}/{tile.os_name}.json"
+def osm_key(tile: Tile, snapshot: str = SNAPSHOT) -> str:
+    return f"source/osm/overpass/features-v1/{snapshot}/{tile.os_name}.json"
 
 
 def mirror(store: LocalStore) -> None:
@@ -254,14 +294,18 @@ def mirror(store: LocalStore) -> None:
         put(store, dsm_key(tile), raster_zip(tile, "FZ_DSM", surface))
 
 
-def authored(directory: Path) -> Authored:
-    """A copy of the hand-made inputs, to change."""
+def authored(directory: Path, snapshot: str = SNAPSHOT) -> Authored:
+    """A copy of the hand-made inputs, to change. Those for the second snapshot are the first ones
+    with a few files replaced."""
     shutil.copytree(FIXTURE / "authored", directory)
+    if snapshot == SECOND:
+        shutil.copytree(FIXTURE / "authored-second", directory, dirs_exist_ok=True)
     return Authored(directory)
 
 
 if __name__ == "__main__":
-    for place, body in responses().items():
-        target = FIXTURE / osm_key(place)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(body, indent="\t") + "\n")
+    for date in (SNAPSHOT, SECOND):
+        for place, body in responses(date).items():
+            target = FIXTURE / osm_key(place, date)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(body, indent="\t") + "\n")
