@@ -23,6 +23,7 @@ from cursus_pipeline.rasters import Mosaic
 from cursus_pipeline.solids import solids_key
 from cursus_pipeline.tables import (
     Centreline,
+    Roof,
     Slab,
     Solid,
     Station,
@@ -158,7 +159,23 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
         record["taper"] = round(solid.taper * 1000)
         record["lean"] = [centimetres(solid.lean_east), centimetres(solid.lean_north)]
         record["slope"] = [round(solid.slope_east * 1000), round(solid.slope_north * 1000)]
+    else:
+        alone = len(solid.roofs) == 1
+        record["roofs"] = [roof_record(chunk, roof, alone) for roof in solid.roofs]
     return record
+
+
+def roof_record(chunk: Chunk, roof: Roof, alone: bool) -> Record:
+    """A roof. The only one of a building needs no outline, as it is over the whole footprint."""
+    return {
+        "form": roof.form,
+        "direction": round(roof.direction * 10) % 3600,
+        "hips": [roof.hip_start, roof.hip_end],
+        "eaves": centimetres(roof.eaves),
+        "ridge": centimetres(roof.ridge),
+        "source": roof.source,
+        "outline": None if alone else _polygon(chunk, roof.outline)["outer"],
+    }
 
 
 def site_records(version: Version) -> Iterator[tuple[Chunk, Record]]:

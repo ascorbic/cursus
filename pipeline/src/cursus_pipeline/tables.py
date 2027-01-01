@@ -116,6 +116,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
 
 # What a stone can be made of.
 MATERIALS = ("sarsen", "bluestone", "sandstone")
+# What a roof can be. A ridge runs along the middle of one that is gabled or hipped.
+ROOFS = ("flat", "gabled", "hipped", "mono-pitch")
 # The attributes that shape a stone. Without them it is its outline, raised straight up.
 SHAPE = ("taper", "lean_east", "lean_north", "slope_east", "slope_north")
 
@@ -255,6 +257,27 @@ class Centreline:
 
 
 @dataclass(frozen=True)
+class Roof:
+    """The shape of the roof over a building, or over one of the parts that make it up."""
+
+    # One of ROOFS.
+    form: str
+    # Degrees clockwise from north: the line of the ridge, or the way up a roof with one slope.
+    direction: float
+    # Whether a hipped roof slopes down to each end. The ridge runs from the start to the end.
+    hip_start: bool
+    hip_end: bool
+    # Heights above the base of the building. They are the same if it is level.
+    eaves: float
+    ridge: float
+    # `measured`, or `inferred` from the roof of the part that it is joined to.
+    source: str
+    # Root mean square of what the fit leaves of the samples it explains, in metres, if measured.
+    error: float | None
+    outline: shapely.Polygon
+
+
+@dataclass(frozen=True)
 class Solid:
     """A footprint with a height: a building, or a block for a stone."""
 
@@ -275,6 +298,8 @@ class Solid:
     lean_north: float
     slope_east: float
     slope_north: float
+    # Of a building, the largest part first. Empty if it is not known, and for a block.
+    roofs: tuple[Roof, ...]
     class_: str
     name: str | None
     state: str
@@ -398,6 +423,21 @@ _BOUND = pa.struct([(name, pa.string()) for name in ("kind", "value", "earliest"
 _JSON = pa.string()
 _TEXTS = pa.list_(pa.string())
 
+_ROOFS = pa.list_(
+    pa.struct(
+        {
+            "form": pa.string(),
+            "direction": pa.float64(),
+            "hip_start": pa.bool_(),
+            "hip_end": pa.bool_(),
+            "eaves": pa.float64(),
+            "ridge": pa.float64(),
+            "source": pa.string(),
+            "error": pa.float64(),
+            "outline": pa.binary(),
+        }
+    )
+)
 # Columns whose type is not simply that of a string.
 _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
     Observation: {"attrs": _JSON, "tags": _JSON, "nodes": _NODES},
@@ -464,6 +504,7 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "height": pa.float64(),
         "min_height": pa.float64(),
         **{name: pa.float64() for name in SHAPE},
+        "roofs": _ROOFS,
     },
 }
 # The order that rows are written in.
@@ -526,6 +567,8 @@ def _cell(row: object, name: str) -> object:
         return vars(value)
     if name in ("nodes", "stations"):
         return [vars(each) for each in value]
+    if name == "roofs":
+        return [{**vars(each), "outline": shapely.to_wkb(each.outline)} for each in value]
     return list(value) if isinstance(value, tuple) else value
 
 
@@ -550,6 +593,10 @@ def _row[Row](row: type[Row], cells: dict[str, Any]) -> Row:
                 value = tuple(Node(**each) for each in value)
             case "stations":
                 value = tuple(Station(**each) for each in value)
+            case "roofs":
+                value = tuple(
+                    Roof(**{**each, "outline": shapely.from_wkb(each["outline"])}) for each in value
+                )
             case _ if isinstance(value, list):
                 value = tuple(value)
             case "class":

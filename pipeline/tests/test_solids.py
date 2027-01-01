@@ -26,6 +26,7 @@ PLAIN = Solid(
     lean_north=0.0,
     slope_east=0.0,
     slope_north=0.0,
+    roofs=(),
     class_="site.stone",
     name=None,
     state="standing",

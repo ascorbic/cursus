@@ -572,7 +572,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             *shared,
         },
         "reconstruct-ground": {"way_profiles", "decks", "heights", "tables", *shared},
-        "reconstruct-solids": {"solids", "decks", "tables", *shared},
+        "reconstruct-solids": {"solids", "decks", "roofs", "tables", *shared},
         "reconstruct-classes": {
             "classes",
             "decks",

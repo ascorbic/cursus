@@ -1,4 +1,4 @@
-"""Buildings and blocks of stone: a footprint, where it stands and how high it is."""
+"""Buildings and blocks of stone: a footprint, where it stands, how high it is and its roof."""
 
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
@@ -11,13 +11,15 @@ from numpy.typing import NDArray
 
 from cursus_pipeline import decks as decking
 from cursus_pipeline import rasters, tables
+from cursus_pipeline import roofs as roofing
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.canopy import canopy_key
 from cursus_pipeline.decks import Fill, decks_key, fills
 from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.tables import SHAPE, Deck, Solid, Version, polygons
+from cursus_pipeline.roofs import FITTING, Fitting, roofs_of
+from cursus_pipeline.tables import SHAPE, Deck, Roof, Solid, Version, polygons
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.tiles import Tile
@@ -153,11 +155,13 @@ def solid_of(
     ground: Mosaic,
     canopy: Mosaic | None,
     options: Heights,
+    fitting: Fitting = FITTING,
 ) -> Solid | None:
     """A solid on the reconstructed ground, or None if there is no ground.
 
     Its height is what an authored version says. Otherwise it is measured, if there is a canopy
-    height model to measure it from, and failing that is what the source says.
+    height model to measure it from, and failing that is what the source says. Only a building
+    whose height is measured has a roof.
     """
     under = within(ground, polygon)
     if not under.size:
@@ -184,6 +188,9 @@ def solid_of(
         if measured is not None:
             height, source = measured, "measured"
     block = version.kind == "site"
+    roofs: tuple[Roof, ...] = ()
+    if canopy and not block and source == "measured" and low == 0:
+        roofs = roofs_of(polygon, ground, canopy, base, fitting)
     name, material = attrs.get("name"), attrs.get("material")
     solid = Solid(
         record="block" if block else "building",
@@ -195,6 +202,7 @@ def solid_of(
         height_source=source,
         material=str(material) if block and material is not None else None,
         **{each: float(attrs.get(each) or 0) if block else 0.0 for each in SHAPE},
+        roofs=roofs,
         class_=version.class_,
         name=None if name is None else str(name),
         state=version.state,
@@ -222,6 +230,7 @@ def solids_task(
     sources: Collection[Tile],
     canopies: Mapping[Tile, Survey],
     options: Heights = HEIGHTS,
+    fitting: Fitting = FITTING,
 ) -> Task:
     """Raise the buildings and stones that a tile owns.
 
@@ -247,25 +256,31 @@ def solids_task(
                 ):
                     continue
                 for part, polygon in enumerate(polygons(version.geometry)):
-                    solid = solid_of(version, part, polygon, ground, canopy, options)
+                    solid = solid_of(version, part, polygon, ground, canopy, options, fitting)
                     if solid:
                         found.append(solid)
                     else:
                         lost += 1
         tables.write(context.output(solids_key(reconstruction, tile)), Solid, found)
         sources = Counter(f"{each.record} {each.height_source}" for each in found)
+        buildings = [each for each in found if each.record == "building"]
+        forms = Counter(each.roofs[0].form if each.roofs else "unknown" for each in buildings)
+        parts = Counter(roof.source for each in buildings for roof in each.roofs)
         return {
             "solids": len(found),
             "inferred": sum(each.height_source == "inferred" for each in found),
             "sources": dict(sorted(sources.items())),
+            # Of the largest part of each building, and then how many parts were measured.
+            "roofs": dict(sorted(forms.items())),
+            "roof_parts": dict(sorted(parts.items())),
             "without_ground": lost,
         }
 
     return Task(
         name="reconstruct-solids",
-        version="3",
+        version="4",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
-        params=asdict(options),
+        params={**asdict(options), "roofs": asdict(fitting)},
         inputs={
             **{
                 kind: feature_key(reconstruction, kind, tile, "features")
@@ -277,5 +292,5 @@ def solids_task(
         },
         outputs=[solids_key(reconstruction, tile)],
         run=run,
-        modules=[decking, rasters, tables, tile_grid],
+        modules=[decking, rasters, roofing, tables, tile_grid],
     )
