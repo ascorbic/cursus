@@ -16,9 +16,12 @@ from test_world import (
     BARROW,
     COTTAGE,
     FOOTPATH,
+    LINTEL,
     ROAD,
     STONE,
+    STUMP,
     TRACK,
+    UPRIGHTS,
     WOOD,
     Log,
     Reader,
@@ -94,9 +97,10 @@ def test_a_save_still_points_at_the_right_features(rebuilt: Rebuilt) -> None:
     before, after = rebuilt.before["present"], rebuilt.after["present"]
     # Woods are not in the vector files, but a game could still have one's ID.
     saved = features(before) | {WOOD}
-    assert saved == {COTTAGE, BARROW, STONE, TRACK, FOOTPATH, ROAD, WOOD}
+    authored = {*UPRIGHTS, LINTEL, STUMP}
+    assert saved == {COTTAGE, BARROW, STONE, TRACK, FOOTPATH, ROAD, WOOD, *authored}
     here, lost = load(saved, after)
-    assert here == {TRACK, FOOTPATH, BARROW}
+    assert here == {TRACK, FOOTPATH, BARROW, *authored}
     assert lost == {
         WOOD: ("gone", set()),
         # Not silently the hall, although that has the cottage's identifier in the source.

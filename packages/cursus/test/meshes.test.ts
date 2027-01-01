@@ -43,7 +43,7 @@ function triangles(positions: Float32Array, index: Uint32Array) {
 }
 
 describe("extrudeSolid", () => {
-	const solid = { footprint: COURTYARD, base: 10_000, height: 500 };
+	const solid = { footprint: COURTYARD, base: 10_000, height: 500, minHeight: 0 };
 
 	it("raises walls and a flat roof, leaving holes open", () => {
 		const { positions, index } = extrudeSolid(solid);
@@ -56,6 +56,19 @@ describe("extrudeSolid", () => {
 		// 40 m outside and 16 m in the courtyard, 5 m high and 0.3 m into the ground.
 		expect(sum(walls)).toBeCloseTo((40 + 16) * 5.3, 3);
 		for (const { middle } of roof) expect(middle[1]).toBeCloseTo(105, 4);
+	});
+
+	it("closes the underside of what is held up, and leaves the gap below it open", () => {
+		const { positions, index } = extrudeSolid({ ...solid, minHeight: 400 });
+		const all = triangles(positions, index);
+		const sum = (list: typeof all) => list.reduce((total, { area }) => total + area, 0);
+		const under = all.filter(({ normal }) => normal[1]! < -0.9);
+		expect(sum(under)).toBeCloseTo(100 - 16, 3);
+		for (const { middle } of under) expect(middle[1]).toBeCloseTo(104, 4);
+		const walls = all.filter(({ normal }) => Math.abs(normal[1]!) < 0.1);
+		expect(sum(walls)).toBeCloseTo((40 + 16) * 1, 3);
+		const heights = positions.filter((_, k) => k % 3 === 1);
+		expect([Math.min(...heights), Math.max(...heights)]).toEqual([104, 105]);
 	});
 
 	it("faces outwards, from the courtyard too, whichever way the rings run", () => {
@@ -93,6 +106,7 @@ const building = (outer: Position[]): BuildingRecord => ({
 	footprint: { outer, holes: [] },
 	base: 0,
 	height: 300,
+	minHeight: 0,
 	heightSource: "measured",
 });
 const chunkOf = (buildings: BuildingRecord[]): VectorChunk => ({

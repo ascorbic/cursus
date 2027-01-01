@@ -1,13 +1,23 @@
 """Validity, selection and overrides."""
 
+import json
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
 import shapely
+import synthetic
 from shapely.geometry import mapping
 
-from cursus_pipeline.authored import AuthoredError, AuthoredVersion, DateRule, Override, holds_on
+from cursus_pipeline.authored import (
+    AuthoredError,
+    AuthoredVersion,
+    DateRule,
+    Override,
+    holds_on,
+    read_versions,
+)
 from cursus_pipeline.errors import TaskError
 from cursus_pipeline.identity import Ledger
 from cursus_pipeline.tables import Bound, Node, Observation, Version
@@ -95,6 +105,30 @@ def test_validity(start: Bound, end: Bound, date: str, possible: bool, certain: 
 def test_dates_are_checked() -> None:
     with pytest.raises(AuthoredError, match="is not a date"):
         holds_on(known("1850-13"), OPEN, "1800", "possible")
+
+
+@pytest.mark.parametrize(
+    ("heights", "fits"),
+    [
+        ({"height": 5, "min_height": 4}, True),
+        ({"height": 5, "min_height": 5}, False),
+        ({"height": 5, "min_height": -1}, False),
+        ({"min_height": 4}, False),
+    ],
+)
+def test_an_underside_is_below_the_top(
+    heights: dict[str, float], fits: bool, tmp_path: Path
+) -> None:
+    source = synthetic.FIXTURE / "authored" / "features" / "trilithon.geojson"
+    body = json.loads(source.read_text())
+    body["features"][0]["properties"]["attrs"] = heights
+    path = tmp_path / source.name
+    path.write_text(json.dumps(body))
+    if fits:
+        assert next(read_versions(path)).attrs == heights
+    else:
+        with pytest.raises(AuthoredError, match="min_height must be"):
+            list(read_versions(path))
 
 
 def test_at_most_one_version_is_selected() -> None:

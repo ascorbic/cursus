@@ -1,0 +1,11 @@
+{
+	"overrides": [
+		{
+			"feature": "f_4e68ae8646af1a2d",
+			"version": "observed",
+			"remove": true,
+			"digest": "5ad09e4600e95dcfdcb7d3f0a8ed74002a8d32af5162f91685ae8cc17551c037",
+			"note": "One outline for three stones, which have features of their own."
+		}
+	]
+}

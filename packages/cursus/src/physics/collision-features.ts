@@ -10,8 +10,9 @@ export interface CollisionFeaturesOptions {
 	features: FeatureStreamer;
 	frame: LocalFrame;
 	world: RapierWorld;
-	/** Radius of the player in metres. */
+	/** Radius and height of the player in metres. */
 	playerRadius: number;
+	playerHeight: number;
 	/** Metres around the player within which buildings and blocks are solid. Default 64. */
 	solidRadius?: number;
 	/** Metres around the player within which tree trunks are solid. Default 32. */
@@ -25,7 +26,8 @@ interface Obstacle {
 	readonly key: string;
 	/** Metres from the player on the level. */
 	readonly distance: number;
-	/** Height of its top above datum. */
+	/** Heights of its underside and its top above datum. What stands on the ground has no underside. */
+	readonly bottom: number;
 	readonly top: number;
 	/** Describes its collider, and says where that goes. */
 	create(): { description: RAPIER.ColliderDesc; easting: number; northing: number; height: number };
@@ -85,13 +87,19 @@ export class CollisionFeatures {
 		return vectors.settledAt(easting, northing);
 	}
 
-	/** Height of the highest roof over a position, or within the player's radius of it. */
-	roofAt(easting: number, northing: number): number | undefined {
-		let roof: number | undefined;
-		for (const { top } of this.#solids(easting, northing, this.#options.playerRadius)) {
-			roof = Math.max(roof ?? top, top);
+	/**
+	 * Height of the lowest place at a position, from the ground up, where the
+	 * player fits: the ground, the gap under a lintel, or a roof.
+	 */
+	floorAt(easting: number, northing: number, ground: number): number {
+		const { playerRadius, playerHeight } = this.#options;
+		const solids = [...this.#solids(easting, northing, playerRadius)];
+		let floor = ground;
+		// From the lowest up, so that one pass finds whatever is in the way.
+		for (const { bottom, top } of solids.sort((a, b) => a.bottom - b.bottom)) {
+			if (bottom < floor + playerHeight) floor = Math.max(floor, top);
 		}
-		return roof;
+		return floor;
 	}
 
 	/** Builds and removes colliders for a player at a position, whose feet are at a height. */
@@ -153,13 +161,15 @@ export class CollisionFeatures {
 	 * become solid until they leave, as they could not get out.
 	 */
 	#around(easting: number, northing: number, feet: number): Set<string> {
-		const { playerRadius } = this.#options;
+		const { playerRadius, playerHeight } = this.#options;
 		const inside = new Set<string>();
 		for (const obstacles of [
 			this.#solids(easting, northing, playerRadius),
 			this.#trees(easting, northing, playerRadius),
 		]) {
-			for (const { key, top } of obstacles) if (feet < top - 0.05) inside.add(key);
+			for (const { key, bottom, top } of obstacles) {
+				if (feet < top - 0.05 && feet + playerHeight > bottom) inside.add(key);
+			}
 		}
 		return inside;
 	}
@@ -209,6 +219,7 @@ export class CollisionFeatures {
 					yield {
 						key: `${solids === blocks ? "block" : "building"}/${solid.id}/${solid.part}`,
 						distance,
+						bottom: solid.minHeight > 0 ? (solid.base + solid.minHeight) / 100 : -Infinity,
 						top: (solid.base + solid.height) / 100,
 						create: () => describeSolid(solid, grid.toEasting(x, 0), grid.toNorthing(y, 0)),
 					};
@@ -242,6 +253,7 @@ export class CollisionFeatures {
 					yield {
 						key: `tree/${x}/${y}/${k}`,
 						distance,
+						bottom: -Infinity,
 						top: ground + height,
 						create: () => ({
 							description: RAPIER.ColliderDesc.cylinder(height / 2, trunkRadius),

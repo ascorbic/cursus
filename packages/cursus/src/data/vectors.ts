@@ -33,17 +33,19 @@ interface BaseRecord {
 	bounds: [number, number, number, number];
 }
 
-/** A footprint raised from the ground. It is whole in every chunk that it is in. */
+/** A footprint raised into a solid. It is whole in every chunk that it is in. */
 export interface BuildingRecord extends BaseRecord {
 	footprint: Polygon;
-	/** Height of the ground that it stands on. */
+	/** Height of the ground under it. */
 	base: number;
-	/** Height above that. */
+	/** Height of its top above `base`. */
 	height: number;
+	/** Height of its underside above `base`: 0 unless it is held up, as a lintel is. */
+	minHeight: number;
 	heightSource: HeightSource;
 }
 
-/** A solid that stands in for a landmark. The site that it is for has the same ID. */
+/** A stone, as a solid. The site that it is for has the same ID. */
 export type BlockRecord = BuildingRecord;
 
 /** A place of interest. It has either a point or an outline. */
@@ -117,6 +119,7 @@ function parseJson(buffer: ArrayBuffer, what: string): Record<string, unknown> {
  * Decodes the uncompressed bytes of a vector chunk. Blobs are named by the hash
  * of their contents, so this checks that each record has the fields of its
  * kind, which a client of another version might not expect, but not every value.
+ * Solids from before there was a `minHeight` all stand on the ground.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
@@ -133,7 +136,11 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 			}
 		}
 	}
-	return chunk as unknown as VectorChunk;
+	const decoded = chunk as unknown as VectorChunk;
+	for (const solids of [decoded.blocks, decoded.buildings]) {
+		for (const solid of solids) solid.minHeight ??= 0;
+	}
+	return decoded;
 }
 
 /** Downloads the features of a chunk, or gives `undefined` if it has none. */

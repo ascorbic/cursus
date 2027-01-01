@@ -87,7 +87,7 @@ The vocabulary of classes so far:
 | `cover`    | `cover.arable`, `cover.bare_ground`, `cover.built_up`, `cover.fen`, `cover.grassland.chalk`, `cover.grassland.improved`, `cover.grassland.meadow`, `cover.grassland.rough`, `cover.grassland.wet`, `cover.heath`, `cover.orchard`, `cover.scrub`, `cover.water`, `cover.wood`, `cover.wood.broadleaved`, `cover.wood.conifer`, `cover.wood.felled`, `cover.wood.mixed`, `cover.wood.young`, `cover.other` |
 | `crop`     | `crop.barley.spring`, `crop.barley.winter`, `crop.beans.spring`, `crop.beans.winter`, `crop.cover`, `crop.fallow`, `crop.grass.permanent`, `crop.grass.temporary`, `crop.maize`, `crop.none` (not farmed), `crop.oats.spring`, `crop.oats.winter`, `crop.oilseed.winter`, `crop.peas.spring`, `crop.potato`, `crop.wheat.spring`, `crop.wheat.winter`, `crop.other`                                       |
 
-The names in `attrs` are `name`, `reference`, `surface`, `grade` (1 to 5), `levels`, `height` (metres), `access`, `one_way` (`forward` or `backward`, along the way as it is drawn), `bridge`, `tunnel`, `layer`, `value`, `reliability` and `probability`. `value` is the source's own word for what something is: for a building, such as `building=house` or `man_made=clarifier`, and for `cover` and `crop`, the value that gave the class, such as `AC66`. `reliability` is Living England's, and `probability` the crop map's. A source value that the code does not know gives `cover.other` or `crop.other`, and is counted in the task's record.
+The names in `attrs` are `name`, `reference`, `surface`, `grade` (1 to 5), `levels`, `height` (metres from the ground to the top), `min_height` (metres from the ground to the underside, for what is held up, such as a lintel), `access`, `one_way` (`forward` or `backward`, along the way as it is drawn), `bridge`, `tunnel`, `layer`, `value`, `reliability` and `probability`. `value` is the source's own word for what something is: for a building, such as `building=house` or `man_made=clarifier`, and for `cover` and `crop`, the value that gave the class, such as `AC66`. `reliability` is Living England's, and `probability` the crop map's. A source value that the code does not know gives `cover.other` or `crop.other`, and is counted in the task's record.
 
 `habitat`, `landcover` and `woods_nfi` rows have the role `cover`, and never `wood`, which is a kind with an identity. The `landuse` role is recorded, but the phase 2 ground classes do not use it.
 
@@ -124,26 +124,26 @@ A `way` feature is one OpenStreetMap way, which is a mapping segment rather than
 
 A persistent feature has one or more versions. A change of state without a change of shape (such as a building becoming a ruin) is a new version with the same geometry.
 
-| Field           | Meaning                                                                                                                           |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `feature`       | The persistent feature ID.                                                                                                        |
-| `version`       | A stable label: `observed` for the version derived from a source, or an authored key.                                             |
-| `revision`      | A digest of the version's content, which changes whenever anything in it changes.                                                 |
-| `basis`         | `observed` (the feature existed when observed and nothing is claimed about its span) or `asserted` (carries a validity interval). |
-| `valid_from`    | Start bound of the validity interval (structured bound, below).                                                                   |
-| `valid_to`      | End bound of the validity interval (structured bound, below).                                                                     |
-| `observed_from` | Start of the period in which the feature was observed, if any.                                                                    |
-| `observed_to`   | End of the period in which the feature was observed, if any.                                                                      |
-| `kind`          | Feature kind (`way`, `building`, `wood`, `site`, or reserved `field`).                                                            |
-| `class`         | Feature class from the fixed vocabulary.                                                                                          |
-| `nodes`         | For ways only, as for observations. Without them there could be no way graph.                                                     |
-| `owner_tile`    | The source tile that owns the version, after any override has moved it.                                                           |
-| `state`         | Condition of the feature, for example `intact` or `ruin`.                                                                         |
-| `attrs`         | Normalised attributes.                                                                                                            |
-| `geometry`      | Geometry in `EPSG:27700`.                                                                                                         |
-| `evidence`      | The observations or authored file the version rests on.                                                                           |
-| `confidence`    | One of `surveyed`, `mapped`, `inferred`, or `conjectural`.                                                                        |
-| `patched_by`    | The overrides applied to this version, if any.                                                                                    |
+| Field           | Meaning                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `feature`       | The persistent feature ID.                                                                                                          |
+| `version`       | A stable label: `observed` for the version derived from a source, or an authored key.                                               |
+| `revision`      | A digest of the version's content, which changes whenever anything in it changes.                                                   |
+| `basis`         | `observed` (the feature existed when observed and nothing is claimed about its span) or `asserted` (carries a validity interval).   |
+| `valid_from`    | Start bound of the validity interval (structured bound, below).                                                                     |
+| `valid_to`      | End bound of the validity interval (structured bound, below).                                                                       |
+| `observed_from` | Start of the period in which the feature was observed, if any.                                                                      |
+| `observed_to`   | End of the period in which the feature was observed, if any.                                                                        |
+| `kind`          | Feature kind (`way`, `building`, `wood`, `site`, or reserved `field`).                                                              |
+| `class`         | Feature class from the fixed vocabulary.                                                                                            |
+| `nodes`         | For ways only, as for observations. Without them there could be no way graph.                                                       |
+| `owner_tile`    | The source tile that owns the version, after any override has moved it.                                                             |
+| `state`         | Condition of the feature, for example `intact` or `ruin`. A stone is `standing`, `leaning`, `fallen` or `buried`, if that is known. |
+| `attrs`         | Normalised attributes.                                                                                                              |
+| `geometry`      | Geometry in `EPSG:27700`.                                                                                                           |
+| `evidence`      | The observations or authored file the version rests on.                                                                             |
+| `confidence`    | One of `surveyed`, `mapped`, `inferred`, or `conjectural`.                                                                          |
+| `patched_by`    | The overrides applied to this version, if any.                                                                                      |
 
 `valid_from` and `valid_to` are structures, `attrs` is JSON in a string, and `evidence` and `patched_by` are lists of strings. `revision` covers the content and not where it came from: it leaves out `evidence`, `patched_by` and `owner_tile`. An observed version has both bounds `unknown` and the confidence `mapped`.
 
@@ -174,6 +174,8 @@ Authored features live as GeoJSON under `authored/features/` (in `EPSG:27700`, n
 | `confidence`             | As above.                                                                                                                                 |
 | `evidence`               | Optional list of strings. The name of the file is added to it.                                                                            |
 | `nodes`                  | Optional, for ways: a node identifier or null for each vertex. A way joins another only by naming its node; other vertices get their own. |
+
+Where the values of a version rest on different things, `evidence` has an entry for each, which begins with the name of the value and its own confidence, such as `height (surveyed): …`. The version's `confidence` is then the lowest of those for its shape and state. A `min_height` needs a `height` above it.
 
 The geometry is always written out in full, even where it is the same as that of the observed feature. A reference to the observed geometry would make modern data an input of a historic reconstruction.
 
@@ -475,13 +477,13 @@ Phase 2 needs one convincing track and adversarial seam tests, not a general roa
 
 These are the producers for phase 2. Every number here is provisional, and is a parameter of its task; they are expected to change in later phases. Each writes, for a source tile, under `work/reconstruct/reconstruction=<name>/`:
 
-| Layer                | Path                                | Contents                                                                                                                                                                                                                                   |
-| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Ground classes       | `classes/tile=<tile>/classes.tif`   | Class codes, with the table in [world.md](world.md#ground-classes).                                                                                                                                                                        |
-|                      | `classes/tile=<tile>/counts.npz`    | For each code, how many samples have it in each block of `8` by `8`, which is what the coarsest levels are made from.                                                                                                                      |
-|                      | `classes/tile=<tile>/coverage.json` | The runtime class tiles that it has data for.                                                                                                                                                                                              |
-| Buildings and blocks | `solids/tile=<tile>/solids.parquet` | `record` (`building` or `block`), `feature`, `part` (which polygon of the feature), `base`, `height`, `height_source` (`measured`, `inferred` or `authored`), `class`, `name`, `state`, `version`, `confidence`, `geometry`, `owner_tile`. |
-| Trees                | `trees/tile=<tile>/trees.parquet`   | `easting`, `northing`, `ground`, `height`, `crown` (radius, `0` if unknown) and `type` (a code), in metres. Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                             |
+| Layer                | Path                                | Contents                                                                                                                                                                                                                                                 |
+| -------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ground classes       | `classes/tile=<tile>/classes.tif`   | Class codes, with the table in [world.md](world.md#ground-classes).                                                                                                                                                                                      |
+|                      | `classes/tile=<tile>/counts.npz`    | For each code, how many samples have it in each block of `8` by `8`, which is what the coarsest levels are made from.                                                                                                                                    |
+|                      | `classes/tile=<tile>/coverage.json` | The runtime class tiles that it has data for.                                                                                                                                                                                                            |
+| Buildings and blocks | `solids/tile=<tile>/solids.parquet` | `record` (`building` or `block`), `feature`, `part` (which polygon of the feature), `base`, `height`, `min_height`, `height_source` (`measured`, `inferred` or `authored`), `class`, `name`, `state`, `version`, `confidence`, `geometry`, `owner_tile`. |
+| Trees                | `trees/tile=<tile>/trees.parquet`   | `easting`, `northing`, `ground`, `height`, `crown` (radius, `0` if unknown) and `type` (a code), in metres. Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                                           |
 
 #### Ground classes
 
@@ -524,7 +526,7 @@ Bare chalk is placed from the map in this way and no other. An experiment on the
 
 #### Buildings
 
-The footprint comes from the feature, and the base is the lowest reconstructed ground under it. The height is the `95`th percentile of the canopy height model within the footprint, and is marked `measured`, unless:
+The footprint comes from the feature, and the base is the lowest reconstructed ground under it. An authored version that gives a `height` has that, marked `authored`, whatever was measured. Otherwise the height is the `95`th percentile of the canopy height model within the footprint, and is marked `measured`, unless:
 
 - it is under `2` m: the building is probably newer than the flight;
 - the footprint is under `200` m2 and the height is over `1.6` times the median within it: a tree hangs over it, and the height is taken to be `1.25` times the median, which is what houses in the open have;
@@ -560,9 +562,18 @@ Tops are not trees if they are:
 
 The type is that of the National Forest Inventory wood that the tree stands in, if the inventory calls it broadleaved, conifer or mixed, and otherwise `unknown`. There is no species yet. A building demolished since the flight, which has a pitched roof, can still read as trees.
 
-#### Placeholder landmark
+#### Stones
 
-The individual stones of Stonehenge are polygons in OpenStreetMap. Each is a `site` feature of class `site.stone`, and also gives a `block` record with the same feature ID, marked `conjectural`. Its height is from the canopy height model where that reads at least `0.5` m. The lidar misses most stones, which are narrower than the gaps between its points. Those are `0.5` m high if they cover `5` m2 or more, as that is a stone lying down, and `1.5` m if they are smaller.
+Each stone is a `site` feature of class `site.stone`, and also gives a `block` record with the same feature ID, unless its state is `buried`. The base is found as for buildings. A `min_height` lifts the underside off the ground.
+
+The stones of Stonehenge are authored, in `authored/features/stonehenge.geojson`, and in `stonehenge-johnson-plan.geojson` for the 36 whose position was measured on that plan. They take the place of OpenStreetMap's in two ways:
+
+- Where it has an outline for a stone, the authored version belongs to the same feature, and is selected over the observed one. The ID stays, so a saved game needs nothing.
+- It has seven outlines that each cover a whole group of uprights and lintels. An override removes each from `present`, and its fate in the ledger is `split` into the stones of the group, which have IDs of their own.
+
+They are valid from 1964, when the last stone was put back up, so an earlier reconstruction needs versions of its own.
+
+A stone that only a source has is marked `conjectural`. Its height is from the canopy height model where that reads at least `0.5` m. The lidar misses most stones, which are narrower than the gaps between its points. Those are `0.5` m high if they cover `5` m2 or more, as that is a stone lying down, and `1.5` m if they are smaller.
 
 ### Producers for other reconstructions
 

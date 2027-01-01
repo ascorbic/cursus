@@ -122,6 +122,7 @@ export class Walker {
 				frame: this.frame,
 				world: this.#world,
 				playerRadius: this.radius,
+				playerHeight: this.height,
 			});
 		this.#collider = this.#world.createCollider(
 			RAPIER.ColliderDesc.capsule(this.height / 2 - this.radius, this.radius),
@@ -240,8 +241,8 @@ export class Walker {
 		const ground = this.collision.heightAt(easting, northing);
 		if (ground === undefined || !this.#covers(easting, northing)) return false;
 		if (this.obstacles && !this.obstacles.settledAt(easting, northing)) return false;
-		const roof = this.obstacles?.roofAt(easting, northing) ?? ground;
-		this.#position.height = Math.max(ground, roof) + SKIN;
+		const floor = this.obstacles?.floorAt(easting, northing, ground) ?? ground;
+		this.#position.height = floor + SKIN;
 		this.#savePrevious();
 		this.#placed = true;
 		this.#grounded = true;

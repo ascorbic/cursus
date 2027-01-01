@@ -139,6 +139,7 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
         "footprint": _polygon(chunk, solid.geometry),
         "base": centimetres(solid.base),
         "height": centimetres(solid.height),
+        "minHeight": centimetres(solid.min_height),
         "heightSource": solid.height_source,
     }
 

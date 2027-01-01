@@ -1,0 +1,151 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_lintel",
+				"version": "as-rebuilt",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Invented Lintel",
+					"height": 5,
+					"min_height": 4
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1950"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": ["an invented survey of 1960"]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415150, 142210],
+						[415156, 142210],
+						[415156, 142211.5],
+						[415150, 142211.5],
+						[415150, 142210]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stump",
+				"version": "as-rebuilt",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "buried",
+				"attrs": {
+					"name": "Invented Stump"
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1950"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": ["an invented dig of 1960"]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415160, 142210],
+						[415161, 142210],
+						[415161, 142211],
+						[415160, 142211],
+						[415160, 142210]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_upright_east",
+				"version": "as-rebuilt",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Invented Upright",
+					"height": 4
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1950"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "surveyed",
+				"evidence": ["an invented survey of 1960"]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415154.5, 142210],
+						[415156, 142210],
+						[415156, 142211.5],
+						[415154.5, 142211.5],
+						[415154.5, 142210]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_upright_west",
+				"version": "as-rebuilt",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Invented Upright",
+					"height": 4
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1950"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "surveyed",
+				"evidence": ["an invented survey of 1960"]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415150, 142210],
+						[415151.5, 142210],
+						[415151.5, 142211.5],
+						[415150, 142211.5],
+						[415150, 142210]
+					]
+				]
+			}
+		}
+	]
+}

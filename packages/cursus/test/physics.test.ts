@@ -330,6 +330,64 @@ describe("buildings and trees", () => {
 		expect(walker.position.height - ground).toBeLessThan(0.1);
 	});
 
+	// The gap between the uprights is from easting 415,151.5 to 415,154.5, and the lintel over
+	// it is from northing 142,210 to 142,211.5, 4 m up.
+
+	const above = ({ collision, position: { easting, northing, height } }: Walker) =>
+		height - collision.heightAt(easting, northing)!;
+
+	it("lets the player walk under a lintel, but not through its uprights", async () => {
+		const { walker, walk } = await walkIn("present", 415_153, 142_206);
+		walk(0, 1, 2);
+		expect(walker.obstacles!.count).toBeGreaterThan(2);
+		expect(walker.position.northing).toBeGreaterThan(142_213);
+		expect(above(walker)).toBeLessThan(0.3);
+
+		const other = await walkIn("present", 415_150.75, 142_206);
+		other.walk(0, 1, 2);
+		expect(other.walker.position.northing).toBeLessThan(142_209.72);
+	});
+
+	it("puts a player who lands under a lintel on the ground, and on an upright on the top", async () => {
+		const { walker, walk } = await walkIn("present", 415_153, 142_210.75);
+		expect(above(walker)).toBeLessThan(0.1);
+		// The lintel became solid around them, and they can walk out.
+		walk(0, -1, 1);
+		expect(walker.position.northing).toBeLessThan(142_208);
+		const { walker: higher } = await walkIn("present", 415_150.75, 142_210.75);
+		expect(above(higher)).toBeGreaterThan(4.5);
+	});
+
+	it("stops a player who jumps up against a lintel", async () => {
+		const world = await fixtureWorld();
+		const shared = { world, jobs: new InlineJobRunner(), fetch: fixtureFetch };
+		const streamer = new TileStreamer(shared);
+		const features = new FeatureStreamer(shared);
+		// High enough to come out of the top if nothing were in the way.
+		const options = { streamer, features, jumpSpeed: 12 };
+		const walker = await Walker.create(options, 415_153, 142_210.75);
+		const frame = (jump: boolean) => {
+			features.update(walker.position.easting, walker.position.northing);
+			streamer.beginFrame();
+			walker.update(DT, { ...STILL, jump });
+			streamer.endFrame();
+		};
+		for (let k = 0; k < 40; k++) {
+			frame(false);
+			await tick();
+		}
+		const ground = walker.position.height;
+		let highest = 0;
+		for (let k = 0; k < 180; k++) {
+			frame(k === 0);
+			highest = Math.max(highest, walker.position.height - ground);
+		}
+		// Its underside is 4 m up, and the player is 1.8 m high.
+		expect(highest).toBeGreaterThan(1.8);
+		expect(highest).toBeLessThan(2.4);
+		expect(walker.grounded).toBe(true);
+	});
+
 	it("waits to know what is there before putting the player down", async () => {
 		const { walker } = await walkIn("present", 414_876, 142_204, { first: false });
 		expect(walker.placed).toBe(false);

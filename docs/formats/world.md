@@ -87,7 +87,7 @@ JSON for vectors is a phase 2 choice. The plan calls for binary placement record
 - Buildings, sites and blocks appear whole in every chunk they intersect; the client removes duplicates by feature ID and part. Only touching a chunk's edge does not count.
 - A feature with several polygons has a record for each, numbered by `part`.
 - Ways are the exception: each way is cut exactly at chunk edges, with no overlap. Every piece carries the way's feature ID and its part number, counted from `0` along the whole way, so the pieces can be joined again.
-- A stone has a `site` record and a `block` record, with the same feature ID.
+- A stone has a `site` record and a `block` record, with the same feature ID. One that is buried has only the first.
 
 ### Record types
 
@@ -111,8 +111,9 @@ Then, by kind:
 | List                     | Field          | Value                                                                                                  |
 | ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `buildings` and `blocks` | `footprint`    | Polygon.                                                                                               |
-|                          | `base`         | Height of the ground that it stands on, above `ODN`.                                                   |
-|                          | `height`       | Height above that.                                                                                     |
+|                          | `base`         | Height of the lowest ground under it, above `ODN`.                                                     |
+|                          | `height`       | Height of its top above `base`.                                                                        |
+|                          | `minHeight`    | Height of its underside above `base`. `0` if it stands on the ground.                                  |
 |                          | `heightSource` | `measured`, `inferred` or `authored`.                                                                  |
 | `sites`                  | `point`        | `[east, north]`, or null if it has an outline.                                                         |
 |                          | `outline`      | Polygon, or null if it is a point.                                                                     |
@@ -127,6 +128,7 @@ Then, by kind:
 |                          | `tunnel`       | Boolean.                                                                                               |
 |                          | `layer`        | Whole number, `0` for the ground.                                                                      |
 
+- Something with a `minHeight` above `0`, such as a lintel, is held up: it is solid only from there to its top, and there is a gap below it. Chunks published before the field was added do not have it, and everything in them stands on the ground, so a client must read it as `0` where it is missing. The other fields mean what they did. A client from before the change draws a lintel as a solid block down to the ground, so deploy a client that reads the field before publishing a world that uses it.
 - A polygon is `{"outer": [[east, north], ...], "holes": [...]}`. The outer ring runs anticlockwise and the holes clockwise, and the first point is not repeated at the end.
 - Only nodes of the [way graph](features.md#the-way-graph) are named in `nodes`: those where a way ends or meets another. That is enough to rebuild the graph, as two ways join only where they have a name in common. Every other vertex is null, and so is a point where the way was cut, unless one of those nodes is exactly there.
 - Heights along a way are those of its [smoothed centreline](features.md#way-profiles). The ground beside it can differ, where the cap on smoothing was reached or the way crosses a site, so place things on the terrain and not on these heights.

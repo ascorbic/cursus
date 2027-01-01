@@ -16,8 +16,9 @@ export interface SolidMeshData {
 }
 
 /**
- * Centimetres that walls go below their base, which is the lowest ground under
- * them, so that no gap shows where distant ground is drawn a little lower.
+ * Centimetres that the walls of what stands on the ground go below its base,
+ * which is the lowest ground under it, so that no gap shows where distant ground
+ * is drawn a little lower.
  */
 const FOOTING = 30;
 
@@ -72,15 +73,16 @@ function belongs({ points, triangles }: Triangulated, chunkSize: number): boolea
 	return largest > 0 && east >= 0 && north >= 0 && east < size && north < size;
 }
 
-type Solid = Pick<BuildingRecord, "footprint" | "base" | "height">;
+type Solid = Pick<BuildingRecord, "footprint" | "base" | "height" | "minHeight">;
 
-/** Raises footprints into walls and flat roofs. */
+/** Raises footprints into walls and flat roofs, with an underside if they are held up. */
 function build(solids: readonly { solid: Solid; shape: Triangulated; stone: boolean }[]) {
 	let vertices = 0;
 	let indices = 0;
-	for (const { shape } of solids) {
-		vertices += shape.points.length * 5;
-		indices += shape.points.length * 6 + shape.triangles.length;
+	for (const { solid, shape } of solids) {
+		const levels = solid.minHeight > 0 ? 2 : 1;
+		vertices += shape.points.length * (4 + levels);
+		indices += shape.points.length * 6 + shape.triangles.length * levels;
 	}
 	const positions = new Float32Array(vertices * 3);
 	const surfaces = new Int8Array(vertices * 4);
@@ -97,7 +99,8 @@ function build(solids: readonly { solid: Solid; shape: Triangulated; stone: bool
 		return vertex++;
 	};
 	for (const { solid, shape, stone } of solids) {
-		const bottom = solid.base - FOOTING;
+		const raised = solid.minHeight > 0;
+		const bottom = solid.base + (raised ? solid.minHeight : -FOOTING);
 		const top = solid.base + solid.height;
 		for (const ring of shape.rings) {
 			for (let k = 0; k < ring.length; k++) {
@@ -117,6 +120,13 @@ function build(solids: readonly { solid: Solid; shape: Triangulated; stone: bool
 		const roof = vertex;
 		for (const point of shape.points) add(point, top, [0, 1, 0], stone);
 		for (const corner of shape.triangles) index[at++] = roof + corner;
+		if (!raised) continue;
+		const underside = vertex;
+		for (const point of shape.points) add(point, bottom, [0, -1, 0], stone);
+		// The other way round, to face down.
+		for (let k = shape.triangles.length - 1; k >= 0; k--) {
+			index[at++] = underside + shape.triangles[k]!;
+		}
 	}
 	return { positions, surfaces, index };
 }

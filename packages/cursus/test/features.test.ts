@@ -15,6 +15,7 @@ import {
 	COTTAGE,
 	fixtureFetch,
 	fixtureWorld,
+	LINTEL,
 	memoryWorld,
 	plane,
 	POINTER_URL,
@@ -225,6 +226,19 @@ describe("pickFeature", () => {
 		// Just over the top.
 		const over = look([414_850, 142_204, 113], [414_876, 142_204, 113]);
 		expect(over?.feature?.id).not.toBe(COTTAGE);
+	});
+
+	it("looks through the gap under a lintel, and meets the lintel from below", () => {
+		const north = [415_153, 142_230] as const;
+		const south = [415_153, 142_190] as const;
+		const ground_ = ground.surfaceAt(415_153, 142_210.75)!;
+		const through = look([...south, ground_ + 2], [...north, ground_ + 2]);
+		expect(through?.feature?.kind).not.toBe("stone");
+		const face = look([...south, ground_ + 4.5], [...north, ground_ + 4.5])!;
+		expect(face.feature).toMatchObject({ id: LINTEL, kind: "stone", name: "Invented Lintel" });
+		const above = look([415_153, 142_210.75, ground_ + 1], [415_153, 142_210.75, ground_ + 9])!;
+		expect(above.feature!.id).toBe(LINTEL);
+		expect(above.height - ground_).toBeCloseTo(4, 0);
 	});
 
 	it("does not see a building through the ground", () => {

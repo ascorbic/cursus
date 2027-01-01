@@ -37,6 +37,9 @@ COTTAGE, BARROW, STONE = (
 )  # fmt: skip
 TRACK, FOOTPATH, ROAD = (mint(f"osm:way/{each}#way") for each in (9001, 9002, 9003))
 WOOD = mint("osm:way/9030#wood")
+# What the map has as one stone, and what an authored file has in its place.
+TRILITHON = mint("osm:way/9022#site")
+UPRIGHTS, LINTEL, STUMP = ("a_upright_west", "a_upright_east"), "a_lintel", "a_stump"
 AUTHORED = Authored(synthetic.FIXTURE / "authored")
 
 
@@ -142,7 +145,8 @@ def test_present(built: LayeredStore) -> None:
     # An override puts its spelling right.
     assert cottage["name"] == "Made-up Cottage"
     assert cottage["version"] == "observed"
-    assert world.records("sites").keys() == {(BARROW, 0), (STONE, 0)}
+    replaced = {(each, 0) for each in (*UPRIGHTS, LINTEL, STUMP)}
+    assert world.records("sites").keys() == {(BARROW, 0), (STONE, 0), *replaced}
     stone = world.records("blocks")[STONE, 0]
     assert (stone["height"], stone["confidence"]) == (320, "conjectural")
     # Nothing that is only proposed. The track and the footpath are each cut in two.
@@ -160,6 +164,31 @@ def test_present(built: LayeredStore) -> None:
     assert sorted(trees["29,7"]["type"].tolist()) == [0, 0, 1, 1]
     assert all((found["crown"] > 0).all() for found in trees.values())
     assert world.manifest["version"] == 1
+
+
+def test_authored_stones_take_the_place_of_a_mapped_one(built: LayeredStore) -> None:
+    world = Reader(built, "present")
+    blocks = world.records("blocks")
+    # Neither the outline that they replace nor the buried stump has one.
+    assert blocks.keys() == {(each, 0) for each in (STONE, *UPRIGHTS, LINTEL)}
+    lintel, uprights = blocks[LINTEL, 0], [blocks[each, 0] for each in UPRIGHTS]
+    assert (lintel["minHeight"], lintel["height"], lintel["confidence"]) == (400, 500, "inferred")
+    for each in uprights:
+        # The lidar says 5.5 m here, but what is authored counts.
+        assert (each["minHeight"], each["height"]) == (0, 400)
+        assert (each["heightSource"], each["confidence"]) == ("authored", "surveyed")
+    # Every base is the lowest ground under the footprint, so the lintel cannot be above both.
+    assert lintel["base"] == min(each["base"] for each in uprights)
+    x, y = (each.ravel() + 0.5 for each in np.meshgrid([350.0, 351, 354, 355], [160.0, 161]))
+    lowest = synthetic.ground(x, y).min()
+    assert lintel["base"] == pytest.approx(lowest * 100, abs=1)
+    redirects = json.loads(
+        brotli.decompress(world.blob("redirects", world.manifest["redirects"]["hash"]))
+    )
+    assert redirects == {TRILITHON: {"fate": "split", "into": [*UPRIGHTS, LINTEL]}}
+    # They are only from 1950, and the past knows nothing of the map.
+    past = Reader(built, "past")
+    assert past.records("blocks").keys() == {(STONE, 0)}
 
 
 def test_past(built: LayeredStore) -> None:
@@ -439,7 +468,8 @@ def test_incremental_equals_clean_when_things_are_removed(
     assert copied.exists(f"{made.build.prefix}/trees/29/6.trees.br")
     digest = world.manifest["redirects"]["hash"]
     assert json.loads(brotli.decompress(world.blob("redirects", digest))) == {
-        feature: {"fate": "gone", "into": []} for feature in (FOOTPATH, WOOD)
+        TRILITHON: {"fate": "split", "into": [*UPRIGHTS, LINTEL]},
+        **{feature: {"fate": "gone", "into": []} for feature in (FOOTPATH, WOOD)},
     }
 
 

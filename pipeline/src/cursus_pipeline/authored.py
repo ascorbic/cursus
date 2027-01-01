@@ -268,6 +268,10 @@ def read_versions(path: Path) -> Iterator[AuthoredVersion]:
         check_class(kind, class_, where)
         attrs = fields.take("attrs", dict, default={})
         check_attributes(attrs, where)
+        if (low := attrs.get("min_height")) is not None and not 0 <= low < (
+            attrs.get("height") or 0
+        ):
+            raise AuthoredError(f"{where}: its min_height must be from 0 to below its height")
         check_shape(kind, geometry, where)
         nodes = fields.take("nodes", list, default=[])
         if nodes and (kind != "way" or len(nodes) != len(geometry.coords)):

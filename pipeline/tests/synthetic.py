@@ -66,6 +66,8 @@ def _rectangle(west: float, south: float, east: float, north: float) -> list[Poi
 
 COTTAGE = _rectangle(70, 150, 82, 158)
 STONE = _rectangle(320, 180, 323, 182)
+# Two uprights and a lintel, which the map has as one stone and an authored file as three.
+TRILITHON = _rectangle(350, 160, 356, 161.5)
 BARROW: list[Point] = [
     (332, 60),
     (328, 68),
@@ -90,6 +92,7 @@ AREAS: dict[int, tuple[list[Point], dict[str, str]]] = {
         },
     ),
     9021: (STONE, {"natural": "stone", "historic": "stone"}),
+    9022: (TRILITHON, {"natural": "stone", "historic": "stone"}),
     9030: (_rectangle(30, 180, 60, 220), {"natural": "wood"}),
 }
 
@@ -329,7 +332,7 @@ def surface(x: Metres, y: Metres) -> Metres:
     for (at_x, at_y), height in TREES.items():
         away = np.maximum(np.abs(x - at_x), np.abs(y - at_y))
         above = np.maximum(above, height - 2 * away)
-    for corners, height in ((COTTAGE, 6.5), (STONE, 3.2)):
+    for corners, height in ((COTTAGE, 6.5), (STONE, 3.2), (TRILITHON, 5.5)):
         (west, south), (east, north) = corners[0], corners[2]
         inside = (x > west) & (x < east) & (y > south) & (y < north)
         above = np.where(inside, np.maximum(above, height), above)

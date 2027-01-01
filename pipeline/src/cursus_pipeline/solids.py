@@ -1,4 +1,4 @@
-"""Buildings and placeholder blocks: a footprint, where it stands and how high it is."""
+"""Buildings and blocks of stone: a footprint, where it stands and how high it is."""
 
 from collections import Counter
 from collections.abc import Collection, Mapping
@@ -22,6 +22,8 @@ from cursus_pipeline.versions import feature_key
 
 # The classes of site that stand up, and are baked as a block of their own.
 STANDING = ("site.stone",)
+# The state of a stone that does not show above the ground, which has no block.
+BURIED = "buried"
 
 
 @dataclass(frozen=True)
@@ -136,19 +138,20 @@ def solid_of(
 ) -> Solid | None:
     """A solid on the reconstructed ground, or None if there is no ground.
 
-    Its height is measured if there is a canopy height model to measure it from, and otherwise is
-    what the version says.
+    Its height is what an authored version says. Otherwise it is measured, if there is a canopy
+    height model to measure it from, and failing that is what the source says.
     """
     under = within(ground, polygon)
     if not under.size:
         return None
     attrs = version.attrs
     height, source = attrs.get("height"), "inferred"
-    if height is not None and version.basis == "asserted":
+    authored = height is not None and version.basis == "asserted"
+    if authored:
         source = "authored"
     if height is None and (levels := attrs.get("levels")):
         height = float(levels) * options.storey
-    if canopy and (above := within(canopy, polygon)).size:
+    if canopy and not authored and (above := within(canopy, polygon)).size:
         measured = measure(version, polygon.area, above, options)
         if measured is not None:
             height, source = measured, "measured"
@@ -160,12 +163,14 @@ def solid_of(
         part=part,
         base=float(under.min()),
         height=float(height if height is not None else options.default(version, polygon.area)),
+        min_height=float(attrs.get("min_height") or 0),
         height_source=source,
         class_=version.class_,
         name=None if name is None else str(name),
         state=version.state,
         version=version.version,
-        confidence="conjectural" if block else version.confidence,
+        # A source's outline of a stone says nothing of its shape.
+        confidence="conjectural" if block and version.basis == "observed" else version.confidence,
         geometry=polygon,
         owner_tile=version.owner_tile,
     )
@@ -199,7 +204,9 @@ def solids_task(
             Mosaic({each: context.input(name) for each, name in above.items()}) as canopy,
         ):
             for version in tables.read_all(map(context.input, ("building", "site")), Version):
-                if version.kind == "site" and version.class_ not in STANDING:
+                if version.kind == "site" and (
+                    version.class_ not in STANDING or version.state == BURIED
+                ):
                     continue
                 for part, polygon in enumerate(polygons(version.geometry)):
                     solid = solid_of(

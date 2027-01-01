@@ -89,6 +89,7 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "grade": int,
     "levels": (int, float),
     "height": (int, float),
+    "min_height": (int, float),
     "access": str,
     "one_way": str,
     "bridge": bool,
@@ -235,14 +236,16 @@ class Centreline:
 
 @dataclass(frozen=True)
 class Solid:
-    """A footprint with a height: a building, or a placeholder block for a stone."""
+    """A footprint with a height: a building, or a block for a stone."""
 
     record: str
     feature: str
     # Position among the polygons of its feature, from 0.
     part: int
+    # The ground under it, and the heights above that of its top and its underside.
     base: float
     height: float
+    min_height: float
     height_source: str
     class_: str
     name: str | None
@@ -296,7 +299,12 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "shapes_terrain": pa.bool_(),
         "stations": _STATIONS,
     },
-    Solid: {"part": pa.int32(), "base": pa.float64(), "height": pa.float64()},
+    Solid: {
+        "part": pa.int32(),
+        "base": pa.float64(),
+        "height": pa.float64(),
+        "min_height": pa.float64(),
+    },
 }
 # The order that rows are written in.
 _ORDER: Mapping[type, tuple[str, ...]] = {

@@ -137,9 +137,9 @@ function pickSolid(features: FeatureStreamer, ray: Ray, range: number) {
 			dz: ray.up,
 		};
 		for (const records of [data!.records.buildings, data!.records.blocks]) {
-			for (const { bounds, footprint, base, height, id: found } of records) {
+			for (const { bounds, footprint, base, height, minHeight, id: found } of records) {
 				if (!crosses(bounds, local, nearest)) continue;
-				const t = castToPrism(footprint, base, base + height, local);
+				const t = castToPrism(footprint, base + minHeight, base + height, local);
 				if (t === undefined || t >= nearest) continue;
 				nearest = t;
 				id = found;

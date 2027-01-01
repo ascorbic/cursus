@@ -59,3 +59,7 @@ export const TRACK = "f_3e75152aaafb61ea";
 export const ROAD = "f_6acaef93bc2388ab";
 export const STONE = "f_2de6cccc1904e0fa";
 export const BARROW = "f_fd1b07e84185a1b2";
+/** Two uprights and the lintel on them, and the one stone that they were before. */
+export const UPRIGHTS = ["a_upright_west", "a_upright_east"];
+export const LINTEL = "a_lintel";
+export const TRILITHON = "f_4e68ae8646af1a2d";

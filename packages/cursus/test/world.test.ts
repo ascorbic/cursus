@@ -28,7 +28,7 @@ import {
 	type World,
 	type WorldManifestV1,
 } from "../src/data.ts";
-import { memoryWorld, POINTER_URL } from "./helpers.ts";
+import { LINTEL, memoryWorld, POINTER_URL, STONE, TRILITHON, UPRIGHTS } from "./helpers.ts";
 
 const COTTAGE = "f_e74d10d5413772a2";
 const TRACK = "f_3e75152aaafb61ea";
@@ -132,7 +132,7 @@ describe("a version 1 world", () => {
 		expect(grid.toNorthing(7, south)).toBeCloseTo(142200, 1);
 		expect([east - west, north - south]).toEqual([1200, 800]);
 		expect(cottage.footprint.outer).toHaveLength(4);
-		const block = chunks.get("29,7")!.blocks[0]!;
+		const block = chunks.get("29,7")!.blocks.find(({ id }) => id === STONE)!;
 		expect(block.confidence).toBe("conjectural");
 		expect(chunks.get("29,7")!.sites.map((site) => site.id)).toContain(block.id);
 	});
@@ -176,8 +176,17 @@ describe("a version 1 world", () => {
 		expect(await loadTreeChunk(past, 29, 6, { fetch })).toBeUndefined();
 	});
 
-	it("has a table of redirects, which starts empty", async () => {
-		expect(await loadRedirects(present, { fetch })).toEqual(new Map());
+	it("has a lintel above the ground, on uprights that stand on it", async () => {
+		const { blocks } = (await chunksOf(present)).get("29,7")!;
+		const held = new Map(blocks.map(({ id, minHeight, height }) => [id, [minHeight, height]]));
+		expect(held.get(LINTEL)).toEqual([400, 500]);
+		for (const id of UPRIGHTS) expect(held.get(id)).toEqual([0, 400]);
+	});
+
+	it("says what became of a stone that is several now, where it was lost", async () => {
+		const split = { fate: "split", into: [...UPRIGHTS, LINTEL] };
+		expect(await loadRedirects(present, { fetch })).toEqual(new Map([[TRILITHON, split]]));
+		expect(await loadRedirects(past, { fetch })).toEqual(new Map());
 	});
 });
 
@@ -209,6 +218,10 @@ describe("a world in the old form", () => {
 		);
 		const buildings = vectors.flatMap((chunk) => chunk!.buildings.map((each) => each.id));
 		expect(buildings.sort()).toEqual(["a_barn", COTTAGE]);
+		// It is from before there was a `minHeight`, so everything in it stands on the ground.
+		const solids = vectors.flatMap((chunk) => [...chunk!.buildings, ...chunk!.blocks]);
+		expect(solids.map(({ minHeight }) => minHeight)).toEqual(solids.map(() => 0));
+		expect(solids.length).toBeGreaterThan(2);
 		expect(await loadRedirects(old, { fetch })).toEqual(new Map());
 
 		// Trees carry the height of the ground, so they say whether the heights are right.
