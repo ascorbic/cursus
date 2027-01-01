@@ -1,3 +1,4 @@
+import type { CloseDetailStats, DetailLevel } from "@ascorbic/cursus/rendering";
 import type { FrameSummary } from "./frame-stats.ts";
 
 /** Screens on which the readout starts as one line: phones, either way up. */
@@ -10,6 +11,20 @@ export function compactReadout(
 ): string {
 	const times = [median, p95, worst].map((time) => time.toFixed(1)).join(" / ");
 	return `${position ?? "off the grid"}  ${times} ms`;
+}
+
+/** The readout's line about close-up detail. What is not known, or is not there, is left out. */
+export function detailLine(
+	level: DetailLevel,
+	stats: Readonly<Partial<CloseDetailStats>> | undefined,
+): string {
+	const parts = [`detail ${level}`];
+	if (stats?.submitted !== undefined) {
+		parts.push(`${stats.submitted} plants in ${stats.shown ?? 0} patches`);
+	}
+	if (stats?.waiting !== undefined) parts.push(`${stats.waiting} pending`);
+	if (stats?.stoneTriangles) parts.push(`${stats.stoneTriangles} triangles of stones`);
+	return parts.join(", ");
 }
 
 /** Which of the readout and the help are shown, and how much of the readout. */

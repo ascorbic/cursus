@@ -108,7 +108,7 @@ CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
 
 The page's query string chooses the world with `game`, `style` and `reconstruction`; the default is `viewer`, `plain` and `present`, which is bare terrain. `?game=patch` has every layer, and a short list of places to visit. Progress is kept in the browser's storage, for each game and reconstruction, by feature ID. If a feature on the list has since been retired, the list says what became of it.
 
-The query string can also set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a height to start at (`h`, in metres above datum: only needed to start on the ground under a bridge, as the default is on top), a whole `world` URL instead of those names, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `detail` (`off`, `low` or `high` close-up detail; by default it suits the device, and steps down if frames are slow), `fog` (density per metre near the ground, or 0; it thins with height) and `pixelratio` (the highest allowed; the default is 1.5).
+The query string can also set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a height to start at (`h`, in metres above datum: only needed to start on the ground under a bridge, as the default is on top), a whole `world` URL instead of those names, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `detail` (`off`, `low` or `high` close-up detail; by default it suits the device, steps down if frames stay slow while nothing is loading, and steps up again after half a minute of good ones, at most twice for each level), `fog` (density per metre near the ground, or 0; it thins with height) and `pixelratio` (the highest allowed; the default is 1.5).
 
 On a touchscreen, the left thumb moves a stick that appears where it lands in the lower left: push to walk, and past the outer ring to run, or to fly four times faster. Dragging anywhere else turns the view. Buttons in the lower right jump, fly and walk on by itself, and set the speed of the last two. On small screens the readout is one line, with the position and the median, 95th percentile and worst frame times since the last reset; tap it for the rest.
 
@@ -126,8 +126,7 @@ pnpm --filter @demo/viewer seed            # in another terminal: fills the simu
 To deploy, set `CLOUDFLARE_API_TOKEN` (or run `pnpm --filter @demo/viewer exec cf auth login`) and `CLOUDFLARE_ACCOUNT_ID`, which is deliberately not in the configuration:
 
 ```sh
-pnpm build
-pnpm --filter @demo/viewer run deploy
+pnpm --filter @demo/viewer run deploy   # builds the package first, and then the viewer
 ```
 
 `pnpm --filter @ascorbic/cursus check-world [directory] [easting northing]` checks published data without a browser: it loads every tile, compares neighbouring tiles and levels, and prints heights around a position.

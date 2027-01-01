@@ -15,11 +15,12 @@ import {
 } from "@ascorbic/cursus/streaming";
 import { PerspectiveCamera, Scene, WebGPURenderer } from "three/webgpu";
 import { type Action, Controls } from "./controls.ts";
-import { DetailGovernor, startingDetail } from "./detail.ts";
+import { DetailGovernor, measureRefresh, startingDetail } from "./detail.ts";
 import { Explorer } from "./explorer.ts";
+import { FrameGuard, rememberState } from "./frame-guard.ts";
 import { FrameStats } from "./frame-stats.ts";
 import { bindKeyboardAndMouse } from "./keyboard-mouse.ts";
-import { compactReadout, Panels, watchScreenSize } from "./panels.ts";
+import { compactReadout, detailLine, Panels, watchScreenSize } from "./panels.ts";
 import { readSettings } from "./settings.ts";
 import { addSky, HORIZON } from "./sky.ts";
 import { startingPlace } from "./starting-place.ts";
@@ -56,6 +57,9 @@ function describe(error: unknown): string {
 
 async function start(): Promise<void> {
 	const settings = readSettings(location.href);
+	// A level that was asked for by name is kept to.
+	const governor = settings.detail === undefined ? new DetailGovernor() : undefined;
+	if (governor) measureRefresh((interval) => (governor.interval = interval));
 	const renderer = new WebGPURenderer({
 		canvas,
 		antialias: true,
@@ -87,8 +91,6 @@ async function start(): Promise<void> {
 				memory: (navigator as { deviceMemory?: number }).deviceMemory,
 			}),
 	});
-	// A level that was asked for by name is kept to.
-	const governor = settings.detail === undefined ? new DetailGovernor() : undefined;
 	const runSpeed = 5.5 * settings.speed;
 	const walker = await Walker.create(
 		{
@@ -150,6 +152,13 @@ async function start(): Promise<void> {
 	});
 	const panels = new Panels(watchScreenSize(() => showState()));
 	const stats = new FrameStats();
+	const guard = new FrameGuard();
+	const resetRenderer = rememberState(renderer);
+	const onDeviceLost = renderer.onDeviceLost.bind(renderer);
+	renderer.onDeviceLost = (info) => {
+		onDeviceLost(info);
+		showMessage("The browser has lost the graphics device. Reload the page to go on.");
+	};
 	const input: WalkerInput = { east: 0, north: 0, run: false, jump: false };
 	const eye: WorldPosition = { ...walker.position };
 	const fly: WorldPosition = { easting: 0, northing: 0, height: 0 };
@@ -262,7 +271,8 @@ async function start(): Promise<void> {
 		const { easting, northing, height } = eye;
 		const run = stats.runSummary();
 		if (!panels.expanded) {
-			readoutText.textContent = compactReadout(gridReference(easting, northing), run);
+			const line = compactReadout(gridReference(easting, northing), run);
+			readoutText.textContent = guard.count > 0 ? `${line}  error: ${describe(guard.last)}` : line;
 			return;
 		}
 		const recent = stats.summary();
@@ -292,7 +302,7 @@ async function start(): Promise<void> {
 						`things ${standing.stats.solids} solid, ${standing.stats.trees} trees, ${features.vectors.waiting + features.trees.waiting + standing.stats.waiting} chunks pending`,
 					]
 				: []),
-			`detail ${detail.level}${close ? `, ${close.submitted} plants in ${close.shown} patches, ${close.waiting} pending, ${close.stoneTriangles} triangles of stones` : ""}`,
+			detailLine(detail.level, close),
 			...(close?.trees
 				? [
 						`trees  ${close.trees.meshes} with leaves to ${close.trees.reach.toFixed(0)} m (${(close.trees.triangles / 1e6).toFixed(2)} M triangles)`,
@@ -308,16 +318,33 @@ async function start(): Promise<void> {
 					features?.trees.lastError ??
 					detail.lastError);
 		if (error !== undefined) lines.push(describe(error));
+		if (guard.count > 0)
+			lines.push(`errors in frames: ${guard.count}, last: ${describe(guard.last)}`);
 		readoutText.textContent = lines.join("\n");
+	}
+
+	/** Whether anything is being loaded or made, which holds up frames when it arrives. */
+	function busy(): boolean {
+		const { pending, active } = streamer.stats;
+		const chunks = features ? features.vectors.waiting + features.trees.waiting : 0;
+		const meshes = terrain.stats.waiting + (standing?.stats.waiting ?? 0);
+		return pending + active + chunks + meshes > 0 || detail.busy;
 	}
 
 	function frame(time: number): void {
 		const began = performance.now();
+		guard.run(() => advance(time));
+		guard.run(() => renderer.render(scene, camera), resetRenderer);
+		guard.run(() => afterDrawing(time));
+		work = work * 0.95 + (performance.now() - began) * 0.05;
+	}
+
+	function advance(time: number): void {
 		const elapsed = lastTime === 0 ? 0 : time - lastTime;
 		lastTime = time;
 		if (elapsed > 0 && !arriving) {
 			stats.record(elapsed);
-			if (governor) detail.setLevel(governor.record(elapsed, detail.level));
+			if (governor) detail.setLevel(governor.record(elapsed, detail.level, busy()));
 		}
 		const seconds = Math.min(elapsed / 1000, 0.1);
 
@@ -343,13 +370,14 @@ async function start(): Promise<void> {
 			seconds,
 			immediate: arriving,
 		});
-		standing?.update();
-		detail.update(eye, seconds, camera);
-		backdrop?.update();
+		guard.run(() => standing?.update());
+		guard.run(() => detail.update(eye, seconds, camera));
+		guard.run(() => backdrop?.update());
 		streamer.endFrame();
 		setHaze(eye.height);
-		renderer.render(scene, camera);
+	}
 
+	function afterDrawing(time: number): void {
 		if (explorer && !arriving) {
 			if (pointAt) {
 				const { left, top } = canvas.getBoundingClientRect();
@@ -384,7 +412,6 @@ async function start(): Promise<void> {
 			lastReadout = time;
 			updateText();
 		}
-		work = work * 0.95 + (performance.now() - began) * 0.05;
 	}
 	showState();
 	await renderer.setAnimationLoop(frame);
@@ -407,6 +434,7 @@ async function start(): Promise<void> {
 			controls,
 			stats,
 			fly,
+			governor,
 		},
 	});
 }

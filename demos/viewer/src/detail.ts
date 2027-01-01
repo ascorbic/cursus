@@ -12,29 +12,106 @@ export function startingDetail(device: {
 	return device.webGPU && !small ? "high" : "low";
 }
 
-/** Frames to judge by, and how many of them may be slow. */
-const FRAMES = 120;
-const MOST_SLOW = 30;
-/** Milliseconds beyond which a frame missed its turn on a 60 Hz screen. */
-const SLOW = 20;
+const LEVELS = ["off", "low", "high"] as const satisfies readonly DetailLevel[];
+
+/** Milliseconds of frames in each window that is judged, and the share of them that may be slow. */
+const WINDOW = 2000;
+const MOST_SLOW = 0.25;
+/** Windows in a row that must be slow to step down, and that must be good to step up. */
+const SLOW_WINDOWS = 3;
+const GOOD_WINDOWS = 15;
+/** Milliseconds for which frames are not judged after something has arrived, or the level has changed. */
+const SETTLE = 500;
+const CHANGED = 3000;
+/** How much longer than the display's interval a slow frame takes, as the readout counts them. */
+const MISSED = 1.5;
+/** 50 frames a second are enough, on however fast a display. */
+const ENOUGH = 20;
 
 /**
- * Steps the level of detail down when frames are slow, and never up again, so
- * that it cannot go to and fro. A device that cannot keep up even without detail
- * ends with none, which is no worse than if there had never been any.
+ * Steps the level of detail down when frames go on being slow, and up again after
+ * a good spell. Frames are judged only while nothing is loading, since what holds
+ * them up then is not how much is drawn.
+ *
+ * It never goes above the level that it started with. A level that has been too
+ * slow twice is not gone back to, so it cannot go to and fro for ever. A device
+ * that cannot keep up even without detail ends with none.
  */
 export class DetailGovernor {
+	/** Milliseconds between refreshes of the display; see `measureRefresh`. */
+	interval = 1000 / 60;
+	readonly #tooSlow = new Map<DetailLevel, number>();
+	#highest: DetailLevel | undefined;
+	#level: DetailLevel | undefined;
+	#wait = CHANGED;
+	#time = 0;
 	#frames = 0;
 	#slow = 0;
+	#slowWindows = 0;
+	#goodWindows = 0;
 
-	/** Takes the time of a frame, and gives the level that there should be now. */
-	record(milliseconds: number, level: DetailLevel): DetailLevel {
+	/**
+	 * Takes the time of a frame, and whether anything was being loaded or made
+	 * during it, and gives the level that there should be now.
+	 */
+	record(milliseconds: number, level: DetailLevel, busy: boolean): DetailLevel {
+		this.#highest ??= level;
+		if (level !== this.#level) {
+			this.#level = level;
+			this.#slowWindows = this.#goodWindows = 0;
+			this.#wait = CHANGED;
+			this.#startWindow();
+		}
+		if (busy) this.#wait = Math.max(this.#wait, SETTLE);
+		if (busy || this.#wait > 0) {
+			// A long stall is not time in which things have settled.
+			if (!busy) this.#wait -= Math.min(milliseconds, 2 * this.interval);
+			return level;
+		}
+		this.#time += milliseconds;
 		this.#frames++;
-		if (milliseconds > SLOW) this.#slow++;
-		if (this.#frames < FRAMES) return level;
-		const tooSlow = this.#slow > MOST_SLOW;
-		this.#frames = this.#slow = 0;
-		if (!tooSlow) return level;
-		return level === "high" ? "low" : "off";
+		if (milliseconds > Math.max(this.interval * MISSED, ENOUGH)) this.#slow++;
+		// Enough frames that one stall is not most of them.
+		if (this.#time < WINDOW || this.#frames < 8) return level;
+		const slow = this.#slow > this.#frames * MOST_SLOW;
+		this.#startWindow();
+		this.#slowWindows = slow ? this.#slowWindows + 1 : 0;
+		this.#goodWindows = slow ? 0 : this.#goodWindows + 1;
+		const at = LEVELS.indexOf(level);
+		if (this.#slowWindows >= SLOW_WINDOWS && at > 0) {
+			this.#tooSlow.set(level, (this.#tooSlow.get(level) ?? 0) + 1);
+			return LEVELS[at - 1]!;
+		}
+		const above = LEVELS[at + 1];
+		const mayRise =
+			above !== undefined &&
+			at < LEVELS.indexOf(this.#highest) &&
+			(this.#tooSlow.get(above) ?? 0) < 2;
+		return mayRise && this.#goodWindows >= GOOD_WINDOWS ? above : level;
 	}
+
+	#startWindow(): void {
+		this.#time = this.#frames = this.#slow = 0;
+	}
+}
+
+/** The display's interval, from the times between some frames in which little was done. */
+export function refreshInterval(times: readonly number[]): number {
+	// Some frames are late even so, and take a few intervals.
+	const sorted = times.toSorted((a, b) => a - b);
+	const usual = sorted[Math.floor(sorted.length / 3)] ?? 1000 / 60;
+	return Math.min(50, Math.max(4, usual));
+}
+
+/** Measures the display's interval. Call it before there is anything to draw. */
+export function measureRefresh(done: (interval: number) => void, frames = 30): void {
+	const times: number[] = [];
+	let last: number | undefined;
+	const next = (time: number) => {
+		if (last !== undefined) times.push(time - last);
+		last = time;
+		if (times.length < frames) requestAnimationFrame(next);
+		else done(refreshInterval(times));
+	};
+	requestAnimationFrame(next);
 }
