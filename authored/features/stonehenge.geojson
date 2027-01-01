@@ -18,7 +18,8 @@
 				"attrs": {
 					"name": "Stone 1",
 					"value": "sarsen upright",
-					"height": 4.08
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -29,10 +30,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was straightened in 1919 or 1920, but the lidar shows no move beyond the 0.4 m that it errs by on stones that never moved",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.04 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -40,11 +42,16 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412257.59, 142203.51],
-						[412258.8, 142201.74],
-						[412259.75, 142202.38],
-						[412258.53, 142204.16],
-						[412257.59, 142203.51]
+						[412258.29, 142203.23],
+						[412258.43, 142203.67],
+						[412258.82, 142203.9],
+						[412259.74, 142202.85],
+						[412259.88, 142202.31],
+						[412259.54, 142201.76],
+						[412259.19, 142201.79],
+						[412258.62, 142202.49],
+						[412258.3, 142203.04],
+						[412258.29, 142203.23]
 					]
 				]
 			}
@@ -60,7 +67,8 @@
 				"attrs": {
 					"name": "Stone 2",
 					"value": "sarsen upright",
-					"height": 4.08
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -71,10 +79,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was straightened in 1919 or 1920, but the lidar shows no move beyond the 0.4 m that it errs by on stones that never moved",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.32 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -82,11 +91,12 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412259.06, 142200.94],
-						[412259.95, 142198.8],
-						[412261.31, 142199.36],
-						[412260.42, 142201.5],
-						[412259.06, 142200.94]
+						[412259.52, 142200.7],
+						[412260.76, 142201.41],
+						[412261.31, 142200.62],
+						[412261.61, 142199.57],
+						[412260.39, 142198.83],
+						[412259.52, 142200.7]
 					]
 				]
 			}
@@ -102,7 +112,8 @@
 				"attrs": {
 					"name": "Stone 3",
 					"value": "sarsen upright",
-					"height": 4.05
+					"material": "sarsen",
+					"height": 4.34
 				},
 				"valid_from": {
 					"kind": "known",
@@ -111,12 +122,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207752 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, one sample, so at least this high",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207752, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -124,11 +137,13 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412260.64, 142197.79],
-						[412260.97, 142195.82],
-						[412262.22, 142196.03],
-						[412261.89, 142198.0],
-						[412260.64, 142197.79]
+						[412260.92, 142196.13],
+						[412260.69, 142197.79],
+						[412261.03, 142198.0],
+						[412261.78, 142197.98],
+						[412262.06, 142196.26],
+						[412261.03, 142196.0],
+						[412260.92, 142196.13]
 					]
 				]
 			}
@@ -144,7 +159,8 @@
 				"attrs": {
 					"name": "Stone 4",
 					"value": "sarsen upright",
-					"height": 4.12
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -155,10 +171,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was straightened in 1959 or 1964. The lidar fits it best 0.59 m away, but OpenStreetMap has it within 0.15 m of where it was, so it is left there",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.32 m for the height of this stone; measured in 1877, before it was straightened in 1959 or 1964",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -166,11 +183,13 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412260.84, 142195.0],
-						[412260.77, 142192.83],
-						[412261.82, 142192.8],
-						[412261.89, 142194.97],
-						[412260.84, 142195.0]
+						[412261.05, 142194.58],
+						[412261.51, 142194.82],
+						[412261.99, 142194.74],
+						[412261.9, 142192.58],
+						[412261.15, 142192.76],
+						[412261.03, 142193.4],
+						[412261.05, 142194.58]
 					]
 				]
 			}
@@ -186,7 +205,8 @@
 				"attrs": {
 					"name": "Stone 5",
 					"value": "sarsen upright",
-					"height": 4.12
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -197,10 +217,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was straightened in 1959 or 1964. The lidar fits it best 0.59 m away, but OpenStreetMap has it within 0.15 m of where it was, so it is left there",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.42 m for the height of this stone; measured in 1877, before it was straightened in 1959 or 1964",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -208,11 +229,11 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412260.67, 142191.83],
-						[412260.2, 142189.88],
-						[412261.14, 142189.65],
-						[412261.61, 142191.61],
-						[412260.67, 142191.83]
+						[412260.51, 142189.87],
+						[412261.0, 142191.78],
+						[412261.96, 142191.52],
+						[412261.39, 142189.58],
+						[412260.51, 142189.87]
 					]
 				]
 			}
@@ -228,7 +249,8 @@
 				"attrs": {
 					"name": "Stone 6",
 					"value": "sarsen upright",
-					"height": 3.96
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -239,10 +261,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was straightened in 1919 or 1920, but the lidar shows no move beyond the 0.4 m that it errs by on stones that never moved",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.19 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -250,11 +273,12 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412259.85, 142189.06],
-						[412258.82, 142186.89],
-						[412259.83, 142186.41],
-						[412260.86, 142188.58],
-						[412259.85, 142189.06]
+						[412259.1, 142186.64],
+						[412260.17, 142188.81],
+						[412260.87, 142188.29],
+						[412260.31, 142186.43],
+						[412259.7, 142186.4],
+						[412259.1, 142186.64]
 					]
 				]
 			}
@@ -270,7 +294,8 @@
 				"attrs": {
 					"name": "Stone 7",
 					"value": "sarsen upright",
-					"height": 3.96
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -281,10 +306,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was straightened in 1919 or 1920, but the lidar shows no move beyond the 0.4 m that it errs by on stones that never moved",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.11 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -292,11 +318,15 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412258.35, 142186.16],
-						[412257.11, 142184.56],
-						[412257.98, 142183.88],
-						[412259.22, 142185.48],
-						[412258.35, 142186.16]
+						[412257.38, 142184.21],
+						[412257.45, 142184.68],
+						[412258.35, 142185.97],
+						[412258.83, 142186.04],
+						[412259.11, 142185.68],
+						[412259.11, 142185.24],
+						[412258.85, 142184.67],
+						[412258.26, 142183.89],
+						[412257.38, 142184.21]
 					]
 				]
 			}
@@ -312,7 +342,8 @@
 				"attrs": {
 					"name": "Stone 8",
 					"value": "sarsen upright",
-					"height": 0.34
+					"material": "sarsen",
+					"height": 0.32
 				},
 				"valid_from": {
 					"kind": "known",
@@ -323,10 +354,12 @@
 				},
 				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207756 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207756, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -334,15 +367,16 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412257.94, 142181.52],
-						[412258.62, 142181.29],
-						[412259.27, 142180.73],
-						[412258.98, 142179.8],
-						[412258.14, 142179.4],
-						[412257.38, 142179.72],
-						[412256.93, 142180.48],
-						[412257.33, 142181.2],
-						[412257.94, 142181.52]
+						[412256.93, 142180.86],
+						[412257.1, 142181.52],
+						[412257.88, 142181.74],
+						[412258.11, 142181.64],
+						[412258.66, 142180.99],
+						[412258.81, 142180.38],
+						[412258.57, 142179.8],
+						[412257.96, 142179.65],
+						[412257.32, 142180.14],
+						[412256.93, 142180.86]
 					]
 				]
 			}
@@ -358,7 +392,8 @@
 				"attrs": {
 					"name": "Stone 9a",
 					"value": "sarsen upright",
-					"height": 0.34
+					"material": "sarsen",
+					"height": 0.44
 				},
 				"valid_from": {
 					"kind": "known",
@@ -369,10 +404,12 @@
 				},
 				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207738 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207738, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -380,14 +417,15 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412253.72, 142179.87],
-						[412254.48, 142180.52],
-						[412255.21, 142180.88],
-						[412255.45, 142180.04],
-						[412254.96, 142179.39],
-						[412253.84, 142178.99],
-						[412253.11, 142179.39],
-						[412253.72, 142179.87]
+						[412252.88, 142179.87],
+						[412253.11, 142180.59],
+						[412253.85, 142180.76],
+						[412254.55, 142180.62],
+						[412254.96, 142180.37],
+						[412255.0, 142179.84],
+						[412254.12, 142179.4],
+						[412253.6, 142178.88],
+						[412252.88, 142179.87]
 					]
 				]
 			}
@@ -403,7 +441,8 @@
 				"attrs": {
 					"name": "Stone 9b",
 					"value": "sarsen upright",
-					"height": 0.2
+					"material": "sarsen",
+					"height": 0.49
 				},
 				"valid_from": {
 					"kind": "known",
@@ -412,12 +451,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207733 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207733, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -425,13 +466,17 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412255.61, 142178.47],
-						[412256.3, 142177.75],
-						[412256.02, 142177.07],
-						[412255.17, 142177.07],
-						[412254.69, 142177.95],
-						[412255.09, 142178.44],
-						[412255.61, 142178.47]
+						[412253.85, 142178.39],
+						[412254.19, 142179.05],
+						[412254.88, 142179.34],
+						[412255.45, 142178.78],
+						[412256.12, 142178.38],
+						[412256.3, 142177.87],
+						[412256.01, 142177.43],
+						[412255.49, 142177.26],
+						[412254.8, 142177.34],
+						[412254.19, 142177.93],
+						[412253.85, 142178.39]
 					]
 				]
 			}
@@ -447,7 +492,8 @@
 				"attrs": {
 					"name": "Stone 10",
 					"value": "sarsen upright",
-					"height": 3.84
+					"material": "sarsen",
+					"height": 4.06
 				},
 				"valid_from": {
 					"kind": "known",
@@ -456,12 +502,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207734 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): typical of its kind, from Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207734, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -469,11 +517,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412251.62, 142181.01],
-						[412249.28, 142180.26],
-						[412249.61, 142179.21],
-						[412251.95, 142179.96],
-						[412251.62, 142181.01]
+						[412249.18, 142180.02],
+						[412250.2, 142180.2],
+						[412251.24, 142180.48],
+						[412251.74, 142179.65],
+						[412251.59, 142179.52],
+						[412250.5, 142179.33],
+						[412249.27, 142179.25],
+						[412249.18, 142180.02]
 					]
 				]
 			}
@@ -489,7 +540,8 @@
 				"attrs": {
 					"name": "Stone 11",
 					"value": "sarsen upright",
-					"height": 2.63
+					"material": "sarsen",
+					"height": 2.44
 				},
 				"valid_from": {
 					"kind": "known",
@@ -498,12 +550,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 422721472 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, one sample, so at least this high",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721472, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -511,11 +565,13 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412248.41, 142178.55],
-						[412247.26, 142178.42],
-						[412247.35, 142177.59],
-						[412248.51, 142177.72],
-						[412248.41, 142178.55]
+						[412246.84, 142179.3],
+						[412247.23, 142179.45],
+						[412247.84, 142179.37],
+						[412247.97, 142178.71],
+						[412247.48, 142178.55],
+						[412246.91, 142178.66],
+						[412246.84, 142179.3]
 					]
 				]
 			}
@@ -531,6 +587,7 @@
 				"attrs": {
 					"name": "Stone 12",
 					"value": "sarsen upright",
+					"material": "sarsen",
 					"height": 0.43
 				},
 				"valid_from": {
@@ -542,10 +599,12 @@
 				},
 				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207747 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207747, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -553,18 +612,21 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412244.59, 142179.94],
-						[412245.12, 142178.49],
-						[412245.52, 142177.0],
-						[412245.65, 142175.72],
-						[412244.64, 142174.92],
-						[412243.92, 142175.04],
-						[412243.35, 142176.07],
-						[412243.07, 142177.44],
-						[412242.71, 142178.64],
-						[412243.14, 142179.89],
-						[412243.9, 142180.05],
-						[412244.59, 142179.94]
+						[412242.97, 142179.44],
+						[412243.34, 142180.13],
+						[412243.84, 142180.44],
+						[412244.67, 142179.51],
+						[412245.02, 142178.84],
+						[412245.15, 142176.95],
+						[412245.26, 142175.26],
+						[412244.91, 142175.06],
+						[412243.84, 142174.94],
+						[412243.56, 142175.0],
+						[412243.38, 142176.26],
+						[412243.63, 142176.84],
+						[412243.24, 142177.55],
+						[412243.06, 142178.81],
+						[412242.97, 142179.44]
 					]
 				]
 			}
@@ -580,6 +642,7 @@
 				"attrs": {
 					"name": "Stone 14",
 					"value": "sarsen upright",
+					"material": "sarsen",
 					"height": 0.64
 				},
 				"valid_from": {
@@ -591,10 +654,12 @@
 				},
 				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207731 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207731, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -602,19 +667,22 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412239.89, 142185.29],
-						[412239.28, 142184.38],
-						[412238.51, 142183.29],
-						[412237.52, 142182.42],
-						[412237.26, 142181.75],
-						[412237.39, 142181.37],
-						[412238.77, 142181.5],
-						[412239.99, 142182.02],
-						[412240.99, 142182.94],
-						[412241.57, 142183.91],
-						[412241.31, 142184.68],
-						[412240.57, 142185.25],
-						[412239.89, 142185.29]
+						[412237.17, 142180.94],
+						[412237.06, 142181.81],
+						[412237.31, 142182.29],
+						[412237.98, 142182.37],
+						[412238.88, 142183.65],
+						[412239.19, 142184.59],
+						[412239.65, 142185.27],
+						[412240.07, 142185.55],
+						[412240.78, 142184.97],
+						[412241.64, 142183.92],
+						[412240.44, 142182.77],
+						[412240.09, 142182.23],
+						[412238.72, 142181.58],
+						[412237.88, 142180.75],
+						[412237.5, 142180.77],
+						[412237.17, 142180.94]
 					]
 				]
 			}
@@ -630,6 +698,7 @@
 				"attrs": {
 					"name": "Stone 15",
 					"value": "sarsen upright",
+					"material": "sarsen",
 					"height": 0.2
 				},
 				"valid_from": {
@@ -641,10 +710,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207754 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207754, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -652,13 +723,17 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412237.12, 142186.18],
-						[412238.08, 142186.63],
-						[412238.6, 142186.18],
-						[412238.38, 142185.13],
-						[412237.25, 142184.83],
-						[412236.67, 142185.53],
-						[412237.12, 142186.18]
+						[412236.88, 142186.53],
+						[412237.08, 142186.91],
+						[412237.44, 142187.18],
+						[412237.91, 142187.14],
+						[412238.73, 142186.35],
+						[412238.71, 142186.03],
+						[412238.34, 142185.42],
+						[412237.94, 142185.37],
+						[412237.5, 142185.6],
+						[412237.07, 142186.13],
+						[412236.88, 142186.53]
 					]
 				]
 			}
@@ -674,7 +749,8 @@
 				"attrs": {
 					"name": "Stone 16",
 					"value": "sarsen upright",
-					"height": 4.27
+					"material": "sarsen",
+					"height": 4.19
 				},
 				"valid_from": {
 					"kind": "known",
@@ -683,12 +759,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207725 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): stonesofstonehenge.org.uk, citing the 1919 survey in Cleal et al. 1995",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207725, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -696,11 +774,17 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412234.36, 142185.34],
-						[412233.13, 142187.23],
-						[412231.66, 142186.27],
-						[412232.89, 142184.39],
-						[412234.36, 142185.34]
+						[412232.11, 142186.56],
+						[412232.57, 142186.84],
+						[412233.18, 142186.9],
+						[412233.85, 142186.37],
+						[412234.38, 142185.58],
+						[412233.76, 142184.92],
+						[412233.19, 142184.69],
+						[412232.73, 142185.12],
+						[412232.61, 142185.75],
+						[412232.32, 142186.18],
+						[412232.11, 142186.56]
 					]
 				]
 			}
@@ -716,7 +800,8 @@
 				"attrs": {
 					"name": "Stone 19",
 					"value": "sarsen upright",
-					"height": 0.21
+					"material": "sarsen",
+					"height": 0.33
 				},
 				"valid_from": {
 					"kind": "known",
@@ -725,12 +810,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207759 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207759, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -738,15 +825,19 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412228.39, 142195.66],
-						[412228.71, 142194.37],
-						[412228.27, 142193.53],
-						[412227.07, 142193.36],
-						[412226.18, 142194.08],
-						[412226.66, 142195.25],
-						[412227.62, 142196.58],
-						[412228.26, 142196.81],
-						[412228.39, 142195.66]
+						[412226.69, 142194.12],
+						[412226.58, 142194.57],
+						[412226.54, 142195.42],
+						[412226.81, 142196.06],
+						[412227.17, 142196.29],
+						[412227.92, 142196.44],
+						[412228.46, 142196.34],
+						[412228.7, 142196.1],
+						[412229.21, 142195.24],
+						[412229.26, 142194.35],
+						[412228.63, 142194.05],
+						[412227.55, 142194.01],
+						[412226.69, 142194.12]
 					]
 				]
 			}
@@ -762,7 +853,8 @@
 				"attrs": {
 					"name": "Stone 21",
 					"value": "sarsen upright",
-					"height": 3.78
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -773,10 +865,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was straightened in about 1958, but the lidar shows no move beyond the 0.4 m that it errs by on stones that never moved",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 3.86 m for the height of this stone; measured in 1877, before it was straightened in about 1958",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -784,11 +877,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412232.56, 142199.99],
-						[412233.19, 142201.32],
-						[412232.06, 142201.86],
-						[412231.43, 142200.53],
-						[412232.56, 142199.99]
+						[412231.33, 142200.92],
+						[412232.13, 142202.0],
+						[412232.73, 142201.35],
+						[412232.62, 142200.81],
+						[412232.47, 142200.35],
+						[412232.31, 142200.21],
+						[412231.83, 142200.43],
+						[412231.33, 142200.92]
 					]
 				]
 			}
@@ -804,7 +900,8 @@
 				"attrs": {
 					"name": "Stone 22",
 					"value": "sarsen upright",
-					"height": 3.78
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -815,10 +912,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It fell in 1900 and was put back up in 1958, but the lidar shows no move beyond the 0.4 m that it errs by on stones that never moved",
+					"state (mapped): Restorations at Stonehenge, silentearth.net (dates only); fell in 1900 and was put back up in 1958",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 3.89 m for the height of this stone; measured in 1877, before it fell in 1900 and was put back up in 1958",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -826,11 +924,13 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412233.83, 142202.55],
-						[412234.99, 142204.07],
-						[412234.14, 142204.73],
-						[412232.97, 142203.21],
-						[412233.83, 142202.55]
+						[412233.2, 142203.16],
+						[412233.74, 142204.13],
+						[412234.27, 142204.6],
+						[412234.75, 142204.47],
+						[412235.05, 142203.98],
+						[412233.69, 142202.57],
+						[412233.2, 142203.16]
 					]
 				]
 			}
@@ -846,7 +946,8 @@
 				"attrs": {
 					"name": "Stone 23",
 					"value": "sarsen upright",
-					"height": 3.84
+					"material": "sarsen",
+					"height": 3.89
 				},
 				"valid_from": {
 					"kind": "known",
@@ -857,10 +958,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207720 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): typical of its kind, from Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It fell in 1963 and was put back up in 1964, but the lidar shows no move beyond the 0.4 m that it errs by on stones that never moved",
+					"state (mapped): Restorations at Stonehenge, silentearth.net (dates only); fell in 1963 and was put back up in 1964",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12; measured in 1877, before it fell in 1963 and was put back up in 1964",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207720, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -868,11 +971,15 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412235.61, 142204.76],
-						[412237.19, 142206.14],
-						[412236.7, 142206.7],
-						[412235.11, 142205.32],
-						[412235.61, 142204.76]
+						[412235.34, 142205.58],
+						[412235.9, 142205.93],
+						[412236.96, 142206.71],
+						[412237.28, 142206.47],
+						[412236.69, 142206.04],
+						[412236.32, 142205.43],
+						[412235.96, 142205.16],
+						[412235.67, 142205.1],
+						[412235.34, 142205.58]
 					]
 				]
 			}
@@ -888,7 +995,8 @@
 				"attrs": {
 					"name": "Stone 25",
 					"value": "sarsen upright",
-					"height": 0.52
+					"material": "sarsen",
+					"height": 0.53
 				},
 				"valid_from": {
 					"kind": "known",
@@ -899,10 +1007,12 @@
 				},
 				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207726 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207726, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -910,17 +1020,22 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412240.93, 142210.27],
-						[412239.93, 142210.05],
-						[412238.72, 142210.03],
-						[412237.9, 142209.95],
-						[412237.45, 142209.28],
-						[412238.67, 142208.54],
-						[412239.9, 142208.4],
-						[412240.94, 142208.65],
-						[412241.63, 142209.3],
-						[412241.62, 142209.93],
-						[412240.93, 142210.27]
+						[412237.61, 142210.16],
+						[412238.12, 142210.52],
+						[412239.14, 142210.53],
+						[412240.66, 142210.64],
+						[412241.9, 142210.66],
+						[412242.22, 142210.15],
+						[412242.38, 142209.58],
+						[412242.23, 142209.23],
+						[412241.76, 142209.08],
+						[412241.06, 142208.61],
+						[412239.99, 142208.66],
+						[412239.16, 142208.77],
+						[412238.53, 142208.98],
+						[412237.88, 142209.32],
+						[412237.64, 142209.86],
+						[412237.61, 142210.16]
 					]
 				]
 			}
@@ -936,6 +1051,7 @@
 				"attrs": {
 					"name": "Stone 26",
 					"value": "sarsen upright",
+					"material": "sarsen",
 					"height": 0.24
 				},
 				"valid_from": {
@@ -947,10 +1063,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207736 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207736, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -958,17 +1076,20 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412244.21, 142209.94],
-						[412245.18, 142210.06],
-						[412246.06, 142210.02],
-						[412246.31, 142209.5],
-						[412246.43, 142208.74],
-						[412245.86, 142208.45],
-						[412244.74, 142208.45],
-						[412243.61, 142208.45],
-						[412243.41, 142209.09],
-						[412243.65, 142209.62],
-						[412244.21, 142209.94]
+						[412243.89, 142209.4],
+						[412243.77, 142209.68],
+						[412243.98, 142210.08],
+						[412244.52, 142210.22],
+						[412244.94, 142210.38],
+						[412245.41, 142210.29],
+						[412245.58, 142210.15],
+						[412245.69, 142209.86],
+						[412245.72, 142209.4],
+						[412245.62, 142209.18],
+						[412245.08, 142208.9],
+						[412244.59, 142208.84],
+						[412244.26, 142209.09],
+						[412243.89, 142209.4]
 					]
 				]
 			}
@@ -984,7 +1105,8 @@
 				"attrs": {
 					"name": "Stone 27",
 					"value": "sarsen upright",
-					"height": 3.92
+					"material": "sarsen",
+					"height": 4.24
 				},
 				"valid_from": {
 					"kind": "known",
@@ -993,12 +1115,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207750 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, one sample, so at least this high",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. Whether it was reset in 1958 to 1964 is not known",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207750, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1006,11 +1130,17 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412246.88, 142208.84],
-						[412249.03, 142208.56],
-						[412249.17, 142209.61],
-						[412247.01, 142209.89],
-						[412246.88, 142208.84]
+						[412247.21, 142209.1],
+						[412247.13, 142209.48],
+						[412247.76, 142209.86],
+						[412248.77, 142209.76],
+						[412249.16, 142209.51],
+						[412249.35, 142209.27],
+						[412249.33, 142208.45],
+						[412248.78, 142208.58],
+						[412248.19, 142208.76],
+						[412247.87, 142208.88],
+						[412247.21, 142209.1]
 					]
 				]
 			}
@@ -1026,7 +1156,8 @@
 				"attrs": {
 					"name": "Stone 28",
 					"value": "sarsen upright",
-					"height": 3.84
+					"material": "sarsen",
+					"height": 4.19
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1035,12 +1166,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207729 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): typical of its kind, from Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. Whether it was reset in 1958 to 1964 is not known",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207729, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1048,11 +1181,16 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412249.82, 142208.58],
-						[412252.12, 142207.76],
-						[412252.57, 142209.05],
-						[412250.27, 142209.86],
-						[412249.82, 142208.58]
+						[412250.19, 142208.7],
+						[412250.49, 142209.78],
+						[412251.14, 142209.66],
+						[412251.87, 142209.32],
+						[412252.46, 142208.93],
+						[412252.44, 142208.39],
+						[412252.19, 142208.03],
+						[412251.43, 142208.28],
+						[412250.45, 142208.48],
+						[412250.19, 142208.7]
 					]
 				]
 			}
@@ -1068,7 +1206,8 @@
 				"attrs": {
 					"name": "Stone 29",
 					"value": "sarsen upright",
-					"height": 4.09
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1079,10 +1218,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was straightened in 1919 or 1920, but the lidar shows no move beyond the 0.4 m that it errs by on stones that never moved",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 3.96 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1090,11 +1230,16 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412252.81, 142207.33],
-						[412254.64, 142206.2],
-						[412255.33, 142207.32],
-						[412253.5, 142208.45],
-						[412252.81, 142207.33]
+						[412253.28, 142207.32],
+						[412253.18, 142207.69],
+						[412253.48, 142208.12],
+						[412253.83, 142208.23],
+						[412254.57, 142207.97],
+						[412255.22, 142207.63],
+						[412255.58, 142207.46],
+						[412255.02, 142206.6],
+						[412254.74, 142206.55],
+						[412253.28, 142207.32]
 					]
 				]
 			}
@@ -1110,7 +1255,8 @@
 				"attrs": {
 					"name": "Stone 30",
 					"value": "sarsen upright",
-					"height": 4.08
+					"material": "sarsen",
+					"top_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1121,10 +1267,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was straightened in 1919 or 1920, but the lidar shows no move beyond the 0.4 m that it errs by on stones that never moved",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 3.89 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1132,11 +1279,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412255.24, 142205.65],
-						[412256.93, 142204.04],
-						[412257.96, 142205.11],
-						[412256.27, 142206.73],
-						[412255.24, 142205.65]
+						[412255.65, 142206.03],
+						[412255.93, 142206.45],
+						[412256.28, 142206.72],
+						[412256.77, 142206.84],
+						[412257.99, 142205.23],
+						[412257.72, 142204.77],
+						[412257.24, 142204.33],
+						[412255.65, 142206.03]
 					]
 				]
 			}
@@ -1152,7 +1302,8 @@
 				"attrs": {
 					"name": "Stone 31",
 					"value": "bluestone",
-					"height": 1.22
+					"material": "bluestone",
+					"height": 2.07
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1161,12 +1312,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721468 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721468, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1174,14 +1327,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412256.44, 142200.56],
-						[412256.14, 142200.82],
-						[412255.83, 142200.73],
-						[412255.83, 142200.33],
-						[412256.14, 142200.03],
-						[412256.49, 142200.03],
-						[412256.63, 142200.33],
-						[412256.44, 142200.56]
+						[412255.59, 142201.34],
+						[412255.92, 142201.24],
+						[412256.29, 142200.89],
+						[412256.53, 142200.35],
+						[412256.32, 142200.17],
+						[412256.04, 142200.38],
+						[412255.71, 142200.92],
+						[412255.59, 142201.34]
 					]
 				]
 			}
@@ -1197,6 +1350,7 @@
 				"attrs": {
 					"name": "Stone 32",
 					"value": "bluestone",
+					"material": "bluestone",
 					"height": 0.3
 				},
 				"valid_from": {
@@ -1208,10 +1362,12 @@
 				},
 				"confidence": "conjectural",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721469 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (conjectural): a guess for a low fallen stone",
-					"number (mapped): OpenStreetMap",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721469, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1219,13 +1375,60 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412258.47, 142195.94],
-						[412256.69, 142195.93],
-						[412256.59, 142195.59],
-						[412256.78, 142195.09],
-						[412258.42, 142195.26],
-						[412258.54, 142195.62],
-						[412258.47, 142195.94]
+						[412256.66, 142195.56],
+						[412256.79, 142195.96],
+						[412257.74, 142196.4],
+						[412258.52, 142196.06],
+						[412258.19, 142195.52],
+						[412257.42, 142195.39],
+						[412256.66, 142195.56]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_33",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 33",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 1.22
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412257.01, 142188.92],
+						[412257.04, 142189.06],
+						[412257.27, 142189.3],
+						[412257.44, 142189.27],
+						[412257.49, 142189.16],
+						[412257.28, 142188.76],
+						[412257.19, 142188.74],
+						[412257.01, 142188.92]
 					]
 				]
 			}
@@ -1241,7 +1444,8 @@
 				"attrs": {
 					"name": "Stone 34",
 					"value": "bluestone",
-					"height": 1.22
+					"material": "bluestone",
+					"height": 0.97
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1252,10 +1456,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721471 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (inferred): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12; the scan is hard to read there, and the 38 in could be that of Stone 33",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721471, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1263,14 +1469,155 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412252.1, 142183.07],
-						[412252.31, 142183.51],
-						[412252.05, 142183.79],
-						[412251.65, 142183.72],
-						[412251.44, 142183.47],
-						[412251.44, 142183.21],
-						[412251.66, 142182.92],
-						[412252.1, 142183.07]
+						[412251.51, 142183.56],
+						[412251.71, 142183.73],
+						[412251.67, 142184.01],
+						[412251.9, 142184.19],
+						[412252.03, 142184.19],
+						[412252.18, 142183.96],
+						[412252.13, 142183.69],
+						[412252.05, 142183.49],
+						[412251.85, 142183.41],
+						[412251.67, 142183.41],
+						[412251.51, 142183.56]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_35a",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 35a",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (conjectural): a guess for a stump",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412250.38, 142182.8],
+						[412250.41, 142183.21],
+						[412250.6, 142183.37],
+						[412250.94, 142183.55],
+						[412251.12, 142183.59],
+						[412251.1, 142183.13],
+						[412250.58, 142182.88],
+						[412250.38, 142182.8]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_35b",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 35b",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412251.74, 142179.95],
+						[412251.69, 142180.19],
+						[412251.79, 142180.46],
+						[412252.29, 142180.84],
+						[412252.32, 142180.51],
+						[412252.2, 142180.18],
+						[412252.02, 142179.98],
+						[412251.74, 142179.95]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_36",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 36",
+					"value": "bluestone (lintel)",
+					"material": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It takes in the end that is buried; lifted and put back in 1953",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412243.96, 142181.28],
+						[412244.42, 142183.89],
+						[412245.0, 142183.81],
+						[412244.53, 142181.16],
+						[412243.96, 142181.28]
 					]
 				]
 			}
@@ -1286,6 +1633,7 @@
 				"attrs": {
 					"name": "Stone 37",
 					"value": "bluestone",
+					"material": "bluestone",
 					"height": 1.22
 				},
 				"valid_from": {
@@ -1297,10 +1645,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721475 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721475, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1308,15 +1658,165 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412244.16, 142183.43],
-						[412243.73, 142183.75],
-						[412243.31, 142183.75],
-						[412242.98, 142183.37],
-						[412243.12, 142182.96],
-						[412243.55, 142182.81],
-						[412243.92, 142182.67],
-						[412244.3, 142182.96],
-						[412244.16, 142183.43]
+						[412242.64, 142183.52],
+						[412242.5, 142183.76],
+						[412242.48, 142183.96],
+						[412242.65, 142183.97],
+						[412243.14, 142183.79],
+						[412243.48, 142183.62],
+						[412243.57, 142183.48],
+						[412243.5, 142183.42],
+						[412243.06, 142183.49],
+						[412242.64, 142183.52]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_38",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 38",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.54
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. The line is where he says it leaves the ground",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample, which may be of a stone beside it",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412239.94, 142184.99],
+						[412240.24, 142184.84],
+						[412240.66, 142184.53],
+						[412240.78, 142184.41],
+						[412241.31, 142183.7],
+						[412241.0, 142183.44],
+						[412240.74, 142183.7],
+						[412240.48, 142183.93],
+						[412240.27, 142184.2],
+						[412240.14, 142184.43],
+						[412239.94, 142184.99]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_39",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 39",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. Only the part clear of Stone 14",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412239.94, 142185.45],
+						[412240.05, 142185.84],
+						[412240.99, 142186.14],
+						[412241.08, 142185.69],
+						[412240.65, 142185.19],
+						[412240.54, 142185.1],
+						[412240.2, 142185.41],
+						[412239.94, 142185.45]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_40",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 40",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412238.3, 142185.38],
+						[412238.78, 142186.14],
+						[412238.95, 142186.31],
+						[412239.15, 142186.3],
+						[412239.73, 142186.3],
+						[412239.99, 142186.28],
+						[412240.02, 142186.11],
+						[412240.05, 142185.84],
+						[412239.64, 142185.62],
+						[412239.33, 142185.47],
+						[412239.07, 142185.25],
+						[412238.68, 142185.24],
+						[412238.3, 142185.38]
 					]
 				]
 			}
@@ -1332,6 +1832,7 @@
 				"attrs": {
 					"name": "Stone 41",
 					"value": "bluestone",
+					"material": "bluestone",
 					"height": 0.3
 				},
 				"valid_from": {
@@ -1343,10 +1844,12 @@
 				},
 				"confidence": "conjectural",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721473 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (conjectural): a guess for a low fallen stone",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721473, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1354,13 +1857,168 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412233.17, 142190.51],
-						[412234.2, 142191.96],
-						[412234.19, 142192.47],
-						[412233.77, 142192.51],
-						[412232.88, 142191.15],
-						[412232.79, 142190.79],
-						[412233.17, 142190.51]
+						[412232.73, 142191.9],
+						[412232.78, 142192.15],
+						[412233.11, 142192.8],
+						[412233.45, 142193.39],
+						[412233.93, 142193.79],
+						[412234.18, 142193.47],
+						[412234.14, 142193.28],
+						[412233.62, 142192.46],
+						[412233.1, 142191.9],
+						[412232.87, 142191.84],
+						[412232.73, 142191.9]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_42",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 42",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. One end is drawn open",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412236.42, 142199.87],
+						[412236.55, 142200.86],
+						[412236.66, 142201.39],
+						[412236.56, 142201.64],
+						[412236.69, 142201.86],
+						[412237.01, 142201.82],
+						[412237.42, 142201.61],
+						[412237.49, 142201.47],
+						[412237.35, 142201.09],
+						[412237.03, 142200.17],
+						[412236.91, 142199.73],
+						[412236.42, 142199.87]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_43",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 43",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412239.28, 142203.95],
+						[412239.32, 142204.18],
+						[412239.25, 142204.57],
+						[412239.37, 142204.7],
+						[412239.62, 142204.53],
+						[412239.87, 142204.14],
+						[412239.89, 142203.69],
+						[412239.77, 142203.45],
+						[412239.39, 142203.73],
+						[412239.28, 142203.95]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_44",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 44",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412240.75, 142201.12],
+						[412240.77, 142201.23],
+						[412241.35, 142202.1],
+						[412241.65, 142202.66],
+						[412241.94, 142202.71],
+						[412242.16, 142202.66],
+						[412242.25, 142202.37],
+						[412241.86, 142201.89],
+						[412241.59, 142201.43],
+						[412241.12, 142200.94],
+						[412241.0, 142200.91],
+						[412240.75, 142201.12]
 					]
 				]
 			}
@@ -1376,6 +2034,7 @@
 				"attrs": {
 					"name": "Stone 45",
 					"value": "bluestone",
+					"material": "bluestone",
 					"height": 0.3
 				},
 				"valid_from": {
@@ -1387,10 +2046,12 @@
 				},
 				"confidence": "conjectural",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721474 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (conjectural): a guess for a low fallen stone",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721474, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1398,14 +2059,16 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412243.07, 142204.74],
-						[412243.17, 142205.3],
-						[412242.93, 142206.32],
-						[412242.46, 142206.7],
-						[412242.18, 142206.42],
-						[412242.32, 142205.72],
-						[412242.6, 142204.79],
-						[412243.07, 142204.74]
+						[412242.05, 142207.36],
+						[412242.29, 142207.42],
+						[412242.83, 142206.84],
+						[412242.97, 142206.36],
+						[412243.03, 142205.6],
+						[412242.84, 142205.09],
+						[412242.53, 142205.32],
+						[412242.3, 142205.94],
+						[412242.12, 142206.75],
+						[412242.05, 142207.36]
 					]
 				]
 			}
@@ -1421,6 +2084,7 @@
 				"attrs": {
 					"name": "Stone 46",
 					"value": "bluestone",
+					"material": "bluestone",
 					"height": 1.22
 				},
 				"valid_from": {
@@ -1432,10 +2096,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721464 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721464, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1443,12 +2109,13 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412250.48, 142205.55],
-						[412250.1, 142205.51],
-						[412250.17, 142205.08],
-						[412250.62, 142204.83],
-						[412250.78, 142205.25],
-						[412250.48, 142205.55]
+						[412249.97, 142205.58],
+						[412250.06, 142205.81],
+						[412250.4, 142205.84],
+						[412250.83, 142205.51],
+						[412250.61, 142205.42],
+						[412250.21, 142205.46],
+						[412249.97, 142205.58]
 					]
 				]
 			}
@@ -1464,6 +2131,7 @@
 				"attrs": {
 					"name": "Stone 47",
 					"value": "bluestone",
+					"material": "bluestone",
 					"height": 1.22
 				},
 				"valid_from": {
@@ -1475,10 +2143,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721465 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721465, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1486,14 +2156,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412252.02, 142205.15],
-						[412251.6, 142204.94],
-						[412251.61, 142204.6],
-						[412251.89, 142204.32],
-						[412252.38, 142204.32],
-						[412252.44, 142204.71],
-						[412252.4, 142205.04],
-						[412252.02, 142205.15]
+						[412251.5, 142204.99],
+						[412251.45, 142205.25],
+						[412251.8, 142205.32],
+						[412252.21, 142205.22],
+						[412252.31, 142204.72],
+						[412252.13, 142204.68],
+						[412251.66, 142204.83],
+						[412251.5, 142204.99]
 					]
 				]
 			}
@@ -1509,6 +2179,7 @@
 				"attrs": {
 					"name": "Stone 48",
 					"value": "bluestone",
+					"material": "bluestone",
 					"height": 0.3
 				},
 				"valid_from": {
@@ -1520,10 +2191,12 @@
 				},
 				"confidence": "conjectural",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721466 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (conjectural): a guess for a low fallen stone",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721466, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1531,14 +2204,13 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412253.17, 142203.31],
-						[412252.78, 142203.33],
-						[412252.59, 142203.1],
-						[412252.62, 142202.82],
-						[412253.04, 142202.63],
-						[412253.36, 142202.8],
-						[412253.41, 142203.1],
-						[412253.17, 142203.31]
+						[412252.08, 142203.52],
+						[412252.73, 142204.4],
+						[412253.52, 142203.51],
+						[412253.01, 142202.94],
+						[412252.66, 142202.96],
+						[412252.45, 142203.34],
+						[412252.08, 142203.52]
 					]
 				]
 			}
@@ -1554,7 +2226,8 @@
 				"attrs": {
 					"name": "Stone 49",
 					"value": "bluestone",
-					"height": 1.22
+					"material": "bluestone",
+					"height": 2.17
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1563,12 +2236,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721467 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721467, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1576,14 +2251,11 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412254.87, 142202.59],
-						[412254.58, 142202.87],
-						[412254.18, 142202.82],
-						[412254.07, 142202.63],
-						[412254.09, 142202.19],
-						[412254.56, 142202.12],
-						[412254.84, 142202.29],
-						[412254.87, 142202.59]
+						[412253.85, 142203.05],
+						[412254.06, 142203.26],
+						[412254.81, 142202.68],
+						[412254.52, 142202.46],
+						[412253.85, 142203.05]
 					]
 				]
 			}
@@ -1599,7 +2271,8 @@
 				"attrs": {
 					"name": "Stone 51",
 					"value": "trilithon upright",
-					"height": 5.03
+					"material": "sarsen",
+					"top_level": 107.54
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1608,12 +2281,13 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207728 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of Stone 152, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 5.11 m for the height of this stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1621,11 +2295,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412254.42, 142191.17],
-						[412256.12, 142192.96],
-						[412255.17, 142193.86],
-						[412253.47, 142192.07],
-						[412254.42, 142191.17]
+						[412253.68, 142191.47],
+						[412253.95, 142192.11],
+						[412255.15, 142193.38],
+						[412256.01, 142192.75],
+						[412255.54, 142192.05],
+						[412254.52, 142190.99],
+						[412254.22, 142190.96],
+						[412253.68, 142191.47]
 					]
 				]
 			}
@@ -1641,7 +2318,8 @@
 				"attrs": {
 					"name": "Stone 52",
 					"value": "trilithon upright",
-					"height": 5.03
+					"material": "sarsen",
+					"top_level": 107.54
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1650,12 +2328,13 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207728 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of Stone 152, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 5.11 m for the height of this stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1663,11 +2342,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412252.41, 142188.83],
-						[412254.15, 142190.66],
-						[412252.98, 142191.77],
-						[412251.24, 142189.94],
-						[412252.41, 142188.83]
+						[412251.58, 142189.69],
+						[412252.46, 142190.73],
+						[412253.2, 142191.25],
+						[412253.71, 142191.05],
+						[412254.21, 142190.43],
+						[412253.62, 142189.45],
+						[412252.26, 142188.77],
+						[412251.58, 142189.69]
 					]
 				]
 			}
@@ -1683,7 +2365,8 @@
 				"attrs": {
 					"name": "Stone 53",
 					"value": "trilithon upright",
-					"height": 5.23
+					"material": "sarsen",
+					"top_level": 107.92
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1692,12 +2375,13 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207713 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. Whether it was reset in 1958 to 1964 is not known",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of Stone 154, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 5.38 m for the height of this stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1705,11 +2389,18 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412248.28, 142186.24],
-						[412250.2, 142187.27],
-						[412249.68, 142188.23],
-						[412247.76, 142187.2],
-						[412248.28, 142186.24]
+						[412247.54, 142186.28],
+						[412247.1, 142186.99],
+						[412247.08, 142187.19],
+						[412247.21, 142187.38],
+						[412247.45, 142187.4],
+						[412247.77, 142187.63],
+						[412248.32, 142187.89],
+						[412248.92, 142188.12],
+						[412249.03, 142187.52],
+						[412249.07, 142187.22],
+						[412248.61, 142187.03],
+						[412247.54, 142186.28]
 					]
 				]
 			}
@@ -1725,7 +2416,8 @@
 				"attrs": {
 					"name": "Stone 54",
 					"value": "trilithon upright",
-					"height": 5.23
+					"material": "sarsen",
+					"top_level": 107.92
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1734,12 +2426,13 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "inferred",
+				"confidence": "mapped",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207713 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. Whether it was reset in 1958 to 1964 is not known",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the underside of Stone 154, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 5.38 m for the height of this stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1747,11 +2440,15 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412245.7, 142184.47],
-						[412247.84, 142185.62],
-						[412247.01, 142187.18],
-						[412244.87, 142186.03],
-						[412245.7, 142184.47]
+						[412244.87, 142185.35],
+						[412244.57, 142186.41],
+						[412244.73, 142186.57],
+						[412245.7, 142186.89],
+						[412246.57, 142187.17],
+						[412246.94, 142186.56],
+						[412247.18, 142185.98],
+						[412245.99, 142185.16],
+						[412244.87, 142185.35]
 					]
 				]
 			}
@@ -1767,7 +2464,8 @@
 				"attrs": {
 					"name": "Stone 55a",
 					"value": "trilithon upright",
-					"height": 0.85
+					"material": "sarsen",
+					"height": 0.6
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1778,10 +2476,12 @@
 				},
 				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207735 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207735, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1789,17 +2489,20 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412242.04, 142187.73],
-						[412241.17, 142186.8],
-						[412240.05, 142186.12],
-						[412238.95, 142186.73],
-						[412238.98, 142187.6],
-						[412239.69, 142188.5],
-						[412240.57, 142189.47],
-						[412241.27, 142189.85],
-						[412242.11, 142189.41],
-						[412242.72, 142188.5],
-						[412242.04, 142187.73]
+						[412239.12, 142186.67],
+						[412238.73, 142187.39],
+						[412239.13, 142187.7],
+						[412239.07, 142188.2],
+						[412239.49, 142188.92],
+						[412240.26, 142189.75],
+						[412240.99, 142190.37],
+						[412241.33, 142190.49],
+						[412242.44, 142189.35],
+						[412242.64, 142188.95],
+						[412240.81, 142186.85],
+						[412240.0, 142186.24],
+						[412239.49, 142186.4],
+						[412239.12, 142186.67]
 					]
 				]
 			}
@@ -1815,6 +2518,7 @@
 				"attrs": {
 					"name": "Stone 55b",
 					"value": "trilithon upright",
+					"material": "sarsen",
 					"height": 1.03
 				},
 				"valid_from": {
@@ -1826,10 +2530,12 @@
 				},
 				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207722 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207722, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1837,18 +2543,17 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412242.95, 142192.21],
-						[412243.63, 142192.83],
-						[412244.41, 142192.81],
-						[412244.89, 142192.16],
-						[412244.56, 142190.94],
-						[412244.29, 142190.27],
-						[412243.36, 142189.2],
-						[412243.07, 142189.06],
-						[412242.23, 142189.56],
-						[412241.67, 142190.16],
-						[412241.71, 142190.66],
-						[412242.95, 142192.21]
+						[412241.5, 142190.63],
+						[412242.26, 142191.57],
+						[412243.28, 142192.62],
+						[412243.97, 142193.2],
+						[412244.46, 142192.84],
+						[412244.71, 142192.32],
+						[412244.59, 142191.25],
+						[412243.93, 142190.29],
+						[412243.11, 142189.25],
+						[412242.61, 142189.5],
+						[412241.5, 142190.63]
 					]
 				]
 			}
@@ -1864,7 +2569,8 @@
 				"attrs": {
 					"name": "Stone 56",
 					"value": "trilithon upright",
-					"height": 6.55
+					"material": "sarsen",
+					"height": 6.68
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1875,10 +2581,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length, width and bearing measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207718 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): stonesofstonehenge.org.uk, citing the 1919 survey in Cleal et al. 1995",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04; then moved 0.40 m west and 0.63 m south, where the lidar has it since it was straightened in 1901. OpenStreetMap moves it alike, within 0.04 m. Its bearing is as in 1877",
+					"state (mapped): Restorations at Stonehenge, silentearth.net (dates only); straightened in 1901",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12; measured in 1877, before it was straightened in 1901",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207718, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1886,11 +2594,15 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412237.91, 142190.58],
-						[412239.4, 142189.03],
-						[412240.1, 142189.7],
-						[412238.61, 142191.26],
-						[412237.91, 142190.58]
+						[412238.05, 142190.38],
+						[412238.42, 142190.91],
+						[412238.91, 142191.11],
+						[412239.1, 142190.98],
+						[412239.42, 142190.13],
+						[412240.08, 142189.65],
+						[412239.64, 142189.13],
+						[412239.17, 142189.33],
+						[412238.05, 142190.38]
 					]
 				]
 			}
@@ -1906,7 +2618,8 @@
 				"attrs": {
 					"name": "Stone 57",
 					"value": "trilithon upright",
-					"height": 5.23
+					"material": "sarsen",
+					"top_level": 107.83
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1917,10 +2630,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207723 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline of its base before it fell, which W. M. F. Petrie, Stonehenge, 1880, Plate I, took from John Wood, 1747; turned to the line of the two bases and moved to where the lidar fits them best, 0.68 m from his place, as it was put back up in 1958",
+					"state (mapped): Restorations at Stonehenge, silentearth.net (dates only); put back up in 1958",
+					"top_level (inferred): the underside of Stone 158, from the lidar. W. M. F. Petrie, Stonehenge, 1880, p. 12, estimates 5.44 m for it before it fell",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1928,11 +2642,13 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412238.4, 142194.04],
-						[412239.83, 142196.07],
-						[412239.02, 142196.64],
-						[412237.59, 142194.61],
-						[412238.4, 142194.04]
+						[412237.5, 142194.9],
+						[412238.64, 142196.98],
+						[412239.41, 142196.49],
+						[412239.01, 142195.9],
+						[412238.48, 142195.23],
+						[412238.04, 142194.62],
+						[412237.5, 142194.9]
 					]
 				]
 			}
@@ -1948,7 +2664,8 @@
 				"attrs": {
 					"name": "Stone 58",
 					"value": "trilithon upright",
-					"height": 5.23
+					"material": "sarsen",
+					"top_level": 107.83
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1959,10 +2676,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207723 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): outline of its base before it fell, which W. M. F. Petrie, Stonehenge, 1880, Plate I, took from John Wood, 1747; turned to the line of the two bases and moved to where the lidar fits them best, 0.68 m from his place, as it was put back up in 1958",
+					"state (mapped): Restorations at Stonehenge, silentearth.net (dates only); put back up in 1958",
+					"top_level (inferred): the underside of Stone 158, from the lidar. W. M. F. Petrie, Stonehenge, 1880, p. 12, estimates 5.44 m for it before it fell",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1970,11 +2688,15 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412239.99, 142196.23],
-						[412241.47, 142198.34],
-						[412240.6, 142198.95],
-						[412239.12, 142196.84],
-						[412239.99, 142196.23]
+						[412238.83, 142197.48],
+						[412239.42, 142198.42],
+						[412239.66, 142198.62],
+						[412240.46, 142199.09],
+						[412240.67, 142199.05],
+						[412240.96, 142198.82],
+						[412240.37, 142197.77],
+						[412239.37, 142197.11],
+						[412238.83, 142197.48]
 					]
 				]
 			}
@@ -1990,6 +2712,7 @@
 				"attrs": {
 					"name": "Stone 59a",
 					"value": "trilithon upright",
+					"material": "sarsen",
 					"height": 1.04
 				},
 				"valid_from": {
@@ -2001,10 +2724,12 @@
 				},
 				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207741 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207741, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2012,20 +2737,27 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412243.08, 142201.96],
-						[412243.62, 142201.58],
-						[412244.27, 142201.07],
-						[412245.08, 142200.54],
-						[412246.32, 142199.31],
-						[412245.8, 142198.74],
-						[412244.77, 142198.0],
-						[412244.38, 142198.03],
-						[412243.62, 142198.57],
-						[412242.92, 142199.19],
-						[412242.35, 142199.88],
-						[412242.03, 142200.46],
-						[412242.38, 142201.33],
-						[412243.08, 142201.96]
+						[412242.3, 142200.9],
+						[412242.29, 142201.36],
+						[412242.4, 142201.72],
+						[412242.69, 142202.08],
+						[412243.04, 142202.46],
+						[412243.18, 142202.47],
+						[412243.55, 142202.25],
+						[412243.86, 142201.96],
+						[412244.63, 142201.16],
+						[412244.92, 142200.96],
+						[412245.41, 142200.49],
+						[412246.14, 142200.02],
+						[412245.89, 142199.74],
+						[412245.25, 142199.01],
+						[412244.92, 142198.62],
+						[412244.25, 142198.84],
+						[412243.76, 142199.15],
+						[412243.19, 142199.83],
+						[412242.77, 142200.25],
+						[412242.58, 142200.47],
+						[412242.3, 142200.9]
 					]
 				]
 			}
@@ -2041,7 +2773,8 @@
 				"attrs": {
 					"name": "Stone 59b",
 					"value": "trilithon upright",
-					"height": 0.24
+					"material": "sarsen",
+					"height": 0.29
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2052,10 +2785,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 227605772 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 227605772, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2063,12 +2798,12 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412245.06, 142197.13],
-						[412246.16, 142197.44],
-						[412247.16, 142197.74],
-						[412246.99, 142198.48],
-						[412244.89, 142197.83],
-						[412245.06, 142197.13]
+						[412244.67, 142198.49],
+						[412246.2, 142199.16],
+						[412246.66, 142199.1],
+						[412246.93, 142198.36],
+						[412245.06, 142197.64],
+						[412244.67, 142198.49]
 					]
 				]
 			}
@@ -2084,6 +2819,7 @@
 				"attrs": {
 					"name": "Stone 59c",
 					"value": "trilithon upright",
+					"material": "sarsen",
 					"height": 0.2
 				},
 				"valid_from": {
@@ -2095,10 +2831,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 227605773 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 227605773, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2106,11 +2844,13 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412247.5, 142197.47],
-						[412245.91, 142196.38],
-						[412246.27, 142195.82],
-						[412247.9, 142196.78],
-						[412247.5, 142197.47]
+						[412245.4, 142197.06],
+						[412247.04, 142198.12],
+						[412247.54, 142197.32],
+						[412246.96, 142196.79],
+						[412246.09, 142196.34],
+						[412245.67, 142196.54],
+						[412245.4, 142197.06]
 					]
 				]
 			}
@@ -2126,7 +2866,205 @@
 				"attrs": {
 					"name": "Stone 60",
 					"value": "trilithon upright",
+					"material": "sarsen",
 					"height": 5.03
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. Whether it was reset in 1958 to 1964 is not known",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207745, which gives the feature its ID and nothing else",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412244.2, 142202.58],
+						[412244.15, 142203.0],
+						[412244.28, 142203.16],
+						[412244.85, 142203.31],
+						[412245.21, 142203.55],
+						[412245.61, 142203.98],
+						[412245.82, 142204.13],
+						[412245.94, 142204.14],
+						[412246.28, 142203.79],
+						[412246.5, 142203.42],
+						[412246.63, 142203.09],
+						[412246.5, 142202.93],
+						[412246.01, 142202.6],
+						[412245.64, 142202.38],
+						[412244.82, 142201.92],
+						[412244.29, 142202.44],
+						[412244.2, 142202.58]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_61",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 61",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 1.89
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412253.47, 142193.27],
+						[412253.77, 142193.79],
+						[412253.88, 142193.89],
+						[412254.26, 142193.54],
+						[412254.04, 142193.33],
+						[412253.78, 142193.18],
+						[412253.63, 142193.14],
+						[412253.47, 142193.27]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_62",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 62",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 2.29
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412250.31, 142190.21],
+						[412250.46, 142190.45],
+						[412250.62, 142190.57],
+						[412250.83, 142190.61],
+						[412250.95, 142190.18],
+						[412250.68, 142189.92],
+						[412250.31, 142190.21]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_63",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 63",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 2.38
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412248.87, 142189.32],
+						[412248.94, 142189.45],
+						[412249.19, 142189.6],
+						[412249.58, 142189.68],
+						[412249.66, 142189.48],
+						[412249.58, 142189.27],
+						[412249.28, 142189.02],
+						[412249.09, 142188.99],
+						[412248.87, 142189.32]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_64",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "buried",
+				"attrs": {
+					"name": "Stone 64",
+					"value": "bluestone",
+					"material": "bluestone"
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2137,10 +3075,10 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length, width and bearing measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207745 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (inferred): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, who calls it a stump",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2148,11 +3086,378 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412244.34, 142201.92],
-						[412246.56, 142203.09],
-						[412245.96, 142204.22],
-						[412243.74, 142203.04],
-						[412244.34, 142201.92]
+						[412245.76, 142188.64],
+						[412245.88, 142188.74],
+						[412246.28, 142188.7],
+						[412246.43, 142188.5],
+						[412246.28, 142188.34],
+						[412245.99, 142188.21],
+						[412245.88, 142188.32],
+						[412245.76, 142188.64]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_65",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "buried",
+				"attrs": {
+					"name": "Stone 65",
+					"value": "bluestone",
+					"material": "bluestone"
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (inferred): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, who calls it a stump",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412243.95, 142188.98],
+						[412243.94, 142189.23],
+						[412244.84, 142188.86],
+						[412244.77, 142188.64],
+						[412243.95, 142188.98]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_66",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "buried",
+				"attrs": {
+					"name": "Stone 66",
+					"value": "bluestone",
+					"material": "bluestone"
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (inferred): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, who calls it a stump",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412242.81, 142189.44],
+						[412242.84, 142189.66],
+						[412243.09, 142189.75],
+						[412243.3, 142189.56],
+						[412243.23, 142189.24],
+						[412242.97, 142189.2],
+						[412242.81, 142189.44]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_67",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 67",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.6
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. Its lower end is under Stone 55 and is closed by a straight line",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample, which may be of a stone beside it",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412240.73, 142193.48],
+						[412241.67, 142193.52],
+						[412241.88, 142190.2],
+						[412241.04, 142190.33],
+						[412240.73, 142193.48]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_68",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 68",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 2.42
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412239.96, 142191.96],
+						[412239.98, 142192.33],
+						[412240.15, 142192.45],
+						[412240.33, 142192.45],
+						[412240.49, 142192.61],
+						[412240.68, 142192.24],
+						[412240.69, 142192.02],
+						[412240.62, 142191.87],
+						[412240.25, 142191.76],
+						[412239.96, 142191.96]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_69",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 69",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 2.53
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was taken out and put back in 1958",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (inferred): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m; measured in 1877, before it was taken out and put back in 1958",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412239.75, 142195.19],
+						[412239.82, 142195.57],
+						[412239.97, 142195.78],
+						[412240.25, 142195.9],
+						[412240.35, 142195.75],
+						[412240.23, 142195.13],
+						[412239.75, 142195.19]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_70",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 70",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 2.2
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. It was taken out and put back in 1958. Its place is that of 1877, tipped over by Stone 58",
+					"state (inferred): Restorations at Stonehenge, silentearth.net (dates only); taken out and put back in 1958",
+					"height (inferred): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m; measured in 1877, before it was taken out and put back in 1958",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412240.56, 142196.66],
+						[412240.78, 142197.09],
+						[412241.14, 142197.48],
+						[412241.26, 142197.23],
+						[412241.29, 142196.7],
+						[412240.92, 142196.36],
+						[412240.56, 142196.66]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_71",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "buried",
+				"attrs": {
+					"name": "Stone 71",
+					"value": "bluestone",
+					"material": "bluestone"
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. Only the part clear of Stone 59a",
+					"state (inferred): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, mostly under Stone 59a",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412244.01, 142200.43],
+						[412244.13, 142200.65],
+						[412244.6, 142201.14],
+						[412244.87, 142201.03],
+						[412245.05, 142200.79],
+						[412244.43, 142200.14],
+						[412244.01, 142200.43]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_72",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 72",
+					"value": "bluestone",
+					"material": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412244.56, 142201.99],
+						[412244.68, 142201.65],
+						[412244.84, 142201.43],
+						[412245.27, 142201.52],
+						[412245.76, 142201.54],
+						[412245.9, 142201.69],
+						[412245.78, 142202.07],
+						[412245.36, 142202.07],
+						[412244.82, 142201.92],
+						[412244.56, 142201.99]
 					]
 				]
 			}
@@ -2168,7 +3473,8 @@
 				"attrs": {
 					"name": "Altar Stone",
 					"value": "altar stone",
-					"height": 0.3
+					"material": "sandstone",
+					"top_level": 102.67
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2177,12 +3483,14 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "conjectural",
+				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 227236258 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (conjectural): a guess for a low fallen stone",
-					"number (mapped): OpenStreetMap",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (inferred): the level of its middle in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, with his bench mark at 101.15 m",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, which marks it as neither sarsen nor the usual bluestone; a pale green sandstone (general knowledge)",
+					"identity: this was OpenStreetMap way 227236258, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2190,13 +3498,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412244.63, 142191.1],
-						[412243.83, 142192.0],
-						[412242.42, 142194.19],
-						[412242.95, 142194.86],
-						[412244.32, 142192.59],
-						[412245.16, 142191.44],
-						[412244.63, 142191.1]
+						[412241.61, 142194.07],
+						[412241.82, 142194.35],
+						[412242.51, 142194.57],
+						[412245.63, 142191.54],
+						[412245.7, 142191.15],
+						[412245.24, 142190.66],
+						[412244.91, 142190.78],
+						[412241.61, 142194.07]
 					]
 				]
 			}
@@ -2212,6 +3521,7 @@
 				"attrs": {
 					"name": "Station Stone 91",
 					"value": "station stone",
+					"material": "sarsen",
 					"height": 0.23
 				},
 				"valid_from": {
@@ -2223,10 +3533,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 377365047 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"footprint (mapped): OpenStreetMap way 377365047 moved +1.82 m east and -1.65 m north, as the lidar asks of the stones of the circle; too low to fit by itself",
 					"state (mapped): OpenStreetMap",
-					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground",
 					"number (mapped): OpenStreetMap",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2262,6 +3573,7 @@
 				"attrs": {
 					"name": "Station Stone 93",
 					"value": "station stone",
+					"material": "sarsen",
 					"height": 0.82
 				},
 				"valid_from": {
@@ -2273,10 +3585,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 377367000 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"footprint (mapped): OpenStreetMap way 377367000 moved +1.82 m east and -1.65 m north, as the lidar asks of the stones of the circle; too low to fit by itself",
 					"state (mapped): OpenStreetMap",
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, one sample, so at least this high",
 					"number (mapped): OpenStreetMap",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2310,7 +3623,8 @@
 				"attrs": {
 					"name": "Slaughter Stone",
 					"value": "slaughter stone",
-					"height": 0.3
+					"material": "sarsen",
+					"height": 0.2
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2319,12 +3633,13 @@
 				"valid_to": {
 					"kind": "open"
 				},
-				"confidence": "conjectural",
+				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 133262443 moved +1.00 m east and -1.50 m north, to where the lidar sees the stones",
+					"footprint (mapped): OpenStreetMap way 133262443 moved +1.00 m east and -1.50 m north, which fits the Heel Stone to the lidar",
 					"state (mapped): E. Barclay, Stonehenge and its Earth-Works, 1895",
-					"height (conjectural): a guess for a low fallen stone",
+					"height (inferred): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, has its upper face level with the ground and the lidar shows no rise: 0.2 m is assumed",
 					"number (mapped): OpenStreetMap",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2356,6 +3671,7 @@
 				"attrs": {
 					"name": "Heel Stone",
 					"value": "heel stone",
+					"material": "sarsen",
 					"height": 4.88
 				},
 				"valid_from": {
@@ -2367,10 +3683,11 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 133262440 moved +1.00 m east and -1.50 m north, to where the lidar sees the stones",
+					"footprint (mapped): OpenStreetMap way 133262440 moved +1.00 m east and -1.50 m north, which fits the Heel Stone to the lidar",
 					"state (mapped): E. Barclay, Stonehenge and its Earth-Works, 1895",
 					"height (inferred): E. Barclay, Stonehenge and its Earth-Works, 1895",
 					"number (mapped): OpenStreetMap",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2401,8 +3718,9 @@
 				"attrs": {
 					"name": "Stone 101",
 					"value": "lintel",
-					"height": 4.89,
-					"min_height": 4.08
+					"material": "sarsen",
+					"top_level": 107.23,
+					"underside_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2413,11 +3731,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
-					"min_height (inferred): rests on stones 30 and 1",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): an arc 41 in wide between the middles of Stones 30 and 1, with the average width from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the mean of the six lintels in place, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, with his bench mark at 101.15 m",
+					"underside_level (surveyed): the mean of the ten uprights below them, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2425,21 +3744,21 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412256.97, 142205.77],
-						[412257.36, 142205.38],
-						[412257.74, 142204.98],
-						[412258.1, 142204.57],
-						[412258.45, 142204.14],
-						[412258.79, 142203.7],
-						[412259.11, 142203.25],
-						[412258.23, 142202.65],
-						[412257.93, 142203.07],
-						[412257.62, 142203.48],
-						[412257.29, 142203.87],
-						[412256.95, 142204.26],
-						[412256.6, 142204.63],
-						[412256.23, 142204.99],
-						[412256.97, 142205.77]
+						[412257.21, 142206.04],
+						[412257.64, 142205.58],
+						[412258.06, 142205.11],
+						[412258.45, 142204.62],
+						[412258.82, 142204.12],
+						[412259.18, 142203.61],
+						[412259.51, 142203.08],
+						[412258.64, 142202.51],
+						[412258.33, 142203.0],
+						[412258.0, 142203.48],
+						[412257.65, 142203.95],
+						[412257.28, 142204.41],
+						[412256.9, 142204.85],
+						[412256.5, 142205.28],
+						[412257.21, 142206.04]
 					]
 				]
 			}
@@ -2455,8 +3774,9 @@
 				"attrs": {
 					"name": "Stone 102",
 					"value": "lintel",
-					"height": 4.89,
-					"min_height": 4.08
+					"material": "sarsen",
+					"top_level": 107.23,
+					"underside_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2467,11 +3787,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
-					"min_height (inferred): rests on stones 1 and 2",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): an arc 41 in wide between the middles of Stones 1 and 2, with the average width from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the mean of the six lintels in place, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, with his bench mark at 101.15 m",
+					"underside_level (surveyed): the mean of the ten uprights below them, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2479,21 +3800,21 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412259.11, 142203.25],
-						[412259.41, 142202.79],
-						[412259.7, 142202.32],
-						[412259.97, 142201.84],
-						[412260.22, 142201.35],
-						[412260.46, 142200.86],
-						[412260.68, 142200.35],
-						[412259.69, 142199.94],
-						[412259.49, 142200.41],
-						[412259.27, 142200.88],
-						[412259.03, 142201.33],
-						[412258.78, 142201.78],
-						[412258.51, 142202.22],
-						[412258.23, 142202.65],
-						[412259.11, 142203.25]
+						[412259.51, 142203.08],
+						[412259.81, 142202.65],
+						[412260.09, 142202.21],
+						[412260.36, 142201.76],
+						[412260.62, 142201.29],
+						[412260.86, 142200.82],
+						[412261.09, 142200.34],
+						[412260.12, 142199.95],
+						[412259.91, 142200.4],
+						[412259.68, 142200.84],
+						[412259.44, 142201.27],
+						[412259.19, 142201.69],
+						[412258.92, 142202.11],
+						[412258.64, 142202.51],
+						[412259.51, 142203.08]
 					]
 				]
 			}
@@ -2509,8 +3830,9 @@
 				"attrs": {
 					"name": "Stone 105",
 					"value": "lintel",
-					"height": 4.93,
-					"min_height": 4.12
+					"material": "sarsen",
+					"top_level": 107.23,
+					"underside_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2521,11 +3843,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
-					"min_height (inferred): rests on stones 4 and 5",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): an arc 41 in wide between the middles of Stones 4 and 5, with the average width from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the mean of the six lintels in place, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, with his bench mark at 101.15 m",
+					"underside_level (surveyed): the mean of the ten uprights below them, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2533,21 +3856,21 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412261.87, 142193.89],
-						[412261.84, 142193.34],
-						[412261.8, 142192.79],
-						[412261.73, 142192.24],
-						[412261.65, 142191.7],
-						[412261.55, 142191.15],
-						[412261.43, 142190.61],
-						[412260.39, 142190.87],
-						[412260.5, 142191.37],
-						[412260.6, 142191.87],
-						[412260.67, 142192.38],
-						[412260.73, 142192.89],
-						[412260.77, 142193.4],
-						[412260.8, 142193.92],
-						[412261.87, 142193.89]
+						[412262.03, 142193.72],
+						[412262.03, 142193.19],
+						[412262.0, 142192.67],
+						[412261.96, 142192.14],
+						[412261.9, 142191.62],
+						[412261.82, 142191.1],
+						[412261.73, 142190.58],
+						[412260.71, 142190.82],
+						[412260.8, 142191.31],
+						[412260.87, 142191.8],
+						[412260.93, 142192.29],
+						[412260.97, 142192.78],
+						[412260.99, 142193.27],
+						[412260.99, 142193.76],
+						[412262.03, 142193.72]
 					]
 				]
 			}
@@ -2563,8 +3886,9 @@
 				"attrs": {
 					"name": "Stone 107",
 					"value": "lintel",
-					"height": 4.77,
-					"min_height": 3.96
+					"material": "sarsen",
+					"top_level": 107.23,
+					"underside_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2575,11 +3899,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
-					"min_height (inferred): rests on stones 6 and 7",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): an arc 41 in wide between the middles of Stones 6 and 7, with the average width from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the mean of the six lintels in place, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, with his bench mark at 101.15 m",
+					"underside_level (surveyed): the mean of the ten uprights below them, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2587,21 +3912,74 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412260.32, 142187.5],
-						[412260.07, 142187.01],
-						[412259.81, 142186.53],
-						[412259.53, 142186.05],
-						[412259.23, 142185.59],
-						[412258.92, 142185.13],
-						[412258.59, 142184.69],
-						[412257.74, 142185.34],
-						[412258.05, 142185.76],
-						[412258.34, 142186.18],
-						[412258.62, 142186.61],
-						[412258.88, 142187.06],
-						[412259.13, 142187.51],
-						[412259.36, 142187.97],
-						[412260.32, 142187.5]
+						[412260.52, 142187.22],
+						[412260.26, 142186.77],
+						[412259.98, 142186.32],
+						[412259.68, 142185.88],
+						[412259.37, 142185.45],
+						[412259.05, 142185.04],
+						[412258.72, 142184.63],
+						[412257.9, 142185.27],
+						[412258.21, 142185.65],
+						[412258.51, 142186.04],
+						[412258.8, 142186.43],
+						[412259.08, 142186.84],
+						[412259.34, 142187.26],
+						[412259.59, 142187.69],
+						[412260.52, 142187.22]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_120",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 120",
+					"value": "lintel",
+					"material": "sarsen",
+					"height": 0.41
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412227.5, 142196.51],
+						[412227.48, 142196.84],
+						[412227.52, 142197.1],
+						[412227.64, 142197.3],
+						[412227.94, 142197.46],
+						[412228.81, 142197.62],
+						[412229.19, 142197.61],
+						[412229.26, 142197.49],
+						[412229.32, 142197.01],
+						[412229.1, 142196.57],
+						[412228.75, 142196.52],
+						[412227.86, 142196.39],
+						[412227.68, 142196.39],
+						[412227.5, 142196.51]
 					]
 				]
 			}
@@ -2617,8 +3995,9 @@
 				"attrs": {
 					"name": "Stone 122",
 					"value": "lintel",
-					"height": 4.59,
-					"min_height": 3.78
+					"material": "sarsen",
+					"top_level": 107.23,
+					"underside_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2629,11 +4008,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
-					"min_height (inferred): rests on stones 21 and 22",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): an arc 41 in wide between the middles of Stones 21 and 22, with the average width from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the mean of the six lintels in place, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, with his bench mark at 101.15 m",
+					"underside_level (surveyed): the mean of the ten uprights below them, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2641,21 +4021,75 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412231.83, 142201.15],
-						[412232.07, 142201.65],
-						[412232.34, 142202.13],
-						[412232.62, 142202.61],
-						[412232.92, 142203.07],
-						[412233.23, 142203.52],
-						[412233.56, 142203.97],
-						[412234.41, 142203.31],
-						[412234.1, 142202.9],
-						[412233.81, 142202.48],
-						[412233.53, 142202.04],
-						[412233.27, 142201.6],
-						[412233.02, 142201.15],
-						[412232.79, 142200.69],
-						[412231.83, 142201.15]
+						[412231.64, 142201.27],
+						[412231.94, 142201.76],
+						[412232.26, 142202.23],
+						[412232.59, 142202.69],
+						[412232.94, 142203.14],
+						[412233.3, 142203.57],
+						[412233.68, 142203.99],
+						[412234.51, 142203.35],
+						[412234.15, 142202.96],
+						[412233.81, 142202.56],
+						[412233.48, 142202.15],
+						[412233.16, 142201.72],
+						[412232.86, 142201.28],
+						[412232.58, 142200.83],
+						[412231.64, 142201.27]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_127",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 127",
+					"value": "lintel",
+					"material": "sarsen",
+					"height": 0.2
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412245.84, 142209.05],
+						[412245.85, 142209.44],
+						[412245.93, 142210.25],
+						[412245.9, 142210.71],
+						[412246.05, 142211.02],
+						[412246.35, 142211.32],
+						[412246.56, 142211.41],
+						[412246.89, 142211.33],
+						[412247.05, 142211.17],
+						[412247.05, 142210.57],
+						[412247.03, 142209.55],
+						[412246.67, 142208.91],
+						[412246.37, 142208.82],
+						[412246.02, 142208.92],
+						[412245.84, 142209.05]
 					]
 				]
 			}
@@ -2671,8 +4105,9 @@
 				"attrs": {
 					"name": "Stone 130",
 					"value": "lintel",
-					"height": 4.89,
-					"min_height": 4.08
+					"material": "sarsen",
+					"top_level": 107.23,
+					"underside_level": 106.52
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2683,11 +4118,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
-					"min_height (inferred): rests on stones 29 and 30",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): an arc 41 in wide between the middles of Stones 29 and 30, with the average width from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): the mean of the six lintels in place, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, with his bench mark at 101.15 m",
+					"underside_level (surveyed): the mean of the ten uprights below them, levelled in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2695,21 +4131,21 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412254.35, 142207.78],
-						[412254.82, 142207.49],
-						[412255.27, 142207.17],
-						[412255.71, 142206.85],
-						[412256.14, 142206.5],
-						[412256.56, 142206.14],
-						[412256.97, 142205.77],
-						[412256.23, 142204.99],
-						[412255.85, 142205.34],
-						[412255.46, 142205.68],
-						[412255.06, 142206.0],
-						[412254.65, 142206.3],
-						[412254.22, 142206.6],
-						[412253.79, 142206.87],
-						[412254.35, 142207.78]
+						[412254.61, 142207.86],
+						[412255.07, 142207.59],
+						[412255.52, 142207.31],
+						[412255.95, 142207.01],
+						[412256.38, 142206.7],
+						[412256.8, 142206.38],
+						[412257.21, 142206.04],
+						[412256.5, 142205.28],
+						[412256.11, 142205.59],
+						[412255.72, 142205.9],
+						[412255.32, 142206.19],
+						[412254.91, 142206.47],
+						[412254.49, 142206.73],
+						[412254.06, 142206.98],
+						[412254.61, 142207.86]
 					]
 				]
 			}
@@ -2725,6 +4161,7 @@
 				"attrs": {
 					"name": "Stone 150",
 					"value": "bluestone (lintel)",
+					"material": "bluestone",
 					"height": 0.3
 				},
 				"valid_from": {
@@ -2736,10 +4173,12 @@
 				},
 				"confidence": "conjectural",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 422721470 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (conjectural): a guess for a low fallen stone",
-					"number (mapped): OpenStreetMap",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 422721470, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2747,13 +4186,11 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412258.04, 142197.23],
-						[412257.71, 142197.1],
-						[412257.57, 142196.83],
-						[412257.95, 142196.47],
-						[412258.28, 142196.68],
-						[412258.3, 142197.08],
-						[412258.04, 142197.23]
+						[412256.44, 142195.82],
+						[412257.85, 142197.84],
+						[412258.34, 142197.43],
+						[412257.03, 142195.47],
+						[412256.44, 142195.82]
 					]
 				]
 			}
@@ -2769,8 +4206,9 @@
 				"attrs": {
 					"name": "Stone 152",
 					"value": "lintel",
-					"height": 6.0,
-					"min_height": 5.03
+					"material": "sarsen",
+					"top_level": 108.56,
+					"underside_level": 107.54
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2781,11 +4219,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length as James or Long gives it and 4 ft wide, along OpenStreetMap way 99207728 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
-					"min_height (inferred): rests on stones 51 and 52",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): a box 184.2 by 48 in over Stones 51 and 52, with the average size from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): 40 in above its underside, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"underside_level (surveyed): the height of its uprights in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground there",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2793,11 +4232,11 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412252.4, 142189.11],
-						[412255.97, 142192.87],
-						[412255.08, 142193.71],
-						[412251.52, 142189.95],
-						[412252.4, 142189.11]
+						[412254.96, 142193.23],
+						[412251.84, 142189.75],
+						[412252.75, 142188.93],
+						[412255.87, 142192.42],
+						[412254.96, 142193.23]
 					]
 				]
 			}
@@ -2813,8 +4252,9 @@
 				"attrs": {
 					"name": "Stone 154",
 					"value": "lintel",
-					"height": 6.42,
-					"min_height": 5.23
+					"material": "sarsen",
+					"top_level": 109.04,
+					"underside_level": 107.92
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2825,11 +4265,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length as James or Long gives it and 4 ft wide, along OpenStreetMap way 99207713 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
-					"min_height (inferred): rests on stones 53 and 54",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): a box 184.2 by 48 in over Stones 53 and 54, with the average size from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
+					"top_level (surveyed): 44 in above its underside, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"underside_level (surveyed): the height of its uprights in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground there",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2837,11 +4278,11 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412245.71, 142184.78],
-						[412250.21, 142187.2],
-						[412249.63, 142188.27],
-						[412245.13, 142185.86],
-						[412245.71, 142184.78]
+						[412248.79, 142188.27],
+						[412244.61, 142186.18],
+						[412245.15, 142185.09],
+						[412249.34, 142187.18],
+						[412248.79, 142188.27]
 					]
 				]
 			}
@@ -2857,6 +4298,7 @@
 				"attrs": {
 					"name": "Stone 156",
 					"value": "lintel",
+					"material": "sarsen",
 					"height": 1.09
 				},
 				"valid_from": {
@@ -2868,10 +4310,12 @@
 				},
 				"confidence": "mapped",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 99207761 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 99207761, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2879,20 +4323,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412241.25, 142192.23],
-						[412241.81, 142193.61],
-						[412242.38, 142194.71],
-						[412242.9, 142195.51],
-						[412243.69, 142195.47],
-						[412243.85, 142194.94],
-						[412243.71, 142194.4],
-						[412243.22, 142193.36],
-						[412242.72, 142192.43],
-						[412242.58, 142191.95],
-						[412242.28, 142191.41],
-						[412241.75, 142191.14],
-						[412241.1, 142191.42],
-						[412241.25, 142192.23]
+						[412241.5, 142191.67],
+						[412241.66, 142192.62],
+						[412243.0, 142195.72],
+						[412243.66, 142195.73],
+						[412243.92, 142195.43],
+						[412242.12, 142191.38],
+						[412241.77, 142191.45],
+						[412241.5, 142191.67]
 					]
 				]
 			}
@@ -2908,8 +4346,9 @@
 				"attrs": {
 					"name": "Stone 158",
 					"value": "lintel",
-					"height": 6.28,
-					"min_height": 5.23
+					"material": "sarsen",
+					"top_level": 108.95,
+					"underside_level": 107.83
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2920,11 +4359,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (inferred): length as James or Long gives it and 4 ft wide, along OpenStreetMap way 99207723 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
-					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
-					"min_height (inferred): rests on stones 57 and 58",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (inferred): a box 184.2 by 48 in over Stones 57 and 58, with the average size from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"state (mapped): Restorations at Stonehenge, silentearth.net (dates only)",
+					"top_level (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"underside_level (inferred): 44 in below, the depth of the lintel in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2932,11 +4372,11 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412238.6, 142194.12],
-						[412241.41, 142198.11],
-						[412240.41, 142198.81],
-						[412237.6, 142194.82],
-						[412238.6, 142194.12]
+						[412238.43, 142194.66],
+						[412240.94, 142198.61],
+						[412239.91, 142199.27],
+						[412237.4, 142195.32],
+						[412238.43, 142194.66]
 					]
 				]
 			}
@@ -2952,6 +4392,7 @@
 				"attrs": {
 					"name": "Stone 160a",
 					"value": "lintel",
+					"material": "sarsen",
 					"height": 0.2
 				},
 				"valid_from": {
@@ -2963,10 +4404,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 227605776 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 227605776, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2974,13 +4417,15 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412247.26, 142198.59],
-						[412246.73, 142199.23],
-						[412246.91, 142199.67],
-						[412247.23, 142199.85],
-						[412247.82, 142199.32],
-						[412247.59, 142198.92],
-						[412247.26, 142198.59]
+						[412246.58, 142199.18],
+						[412246.53, 142199.73],
+						[412246.88, 142200.18],
+						[412247.42, 142200.33],
+						[412247.73, 142200.01],
+						[412247.96, 142199.09],
+						[412247.69, 142198.79],
+						[412246.7, 142199.06],
+						[412246.58, 142199.18]
 					]
 				]
 			}
@@ -2996,6 +4441,7 @@
 				"attrs": {
 					"name": "Stone 160b",
 					"value": "lintel",
+					"material": "sarsen",
 					"height": 0.2
 				},
 				"valid_from": {
@@ -3007,10 +4453,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 227605775 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 227605775, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3018,14 +4466,14 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412248.51, 142197.47],
-						[412248.06, 142198.04],
-						[412248.41, 142198.45],
-						[412248.97, 142198.7],
-						[412249.3, 142198.26],
-						[412249.39, 142197.96],
-						[412249.04, 142197.61],
-						[412248.51, 142197.47]
+						[412248.07, 142198.14],
+						[412248.58, 142198.9],
+						[412249.06, 142198.83],
+						[412249.35, 142198.49],
+						[412249.3, 142197.59],
+						[412248.91, 142197.27],
+						[412248.49, 142197.46],
+						[412248.07, 142198.14]
 					]
 				]
 			}
@@ -3041,6 +4489,7 @@
 				"attrs": {
 					"name": "Stone 160c",
 					"value": "lintel",
+					"material": "sarsen",
 					"height": 0.2
 				},
 				"valid_from": {
@@ -3052,10 +4501,12 @@
 				},
 				"confidence": "inferred",
 				"evidence": [
-					"footprint (mapped): OpenStreetMap way 227605774 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
-					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
-					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
+					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"identity: this was OpenStreetMap way 227605774, which gives the feature its ID and nothing else",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3063,14 +4514,13 @@
 				"type": "Polygon",
 				"coordinates": [
 					[
-						[412249.33, 142196.05],
-						[412249.46, 142195.56],
-						[412249.75, 142195.05],
-						[412250.31, 142195.2],
-						[412250.72, 142195.49],
-						[412250.21, 142196.5],
-						[412249.64, 142196.4],
-						[412249.33, 142196.05]
+						[412249.33, 142196.13],
+						[412250.01, 142196.89],
+						[412250.56, 142196.4],
+						[412250.76, 142195.79],
+						[412250.17, 142195.35],
+						[412249.69, 142195.51],
+						[412249.33, 142196.13]
 					]
 				]
 			}

@@ -95,26 +95,13 @@ Used for roads, tracks, paths, buildings and the stones of Stonehenge.
 
 > [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 
-### Anthony Johnson, plan of Stonehenge
-
-Used for the stones of Stonehenge, in `authored/features/`.
-
-- **Author:** Anthony Johnson, 2008
-- **Licence:** [Creative Commons Attribution 3.0 Unported (CC BY 3.0)](https://creativecommons.org/licenses/by/3.0/)
-- **Page:** <https://commons.wikimedia.org/wiki/File:Stone_Plan.jpg>
-
-> Stone numbers, states and measurements from "Stone Plan" by Anthony Johnson, CC BY 3.0, via Wikimedia Commons
-
-What was taken, and changed: the numbers and states of the stones; for 36 stones, the centre, length, width and bearing measured from the plan; and for 25 standing uprights the length and width, and for two of those the bearing. The measurements were fitted to British National Grid and made into plain boxes. No outline was copied.
-
 ### Books on Stonehenge that are out of copyright
 
-Sizes and heights of stones. No credit is required.
+Outlines, sizes, heights and numbers of stones, and which of them are bluestones. No credit is required.
 
-- W. Long, _Stonehenge and its Barrows_, 1876, which quotes Sir Henry James of the Ordnance Survey
+- W. M. Flinders Petrie, _Stonehenge: Plans, Description, and Theories_, 1880. Plate I is from [a scan by the British Library](<https://commons.wikimedia.org/wiki/File:47_of_%27Stonehenge-_plans,_descriptions_and_theories%27_(11135894643).jpg>), which has no known copyright restrictions. The text is from the British Library's [machine-read books](https://huggingface.co/datasets/TheBritishLibrary/blbooks), which are CC0.
+- W. Long, _Stonehenge and its Barrows_, 1876
 - E. Barclay, _Stonehenge and its Earth-Works_, 1895
-
-The heights of Stones 16 and 56 are two single facts from <https://www.stonesofstonehenge.org.uk>, which cites the survey of 1919 in Cleal et al., _Stonehenge in its Landscape_, 1995. Nothing else of that site was used.
 
 ## Under consideration
 

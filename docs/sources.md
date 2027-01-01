@@ -21,8 +21,8 @@ The area of interest is British National Grid (EPSG:27700) eastings 385000–430
 | Trees Outside Woodland v2                | Forest Research              | OGL                         | Used as a cross-check, paired with the forest inventory; measured.                 |
 | National Forest Inventory England 2025   | Forestry Commission          | OGL                         | Used for woodland type; tested.                                                    |
 | OpenStreetMap                            | OpenStreetMap                | ODbL                        | Used for roads, tracks, paths and buildings; measured.                             |
-| Plan of Stonehenge, 2008                 | Anthony Johnson              | CC BY 3.0                   | Used for the stones of Stonehenge, until an older plan replaces it.                |
-| Books on Stonehenge, 1876 and 1895       | W. Long; E. Barclay          | Out of copyright            | Used for sizes and heights of stones.                                              |
+| Survey of Stonehenge, 1877               | W. M. F. Petrie (1880)       | Out of copyright            | Used for the outlines, heights and numbers of the stones.                          |
+| Books on Stonehenge, 1876 and 1895       | W. Long; E. Barclay          | Out of copyright            | Used for the heights of a few stones.                                              |
 | Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Used for optional low-frequency spring ground tint only; pixels inspected.         |
 | Land Cover Map 2025                      | UKCEH                        | Non-commercial, restrictive | Rejected.                                                                          |
 | Mapillary                                | Mapillary                    | CC BY-SA (images)           | Reference for facts only.                                                          |
@@ -247,16 +247,17 @@ Street-level photographs contributed by users, under CC BY-SA. Nothing was found
 
 ### Stonehenge
 
-The stones are authored features. Each value in `authored/features/stonehenge.geojson` and `stonehenge-johnson-plan.geojson` names its source in `evidence`.
+The stones are authored features. Each value in `authored/features/stonehenge.geojson` names its source in `evidence`.
 
-- **OpenStreetMap** has 50 outlines, which are about 2.5 m from where the lidar sees the stones. 43 are of one stone and seven of a whole lintelled group. They were moved 1.82 m east and 1.65 m south to fit the lidar (1.00 m and 1.50 m for the Heel Stone and the Slaughter Stone).
-- **National LIDAR Programme**, flown 4 April 2021, gives the tops of lintels and large fallen stones. It reads single uprights up to a metre too low, as they are narrower than the gaps between its points.
-- **Anthony Johnson, _Stone Plan_, 2008.** CC BY 3.0, so credit is required. Taken from it: stone numbers and states; for 36 stones that OpenStreetMap does not have, the centre, length, width and bearing measured from the plan; and for the 25 standing uprights of the circle and the trilithons the length and width, and for Stones 56 and 60 the bearing. No outline was copied. It is to be replaced by values from a plan that is out of copyright, if one can be had. Everything that rests on it names `Stone_Plan.jpg`, and the 36 are in a file of their own.
-- **W. Long, _Stonehenge and its Barrows_, 1876.** Out of copyright. Typical sizes of bluestones, and on pages 60 and 61 the measurements of Sir Henry James of the Ordnance Survey: average uprights and lintels of the circle, and the heights of the trilithons.
+- **W. M. Flinders Petrie, _Stonehenge: Plans, Description, and Theories_, 1880.** Out of copyright. Plate I is his survey of 1877, at 1:200. The scan is the British Library's, with no known copyright restrictions. The text is the British Library's machine reading of the book (record 002889646), under CC0. Taken from it: the outlines of 79 stones, the numbers, the states of stones that have not been touched since, which are sarsen and which bluestone, the heights and levels of their tops, and the average sizes of lintels. The plan was put on the National Grid by fitting its uprights to the lidar. Of the outlines, those of Stones 57 and 58 are from John Wood's plan of 1747, which Petrie copied for the two that had fallen.
+- **What has moved since 1877.** About 20 stones have been straightened, or put back up, since he surveyed them. The lidar places a single stone to about 0.4 m, which was measured on stones that have never moved. Only Stone 56 and the trilithon 57 and 58 are out by more than that on good evidence, and they were moved to fit it.
+- **National LIDAR Programme**, flown 4 April 2021, gives the heights of large fallen stones and the top of Stone 158, and checks the other lintels. It reads single uprights up to a metre too low, as they are narrower than the gaps between its points.
+- **Levels.** The lintels of the circle are from 106.52 to 107.23 m above `ODN`. That is the mean of Petrie's levels, with the bench mark on the Heel Stone that he measured from at 101.15 m. The lidar's highest sample on each lintel is from 107.13 to 107.23 m.
+- **OpenStreetMap** has 50 outlines of stones and groups of them, which are about 2.5 m from where the lidar sees the stones. They give the features their IDs. Only the four outlying stones (91, 93, 95 and 96) still have its outlines, moved 1.82 m east and 1.65 m south, or 1.00 m and 1.50 m for the Heel Stone and the Slaughter Stone. Within the circle its low stones are another 0.4 m too far south.
+- **W. Long, _Stonehenge and its Barrows_, 1876.** Out of copyright. The typical height of a bluestone, for the four upright ones that Petrie gives no height for.
 - **E. Barclay, _Stonehenge and its Earth-Works_, 1895.** Out of copyright. The Heel Stone and the Slaughter Stone.
-- **stonesofstonehenge.org.uk** is CC BY-NC-ND, which does not allow use here. Only two single facts are taken from it, with a citation: the heights of Stones 16 and 56.
-- The date 1964, for the last stone put back up, is from secondary sources.
-- **Pages:** <https://commons.wikimedia.org/wiki/File:Stone_Plan.jpg>, <https://www.stonesofstonehenge.org.uk>
+- The dates of restorations are single facts from secondary sources: <https://www.silentearth.net/restorations-at-stonehenge-2/>. What was done to Stones 27, 28, 53, 54 and 60 could not be confirmed.
+- **Anthony Johnson, _Stone Plan_, 2008** (CC BY 3.0) is no longer used. It is the only source found for the places of 12 buried stumps, which were taken out with it.
 
 ### Historic Ordnance Survey maps, National Library of Scotland
 

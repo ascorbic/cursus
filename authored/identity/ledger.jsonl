@@ -1,63 +1,63 @@
 {"feature": "a_stonehenge_1", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412259, 142203], "size": 2, "status": "active"}
-{"feature": "a_stonehenge_101", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412258, 142204], "size": 3, "status": "active"}
-{"feature": "a_stonehenge_102", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412260, 142202], "size": 3, "status": "active"}
+{"feature": "a_stonehenge_101", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412258, 142204], "size": 4, "status": "active"}
+{"feature": "a_stonehenge_102", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412260, 142201], "size": 3, "status": "active"}
 {"feature": "a_stonehenge_105", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412261, 142192], "size": 3, "status": "active"}
 {"feature": "a_stonehenge_107", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412259, 142186], "size": 3, "status": "active"}
-{"feature": "a_stonehenge_120", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412229, 142197], "size": 2, "status": "active"}
+{"feature": "a_stonehenge_120", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412228, 142197], "size": 2, "status": "active"}
 {"feature": "a_stonehenge_122", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412233, 142202], "size": 3, "status": "active"}
-{"feature": "a_stonehenge_127", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412247, 142210], "size": 3, "status": "active"}
-{"feature": "a_stonehenge_130", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412255, 142206], "size": 3, "status": "active"}
+{"feature": "a_stonehenge_127", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412246, 142210], "size": 3, "status": "active"}
+{"feature": "a_stonehenge_130", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412256, 142207], "size": 3, "status": "active"}
 {"feature": "a_stonehenge_152", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412254, 142191], "size": 6, "status": "active"}
-{"feature": "a_stonehenge_154", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412248, 142187], "size": 6, "status": "active"}
-{"feature": "a_stonehenge_158", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412240, 142196], "size": 6, "status": "active"}
-{"feature": "a_stonehenge_2", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412260, 142200], "size": 2, "status": "active"}
-{"feature": "a_stonehenge_21", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412232, 142201], "size": 2, "status": "active"}
+{"feature": "a_stonehenge_154", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412247, 142187], "size": 6, "status": "active"}
+{"feature": "a_stonehenge_158", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412239, 142197], "size": 6, "status": "active"}
+{"feature": "a_stonehenge_2", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412261, 142200], "size": 3, "status": "active"}
+{"feature": "a_stonehenge_21", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412232, 142201], "size": 1, "status": "active"}
 {"feature": "a_stonehenge_22", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412234, 142204], "size": 2, "status": "active"}
 {"feature": "a_stonehenge_29", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412254, 142207], "size": 2, "status": "active"}
-{"feature": "a_stonehenge_30", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412257, 142205], "size": 2, "status": "active"}
-{"feature": "a_stonehenge_32c", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412258, 142192], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_32d", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412258, 142191], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_32e", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412258, 142190], "size": 0, "status": "active"}
+{"feature": "a_stonehenge_30", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412257, 142206], "size": 3, "status": "active"}
+{"feature": "a_stonehenge_32c", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412258, 142192], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
+{"feature": "a_stonehenge_32d", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412258, 142191], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
+{"feature": "a_stonehenge_32e", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412258, 142190], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
 {"feature": "a_stonehenge_33", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412257, 142189], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_33e", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412254, 142185], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_33f", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412253, 142184], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_35a", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412250, 142183], "size": 0, "status": "active"}
+{"feature": "a_stonehenge_33e", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412254, 142185], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
+{"feature": "a_stonehenge_33f", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412253, 142184], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
+{"feature": "a_stonehenge_35a", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412251, 142183], "size": 0, "status": "active"}
 {"feature": "a_stonehenge_35b", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412252, 142180], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_36", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412244, 142182], "size": 1, "status": "active"}
-{"feature": "a_stonehenge_38", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412241, 142185], "size": 1, "status": "active"}
-{"feature": "a_stonehenge_39", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412241, 142186], "size": 1, "status": "active"}
+{"feature": "a_stonehenge_36", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412244, 142183], "size": 2, "status": "active"}
+{"feature": "a_stonehenge_38", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412241, 142184], "size": 1, "status": "active"}
+{"feature": "a_stonehenge_39", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412240, 142186], "size": 1, "status": "active"}
 {"feature": "a_stonehenge_4", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412261, 142194], "size": 2, "status": "active"}
 {"feature": "a_stonehenge_40", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412239, 142186], "size": 1, "status": "active"}
-{"feature": "a_stonehenge_40c", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412236, 142188], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_40g", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412234, 142191], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_41d", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412235, 142198], "size": 0, "status": "active"}
+{"feature": "a_stonehenge_40c", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412236, 142188], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
+{"feature": "a_stonehenge_40g", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412234, 142191], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
+{"feature": "a_stonehenge_41d", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412235, 142198], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
 {"feature": "a_stonehenge_42", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412237, 142201], "size": 1, "status": "active"}
-{"feature": "a_stonehenge_42c", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412239, 142203], "size": 0, "status": "active"}
+{"feature": "a_stonehenge_42c", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412239, 142203], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
 {"feature": "a_stonehenge_43", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412240, 142204], "size": 1, "status": "active"}
 {"feature": "a_stonehenge_44", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412241, 142202], "size": 1, "status": "active"}
 {"feature": "a_stonehenge_5", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412261, 142191], "size": 2, "status": "active"}
-{"feature": "a_stonehenge_51", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412255, 142193], "size": 3, "status": "active"}
-{"feature": "a_stonehenge_52", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412253, 142190], "size": 3, "status": "active"}
-{"feature": "a_stonehenge_53", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412249, 142187], "size": 3, "status": "active"}
+{"feature": "a_stonehenge_51", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412255, 142192], "size": 3, "status": "active"}
+{"feature": "a_stonehenge_52", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412253, 142190], "size": 4, "status": "active"}
+{"feature": "a_stonehenge_53", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412248, 142187], "size": 2, "status": "active"}
 {"feature": "a_stonehenge_54", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412246, 142186], "size": 3, "status": "active"}
-{"feature": "a_stonehenge_57", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412239, 142195], "size": 3, "status": "active"}
-{"feature": "a_stonehenge_58", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412240, 142198], "size": 3, "status": "active"}
-{"feature": "a_stonehenge_6", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412260, 142188], "size": 2, "status": "active"}
-{"feature": "a_stonehenge_61", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412254, 142194], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_61a", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412252, 142192], "size": 0, "status": "active"}
+{"feature": "a_stonehenge_57", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412238, 142196], "size": 2, "status": "active"}
+{"feature": "a_stonehenge_58", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412240, 142198], "size": 2, "status": "active"}
+{"feature": "a_stonehenge_6", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412260, 142187], "size": 2, "status": "active"}
+{"feature": "a_stonehenge_61", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412254, 142193], "size": 0, "status": "active"}
+{"feature": "a_stonehenge_61a", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412252, 142192], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
 {"feature": "a_stonehenge_62", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412251, 142190], "size": 0, "status": "active"}
 {"feature": "a_stonehenge_63", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412249, 142189], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_64", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412246, 142189], "size": 0, "status": "active"}
+{"feature": "a_stonehenge_64", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412246, 142188], "size": 0, "status": "active"}
 {"feature": "a_stonehenge_65", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412244, 142189], "size": 0, "status": "active"}
 {"feature": "a_stonehenge_66", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412243, 142190], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_67", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412241, 142192], "size": 2, "status": "active"}
+{"feature": "a_stonehenge_67", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412241, 142192], "size": 3, "status": "active"}
 {"feature": "a_stonehenge_68", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412240, 142192], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_69", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412240, 142196], "size": 0, "status": "active"}
+{"feature": "a_stonehenge_69", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412240, 142195], "size": 0, "status": "active"}
 {"feature": "a_stonehenge_7", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412258, 142185], "size": 2, "status": "active"}
 {"feature": "a_stonehenge_70", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412241, 142197], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_70a", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412242, 142198], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_70b", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412243, 142200], "size": 0, "status": "active"}
-{"feature": "a_stonehenge_71", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412245, 142202], "size": 0, "status": "active"}
+{"feature": "a_stonehenge_70a", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412242, 142198], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
+{"feature": "a_stonehenge_70b", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412243, 142200], "size": 0, "status": "retired", "fate": "gone", "into": [], "reconstructions": ["present"]}
+{"feature": "a_stonehenge_71", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412244, 142201], "size": 1, "status": "active"}
 {"feature": "a_stonehenge_72", "kind": "site", "founding": null, "observations": [], "tile": "SU1040", "at": [412245, 142202], "size": 1, "status": "active"}
 {"feature": "f_000e8d9c49ec7c99", "kind": "building", "founding": "osm:way/913299957#building", "observations": ["osm:way/913299957#building"], "tile": "SU0045", "at": [400508, 149946], "size": 529, "status": "active"}
 {"feature": "f_0012fa55de856567", "kind": "way", "founding": "osm:way/870760958#way", "observations": ["osm:way/870760958#way"], "tile": "SU1040", "at": [414518, 144328], "size": 722, "status": "active"}
