@@ -5,7 +5,13 @@ description = "Data pipeline for Cursus, an open-data model of Salisbury Plain"
 readme = "README.md"
 requires-python = "==3.12.*"
 license = "MIT"
-dependencies = ["boto3>=1.45.11", "httpx>=0.29.0", "numpy>=2.6.0", "rasterio>=1.5.2"]
+dependencies = [
+	"boto3>=1.45.11",
+	"httpx>=0.29.0",
+	"numpy>=2.6.0",
+	"pyproj>=3.8.0",
+	"rasterio>=1.5.2",
+]
 
 [project.scripts]
 cursus = "cursus_pipeline.cli:main"
@@ -18,7 +24,17 @@ build-backend = "uv_build"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "PTH", "RUF", "ANN"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PTH", "RUF", "ANN", "TID251"]
+
+# Converting coordinates without OSTN15 fails silently, so only osgb.py may do it.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"pyproj".msg = "Convert coordinates with cursus_pipeline.osgb, which insists on OSTN15."
+"rasterio.warp".msg = "It converts without OSTN15. Use cursus_pipeline.osgb for coordinates."
+"rasterio.vrt".msg = "It converts without OSTN15. Use cursus_pipeline.osgb for coordinates."
+
+[tool.ruff.lint.per-file-ignores]
+"src/cursus_pipeline/osgb.py" = ["TID251"]
+"tests/test_osgb.py" = ["TID251"]
 
 [tool.mypy]
 strict = true

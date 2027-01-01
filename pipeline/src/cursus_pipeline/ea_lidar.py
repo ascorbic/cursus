@@ -15,18 +15,19 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any
 
 import httpx
 
 from cursus_pipeline.errors import IngestError
+from cursus_pipeline.fetching import Fetcher, ServiceError, TransientError, check_status
+from cursus_pipeline.osgb import to_degrees
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tasks import Ingest, Json, Result, run_ingest
 from cursus_pipeline.tiles import Tile, parse_tile
 
 TASK_NAME = "ea-lidar"
 SERVICE = "https://environment.data.gov.uk/tiles/collections/survey"
-USER_AGENT = "cursus-pipeline"
 RESOLUTION = "1"
 DESTINATION = "source/ea/{product}/{year}/{tile}.zip"
 
@@ -60,36 +61,18 @@ PRODUCTS = {
     ),
 }
 
-# ZIPs are built on request. The wait for the first byte can be long, and the first answer may be
-# 404 until the ZIP is ready.
-TIMEOUT = httpx.Timeout(30.0, read=300.0)
+# ZIPs are built on request, and the first answer may be 404 until the ZIP is ready.
 SEARCH_ATTEMPTS = 3
 DOWNLOAD_ATTEMPTS = 6
-FIRST_DELAY = 5.0
-LONGEST_DELAY = 120.0
 
 # The largest ZIPs seen are 73 MB, holding one 5000 x 5000 raster of 100 MB unpacked.
 MAX_SEARCH_BYTES = 10_000_000
 MAX_ZIP_BYTES = 300_000_000
 MAX_EXPANDED_BYTES = 600_000_000
 MAX_MEMBERS = 20
-# Including every attempt and the waits between them.
-MAX_SECONDS = 1800.0
-SLOW_WINDOW = 60.0
-SLOW_BYTES_PER_SECOND = 20_000
 
 # Metres. Some of the service's files have rounding noise of a few nanometres in their corners.
 GRID_TOLERANCE = 0.001
-
-
-class ServiceError(IngestError):
-    """The download service is unreachable, refused a request, or has changed."""
-
-
-class _TransientError(Exception):
-    def __init__(self, message: str, retry_after: float | None = None) -> None:
-        super().__init__(message)
-        self.retry_after = retry_after
 
 
 @dataclass(frozen=True)
@@ -105,12 +88,6 @@ class Survey:
         return f"{SERVICE}/{self.product.id}/{self.year}/{RESOLUTION}/{self.tile.ea_name}"
 
 
-def http_client() -> httpx.Client:
-    # Plain encoding, so that what is stored is byte for byte what the service sent.
-    headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}
-    return httpx.Client(headers=headers, timeout=TIMEOUT)
-
-
 class Service:
     """The survey download service."""
 
@@ -121,8 +98,7 @@ class Service:
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._client = client
-        self._sleep = sleep
-        self._clock = clock
+        self._fetcher = Fetcher(client, sleep, clock)
 
     def search(self, tile: Tile) -> list[Survey]:
         """Every product in `PRODUCTS` that the service lists for a tile."""
@@ -135,14 +111,14 @@ class Service:
                 json=_search_polygon(tile),
                 headers={"Content-Type": "application/geo+json"},
             ) as response:
-                _check_status(response)
-                self._receive(response, body, MAX_SEARCH_BYTES, deadline)
+                check_status(response)
+                self._fetcher.receive(response, body, MAX_SEARCH_BYTES, deadline)
             try:
                 return json.loads(body.getvalue())
             except ValueError as error:
                 raise ServiceError("the search service did not return JSON") from error
 
-        body = self._retry(request, SEARCH_ATTEMPTS, f"search for {tile.os_name}")
+        body = self._fetcher.retry(request, f"search for {tile.os_name}", SEARCH_ATTEMPTS)
         return _read_search(body, tile)
 
     def download(self, survey: Survey, path: Path) -> dict[str, Json]:
@@ -151,74 +127,22 @@ class Service:
         def request(deadline: float) -> dict[str, Json]:
             retrieved = datetime.now(UTC).isoformat(timespec="seconds")
             with self._client.stream("GET", survey.url) as response:
-                _check_status(response, not_ready=404)
+                check_status(response, not_ready=404)
                 with path.open("wb") as target:
-                    self._receive(response, target, MAX_ZIP_BYTES, deadline)
+                    self._fetcher.receive(response, target, MAX_ZIP_BYTES, deadline)
                 headers = {
                     name: value for name, value in response.headers.items() if name != "set-cookie"
                 }
             # There is no Content-Length to compare with. A ZIP's index is at its end, so a
             # truncated one is not recognised as a ZIP.
             if not zipfile.is_zipfile(path):
-                raise _TransientError(
+                raise TransientError(
                     f"got {path.stat().st_size} bytes of {headers.get('content-type')} "
                     "that are not a complete ZIP"
                 )
             return {"url": survey.url, "retrieved": retrieved, "headers": headers}
 
-        return self._retry(request, DOWNLOAD_ATTEMPTS, f"download {survey.url}")
-
-    def _receive(
-        self, response: httpx.Response, target: BinaryIO, limit: int, deadline: float
-    ) -> None:
-        """Copy a response, giving up if it is too big, too slow or too late."""
-        total = window_bytes = 0
-        window_start = self._clock()
-        for chunk in response.iter_bytes():
-            total += len(chunk)
-            window_bytes += len(chunk)
-            if total > limit:
-                raise ServiceError(f"the response is larger than the limit of {limit} bytes")
-            now = self._clock()
-            if now > deadline:
-                raise ServiceError(f"it took longer than the limit of {MAX_SECONDS:.0f} s")
-            if (elapsed := now - window_start) >= SLOW_WINDOW:
-                if window_bytes < SLOW_BYTES_PER_SECOND * elapsed:
-                    raise _TransientError(
-                        f"only {window_bytes} bytes arrived in {elapsed:.0f} seconds"
-                    )
-                window_start, window_bytes = now, 0
-            target.write(chunk)
-
-    def _retry[T](self, request: Callable[[float], T], attempts: int, action: str) -> T:
-        deadline = self._clock() + MAX_SECONDS
-        delay = FIRST_DELAY
-        for attempt in range(1, attempts + 1):
-            try:
-                return request(deadline)
-            except (httpx.TransportError, _TransientError) as error:
-                reason = str(error) or type(error).__name__
-                wait = min(getattr(error, "retry_after", None) or delay, LONGEST_DELAY)
-                if attempt == attempts or self._clock() + wait > deadline:
-                    raise ServiceError(
-                        f"could not {action}: {reason} ({attempt} attempts)"
-                    ) from error
-                self._sleep(wait)
-                delay *= 2
-            except (httpx.HTTPError, ServiceError) as error:
-                raise ServiceError(f"could not {action}: {error}") from error
-        raise AssertionError("unreachable")
-
-
-def _check_status(response: httpx.Response, not_ready: int | None = None) -> None:
-    status = response.status_code
-    if status == 200:
-        return
-    message = f"HTTP {status}"
-    if status in {408, 429, not_ready} or status >= 500:
-        after = response.headers.get("retry-after", "")
-        raise _TransientError(message, float(after) if after.isdecimal() else None)
-    raise ServiceError(message)
+        return self._fetcher.retry(request, f"download {survey.url}", DOWNLOAD_ATTEMPTS)
 
 
 def _search_polygon(tile: Tile) -> dict[str, Any]:
@@ -226,15 +150,11 @@ def _search_polygon(tile: Tile) -> dict[str, Any]:
 
     It is drawn 500 m inside the tile, so that neighbours are not matched as well.
     """
-    from rasterio.warp import transform
-
     west, south, east, north = tile.bounds
     west, south, east, north = west + 500, south + 500, east - 500, north - 500
-    longitudes, latitudes = transform(
-        "EPSG:27700",
-        "EPSG:4326",
-        [west, east, east, west, west],
-        [south, south, north, north, south],
+    longitudes, latitudes = to_degrees(
+        eastings=[west, east, east, west, west],
+        northings=[south, south, north, north, south],
     )
     ring = [
         [round(longitude, 6), round(latitude, 6)]

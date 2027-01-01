@@ -13,16 +13,16 @@ from fakes import FakeS3Client, client_error
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 
-from cursus_pipeline import cli, ea_lidar
+from cursus_pipeline import cli, ea_lidar, fetching
 from cursus_pipeline.ea_lidar import (
     PRODUCTS,
     SERVICE,
     Service,
-    ServiceError,
     Survey,
     validate_zip,
 )
 from cursus_pipeline.errors import IngestError
+from cursus_pipeline.fetching import ServiceError
 from cursus_pipeline.store import LayeredStore, LocalStore, S3Store
 from cursus_pipeline.tiles import parse_tile
 
@@ -150,15 +150,15 @@ class Clock:
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeService:
     fake = FakeService()
-    real = ea_lidar.http_client
+    real = fetching.http_client
 
     def client() -> httpx.Client:
         with real() as original:
             headers = original.headers
         return httpx.Client(transport=httpx.MockTransport(fake), headers=headers)
 
-    monkeypatch.setattr(ea_lidar, "http_client", client)
-    monkeypatch.setattr(ea_lidar, "FIRST_DELAY", 0.0)
+    monkeypatch.setattr(fetching, "http_client", client)
+    monkeypatch.setattr(fetching, "FIRST_DELAY", 0.0)
     return fake
 
 
@@ -169,8 +169,8 @@ def clock() -> Clock:
 
 @pytest.fixture
 def service(fake: FakeService, clock: Clock, monkeypatch: pytest.MonkeyPatch) -> Iterator[Service]:
-    monkeypatch.setattr(ea_lidar, "FIRST_DELAY", 5.0)
-    with ea_lidar.http_client() as client:
+    monkeypatch.setattr(fetching, "FIRST_DELAY", 5.0)
+    with fetching.http_client() as client:
         yield Service(client, sleep=clock.sleep, clock=lambda: clock.now)
 
 

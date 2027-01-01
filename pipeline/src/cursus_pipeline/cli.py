@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
 
-from cursus_pipeline import ea_lidar
+from cursus_pipeline import ea_lidar, fetching
 from cursus_pipeline.config import (
     ACCOUNT_VARIABLE,
     BUCKET_VARIABLE,
@@ -146,7 +146,7 @@ def _ingest_ea_lidar(options: argparse.Namespace) -> int:
     store = open_store(options.data_dir)
     print(f"storing in {store.local.root}{' and the remote store' if store.remote else ' only'}")
     failures = 0
-    with ea_lidar.http_client() as client:
+    with fetching.http_client() as client:
         service = ea_lidar.Service(client)
         catalogue = ea_lidar.Catalogue(service, store, warn=_warn)
         for tile in dict.fromkeys(options.tile):
