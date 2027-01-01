@@ -90,6 +90,9 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "levels": (int, float),
     "height": (int, float),
     "min_height": (int, float),
+    "top_level": (int, float),
+    "underside_level": (int, float),
+    "material": str,
     "access": str,
     "one_way": str,
     "bridge": bool,
@@ -99,6 +102,9 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "reliability": str,
     "probability": (int, float),
 }
+
+# What a stone can be made of.
+MATERIALS = ("sarsen", "bluestone", "sandstone")
 
 
 class TableError(CursusError):
@@ -247,6 +253,8 @@ class Solid:
     height: float
     min_height: float
     height_source: str
+    # One of MATERIALS, or None if it is not known. Only blocks have one.
+    material: str | None
     class_: str
     name: str | None
     state: str
@@ -466,6 +474,8 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
             not isinstance(value, allowed) or (isinstance(value, bool) and allowed is not bool)
         ):
             raise TableError(f"{where}: {name} cannot be {value!r}")
+    if (material := attrs.get("material")) is not None and material not in MATERIALS:
+        raise TableError(f"{where}: {material!r} is not a material: see tables.MATERIALS")
 
 
 def check_class(role: str, class_: str, where: str) -> None:

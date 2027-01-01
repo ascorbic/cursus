@@ -173,10 +173,16 @@ def test_authored_stones_take_the_place_of_a_mapped_one(built: LayeredStore) -> 
     assert blocks.keys() == {(each, 0) for each in (STONE, *UPRIGHTS, LINTEL)}
     lintel, uprights = blocks[LINTEL, 0], [blocks[each, 0] for each in UPRIGHTS]
     assert (lintel["minHeight"], lintel["height"], lintel["confidence"]) == (400, 500, "inferred")
+    # The ground falls by a third of a metre between them, and the lintel lies level on both.
+    assert abs(uprights[0]["base"] - uprights[1]["base"]) > 30
     for each in uprights:
         # The lidar says 5.5 m here, but what is authored counts.
-        assert (each["minHeight"], each["height"]) == (0, 400)
+        assert each["minHeight"] == 0
+        assert each["base"] + each["height"] == lintel["base"] + lintel["minHeight"] == 11612
         assert (each["heightSource"], each["confidence"]) == ("authored", "surveyed")
+    assert lintel["base"] + lintel["height"] == 11712
+    assert [each["material"] for each in (lintel, *uprights)] == ["sarsen", None, "bluestone"]
+    assert not any("material" in each for each in world.records("buildings").values())
     # Every base is the lowest ground under the footprint, so the lintel cannot be above both.
     assert lintel["base"] == min(each["base"] for each in uprights)
     x, y = (each.ravel() + 0.5 for each in np.meshgrid([350.0, 351, 354, 355], [160.0, 161]))

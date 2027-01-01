@@ -18,7 +18,7 @@ from cursus_pipeline.authored import (
     holds_on,
     read_versions,
 )
-from cursus_pipeline.errors import TaskError
+from cursus_pipeline.errors import CursusError, TaskError
 from cursus_pipeline.identity import Ledger
 from cursus_pipeline.tables import Bound, Node, Observation, Version
 from cursus_pipeline.versions import (
@@ -128,6 +128,31 @@ def test_an_underside_is_below_the_top(
         assert next(read_versions(path)).attrs == heights
     else:
         with pytest.raises(AuthoredError, match="min_height must be"):
+            list(read_versions(path))
+
+
+@pytest.mark.parametrize(
+    ("attrs", "problem"),
+    [
+        ({"top_level": 105, "underside_level": 104, "material": "sarsen"}, None),
+        ({"top_level": 105, "underside_level": 105}, "levels are for"),
+        ({"underside_level": 104}, "levels are for"),
+        ({"top_level": 105, "height": 4}, "levels are for"),
+        ({"height": 4, "material": "sarson"}, "not a material"),
+    ],
+)
+def test_levels_and_materials_are_checked(
+    attrs: dict[str, float | str], problem: str | None, tmp_path: Path
+) -> None:
+    source = synthetic.FIXTURE / "authored" / "features" / "trilithon.geojson"
+    body = json.loads(source.read_text())
+    body["features"][0]["properties"]["attrs"] = attrs
+    path = tmp_path / source.name
+    path.write_text(json.dumps(body))
+    if problem is None:
+        assert next(read_versions(path)).attrs == attrs
+    else:
+        with pytest.raises(CursusError, match=problem):
             list(read_versions(path))
 
 

@@ -46,7 +46,10 @@ export interface BuildingRecord extends BaseRecord {
 }
 
 /** A stone, as a solid. The site that it is for has the same ID. */
-export type BlockRecord = BuildingRecord;
+export interface BlockRecord extends BuildingRecord {
+	/** Such as `sarsen`, `bluestone` or `sandstone`, or null if it is not known. */
+	material: string | null;
+}
 
 /** A place of interest. It has either a point or an outline. */
 export interface SiteRecord extends BaseRecord {
@@ -119,7 +122,8 @@ function parseJson(buffer: ArrayBuffer, what: string): Record<string, unknown> {
  * Decodes the uncompressed bytes of a vector chunk. Blobs are named by the hash
  * of their contents, so this checks that each record has the fields of its
  * kind, which a client of another version might not expect, but not every value.
- * Solids from before there was a `minHeight` all stand on the ground.
+ * Solids from before there was a `minHeight` all stand on the ground, and the
+ * material of blocks from before there was a `material` is not known.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
@@ -140,6 +144,7 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	for (const solids of [decoded.blocks, decoded.buildings]) {
 		for (const solid of solids) solid.minHeight ??= 0;
 	}
+	for (const block of decoded.blocks) block.material ??= null;
 	return decoded;
 }
 

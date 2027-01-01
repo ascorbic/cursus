@@ -147,7 +147,7 @@ describe("buildSolidMesh", () => {
 
 	it("marks stone, and is nothing for a chunk with nothing to draw", () => {
 		const chunk = chunkOf([building(square(100, 100, 500))]);
-		chunk.blocks = [building(square(2000, 100, 100))];
+		chunk.blocks = [{ ...building(square(2000, 100, 100)), material: null }];
 		const { surfaces, count, sphere } = buildSolidMesh(chunk, 1024)!;
 		expect(count).toBe(2);
 		expect(new Set(surfaces.filter((_, k) => k % 4 === 3))).toEqual(new Set([0, 127]));
@@ -160,6 +160,23 @@ describe("buildSolidMesh", () => {
 			[200, 0],
 		];
 		expect(buildSolidMesh(chunkOf([building(flat)]), 1024)).toBeUndefined();
+	});
+});
+
+describe("the surface of a block", () => {
+	const surfaceOf = (material: string | null) => {
+		const chunk = chunkOf([]);
+		chunk.blocks = [{ ...building(square(100, 100, 100)), material }];
+		const { surfaces } = buildSolidMesh(chunk, 1024)!;
+		const found = new Set(surfaces.filter((_, k) => k % 4 === 3));
+		expect(found.size).toBe(1);
+		return [...found][0]!;
+	};
+
+	it("tells kinds of stone apart, and takes one it does not know as plain stone", () => {
+		const known = ["sarsen", "bluestone", "sandstone"].map(surfaceOf);
+		expect(new Set([0, 127, ...known]).size).toBe(5);
+		expect([surfaceOf(null), surfaceOf("granite")]).toEqual([127, 127]);
 	});
 });
 

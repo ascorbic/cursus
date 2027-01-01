@@ -1,12 +1,18 @@
 import earcut from "earcut";
-import type { BuildingRecord, Polygon, Position, VectorChunk } from "../data/vectors.ts";
+import type {
+	BlockRecord,
+	BuildingRecord,
+	Polygon,
+	Position,
+	VectorChunk,
+} from "../data/vectors.ts";
 import { ringArea } from "./polygon.ts";
 
 /** Triangles for a set of extruded footprints, in metres, with x east, y up and z south. */
 export interface SolidMeshData {
 	/** x and z are from the chunk's south-west corner; y is above datum. */
 	positions: Float32Array<ArrayBuffer>;
-	/** Per vertex: the unit normal as signed normalised bytes, then 127 for stone or 0. */
+	/** Per vertex: the unit normal as signed normalised bytes, then a `SURFACE`. */
 	surfaces: Int8Array<ArrayBuffer>;
 	index: Uint32Array<ArrayBuffer>;
 	/** Centre and radius of a sphere around everything. */
@@ -21,6 +27,21 @@ export interface SolidMeshData {
  * is drawn a little lower.
  */
 const FOOTING = 30;
+
+/** What a solid looks to be made of, as a byte. The material of the meshes reads it. */
+export const SURFACE = { wall: 0, sarsen: 32, bluestone: 64, sandstone: 96, stone: 127 } as const;
+
+/** Any stone that is not one of those known looks like plain stone. */
+function surfaceOf({ material }: BlockRecord): number {
+	switch (material) {
+		case "sarsen":
+		case "bluestone":
+		case "sandstone":
+			return SURFACE[material];
+		default:
+			return SURFACE.stone;
+	}
+}
 
 interface Triangulated {
 	/** The outer ring and then the holes, with the outside to the right of each edge. */
@@ -76,7 +97,7 @@ function belongs({ points, triangles }: Triangulated, chunkSize: number): boolea
 type Solid = Pick<BuildingRecord, "footprint" | "base" | "height" | "minHeight">;
 
 /** Raises footprints into walls and flat roofs, with an underside if they are held up. */
-function build(solids: readonly { solid: Solid; shape: Triangulated; stone: boolean }[]) {
+function build(solids: readonly { solid: Solid; shape: Triangulated; surface: number }[]) {
 	let vertices = 0;
 	let indices = 0;
 	for (const { solid, shape } of solids) {
@@ -89,16 +110,16 @@ function build(solids: readonly { solid: Solid; shape: Triangulated; stone: bool
 	const index = new Uint32Array(indices);
 	let vertex = 0;
 	let at = 0;
-	const add = ([east, north]: Position, height: number, normal: number[], stone: boolean) => {
+	const add = ([east, north]: Position, height: number, normal: number[], surface: number) => {
 		positions[vertex * 3] = east / 100;
 		positions[vertex * 3 + 1] = height / 100;
 		// Not -0, which some readers would tell apart from 0.
 		positions[vertex * 3 + 2] = north === 0 ? 0 : -north / 100;
 		for (let n = 0; n < 3; n++) surfaces[vertex * 4 + n] = Math.round(normal[n]! * 127);
-		surfaces[vertex * 4 + 3] = stone ? 127 : 0;
+		surfaces[vertex * 4 + 3] = surface;
 		return vertex++;
 	};
-	for (const { solid, shape, stone } of solids) {
+	for (const { solid, shape, surface } of solids) {
 		const raised = solid.minHeight > 0;
 		const bottom = solid.base + (raised ? solid.minHeight : -FOOTING);
 		const top = solid.base + solid.height;
@@ -110,19 +131,19 @@ function build(solids: readonly { solid: Solid; shape: Triangulated; stone: bool
 				const north = to[1] - from[1];
 				const length = Math.hypot(east, north) || 1;
 				const normal = [north / length, 0, east / length];
-				const first = add(from, bottom, normal, stone);
-				add(to, bottom, normal, stone);
-				add(to, top, normal, stone);
-				add(from, top, normal, stone);
+				const first = add(from, bottom, normal, surface);
+				add(to, bottom, normal, surface);
+				add(to, top, normal, surface);
+				add(from, top, normal, surface);
 				for (const corner of [0, 1, 2, 0, 2, 3]) index[at++] = first + corner;
 			}
 		}
 		const roof = vertex;
-		for (const point of shape.points) add(point, top, [0, 1, 0], stone);
+		for (const point of shape.points) add(point, top, [0, 1, 0], surface);
 		for (const corner of shape.triangles) index[at++] = roof + corner;
 		if (!raised) continue;
 		const underside = vertex;
-		for (const point of shape.points) add(point, bottom, [0, -1, 0], stone);
+		for (const point of shape.points) add(point, bottom, [0, -1, 0], surface);
 		// The other way round, to face down.
 		for (let k = shape.triangles.length - 1; k >= 0; k--) {
 			index[at++] = underside + shape.triangles[k]!;
@@ -136,7 +157,7 @@ export function extrudeSolid(solid: Solid): {
 	positions: Float32Array<ArrayBuffer>;
 	index: Uint32Array<ArrayBuffer>;
 } {
-	return build([{ solid, shape: triangulate(solid.footprint), stone: false }]);
+	return build([{ solid, shape: triangulate(solid.footprint), surface: SURFACE.wall }]);
 }
 
 function boundingSphere(positions: Float32Array): SolidMeshData["sphere"] {
@@ -157,14 +178,12 @@ function boundingSphere(positions: Float32Array): SolidMeshData["sphere"] {
  */
 export function buildSolidMesh(chunk: VectorChunk, chunkSize: number): SolidMeshData | undefined {
 	const solids = [];
-	for (const [records, stone] of [
-		[chunk.buildings, false],
-		[chunk.blocks, true],
-	] as const) {
-		for (const solid of records) {
-			const shape = triangulate(solid.footprint);
-			if (belongs(shape, chunkSize)) solids.push({ solid, shape, stone });
-		}
+	for (const [solid, surface] of [
+		...chunk.buildings.map((each) => [each, SURFACE.wall] as const),
+		...chunk.blocks.map((each) => [each, surfaceOf(each)] as const),
+	]) {
+		const shape = triangulate(solid.footprint);
+		if (belongs(shape, chunkSize)) solids.push({ solid, shape, surface });
 	}
 	if (solids.length === 0) return undefined;
 	const mesh = build(solids);

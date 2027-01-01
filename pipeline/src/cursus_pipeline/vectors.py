@@ -127,7 +127,7 @@ def _polygon(chunk: Chunk, polygon: shapely.Polygon) -> Record:
 
 
 def solid_record(chunk: Chunk, solid: Solid) -> Record:
-    return {
+    record: Record = {
         "id": solid.feature,
         "part": solid.part,
         "class": solid.class_,
@@ -142,6 +142,9 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
         "minHeight": centimetres(solid.min_height),
         "heightSource": solid.height_source,
     }
+    if solid.record == "block":
+        record["material"] = solid.material
+    return record
 
 
 def site_records(version: Version) -> Iterator[tuple[Chunk, Record]]:

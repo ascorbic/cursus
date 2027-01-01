@@ -273,6 +273,17 @@ def read_versions(path: Path) -> Iterator[AuthoredVersion]:
             attrs.get("height") or 0
         ):
             raise AuthoredError(f"{where}: its min_height must be from 0 to below its height")
+        top, under = attrs.get("top_level"), attrs.get("underside_level")
+        if (top is not None or under is not None) and (
+            kind not in ("building", "site")
+            or top is None
+            or (under is not None and under >= top)
+            or {"height", "min_height"} & attrs.keys()
+        ):
+            raise AuthoredError(
+                f"{where}: levels are for a building or a site, in place of its heights, "
+                "and an underside_level needs a top_level above it"
+            )
         check_shape(kind, geometry, where)
         nodes = fields.take("nodes", list, default=[])
         if nodes and (kind != "way" or len(nodes) != len(geometry.coords)):

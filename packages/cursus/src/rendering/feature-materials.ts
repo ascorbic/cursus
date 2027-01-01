@@ -15,6 +15,7 @@ import {
 	varying,
 	vec3,
 } from "three/tsl";
+import { SURFACE } from "../streaming/solid-mesh.ts";
 
 /** A colour as a constant, in the linear light that lighting works in. */
 function colour(css: string) {
@@ -24,6 +25,9 @@ function colour(css: string) {
 
 const WALL = colour("#aba08d");
 const STONE = colour("#98978f");
+const SARSEN = colour("#a5a298");
+const BLUESTONE = colour("#66717d");
+const SANDSTONE = colour("#98a48e");
 const TRUNK = colour("#6b5b49");
 const LEAVES = colour("#587c40");
 const YELLOWER_LEAVES = colour("#78934c");
@@ -34,7 +38,22 @@ export function createSolidMaterial(): MeshLambertNodeMaterial {
 	const surface = attribute<"vec4">("solidSurface", "vec4");
 	const material = new MeshLambertNodeMaterial();
 	material.normalNode = transformNormalToView(varying(surface.xyz)).normalize();
-	material.colorNode = mix(WALL, STONE, varying(surface.w));
+	// It is the same all over a solid, so what it is above half way to settles it.
+	const at = varying(surface.w).mul(127);
+	const upTo = (low: number, high: number) => at.lessThan((low + high) / 2);
+	material.colorNode = select(
+		upTo(SURFACE.wall, SURFACE.sarsen),
+		WALL,
+		select(
+			upTo(SURFACE.sarsen, SURFACE.bluestone),
+			SARSEN,
+			select(
+				upTo(SURFACE.bluestone, SURFACE.sandstone),
+				BLUESTONE,
+				select(upTo(SURFACE.sandstone, SURFACE.stone), SANDSTONE, STONE),
+			),
+		),
+	);
 	return material;
 }
 

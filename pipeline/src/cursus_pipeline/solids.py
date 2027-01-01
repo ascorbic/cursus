@@ -13,6 +13,7 @@ from cursus_pipeline import rasters, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.canopy import canopy_key
 from cursus_pipeline.ea_lidar import Survey
+from cursus_pipeline.errors import CursusError
 from cursus_pipeline.rasters import Box, Mosaic
 from cursus_pipeline.tables import Solid, Version, polygons
 from cursus_pipeline.tasks import Json, Task, TaskContext
@@ -144,8 +145,18 @@ def solid_of(
     under = within(ground, polygon)
     if not under.size:
         return None
-    attrs = version.attrs
-    height, source = attrs.get("height"), "inferred"
+    attrs, base = version.attrs, float(under.min())
+    height, low, source = attrs.get("height"), float(attrs.get("min_height") or 0), "inferred"
+    if (top := attrs.get("top_level")) is not None:
+        # In whole centimetres, as it is published, so that what shares a level meets exactly.
+        base = round(base, 2)
+        height = float(top) - base
+        if (underside := attrs.get("underside_level")) is not None:
+            low = float(underside) - base
+        if height <= 0 or low < 0:
+            raise CursusError(
+                f"{version.feature}: its levels are below the ground, which is at {base:.2f} m"
+            )
     authored = height is not None and version.basis == "asserted"
     if authored:
         source = "authored"
@@ -156,15 +167,16 @@ def solid_of(
         if measured is not None:
             height, source = measured, "measured"
     block = version.kind == "site"
-    name = attrs.get("name")
+    name, material = attrs.get("name"), attrs.get("material")
     return Solid(
         record="block" if block else "building",
         feature=version.feature,
         part=part,
-        base=float(under.min()),
+        base=base,
         height=float(height if height is not None else options.default(version, polygon.area)),
-        min_height=float(attrs.get("min_height") or 0),
+        min_height=low,
         height_source=source,
+        material=str(material) if block and material is not None else None,
         class_=version.class_,
         name=None if name is None else str(name),
         state=version.state,
@@ -227,7 +239,7 @@ def solids_task(
 
     return Task(
         name="reconstruct-solids",
-        version="2",
+        version="3",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params=asdict(options),
         inputs={

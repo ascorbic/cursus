@@ -17,8 +17,9 @@
 				"state": "standing",
 				"attrs": {
 					"name": "Invented Lintel",
-					"height": 5,
-					"min_height": 4
+					"top_level": 117.12,
+					"underside_level": 116.12,
+					"material": "sarsen"
 				},
 				"valid_from": {
 					"kind": "known",
@@ -87,7 +88,8 @@
 				"state": "standing",
 				"attrs": {
 					"name": "Invented Upright",
-					"height": 4
+					"top_level": 116.12,
+					"material": "bluestone"
 				},
 				"valid_from": {
 					"kind": "known",
@@ -122,7 +124,7 @@
 				"state": "standing",
 				"attrs": {
 					"name": "Invented Upright",
-					"height": 4
+					"top_level": 116.12
 				},
 				"valid_from": {
 					"kind": "known",

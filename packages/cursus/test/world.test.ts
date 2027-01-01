@@ -178,9 +178,18 @@ describe("a version 1 world", () => {
 
 	it("has a lintel above the ground, on uprights that stand on it", async () => {
 		const { blocks } = (await chunksOf(present)).get("29,7")!;
-		const held = new Map(blocks.map(({ id, minHeight, height }) => [id, [minHeight, height]]));
-		expect(held.get(LINTEL)).toEqual([400, 500]);
-		for (const id of UPRIGHTS) expect(held.get(id)).toEqual([0, 400]);
+		const lintel = blocks.find(({ id }) => id === LINTEL)!;
+		expect([lintel.minHeight, lintel.height]).toEqual([400, 500]);
+		const uprights = UPRIGHTS.map((id) => blocks.find((block) => block.id === id)!);
+		for (const { base, minHeight, height } of uprights) {
+			expect(minHeight).toBe(0);
+			expect(base + height).toBe(lintel.base + lintel.minHeight);
+		}
+		expect([lintel, ...uprights].map(({ material }) => material)).toEqual([
+			"sarsen",
+			null,
+			"bluestone",
+		]);
 	});
 
 	it("says what became of a stone that is several now, where it was lost", async () => {
@@ -222,6 +231,10 @@ describe("a world in the old form", () => {
 		const solids = vectors.flatMap((chunk) => [...chunk!.buildings, ...chunk!.blocks]);
 		expect(solids.map(({ minHeight }) => minHeight)).toEqual(solids.map(() => 0));
 		expect(solids.length).toBeGreaterThan(2);
+		// Nor does it say what any stone is.
+		const blocks = vectors.flatMap((chunk) => chunk!.blocks);
+		expect(blocks.map(({ material }) => material)).toEqual(blocks.map(() => null));
+		expect(blocks.length).toBeGreaterThan(0);
 		expect(await loadRedirects(old, { fetch })).toEqual(new Map());
 
 		// Trees carry the height of the ground, so they say whether the heights are right.
