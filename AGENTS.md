@@ -11,7 +11,7 @@ This is a pnpm workspace monorepo:
 - `packages/` — publishable TypeScript packages (currently `packages/cursus`, published name `@ascorbic/cursus`).
 - `demos/` — apps (currently `demos/viewer`, private, named `@demo/viewer`).
 - `pipeline/` — Python data pipeline, outside the pnpm workspace (not created yet).
-- `docs/` — the project plan.
+- `docs/` — the project plan (`plan.md`) and the data source register (`sources.md`). Update the register when a source, its licence or its download method changes.
 - `data/` — gitignored local data cache. Bulk data lives in Cloudflare R2 and must never be committed.
 
 ## Commands

@@ -2,14 +2,14 @@
 
 Cursus is a faithful, open-data 3D model of Salisbury Plain in Wiltshire, England, built as a shared base world for browser games. It is a non-commercial personal project at an early stage, with nothing implemented yet.
 
-Start with [docs/plan.md](docs/plan.md) for the architecture, data sources, phases and open decisions.
+Start with [docs/plan.md](docs/plan.md) for the architecture, data sources, phases and open decisions. [docs/sources.md](docs/sources.md) records every dataset, its licence and how it was verified.
 
 ## Repository layout
 
 - `packages/cursus` — shared TypeScript world client (`@ascorbic/cursus`). Exists as a stub.
 - `demos/viewer` — walkable viewer app. Exists as an empty package.
 - `pipeline/` — Python data pipeline, outside the pnpm workspace. Not created yet (phase 0).
-- `docs/` — project plan, and later format specifications and the data source register.
+- `docs/` — the project plan and the data source register, and later the format specifications.
 - `data/` — local data cache, gitignored. Never committed.
 
 ## Development
@@ -27,6 +27,6 @@ pnpm check:publish   # publint and are-the-types-wrong checks on packages
 
 ## Data and attribution
 
-The model is derived from open data from the Environment Agency, Ordnance Survey, Natural England, Forest Research and OpenStreetMap contributors, among others. A full attribution file will be added in phase 0.
+The model is derived from open data from the Environment Agency, Ordnance Survey, Natural England, the Rural Payments Agency, Forest Research and the Forestry Commission, and possibly OpenStreetMap contributors. A full attribution file will be added in phase 0.
 
 Code in this repository is MIT licensed.
