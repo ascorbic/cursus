@@ -1,4 +1,9 @@
 export {
+	FeatureRenderer,
+	type FeatureRendererOptions,
+	type FeatureStats,
+} from "./rendering/feature-renderer.ts";
+export {
 	EAST,
 	type LodNode,
 	type LodOptions,
@@ -13,6 +18,7 @@ export {
 	type TerrainMaterial,
 	type TerrainMeshUserData,
 } from "./rendering/material.ts";
+export { GROUND_COLOURS, type GroundColour, groundPalette } from "./rendering/palette.ts";
 export {
 	TerrainRenderer,
 	type TerrainRendererOptions,

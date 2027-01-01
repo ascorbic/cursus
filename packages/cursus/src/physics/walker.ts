@@ -3,12 +3,16 @@ import RAPIER, {
 	type KinematicCharacterController,
 	type World as RapierWorld,
 } from "@dimforge/rapier3d-compat";
+import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import type { TileStreamer } from "../streaming/tile-streamer.ts";
+import { CollisionFeatures, type CollisionFeaturesOptions } from "./collision-features.ts";
 import { CollisionTerrain, type CollisionTerrainOptions } from "./collision-terrain.ts";
 import { LocalFrame } from "./local-frame.ts";
 
 export interface WalkerOptions {
 	streamer: TileStreamer;
+	/** Buildings, stones and trees to collide with. Call its `update` in every frame too. */
+	features?: FeatureStreamer;
 	/** Metres per second. Defaults 1.8 and 5.5. */
 	walkSpeed?: number;
 	runSpeed?: number;
@@ -22,6 +26,7 @@ export interface WalkerOptions {
 	/** Metres from the local frame's origin at which it moves. Default 512. */
 	shiftDistance?: number;
 	collision?: Omit<CollisionTerrainOptions, "streamer" | "frame" | "world">;
+	obstacles?: Omit<CollisionFeaturesOptions, "features" | "frame" | "world" | "playerRadius">;
 }
 
 /** What the player is asking for. */
@@ -59,6 +64,8 @@ let initialised: Promise<void> | undefined;
  */
 export class Walker {
 	readonly collision: CollisionTerrain;
+	/** What stands on the ground, if the walker was given any features. */
+	readonly obstacles: CollisionFeatures | undefined;
 	readonly frame: LocalFrame;
 	readonly height: number;
 	readonly radius: number;
@@ -107,6 +114,15 @@ export class Walker {
 			frame: this.frame,
 			world: this.#world,
 		});
+		this.obstacles =
+			options.features &&
+			new CollisionFeatures({
+				...options.obstacles,
+				features: options.features,
+				frame: this.frame,
+				world: this.#world,
+				playerRadius: this.radius,
+			});
 		this.#collider = this.#world.createCollider(
 			RAPIER.ColliderDesc.capsule(this.height / 2 - this.radius, this.radius),
 		);
@@ -141,7 +157,7 @@ export class Walker {
 		return this.#shifts;
 	}
 
-	/** Moves the player elsewhere. They are put on the ground once it has loaded. */
+	/** Moves the player elsewhere. They are put on the ground, or the roof, once it has loaded. */
 	teleport(easting: number, northing: number): void {
 		this.#position.easting = easting;
 		this.#position.northing = northing;
@@ -150,6 +166,7 @@ export class Walker {
 		this.#blocked = false;
 		this.#velocityE = this.#velocityN = this.#velocityUp = 0;
 		this.#accumulator = 0;
+		this.obstacles?.clear();
 		this.#savePrevious();
 	}
 
@@ -161,10 +178,12 @@ export class Walker {
 		const position = this.#position;
 		if (this.frame.recentre(position.easting, position.northing)) {
 			this.collision.reposition();
+			this.obstacles?.reposition();
 			this.#shifts++;
 		}
 		this.collision.update(position.easting, position.northing);
 		if (!this.#placed && !this.#place()) return;
+		this.obstacles?.update(position.easting, position.northing, position.height);
 
 		this.#accumulator = Math.min(this.#accumulator + seconds, MAX_STEPS * STEP);
 		// The tolerance stops a display at the same rate from skipping steps.
@@ -220,7 +239,9 @@ export class Walker {
 		const { easting, northing } = this.#position;
 		const ground = this.collision.heightAt(easting, northing);
 		if (ground === undefined || !this.#covers(easting, northing)) return false;
-		this.#position.height = ground + SKIN;
+		if (this.obstacles && !this.obstacles.settledAt(easting, northing)) return false;
+		const roof = this.obstacles?.roofAt(easting, northing) ?? ground;
+		this.#position.height = Math.max(ground, roof) + SKIN;
 		this.#savePrevious();
 		this.#placed = true;
 		this.#grounded = true;

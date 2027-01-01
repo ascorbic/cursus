@@ -1,4 +1,5 @@
 import type { TileLayout } from "../data/tile.ts";
+import { buildGroundColours, type GroundInput } from "./ground-colours.ts";
 
 /**
  * Stored in place of a vertex's parent height when the vertex has nothing to
@@ -14,6 +15,8 @@ export interface TerrainMeshInput {
 	samples: Uint16Array<ArrayBuffer>;
 	/** The tile one level coarser, and which quarter of it this tile covers. */
 	parent?: { samples: Uint16Array<ArrayBuffer>; east: 0 | 1; north: 0 | 1 };
+	/** What the ground is, for a world that says. */
+	ground?: GroundInput;
 }
 
 /**
@@ -33,6 +36,8 @@ export interface TerrainMeshData {
 	index: Uint32Array<ArrayBuffer> | undefined;
 	/** Furthest that the parent level's surface is from this tile's, in metres. */
 	error: number;
+	/** A pixel of colour per vertex; see `buildGroundColours`. */
+	ground: Uint8Array<ArrayBuffer> | undefined;
 }
 
 /** Cells per strip; narrow strips let the GPU reuse transformed vertices. */
@@ -151,5 +156,6 @@ export function buildTerrainMesh(input: TerrainMeshInput): TerrainMeshData {
 				samples[at(a + 1, b + 1)] !== noData,
 		);
 	}
-	return { heights, normals, index, error };
+	const ground = input.ground && buildGroundColours(input.ground, layout);
+	return { heights, normals, index, error, ground };
 }

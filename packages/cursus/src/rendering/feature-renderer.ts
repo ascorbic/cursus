@@ -1,0 +1,213 @@
+import {
+	BufferAttribute,
+	BufferGeometry,
+	Group,
+	InstancedBufferAttribute,
+	InstancedBufferGeometry,
+	Mesh,
+	type MeshLambertNodeMaterial,
+	Sphere,
+	Vector3,
+} from "three/webgpu";
+import type { ChunkLayer, LayerChunk } from "../streaming/chunk-layer.ts";
+import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
+import { FrameBudget } from "../streaming/frame-budget.ts";
+import type { TreeChunkData, VectorChunkData } from "../streaming/jobs.ts";
+import type { SolidMeshData } from "../streaming/solid-mesh.ts";
+import type { TreeInstances } from "../streaming/tree-instances.ts";
+import {
+	createSolidMaterial,
+	createTreeGeometry,
+	createTreeMaterial,
+} from "./feature-materials.ts";
+import type { TerrainRenderer } from "./terrain-renderer.ts";
+
+export interface FeatureRendererOptions {
+	features: FeatureStreamer;
+	/** Gives the scene its origin. Update it first in every frame. */
+	terrain: TerrainRenderer;
+	/** Data sent to the GPU per frame, in bytes. Default 512 KiB. A larger chunk has a frame to itself. */
+	uploadBudget?: number;
+}
+
+export interface FeatureStats {
+	/** Chunks of buildings and of trees in GPU memory, and waiting to be sent there. */
+	meshes: number;
+	waiting: number;
+	/** Buildings and stones, and trees, in GPU memory. */
+	solids: number;
+	trees: number;
+	gpuBytes: number;
+}
+
+interface Drawn {
+	readonly mesh: Mesh<BufferGeometry, MeshLambertNodeMaterial>;
+	readonly solids: number;
+	readonly trees: number;
+	readonly bytes: number;
+	/** Buffers of its own, to let go of once the GPU has a copy. */
+	readonly buffers: BufferAttribute[];
+}
+
+const NOTHING = new Float32Array(0);
+
+/**
+ * Draws the buildings, stones and trees that a feature streamer has loaded,
+ * with one mesh for each chunk of each. Add `object` to the scene, and call
+ * `update` in every frame after the terrain's.
+ */
+export class FeatureRenderer {
+	readonly object = new Group();
+	readonly #features: FeatureStreamer;
+	readonly #terrain: TerrainRenderer;
+	readonly #uploads: FrameBudget;
+	readonly #solidMaterial = createSolidMaterial();
+	readonly #treeMaterial = createTreeMaterial();
+	readonly #treeGeometry = createTreeGeometry();
+	readonly #solids = new Map<LayerChunk<VectorChunkData>, Drawn | undefined>();
+	readonly #trees = new Map<LayerChunk<TreeChunkData>, Drawn | undefined>();
+	readonly #fresh: Drawn[] = [];
+	readonly #stats: FeatureStats = { meshes: 0, waiting: 0, solids: 0, trees: 0, gpuBytes: 0 };
+
+	constructor(options: FeatureRendererOptions) {
+		this.#features = options.features;
+		this.#terrain = options.terrain;
+		this.#uploads = new FrameBudget(options.uploadBudget ?? 512 * 2 ** 10);
+		this.object.name = "features";
+	}
+
+	get stats(): Readonly<FeatureStats> {
+		return this.#stats;
+	}
+
+	update(): void {
+		this.#finishUploads();
+		this.#uploads.beginFrame();
+		this.#stats.waiting = 0;
+		const { vectors, trees } = this.#features;
+		this.#follow(vectors, this.#solids, ({ mesh }) => mesh && this.#prepareSolids(mesh));
+		this.#follow(trees, this.#trees, ({ instances }) => instances && this.#prepareTrees(instances));
+	}
+
+	dispose(): void {
+		for (const drawn of [...this.#solids.values(), ...this.#trees.values()]) this.#drop(drawn);
+		this.#solids.clear();
+		this.#trees.clear();
+		this.#solidMaterial.dispose();
+		this.#treeMaterial.dispose();
+		this.#treeGeometry.dispose();
+	}
+
+	/** Makes the meshes match the chunks that a layer has loaded, and moves them with the origin. */
+	#follow<T>(
+		layer: ChunkLayer<T>,
+		meshes: Map<LayerChunk<T>, Drawn | undefined>,
+		prepare: (data: T) => { bytes: number; create: () => Drawn } | undefined,
+	): void {
+		for (const [chunk, drawn] of meshes) {
+			if (chunk.data !== undefined) continue;
+			this.#drop(drawn);
+			meshes.delete(chunk);
+		}
+		for (const chunk of layer.loaded) {
+			if (meshes.has(chunk)) continue;
+			const ready = prepare(chunk.data!);
+			if (ready && !this.#uploads.take(ready.bytes)) {
+				this.#stats.waiting++;
+				continue;
+			}
+			const drawn = ready?.create();
+			meshes.set(chunk, drawn);
+			if (!drawn) continue;
+			this.#fresh.push(drawn);
+			this.object.add(drawn.mesh);
+			this.#count(drawn, 1);
+		}
+		const { grid } = layer;
+		for (const [{ x, y }, drawn] of meshes) {
+			if (!drawn) continue;
+			this.#terrain.toScene(grid.toEasting(x, 0), grid.toNorthing(y, 0), 0, drawn.mesh.position);
+		}
+	}
+
+	/** Meshes drawn once are in GPU memory, so there is no need to keep a copy. */
+	#finishUploads(): void {
+		for (const { mesh, buffers } of this.#fresh) {
+			mesh.frustumCulled = true;
+			for (const buffer of buffers) buffer.array = NOTHING;
+		}
+		this.#fresh.length = 0;
+	}
+
+	#prepareSolids(data: SolidMeshData) {
+		const bytes = data.positions.byteLength + data.surfaces.byteLength + data.index.byteLength;
+		const create = () => {
+			const geometry = new BufferGeometry();
+			const positions = new BufferAttribute(data.positions, 3);
+			const surfaces = new BufferAttribute(data.surfaces, 4, true);
+			geometry.setAttribute("position", positions);
+			geometry.setAttribute("solidSurface", surfaces);
+			geometry.setIndex(new BufferAttribute(data.index, 1));
+			const mesh = createMesh(geometry, this.#solidMaterial, data.sphere);
+			const buffers = [positions, surfaces];
+			return { mesh, solids: data.count, trees: 0, bytes, buffers };
+		};
+		return { bytes, create };
+	}
+
+	#prepareTrees(data: TreeInstances) {
+		const bytes = data.feet.byteLength + data.shapes.byteLength;
+		const create = () => {
+			const geometry = new InstancedBufferGeometry();
+			for (const name of ["position", "treeCrown"]) {
+				geometry.setAttribute(name, this.#treeGeometry.getAttribute(name));
+			}
+			const feet = new InstancedBufferAttribute(data.feet, 4);
+			const shapes = new InstancedBufferAttribute(data.shapes, 4);
+			geometry.setAttribute("treeFoot", feet);
+			geometry.setAttribute("treeShape", shapes);
+			geometry.instanceCount = data.count;
+			const mesh = createMesh(geometry, this.#treeMaterial, data.sphere);
+			const buffers = [feet, shapes];
+			return { mesh, solids: 0, trees: data.count, bytes, buffers };
+		};
+		return { bytes, create };
+	}
+
+	#count(drawn: Drawn, sign: 1 | -1): void {
+		this.#stats.meshes += sign;
+		this.#stats.solids += sign * drawn.solids;
+		this.#stats.trees += sign * drawn.trees;
+		this.#stats.gpuBytes += sign * drawn.bytes;
+	}
+
+	#drop(drawn: Drawn | undefined): void {
+		if (!drawn) return;
+		const { geometry } = drawn.mesh;
+		const fresh = this.#fresh.indexOf(drawn);
+		if (fresh >= 0) this.#fresh.splice(fresh, 1);
+		this.object.remove(drawn.mesh);
+		this.#count(drawn, -1);
+		// Disposing a geometry destroys its buffers, so detach those that all trees share.
+		if (drawn.trees > 0) {
+			geometry.deleteAttribute("position");
+			geometry.deleteAttribute("treeCrown");
+		}
+		geometry.dispose();
+	}
+}
+
+function createMesh(
+	geometry: BufferGeometry,
+	material: MeshLambertNodeMaterial,
+	[x, y, z, radius]: readonly [number, number, number, number],
+): Drawn["mesh"] {
+	geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
+	const mesh = new Mesh(geometry, material);
+	// Drawn at first even if out of view, so that it goes to the GPU now, and not at some later
+	// moment along with everything else that the viewer has turned towards.
+	mesh.frustumCulled = false;
+	// After the terrain, which hides much of it.
+	mesh.renderOrder = 1e6;
+	return mesh;
+}

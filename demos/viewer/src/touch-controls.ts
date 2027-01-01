@@ -1,4 +1,5 @@
 import type { Action, Controls } from "./controls.ts";
+import { TapDetector } from "./taps.ts";
 import { STICK, TouchInput } from "./touch.ts";
 
 /** On-screen controls that act for as long as they are held, rather than once. */
@@ -11,16 +12,18 @@ export function hasTouch(): boolean {
 
 /**
  * Feeds touches, and presses of the on-screen controls by any pointer, to
- * `controls`. Controls are the elements in `viewer` with a `data-control` name.
+ * `controls`, and calls `onTap` with the place in the page of each tap on the view. Controls are the elements in `viewer` with a `data-control` name.
  */
 export function bindTouch(
 	viewer: HTMLElement,
 	canvas: HTMLElement,
 	stick: HTMLElement,
 	controls: Controls,
+	onTap?: (x: number, y: number) => void,
 ): void {
 	const touch = new TouchInput((right, up) => controls.turn(right, up));
 	controls.addSource(touch);
+	const taps = new TapDetector();
 	const buttons = viewer.querySelectorAll<HTMLElement>("[data-control]");
 
 	function draw(): void {
@@ -52,6 +55,7 @@ export function bindTouch(
 			touch.press(event.pointerId, control);
 			if (!HELD.has(control)) controls.act(control as Action);
 		} else if (event.target === canvas && event.pointerType !== "mouse") {
+			taps.start(event.pointerId, event.clientX, event.clientY, event.timeStamp);
 			const { left, top, width, height } = canvas.getBoundingClientRect();
 			touch.start(event.pointerId, event.clientX - left, event.clientY - top, width, height);
 		} else {
@@ -62,6 +66,7 @@ export function bindTouch(
 	// On the window, because a control may be hidden while a finger is on it.
 	window.addEventListener("pointermove", (event) => {
 		if (event.pointerType === "mouse") return;
+		taps.move(event.pointerId, event.clientX, event.clientY);
 		const { left, top } = canvas.getBoundingClientRect();
 		touch.move(event.pointerId, event.clientX - left, event.clientY - top);
 		if (touch.stick?.id === event.pointerId) draw();
@@ -69,6 +74,8 @@ export function bindTouch(
 	for (const type of ["pointerup", "pointercancel"] as const) {
 		window.addEventListener(type, (event) => {
 			touch.end(event.pointerId);
+			const tap = taps.end(event.pointerId, event.timeStamp);
+			if (tap && type === "pointerup") onTap?.(tap.x, tap.y);
 			draw();
 		});
 	}

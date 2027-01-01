@@ -20,6 +20,10 @@ export interface Settings {
 	pixelRatio: number;
 }
 
+/** What `world` is made from, and the values that it has if the address does not say. */
+const WORLD = { game: "viewer", style: "plain", reconstruction: "present" } as const;
+const NAME = /^[a-z0-9][a-z0-9_-]*$/i;
+
 /** Reads settings from the page's query string. */
 export function readSettings(pageUrl: string): Settings {
 	const page = new URL(pageUrl);
@@ -30,9 +34,14 @@ export function readSettings(pageUrl: string): Settings {
 		const value = Number(text);
 		return Number.isFinite(value) ? value : undefined;
 	};
+	// A name that could not be one is ignored, so that it cannot lead out of the world's directory.
+	const name = (part: keyof typeof WORLD): string => {
+		const text = query.get(part);
+		return text !== null && NAME.test(text) ? text : WORLD[part];
+	};
+	const pointer = `${WORLD_PATH}current/${name("game")}/${name("style")}/${name("reconstruction")}.json`;
 	return {
-		world: new URL(query.get("world") ?? `${WORLD_PATH}current/viewer/plain/present.json`, page)
-			.href,
+		world: new URL(query.get("world") ?? pointer, page).href,
 		forceWebGL: query.get("renderer") === "webgl",
 		easting: number("e"),
 		northing: number("n"),

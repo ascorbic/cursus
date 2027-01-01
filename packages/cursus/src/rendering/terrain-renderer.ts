@@ -1,18 +1,24 @@
 import {
 	BufferAttribute,
 	BufferGeometry,
+	DataTexture,
 	Frustum,
 	Group,
+	LinearFilter,
+	LinearMipmapLinearFilter,
 	Matrix4,
 	Mesh,
 	type PerspectiveCamera,
 	Sphere,
+	SRGBColorSpace,
 	type Vector3,
 	Vector4,
 } from "three/webgpu";
+import { fullManifest } from "../data/chunks.ts";
 import type { TerrainGrid } from "../data/grid.ts";
 import { tileLayout } from "../data/tile.ts";
 import { FrameBudget } from "../streaming/frame-budget.ts";
+import type { GroundPalette } from "../streaming/ground-colours.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
 import { MemoryPool } from "../streaming/memory-pool.ts";
 import { RequestQueue } from "../streaming/request-queue.ts";
@@ -28,14 +34,21 @@ import {
 	type TerrainMaterial,
 	type TerrainMeshUserData,
 } from "./material.ts";
+import { groundPalette } from "./palette.ts";
 
 export interface TerrainRendererOptions {
 	streamer: TileStreamer;
 	jobs: JobRunner;
 	lod?: LodOptions;
-	/** Vertex data sent to the GPU per frame, in bytes. Default 2.25 MiB, about two tiles. */
+	/**
+	 * Data sent to the GPU per frame, in bytes. The default is about two tiles:
+	 * 2.25 MiB, or 3 MiB for a world with ground classes.
+	 */
 	uploadBudget?: number;
-	/** Budget for vertex data in GPU memory, in bytes. Default 192 MiB, about 180 tiles. */
+	/**
+	 * Budget for GPU memory, in bytes. The default is about 180 tiles: 192 MiB,
+	 * or 256 MiB for a world with ground classes.
+	 */
 	memoryBudget?: number;
 	/** Mesh building jobs running at once. Default 4. */
 	meshConcurrency?: number;
@@ -82,6 +95,7 @@ interface TileState {
 
 const NO_HEIGHTS = new Float32Array(0);
 const NO_NORMALS = new Int16Array(0);
+const NO_PIXELS = new Uint8Array(0);
 const RETRY_FRAMES = 300;
 
 /**
@@ -101,6 +115,8 @@ export class TerrainRenderer {
 	readonly #streamer: TileStreamer;
 	readonly #jobs: JobRunner;
 	readonly #material: TerrainMaterial;
+	/** Colours of the ground classes, if the world has any. */
+	readonly #palette: GroundPalette | undefined;
 	readonly #positions: BufferAttribute;
 	readonly #index: BufferAttribute;
 	readonly #states = new Map<LodNode, TileState>();
@@ -145,7 +161,9 @@ export class TerrainRenderer {
 			});
 		}
 
-		this.#material = createTerrainMaterial(intervals);
+		const classes = fullManifest(streamer.world)?.classes;
+		this.#palette = classes && groundPalette(classes.table);
+		this.#material = createTerrainMaterial(intervals, classes !== undefined);
 		const row = intervals + 1;
 		const positions = new Float32Array(row * row * 3);
 		for (let vertex = 0; vertex < row * row; vertex++) {
@@ -155,9 +173,9 @@ export class TerrainRenderer {
 		this.#positions = new BufferAttribute(positions, 3);
 		this.#index = new BufferAttribute(gridIndex(intervals), 1);
 
-		this.#uploads = new FrameBudget(options.uploadBudget ?? 2.25 * 2 ** 20);
+		this.#uploads = new FrameBudget(options.uploadBudget ?? (classes ? 3 : 2.25) * 2 ** 20);
 		this.#pool = new MemoryPool<TileState>({
-			budget: options.memoryBudget ?? 192 * 2 ** 20,
+			budget: options.memoryBudget ?? (classes ? 256 : 192) * 2 ** 20,
 			evict: (state) => this.#drop(state),
 		});
 		this.#keep = (state) => state.node.requiredFrame === this.lod.frame;
@@ -248,6 +266,8 @@ export class TerrainRenderer {
 			// The GPU has the data now, so do not keep another copy of it.
 			(mesh.geometry.getAttribute("terrainHeights") as BufferAttribute).array = NO_HEIGHTS;
 			(mesh.geometry.getAttribute("terrainNormals") as BufferAttribute).array = NO_NORMALS;
+			const { ground } = mesh.userData;
+			if (ground) (ground.image as { data: Uint8Array }).data = NO_PIXELS;
 			node.ready = true;
 		}
 	}
@@ -292,6 +312,7 @@ export class TerrainRenderer {
 		const parentTile =
 			parent?.published && this.#streamer.getTile(parent.level, parent.x, parent.y);
 		if (!tile || (parent?.published && !parentTile)) return;
+		const { classes } = this.#streamer.entry(node.level, node.x, node.y)!;
 		const input: TerrainMeshInput = {
 			layout: tileLayout(this.#grid),
 			spacing: this.#grid.step(node.level) * this.#grid.spacing,
@@ -301,6 +322,16 @@ export class TerrainRenderer {
 					samples: parentTile.samples,
 					east: node.x % 2 === 0 ? 0 : 1,
 					north: node.y % 2 === 0 ? 0 : 1,
+				},
+			}),
+			...(this.#palette && {
+				ground: {
+					// Without a class tile, nothing is known of the ground.
+					codes: classes?.codes ?? new Uint8Array(this.#grid.stride ** 2),
+					palette: this.#palette,
+					i: node.x * this.#grid.span(node.level),
+					j: node.y * this.#grid.span(node.level),
+					step: this.#grid.step(node.level),
 				},
 			}),
 		};
@@ -328,7 +359,11 @@ export class TerrainRenderer {
 			const state = this.#built[best]!;
 			const data = state.data!;
 			const bytes =
-				data.heights.byteLength + data.normals.byteLength + (data.index?.byteLength ?? 0);
+				data.heights.byteLength +
+				data.normals.byteLength +
+				(data.index?.byteLength ?? 0) +
+				// The smaller copies for drawing from a distance add a third.
+				Math.ceil(((data.ground?.byteLength ?? 0) * 4) / 3);
 			if (!this.#uploads.take(bytes)) return;
 			this.#removeBuilt(best);
 			state.data = undefined;
@@ -357,10 +392,24 @@ export class TerrainRenderer {
 		geometry.setDrawRange(0, 3);
 		const mesh = new Mesh(geometry, this.#material.material) as unknown as TileMesh;
 		mesh.userData = { placement: new Vector4(), edgeMorph: new Vector4() };
+		if (data.ground) mesh.userData.ground = this.#createPicture(data.ground);
 		mesh.visible = geometry.index!.count > 0;
 		mesh.frustumCulled = false;
 		mesh.matrixAutoUpdate = false;
 		return mesh;
+	}
+
+	#createPicture(pixels: Uint8Array<ArrayBuffer>): DataTexture {
+		const size = this.#grid.intervals + 1;
+		const picture = new DataTexture(pixels, size, size);
+		picture.colorSpace = SRGBColorSpace;
+		picture.magFilter = LinearFilter;
+		picture.minFilter = LinearMipmapLinearFilter;
+		picture.generateMipmaps = true;
+		// The ground is mostly seen at a slant.
+		picture.anisotropy = 8;
+		picture.needsUpdate = true;
+		return picture;
 	}
 
 	#drop(state: TileState): void {
@@ -368,6 +417,7 @@ export class TerrainRenderer {
 		if (!mesh) return;
 		this.object.remove(mesh);
 		mesh.dispose();
+		mesh.userData.ground?.dispose();
 		// Disposing a geometry destroys all its buffers, so detach the shared ones.
 		mesh.geometry.deleteAttribute("position");
 		if (mesh.geometry.index === this.#index) mesh.geometry.setIndex(null);

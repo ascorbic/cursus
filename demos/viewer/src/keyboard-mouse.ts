@@ -9,6 +9,7 @@ const ACTIONS: Readonly<Record<string, Action>> = {
 	KeyP: "autowalk",
 	KeyR: "reset",
 	KeyH: "hide",
+	KeyL: "checklist",
 };
 
 /** The keys being held, by code. */

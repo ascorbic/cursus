@@ -1,0 +1,98 @@
+import {
+	BufferAttribute,
+	BufferGeometry,
+	Color,
+	IcosahedronGeometry,
+	MeshLambertNodeMaterial,
+} from "three/webgpu";
+import {
+	attribute,
+	float,
+	mix,
+	positionGeometry,
+	select,
+	transformNormalToView,
+	varying,
+	vec3,
+} from "three/tsl";
+
+/** A colour as a constant, in the linear light that lighting works in. */
+function colour(css: string) {
+	const { r, g, b } = new Color(css);
+	return vec3(r, g, b);
+}
+
+const WALL = colour("#d8ccb8");
+const STONE = colour("#a3a29b");
+const TRUNK = colour("#6b5b49");
+const LEAVES = colour("#55803a");
+const YELLOWER_LEAVES = colour("#7c9a48");
+const NEEDLES = colour("#35573c");
+
+/** Material for the meshes that `buildSolidMesh` lays out. */
+export function createSolidMaterial(): MeshLambertNodeMaterial {
+	const surface = attribute<"vec4">("solidSurface", "vec4");
+	const material = new MeshLambertNodeMaterial();
+	material.normalNode = transformNormalToView(varying(surface.xyz)).normalize();
+	material.colorNode = mix(WALL, STONE, varying(surface.w));
+	return material;
+}
+
+/** Sides of a trunk. */
+const SIDES = 5;
+
+/**
+ * One tree, of 90 triangles, for the material to stretch to fit: a trunk, with
+ * y from 0 to 1 and a radius of 1, and a crown, which is a ball of radius 1
+ * around the origin. The `treeCrown` attribute is 1 for the crown.
+ */
+export function createTreeGeometry(): BufferGeometry {
+	const positions: number[] = [];
+	for (let side = 0; side < SIDES; side++) {
+		const at = (k: number, y: number) => {
+			const angle = (k / SIDES) * 2 * Math.PI;
+			return [Math.cos(angle), y, -Math.sin(angle)];
+		};
+		positions.push(...at(side, 0), ...at(side + 1, 0), ...at(side + 1, 1));
+		positions.push(...at(side, 0), ...at(side + 1, 1), ...at(side, 1));
+	}
+	const trunk = positions.length / 3;
+	const ball = new IcosahedronGeometry(1, 1).getAttribute("position");
+	for (let k = 0; k < ball.count; k++) positions.push(ball.getX(k), ball.getY(k), ball.getZ(k));
+	const crown = new Float32Array(positions.length / 3).fill(1, trunk);
+	const geometry = new BufferGeometry();
+	geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+	geometry.setAttribute("treeCrown", new BufferAttribute(crown, 1));
+	return geometry;
+}
+
+/** Material for the trees that `buildTreeInstances` lays out. */
+export function createTreeMaterial(): MeshLambertNodeMaterial {
+	const foot = attribute<"vec4">("treeFoot", "vec4");
+	const shape = attribute<"vec4">("treeShape", "vec4");
+	const isCrown = attribute<"float">("treeCrown", "float").greaterThan(0.5);
+	const corner = positionGeometry;
+	const height = foot.w;
+	const middle = height.add(shape.z).div(2);
+	const half = height.sub(shape.z).div(2);
+	const conifer = shape.w.greaterThanEqual(1);
+	// A conifer's crown narrows towards the top, and a broadleaved one is an egg shape.
+	const width = shape.x.mul(select(conifer, float(0.55).sub(corner.y.mul(0.45)), float(1)));
+	const crown = vec3(corner.x.mul(width), corner.y.mul(half).add(middle), corner.z.mul(width));
+	const trunk = vec3(corner.x.mul(shape.y), corner.y.mul(middle), corner.z.mul(shape.y));
+
+	const material = new MeshLambertNodeMaterial();
+	material.positionNode = foot.xyz.add(select(isCrown, crown, trunk));
+	// Stretching a ball tilts its surface by the inverse of the stretch.
+	const normal = select(
+		isCrown,
+		vec3(corner.x.div(shape.x), corner.y.div(half), corner.z.div(shape.x)),
+		vec3(corner.x, 0, corner.z),
+	).normalize();
+	material.normalNode = transformNormalToView(varying(normal)).normalize();
+	const leaves = select(conifer, NEEDLES, mix(LEAVES, YELLOWER_LEAVES, shape.w.fract()));
+	// Darker underneath, where less of the sky reaches.
+	const shade = corner.y.mul(0.22).add(0.8);
+	material.colorNode = varying(select(isCrown, leaves.mul(shade), TRUNK));
+	return material;
+}

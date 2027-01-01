@@ -1,0 +1,267 @@
+import RAPIER, { type Collider, type World as RapierWorld } from "@dimforge/rapier3d-compat";
+import type { BuildingRecord } from "../data/vectors.ts";
+import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
+import { polygonDistance } from "../streaming/polygon.ts";
+import { extrudeSolid } from "../streaming/solid-mesh.ts";
+import { treeShape } from "../streaming/tree-instances.ts";
+import type { LocalFrame } from "./local-frame.ts";
+
+export interface CollisionFeaturesOptions {
+	features: FeatureStreamer;
+	frame: LocalFrame;
+	world: RapierWorld;
+	/** Radius of the player in metres. */
+	playerRadius: number;
+	/** Metres around the player within which buildings and blocks are solid. Default 64. */
+	solidRadius?: number;
+	/** Metres around the player within which tree trunks are solid. Default 32. */
+	treeRadius?: number;
+	/** Colliders built per update. Default 8. */
+	perUpdate?: number;
+}
+
+/** Something near the player that is or could be solid: a building, a block or a tree. */
+interface Obstacle {
+	readonly key: string;
+	/** Metres from the player on the level. */
+	readonly distance: number;
+	/** Height of its top above datum. */
+	readonly top: number;
+	/** Describes its collider, and says where that goes. */
+	create(): { description: RAPIER.ColliderDesc; easting: number; northing: number; height: number };
+}
+
+interface Placed {
+	readonly collider: Collider;
+	readonly easting: number;
+	readonly northing: number;
+	readonly height: number;
+	/** The last search that found it. */
+	seen: number;
+}
+
+/** How far the player moves, in metres, before looking for obstacles again. */
+const MOVED = 4;
+/** Obstacles stay solid this much further away than where they start to be. */
+const SLACK = 8;
+/** No trunk is wider than this from its middle, in metres. */
+const WIDEST_TRUNK = 0.6;
+
+/** First of a chunk's trees at or beyond a position north, which is the order that they are in. */
+function firstTree(north: Int32Array, from: number): number {
+	let low = 0;
+	let high = north.length;
+	while (low < high) {
+		const middle = (low + high) >> 1;
+		if (north[middle]! < from) low = middle + 1;
+		else high = middle;
+	}
+	return low;
+}
+
+/** Makes the buildings, blocks and tree trunks near the player solid. */
+export class CollisionFeatures {
+	readonly #options: CollisionFeaturesOptions;
+	readonly #placed = new Map<string, Placed>();
+	#pending: Obstacle[] = [];
+	#easting = Infinity;
+	#northing = Infinity;
+	#vectorChanges = -1;
+	#treeChanges = -1;
+	#search = 0;
+
+	constructor(options: CollisionFeaturesOptions) {
+		this.#options = options;
+	}
+
+	/** How many colliders there are. */
+	get count(): number {
+		return this.#placed.size;
+	}
+
+	/** Whether it is known what stands at a position. */
+	settledAt(easting: number, northing: number): boolean {
+		const { vectors } = this.#options.features;
+		return vectors.settledAt(easting, northing);
+	}
+
+	/** Height of the highest roof over a position, or within the player's radius of it. */
+	roofAt(easting: number, northing: number): number | undefined {
+		let roof: number | undefined;
+		for (const { top } of this.#solids(easting, northing, this.#options.playerRadius)) {
+			roof = Math.max(roof ?? top, top);
+		}
+		return roof;
+	}
+
+	/** Builds and removes colliders for a player at a position, whose feet are at a height. */
+	update(easting: number, northing: number, feet: number): void {
+		const { features, perUpdate = 8, world } = this.#options;
+		let changed = false;
+		if (
+			Math.hypot(easting - this.#easting, northing - this.#northing) > MOVED ||
+			this.#vectorChanges !== features.vectors.changes ||
+			this.#treeChanges !== features.trees.changes
+		) {
+			this.#easting = easting;
+			this.#northing = northing;
+			this.#vectorChanges = features.vectors.changes;
+			this.#treeChanges = features.trees.changes;
+			changed = this.#look(easting, northing);
+		}
+		if (this.#pending.length > 0) {
+			const inside = this.#around(easting, northing, feet);
+			let built = 0;
+			this.#pending = this.#pending.filter((obstacle) => {
+				if (built >= perUpdate || inside.has(obstacle.key)) return true;
+				const { description, ...at } = obstacle.create();
+				const collider = world.createCollider(description);
+				collider.setTranslation(this.#translation(at));
+				this.#placed.set(obstacle.key, { collider, ...at, seen: this.#search });
+				built++;
+				return false;
+			});
+			if (built > 0) changed = true;
+		}
+		if (changed) world.step();
+	}
+
+	/** Moves the colliders after the local frame's origin has changed. */
+	reposition(): void {
+		for (const placed of this.#placed.values()) {
+			placed.collider.setTranslation(this.#translation(placed));
+		}
+		this.#options.world.step();
+	}
+
+	clear(): void {
+		const { world } = this.#options;
+		for (const { collider } of this.#placed.values()) world.removeCollider(collider, false);
+		this.#placed.clear();
+		this.#pending = [];
+		this.#easting = this.#northing = Infinity;
+		world.step();
+	}
+
+	#translation(at: { easting: number; northing: number; height: number }) {
+		const { frame } = this.#options;
+		return { x: frame.toX(at.easting), y: at.height, z: frame.toZ(at.northing) };
+	}
+
+	/**
+	 * What the player is in, having got there before it was solid. It must not
+	 * become solid until they leave, as they could not get out.
+	 */
+	#around(easting: number, northing: number, feet: number): Set<string> {
+		const { playerRadius } = this.#options;
+		const inside = new Set<string>();
+		for (const obstacles of [
+			this.#solids(easting, northing, playerRadius),
+			this.#trees(easting, northing, playerRadius),
+		]) {
+			for (const { key, top } of obstacles) if (feet < top - 0.05) inside.add(key);
+		}
+		return inside;
+	}
+
+	/** Lists what should become solid, and removes what is too far away. Returns whether any was. */
+	#look(easting: number, northing: number): boolean {
+		const { solidRadius = 64, treeRadius = 32, world } = this.#options;
+		this.#search++;
+		const pending = new Map<string, Obstacle>();
+		const note = (obstacle: Obstacle, radius: number) => {
+			const placed = this.#placed.get(obstacle.key);
+			if (placed) placed.seen = this.#search;
+			else if (obstacle.distance <= radius) pending.set(obstacle.key, obstacle);
+		};
+		for (const solid of this.#solids(easting, northing, solidRadius + SLACK)) {
+			note(solid, solidRadius);
+		}
+		for (const tree of this.#trees(easting, northing, treeRadius + SLACK)) note(tree, treeRadius);
+		this.#pending = [...pending.values()].sort((a, b) => a.distance - b.distance);
+		let removed = false;
+		for (const [key, { collider, seen }] of this.#placed) {
+			if (seen === this.#search) continue;
+			world.removeCollider(collider, false);
+			this.#placed.delete(key);
+			removed = true;
+		}
+		return removed;
+	}
+
+	/** Buildings and blocks within reach. One that is in several chunks can come up again. */
+	*#solids(easting: number, northing: number, reach: number): Generator<Obstacle> {
+		const { loaded, grid } = this.#options.features.vectors;
+		for (const { x, y, data } of loaded) {
+			const east = (easting - grid.toEasting(x, 0)) * 100;
+			const north = (northing - grid.toNorthing(y, 0)) * 100;
+			const { buildings, blocks } = data!.records;
+			for (const solids of [buildings, blocks]) {
+				for (const solid of solids) {
+					const [west, south, right, top] = solid.bounds;
+					const outside = Math.hypot(
+						Math.max(west - east, east - right, 0),
+						Math.max(south - north, north - top, 0),
+					);
+					if (outside > reach * 100) continue;
+					const distance = polygonDistance(solid.footprint, east, north) / 100;
+					if (distance > reach) continue;
+					yield {
+						key: `${solids === blocks ? "block" : "building"}/${solid.id}/${solid.part}`,
+						distance,
+						top: (solid.base + solid.height) / 100,
+						create: () => describeSolid(solid, grid.toEasting(x, 0), grid.toNorthing(y, 0)),
+					};
+				}
+			}
+		}
+	}
+
+	/** Trees whose trunks are within reach. */
+	*#trees(easting: number, northing: number, reach: number): Generator<Obstacle> {
+		const layer = this.#options.features.trees;
+		const { grid } = layer;
+		const span = reach + WIDEST_TRUNK;
+		const first = grid.chunkAt(easting - span, northing - span);
+		const last = grid.chunkAt(easting + span, northing + span);
+		for (let y = first.y; y <= last.y; y++) {
+			for (let x = first.x; x <= last.x; x++) {
+				const trees = layer.chunk(x, y)?.data?.trees;
+				if (!trees) continue;
+				const east = (easting - grid.toEasting(x, 0)) * 100;
+				const north = (northing - grid.toNorthing(y, 0)) * 100;
+				for (let k = firstTree(trees.north, north - span * 100); k < trees.count; k++) {
+					if (trees.north[k]! > north + span * 100) break;
+					const away = Math.hypot(trees.east[k]! - east, trees.north[k]! - north) / 100;
+					if (away > span) continue;
+					const height = trees.height[k]! / 100;
+					const { trunkRadius } = treeShape(height, trees.crown[k]! / 100, trees.type[k]!);
+					const distance = Math.max(0, away - trunkRadius);
+					if (distance > reach) continue;
+					const ground = trees.ground[k]! / 100;
+					yield {
+						key: `tree/${x}/${y}/${k}`,
+						distance,
+						top: ground + height,
+						create: () => ({
+							description: RAPIER.ColliderDesc.cylinder(height / 2, trunkRadius),
+							easting: grid.toEasting(x, trees.east[k]!),
+							northing: grid.toNorthing(y, trees.north[k]!),
+							height: ground + height / 2,
+						}),
+					};
+				}
+			}
+		}
+	}
+}
+
+function describeSolid(solid: BuildingRecord, easting: number, northing: number) {
+	const { positions, index } = extrudeSolid(solid);
+	return {
+		description: RAPIER.ColliderDesc.trimesh(positions, index),
+		easting,
+		northing,
+		height: 0,
+	};
+}

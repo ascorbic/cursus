@@ -1,9 +1,15 @@
 import { gridReference, loadWorld } from "@ascorbic/cursus/data";
 import { Walker, type WalkerInput, type WorldPosition } from "@ascorbic/cursus/physics";
-import { TerrainRenderer } from "@ascorbic/cursus/rendering";
-import { TileStreamer, WorkerJobRunner } from "@ascorbic/cursus/streaming";
+import { FeatureRenderer, TerrainRenderer } from "@ascorbic/cursus/rendering";
+import {
+	FeatureStreamer,
+	hasFeatures,
+	TileStreamer,
+	WorkerJobRunner,
+} from "@ascorbic/cursus/streaming";
 import { PerspectiveCamera, Scene, WebGPURenderer } from "three/webgpu";
 import { type Action, Controls } from "./controls.ts";
+import { Explorer } from "./explorer.ts";
 import { FrameStats } from "./frame-stats.ts";
 import { bindKeyboardAndMouse } from "./keyboard-mouse.ts";
 import { compactReadout, Panels, watchScreenSize } from "./panels.ts";
@@ -15,6 +21,8 @@ import { readWalk, topSpeed } from "./walking.ts";
 
 const EYE_HEIGHT = 1.65;
 const READOUT_INTERVAL = 250;
+/** How often to see what the cross in the middle of the view is on, in milliseconds. */
+const POINT_INTERVAL = 150;
 
 function element<T extends HTMLElement>(id: string): T {
 	const found = document.getElementById(id);
@@ -56,26 +64,60 @@ async function start(): Promise<void> {
 	const jobs = new WorkerJobRunner();
 	const streamer = new TileStreamer({ world, jobs });
 	const terrain = new TerrainRenderer({ streamer, jobs });
+	// Only a version 1 world has anything besides bare ground.
+	const features = hasFeatures(world) ? new FeatureStreamer({ world, jobs }) : undefined;
+	const standing = features && new FeatureRenderer({ features, terrain });
 	const runSpeed = 5.5 * settings.speed;
 	const walker = await Walker.create(
-		{ streamer, walkSpeed: 1.8 * settings.speed, runSpeed: topSpeed(runSpeed) },
+		{
+			streamer,
+			...(features && { features }),
+			walkSpeed: 1.8 * settings.speed,
+			runSpeed: topSpeed(runSpeed),
+		},
 		settings.easting ?? place.easting,
 		settings.northing ?? place.northing,
 	);
 
 	const scene = new Scene();
 	scene.add(terrain.object);
+	if (standing) scene.add(standing.object);
 	const setHaze = addSky(scene, settings.fog);
 	const camera = new PerspectiveCamera(65, 1, 0.1, 100_000);
 	camera.rotation.order = "YXZ";
 
+	/** Where the player has clicked or tapped since the last frame, in CSS pixels. */
+	let pointAt: { x: number; y: number } | undefined;
 	const controls = new Controls((settings.bearing * Math.PI) / 180, runSpeed);
 	bindKeyboardAndMouse(canvas, controls);
-	bindTouch(viewer, canvas, element("stick"), controls);
+	bindTouch(viewer, canvas, element("stick"), controls, (x, y) => (pointAt = { x, y }));
+	const explorer =
+		features &&
+		new Explorer(
+			features,
+			streamer,
+			{
+				info: element("info"),
+				checklist: element("checklist"),
+				title: element("checklist-title"),
+				items: element("checklist-items"),
+				note: element("checklist-note"),
+			},
+			localStorage,
+		);
+	viewer.classList.toggle("has-features", explorer !== undefined);
+	void explorer?.start();
+	document.addEventListener("pointerlockchange", () => {
+		viewer.classList.toggle("locked", document.pointerLockElement === canvas);
+	});
+	canvas.addEventListener("click", ({ clientX, clientY }) => {
+		// With the mouse captured, the cross is always being followed.
+		if (document.pointerLockElement !== canvas) pointAt = { x: clientX, y: clientY };
+	});
 	const panels = new Panels(watchScreenSize(() => showState()));
 	const stats = new FrameStats();
 	const input: WalkerInput = { east: 0, north: 0, run: false, jump: false };
-	const eye: WorldPosition = { easting: 0, northing: 0, height: 0 };
+	const eye: WorldPosition = { ...walker.position };
 	const fly: WorldPosition = { easting: 0, northing: 0, height: 0 };
 	let flying = false;
 	let autowalk = settings.autowalk;
@@ -83,6 +125,7 @@ async function start(): Promise<void> {
 	let arriving = true;
 	let lastTime = 0;
 	let lastReadout = 0;
+	let lastPoint = 0;
 	let work = 0;
 
 	/** Makes the page match the state above. */
@@ -102,6 +145,7 @@ async function start(): Promise<void> {
 
 	/** The parts that change without an action: the wheel sets the speed too. */
 	function updateText(): void {
+		explorer?.update(eye, !flying && walker.placed, panels.listOpen);
 		const speed = flying ? controls.flySpeed : controls.autowalkSpeed;
 		speedValue.textContent = `${speed.toFixed(speed < 10 ? 1 : 0)} m/s`;
 		if (!readout.hidden) updateReadout();
@@ -130,6 +174,8 @@ async function start(): Promise<void> {
 		help: () => (panels.help = !panels.help),
 		expand: () => panels.toggleExpanded(),
 		"show-readout": () => (panels.readout = true),
+		checklist: () => panels.toggleList(),
+		restart: () => void explorer?.restart(),
 	};
 	controls.onAction = (action) => {
 		actions[action]();
@@ -206,9 +252,17 @@ async function start(): Promise<void> {
 			`  ${stats.runFrames} frames, ${stats.runFramesOver50} over 50 ms; script ${work.toFixed(1)} ms`,
 			`tiles  ${tiles.loaded} loaded, ${tiles.pending + tiles.active} pending${tiles.failed ? `, ${tiles.failed} failed` : ""}`,
 			`meshes ${drawn.meshes} loaded, ${drawn.waiting} pending, ${drawn.visible} drawn (${(drawn.triangles / 1e6).toFixed(1)} M triangles)`,
+			...(standing && features
+				? [
+						`things ${standing.stats.solids} solid, ${standing.stats.trees} trees, ${features.vectors.waiting + features.trees.waiting + standing.stats.waiting} chunks pending`,
+					]
+				: []),
 			`${isWebGPU ? "WebGPU" : "WebGL 2"}${settings.forceWebGL ? " (forced)" : ""}`,
 		];
-		const error = tiles.failed > 0 ? streamer.lastError : terrain.lastError;
+		const error =
+			tiles.failed > 0
+				? streamer.lastError
+				: (terrain.lastError ?? features?.vectors.lastError ?? features?.trees.lastError);
 		if (error !== undefined) lines.push(describe(error));
 		readoutText.textContent = lines.join("\n");
 	}
@@ -224,6 +278,7 @@ async function start(): Promise<void> {
 		readWalk(input, controls, { flying, autowalk, runSpeed });
 		if (panels.noteMoving(controls.moving)) showState();
 		streamer.beginFrame();
+		features?.update(eye.easting, eye.northing);
 		walker.update(seconds, input);
 		if (flying) {
 			moveFlying(seconds);
@@ -241,9 +296,23 @@ async function start(): Promise<void> {
 			seconds,
 			immediate: arriving,
 		});
+		standing?.update();
 		streamer.endFrame();
 		setHaze(eye.height);
 		renderer.render(scene, camera);
+
+		if (explorer && !arriving) {
+			if (pointAt) {
+				const { left, top } = canvas.getBoundingClientRect();
+				const x = ((pointAt.x - left) / width) * 2 - 1;
+				explorer.point(camera, eye, x, 1 - ((pointAt.y - top) / height) * 2);
+				lastPoint = time;
+			} else if (document.pointerLockElement === canvas && time - lastPoint >= POINT_INTERVAL) {
+				explorer.point(camera, eye, 0, 0);
+				lastPoint = time;
+			}
+		}
+		pointAt = undefined;
 
 		if (arriving) {
 			const { loaded, pending, active, failed } = streamer.stats;
@@ -273,7 +342,21 @@ async function start(): Promise<void> {
 
 	// For trying things out in the browser's console, and for automated checks.
 	Object.assign(globalThis, {
-		cursus: { world, streamer, terrain, walker, renderer, controls, stats, fly },
+		cursus: {
+			world,
+			streamer,
+			terrain,
+			features,
+			standing,
+			explorer,
+			camera,
+			eye,
+			walker,
+			renderer,
+			controls,
+			stats,
+			fly,
+		},
 	});
 }
 

@@ -36,7 +36,8 @@
 		"check-world": "node scripts/check-world.ts"
 	},
 	"dependencies": {
-		"@dimforge/rapier3d-compat": "^0.21.0"
+		"@dimforge/rapier3d-compat": "^0.21.0",
+		"earcut": "^3.3.0"
 	},
 	"devDependencies": {
 		"@arethetypeswrong/cli": "^0.18.2",

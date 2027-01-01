@@ -1,10 +1,28 @@
 import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/tile.ts";
+import { decodeTrees, type TreeChunk } from "../data/trees.ts";
+import { decodeVectors, type VectorChunk } from "../data/vectors.ts";
+import { buildSolidMesh, type SolidMeshData } from "./solid-mesh.ts";
 import { buildTerrainMesh, type TerrainMeshData, type TerrainMeshInput } from "./terrain-mesh.ts";
+import { buildTreeInstances, type TreeInstances } from "./tree-instances.ts";
+
+/** A chunk's features, and its buildings and blocks ready to draw. */
+export interface VectorChunkData {
+	records: VectorChunk;
+	mesh: SolidMeshData | undefined;
+}
+
+/** A chunk's trees, and the same ready to draw. */
+export interface TreeChunkData {
+	trees: TreeChunk;
+	instances: TreeInstances | undefined;
+}
 
 /** Work that can run off the main thread, with the type of each result. */
 export interface TerrainJobs {
 	decode: { input: { buffer: ArrayBuffer; layout: TileLayout }; output: DecodedSamples };
 	mesh: { input: TerrainMeshInput; output: TerrainMeshData };
+	vectors: { input: { buffer: ArrayBuffer; chunkSize: number }; output: VectorChunkData };
+	trees: { input: { buffer: ArrayBuffer }; output: TreeChunkData };
 }
 
 export type TerrainJobName = keyof TerrainJobs;
@@ -23,12 +41,31 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 	transfer: ArrayBuffer[];
 } {
 	const job = request as JobRequest;
-	if (job.name === "decode") {
-		const output = decodeSamples(job.input.buffer, job.input.layout);
-		return { output, transfer: [output.samples.buffer] };
+	switch (job.name) {
+		case "decode": {
+			const output = decodeSamples(job.input.buffer, job.input.layout);
+			return { output, transfer: [output.samples.buffer] };
+		}
+		case "mesh": {
+			const output = buildTerrainMesh(job.input);
+			const transfer = [output.heights.buffer, output.normals.buffer];
+			if (output.index) transfer.push(output.index.buffer);
+			if (output.ground) transfer.push(output.ground.buffer);
+			return { output, transfer };
+		}
+		case "vectors": {
+			const records = decodeVectors(job.input.buffer);
+			const mesh = buildSolidMesh(records, job.input.chunkSize);
+			const transfer = mesh ? [mesh.positions.buffer, mesh.surfaces.buffer, mesh.index.buffer] : [];
+			return { output: { records, mesh }, transfer };
+		}
+		case "trees": {
+			const trees = decodeTrees(job.input.buffer);
+			const instances = buildTreeInstances(trees);
+			return {
+				output: { trees, instances },
+				transfer: instances ? [instances.feet.buffer, instances.shapes.buffer] : [],
+			};
+		}
 	}
-	const output = buildTerrainMesh(job.input);
-	const transfer = [output.heights.buffer, output.normals.buffer];
-	if (output.index) transfer.push(output.index.buffer);
-	return { output, transfer };
 }

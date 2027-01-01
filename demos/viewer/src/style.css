@@ -42,6 +42,8 @@ body {
 
 #readout,
 #help,
+#info,
+#checklist,
 #message {
 	border-radius: 6px;
 	background: var(--panel);
@@ -139,7 +141,135 @@ button[aria-pressed="true"] {
 	display: none;
 }
 
+/* Just below the cross in the middle of the view. */
+#info {
+	position: fixed;
+	top: calc(50% + 24px);
+	left: 50%;
+	box-sizing: border-box;
+	max-width: min(26em, 100% - 24px);
+	padding: 6px 12px;
+	transform: translateX(-50%);
+	overflow-wrap: anywhere;
+}
+
+#info .name,
+#checklist .name {
+	font-weight: 600;
+}
+
+#info .id {
+	font:
+		12px/1.5 ui-monospace,
+		monospace;
+	opacity: 0.8;
+}
+
+#crosshair {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	display: none;
+	width: 16px;
+	height: 16px;
+	transform: translate(-50%, -50%);
+	background:
+		linear-gradient(#fff, #fff) center / 2px 100% no-repeat,
+		linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
+	filter: drop-shadow(0 0 1px #000);
+	pointer-events: none;
+}
+
+.has-features.locked #crosshair {
+	display: block;
+}
+
+#viewer:not(.has-features) .for-features {
+	display: none;
+}
+
+#checklist {
+	position: fixed;
+	top: var(--top);
+	right: var(--right);
+	box-sizing: border-box;
+	width: 20em;
+	max-width: calc(50% - 24px);
+}
+
+#checklist-title {
+	width: 100%;
+	min-height: 44px;
+	border: 0;
+	background: none;
+	font-weight: 600;
+	text-align: left;
+	padding: 0 12px;
+}
+
+#checklist.finished #checklist-title,
+#checklist-note {
+	color: #c9f0a0;
+}
+
+#checklist-note,
+#checklist-items {
+	margin: 0;
+	padding: 0 12px 8px;
+	list-style: none;
+}
+
+#checklist-items li {
+	position: relative;
+	padding: 2px 0 2px 22px;
+}
+
+#checklist-items li::before {
+	position: absolute;
+	left: 2px;
+	content: "\25cb";
+}
+
+#checklist-items .visited::before {
+	content: "\2713";
+}
+
+#checklist-items .retired::before {
+	content: "\2013";
+}
+
+#checklist-items .retired .name {
+	text-decoration: line-through;
+}
+
+#checklist .detail {
+	opacity: 0.8;
+	overflow-wrap: anywhere;
+}
+
+#restart {
+	min-height: 44px;
+	margin: 0 12px 8px;
+}
+
+#checklist:not(.open) #checklist-items,
+#checklist:not(.open) #restart {
+	display: none;
+}
+
 /* Devices with a touchscreen. */
+
+/* In the column at the top, as the lower corners are for thumbs. */
+.touch #info,
+.touch #checklist {
+	position: static;
+	max-width: min(20em, 100% - 52px);
+	transform: none;
+}
+
+.touch #checklist {
+	width: auto;
+}
 
 .touch #readout {
 	/* Leaves room for the help button. */

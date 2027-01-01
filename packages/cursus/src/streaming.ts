@@ -1,13 +1,45 @@
+export { ChunkLayer, type ChunkLayerOptions, type LayerChunk } from "./streaming/chunk-layer.ts";
+export {
+	type Feature,
+	FeatureIndex,
+	type FeatureKind,
+	type Placed,
+	type WayLine,
+} from "./streaming/feature-index.ts";
+export {
+	FeatureStreamer,
+	type FeatureStreamerOptions,
+	hasFeatures,
+} from "./streaming/feature-streamer.ts";
 export { FrameBudget } from "./streaming/frame-budget.ts";
+export {
+	buildGroundColours,
+	type GroundInput,
+	type GroundPalette,
+	PALETTE_FLOATS,
+} from "./streaming/ground-colours.ts";
 export {
 	InlineJobRunner,
 	type JobRunner,
 	WorkerJobRunner,
 	type WorkerJobRunnerOptions,
 } from "./streaming/job-runner.ts";
-export type { TerrainJobName, TerrainJobs } from "./streaming/jobs.ts";
+export type {
+	TerrainJobName,
+	TerrainJobs,
+	TreeChunkData,
+	VectorChunkData,
+} from "./streaming/jobs.ts";
 export { MemoryPool, type MemoryPoolOptions } from "./streaming/memory-pool.ts";
+export {
+	featureOnGround,
+	type Pick,
+	pickFeature,
+	type PickOptions,
+	type Ray,
+} from "./streaming/pick.ts";
 export { RequestQueue, type RequestQueueOptions } from "./streaming/request-queue.ts";
+export { buildSolidMesh, extrudeSolid, type SolidMeshData } from "./streaming/solid-mesh.ts";
 export {
 	buildTerrainMesh,
 	gridIndex,
@@ -21,3 +53,9 @@ export {
 	TileStreamer,
 	type TileStreamerOptions,
 } from "./streaming/tile-streamer.ts";
+export {
+	buildTreeInstances,
+	type TreeInstances,
+	treeShape,
+	type TreeShape,
+} from "./streaming/tree-instances.ts";

@@ -20,12 +20,23 @@
 					</div>
 				</div>
 				<button type="button" id="show-readout" data-control="show-readout" hidden>Stats</button>
+				<div id="info" role="status" hidden></div>
+				<div id="checklist" hidden>
+					<button type="button" id="checklist-title" data-control="checklist"></button>
+					<div id="checklist-note" role="status" hidden></div>
+					<ul id="checklist-items"></ul>
+					<button type="button" id="restart" data-control="restart">New list</button>
+				</div>
 				<div id="help">
 					<div class="for-keyboard">
 						Click to look around. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move,
 						<kbd>Shift</kbd> run, <kbd>Space</kbd> jump, <kbd>P</kbd> walk on by itself,
 						<kbd>F</kbd> fly (<kbd>E</kbd> up, <kbd>Q</kbd> down, wheel for speed),
 						<kbd>G</kbd> land here, <kbd>R</kbd> reset the run statistics, <kbd>H</kbd> hide.
+						<span class="for-features"
+							>Point the cross at something to see what it is. <kbd>L</kbd> opens and closes the
+							list of places to visit.</span
+						>
 					</div>
 					<div class="for-touch">
 						<b>Left thumb</b> in the lower left: push to walk, push past the outer ring to run.
@@ -33,9 +44,13 @@
 						<b>Fly</b> takes off; tap it again to return to where you took off, or
 						<b>Land here</b> to stay. Tap the numbers at the top for more, and <b>?</b> for this
 						help.
+						<span class="for-features"
+							><b>Tap</b> something to see what it is. Tap <b>To visit</b> for the list.</span
+						>
 					</div>
 				</div>
 			</div>
+			<div id="crosshair" aria-hidden="true"></div>
 			<button type="button" id="help-button" data-control="help" aria-label="Help">?</button>
 			<div id="buttons">
 				<div id="speed" hidden>

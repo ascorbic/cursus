@@ -19,6 +19,7 @@ export class Panels {
 	/** What the player chose, if they have; otherwise it follows the screen's size. */
 	#expanded: boolean | undefined;
 	#wasMoving = false;
+	#listOpen: boolean | undefined;
 	readonly #isSmall: () => boolean;
 
 	constructor(isSmall: () => boolean) {
@@ -31,6 +32,15 @@ export class Panels {
 
 	toggleExpanded(): void {
 		this.#expanded = !this.expanded;
+	}
+
+	/** Whether the whole list of things to visit is shown, and not only its heading. */
+	get listOpen(): boolean {
+		return this.#listOpen ?? !this.#isSmall();
+	}
+
+	toggleList(): void {
+		this.#listOpen = !this.listOpen;
 	}
 
 	/** Hides whatever is showing, or brings both back. */

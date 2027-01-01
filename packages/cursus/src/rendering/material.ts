@@ -1,4 +1,11 @@
-import { type Mesh, MeshLambertNodeMaterial, Vector4 } from "three/webgpu";
+import {
+	DataTexture,
+	type Mesh,
+	MeshLambertNodeMaterial,
+	SRGBColorSpace,
+	type Texture,
+	Vector4,
+} from "three/webgpu";
 import {
 	attribute,
 	Fn,
@@ -11,6 +18,7 @@ import {
 	positionWorld,
 	select,
 	sqrt,
+	texture,
 	transformNormalToView,
 	uniform,
 	varying,
@@ -25,6 +33,8 @@ export interface TerrainMeshUserData {
 	placement: Vector4;
 	/** Morph of the west, east, south and north edges. */
 	edgeMorph: Vector4;
+	/** The tile's ground colours, if the material was made to draw them. */
+	ground?: Texture;
 }
 
 export interface TerrainMaterial {
@@ -37,8 +47,11 @@ export interface TerrainMaterial {
  * Material for all terrain tiles. Vertices are placed in the vertex shader
  * from whole-number offsets, so that vertices shared by two tiles come out
  * bit for bit the same and no pixels show between tiles.
+ *
+ * With `groundColours`, each mesh needs a `ground` texture of what
+ * `buildGroundColours` makes. Otherwise all the ground is plain grassland.
  */
-export function createTerrainMaterial(intervals: number): TerrainMaterial {
+export function createTerrainMaterial(intervals: number, groundColours = false): TerrainMaterial {
 	const data = (object: unknown) => (object as Mesh).userData as TerrainMeshUserData;
 	const placement = uniform(new Vector4()).onObjectUpdate((frame, self) => {
 		self.value.copy(data(frame.object).placement);
@@ -71,10 +84,11 @@ export function createTerrainMaterial(intervals: number): TerrainMaterial {
 	const morph = select(heights.y.lessThan(NO_MORPH / 2), float(0), sideMorph);
 
 	const material = new MeshLambertNodeMaterial();
+	const grid = vec2(a, b);
+	const odd = grid.sub(grid.mul(0.5).floor().mul(2));
+	const sample = grid.sub(odd.mul(morph));
 	material.positionNode = Fn(() => {
-		const grid = vec2(a, b);
-		const odd = grid.sub(grid.mul(0.5).floor().mul(2));
-		const at = grid.sub(odd.mul(morph)).mul(placement.z);
+		const at = sample.mul(placement.z);
 		return vec3(placement.x.add(at.x), mix(heights.x, heights.y, morph), placement.y.sub(at.y));
 	})();
 
@@ -83,16 +97,31 @@ export function createTerrainMaterial(intervals: number): TerrainMaterial {
 		vec3(slope.x, sqrt(float(1).sub(slope.dot(slope)).max(0.0001)), slope.y).normalize(),
 	);
 
+	// Pixels are centred on samples, and stay where they are as the vertices blend between levels.
+	const placeholder = new DataTexture(new Uint8Array(4), 1, 1);
+	placeholder.colorSpace = SRGBColorSpace;
+	const ground = texture(placeholder, varying(sample.add(0.5).div(intervals + 1)));
+	ground.onObjectUpdate((frame) => {
+		ground.value = data(frame.object).ground ?? placeholder;
+	});
+
 	// Plain chalk grassland: greener in hollows and on the flat, paler where
 	// steep, with faint mottling near the viewer to give a sense of movement.
 	material.colorNode = Fn(() => {
-		const ground = vec2(positionWorld.x.add(originEast), originNorth.sub(positionWorld.z));
+		const place = vec2(positionWorld.x.add(originEast), originNorth.sub(positionWorld.z));
 		const distance = positionView.length();
 		const near = distance.div(60).oneMinus().clamp();
 		const middle = distance.div(900).oneMinus().clamp();
-		const fine = mx_noise_float(ground.mul(1.7)).mul(near);
-		const broad = mx_noise_float(ground.mul(0.06)).mul(middle);
+		const fine = mx_noise_float(place.mul(1.7)).mul(near);
+		const broad = mx_noise_float(place.mul(0.06)).mul(middle);
 		const steep = normalWorld.y.oneMinus().mul(5).clamp();
+		if (groundColours) {
+			// The same, but only as much as each class of ground varies.
+			const varies = ground.a;
+			const colour = mix(ground.rgb, vec3(0.45, 0.44, 0.26), steep.mul(varies).mul(0.7));
+			const mottling = fine.mul(0.3).add(broad.mul(0.18));
+			return colour.mul(mottling.mul(varies.mul(0.75).add(0.25)).add(1));
+		}
 		const grass = mix(vec3(0.16, 0.22, 0.075), vec3(0.42, 0.4, 0.25), steep);
 		return grass.mul(fine.mul(0.3).add(broad.mul(0.18)).add(1));
 	})();

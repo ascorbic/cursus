@@ -1,7 +1,9 @@
+import { fullManifest } from "../data/chunks.ts";
+import { ClassTile, decodeClasses } from "../data/classes.ts";
 import { type TerrainGrid, tileId } from "../data/grid.ts";
 import { heightAt, type TileSource } from "../data/heights.ts";
 import { HeightTile, tileLayout, type TileLayout } from "../data/tile.ts";
-import { type Fetch, fetchTileBytes, type World } from "../data/world.ts";
+import { type Fetch, fetchBlob, fetchTileBytes, type World } from "../data/world.ts";
 import type { JobRunner } from "./job-runner.ts";
 import { MemoryPool } from "./memory-pool.ts";
 import { RequestQueue } from "./request-queue.ts";
@@ -13,6 +15,8 @@ export interface TileEntry {
 	readonly y: number;
 	readonly hash: string;
 	tile: HeightTile | undefined;
+	/** What the ground is, loaded with the heights if the world says. */
+	classes: ClassTile | undefined;
 	/** Frame in which the tile was last wanted. */
 	wantedFrame: number;
 	priority: number;
@@ -28,7 +32,7 @@ export interface TileStreamerOptions {
 	concurrency?: number;
 	/** Downloads waiting to start. Default 256. */
 	maxPending?: number;
-	/** Budget for decoded samples in bytes. Default 64 MiB, which is about 500 tiles. */
+	/** Budget for samples in bytes. Default 64 MiB: about 500 tiles, or 330 with ground classes. */
 	memoryBudget?: number;
 	/** Frames for which a running download survives being unwanted. Default 30. */
 	graceFrames?: number;
@@ -81,6 +85,7 @@ export class TileStreamer implements TileSource {
 				y,
 				hash,
 				tile: undefined,
+				classes: undefined,
 				wantedFrame: -1,
 				priority: 0,
 				failures: 0,
@@ -93,6 +98,7 @@ export class TileStreamer implements TileSource {
 			budget: options.memoryBudget ?? 64 * 2 ** 20,
 			evict: (entry) => {
 				entry.tile = undefined;
+				entry.classes = undefined;
 			},
 		});
 		this.#queue = new RequestQueue<TileEntry>({
@@ -138,6 +144,18 @@ export class TileStreamer implements TileSource {
 		return heightAt(this, easting, northing);
 	}
 
+	/**
+	 * Ground height from the finest tile in memory there, for places too far
+	 * away to have level 0. `undefined` where no level has data.
+	 */
+	surfaceAt(easting: number, northing: number): number | undefined {
+		for (let level = 0; level < this.grid.levels; level++) {
+			const height = heightAt(this, easting, northing, level);
+			if (height !== undefined) return height;
+		}
+		return undefined;
+	}
+
 	beginFrame(): void {
 		this.#frame++;
 		this.#missing.length = 0;
@@ -178,17 +196,34 @@ export class TileStreamer implements TileSource {
 	}
 
 	async #load(entry: TileEntry, signal: AbortSignal): Promise<void> {
-		const buffer = await fetchTileBytes(this.world, entry.hash, {
-			signal,
-			...(this.#options.fetch && { fetch: this.#options.fetch }),
-		});
+		const options = { signal, ...(this.#options.fetch && { fetch: this.#options.fetch }) };
+		const layer = fullManifest(this.world)?.classes;
+		const classHash = layer?.tiles[String(entry.level)]?.[`${entry.x},${entry.y}`];
+		const [buffer, codes] = await Promise.all([
+			fetchTileBytes(this.world, entry.hash, options),
+			layer && classHash !== undefined
+				? fetchBlob(this.world, classHash, layer.blobSuffix, options)
+				: undefined,
+		]);
 		signal.throwIfAborted();
+		const classes =
+			layer &&
+			codes &&
+			new ClassTile(
+				this.grid,
+				layer,
+				entry.level,
+				entry.x,
+				entry.y,
+				decodeClasses(codes, this.grid),
+			);
 		const decoded = await this.#options.jobs.run("decode", { buffer, layout: this.#layout }, [
 			buffer,
 		]);
 		signal.throwIfAborted();
 		entry.tile = new HeightTile(this.grid, entry.level, entry.x, entry.y, decoded);
+		entry.classes = classes;
 		entry.failures = 0;
-		this.#pool.add(entry, this.grid.tileBytes, this.#frame);
+		this.#pool.add(entry, this.grid.tileBytes + (codes?.byteLength ?? 0), this.#frame);
 	}
 }
