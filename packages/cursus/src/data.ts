@@ -1,7 +1,18 @@
+export { ChunkDecodeError, ChunkGrid } from "./data/chunks.ts";
+export { ClassTile, decodeClasses, loadClassTile } from "./data/classes.ts";
 export { gridReference } from "./data/grid-reference.ts";
 export { TerrainGrid, tileId } from "./data/grid.ts";
 export { heightAt, type TileSource } from "./data/heights.ts";
-export { ManifestError, parseManifest, parseTileKey, type WorldManifest } from "./data/manifest.ts";
+export {
+	type ChunkedLayer,
+	type GroundClass,
+	ManifestError,
+	parseManifest,
+	parseTileKey,
+	type WorldManifest,
+	type WorldManifestV0,
+	type WorldManifestV1,
+} from "./data/manifest.ts";
 export {
 	decodeSamples,
 	type DecodedSamples,
@@ -10,8 +21,25 @@ export {
 	tileLayout,
 	type TileLayout,
 } from "./data/tile.ts";
+export { decodeTrees, loadTreeChunk, TREE_TYPES, TreeChunk, type TreeType } from "./data/trees.ts";
+export {
+	type BlockRecord,
+	type BuildingRecord,
+	type Confidence,
+	decodeVectors,
+	type HeightSource,
+	loadRedirects,
+	loadVectorChunk,
+	type Polygon,
+	type Redirect,
+	type SiteRecord,
+	type VectorChunk,
+	type VectorRecord,
+	type WayRecord,
+} from "./data/vectors.ts";
 export {
 	type Fetch,
+	fetchBlob,
 	fetchTileBytes,
 	loadTile,
 	type LoadOptions,

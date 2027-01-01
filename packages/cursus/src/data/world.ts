@@ -46,11 +46,9 @@ export class World {
 		return this.#hashes.get(tileId(level, x, y));
 	}
 
-	blobUrl(hash: string): string {
-		return new URL(
-			`blobs/${hash.slice(0, 2)}/${hash}${this.manifest.heights.blobSuffix}`,
-			this.baseUrl,
-		).href;
+	/** URL of a blob. Each layer has its own suffix; the default is that of height tiles. */
+	blobUrl(hash: string, suffix = this.manifest.heights.blobSuffix): string {
+		return new URL(`blobs/${hash.slice(0, 2)}/${hash}${suffix}`, this.baseUrl).href;
 	}
 
 	/** Extent of the finest published tiles, which may include samples without data. */
@@ -123,12 +121,22 @@ export async function loadWorld(url: string, options: LoadWorldOptions = {}): Pr
 }
 
 /** Downloads the uncompressed bytes of a tile. */
-export async function fetchTileBytes(
+export function fetchTileBytes(
 	world: World,
 	hash: string,
 	options: LoadOptions = {},
 ): Promise<ArrayBuffer> {
-	const url = world.blobUrl(hash);
+	return fetchBlob(world, hash, world.manifest.heights.blobSuffix, options);
+}
+
+/** Downloads the uncompressed bytes of a blob of any layer, given the layer's suffix. */
+export async function fetchBlob(
+	world: World,
+	hash: string,
+	suffix: string,
+	options: LoadOptions = {},
+): Promise<ArrayBuffer> {
+	const url = world.blobUrl(hash, suffix);
 	const response = await (options.fetch ?? defaultFetch)(
 		url,
 		options.signal ? { signal: options.signal } : undefined,

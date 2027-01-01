@@ -1,7 +1,6 @@
-/** Version 0 of the Cursus world manifest. See docs/formats/terrain.md. */
-export interface WorldManifest {
+/** What every version of the Cursus world manifest has. See docs/formats/terrain.md. */
+interface BaseManifest {
 	format: "cursus-world";
-	version: 0;
 	game: string;
 	style: string;
 	reconstruction: string;
@@ -28,6 +27,58 @@ export interface WorldManifest {
 		tiles: Record<string, Record<string, string>>;
 	};
 }
+
+/** Version 0: bare terrain. */
+export interface WorldManifestV0 extends BaseManifest {
+	version: 0;
+}
+
+/** A ground class, as the manifest's table describes it. */
+export interface GroundClass {
+	name: string;
+	/** Which class wins where two cover as much of a coarse sample: the higher. */
+	priority: number;
+}
+
+/** A layer stored in square chunks. */
+export interface ChunkedLayer {
+	chunkLevel: number;
+	/** Side of a chunk in metres. */
+	chunkSize: number;
+	/** South-west corner of chunk `(0, 0)`. */
+	originE: number;
+	originN: number;
+	/** Positions in a chunk are whole centimetres from its south-west corner. */
+	coordinateUnit: "cm";
+	blobSuffix: string;
+	/** `"x,y"` to the SHA-256 of the chunk's blob. A chunk with nothing in it is left out. */
+	chunks: Record<string, string>;
+}
+
+/** Version 1: terrain with ground classes, features and trees. See docs/formats/world.md. */
+export interface WorldManifestV1 extends BaseManifest {
+	version: 1;
+	classes: {
+		tileIntervals: number;
+		apron: number;
+		levels: number;
+		encoding: "uint8";
+		noData: number;
+		rowOrder: "south-to-north";
+		blobSuffix: string;
+		/** Class code to what it means. */
+		table: Record<string, GroundClass>;
+		/** Level, then `"x,y"`, to the SHA-256 of the tile's blob. */
+		tiles: Record<string, Record<string, string>>;
+	};
+	vectors: ChunkedLayer & { encoding: "json" };
+	trees: ChunkedLayer & { encoding: "binary-le"; recordBytes: 16 };
+	/** The table of retired feature IDs. */
+	redirects: { blobSuffix: string; hash: string };
+}
+
+/** A manifest of any version that this client reads. */
+export type WorldManifest = WorldManifestV0 | WorldManifestV1;
 
 export class ManifestError extends Error {
 	override name = "ManifestError";
@@ -77,6 +128,14 @@ function number(parent: Json, key: string, { min = -Infinity, integer = false } 
 	return value;
 }
 
+function hash(parent: Json, key: string, what: string): string {
+	const value = parent[key];
+	if (typeof value !== "string" || !HASH.test(value)) {
+		throw new ManifestError(`Invalid blob hash for ${what}`);
+	}
+	return value;
+}
+
 const KEY = /^(0|[1-9]\d*),(0|[1-9]\d*)$/;
 const HASH = /^[0-9a-f]{64}$/;
 
@@ -84,6 +143,103 @@ const HASH = /^[0-9a-f]{64}$/;
 export function parseTileKey(key: string): { x: number; y: number } | undefined {
 	const match = KEY.exec(key);
 	return match ? { x: Number(match[1]), y: Number(match[2]) } : undefined;
+}
+
+interface Extent {
+	/** Samples in the lattice. */
+	width: number;
+	height: number;
+}
+
+/** Checks the index of a layer of tiles: level, then `"x,y"`, to a hash. */
+function tileIndex(
+	layer: Json,
+	{ width, height, tileIntervals, levels }: Extent & { tileIntervals: number; levels: number },
+): Record<string, Record<string, string>> {
+	const tiles = object(layer, "tiles");
+	const checked: Record<string, Record<string, string>> = {};
+	for (const levelKey of Object.keys(tiles)) {
+		const level = Number(levelKey);
+		if (String(level) !== levelKey || !Number.isInteger(level) || level < 0 || level >= levels) {
+			throw new ManifestError(`Unknown level in the tile index: ${JSON.stringify(levelKey)}`);
+		}
+		const span = tileIntervals * 2 ** level;
+		const entries = object(tiles, levelKey);
+		const level_: Record<string, string> = {};
+		for (const key of Object.keys(entries)) {
+			const tile = parseTileKey(key);
+			if (!tile || tile.x * span >= width || tile.y * span >= height) {
+				throw new ManifestError(`Invalid tile ${JSON.stringify(key)} at level ${levelKey}`);
+			}
+			level_[key] = hash(entries, key, `tile ${levelKey}/${key}`);
+		}
+		checked[levelKey] = level_;
+	}
+	return checked;
+}
+
+function classLayer(json: Json, extent: Extent): WorldManifestV1["classes"] {
+	const classes = object(json, "classes");
+	const heights = object(json, "heights");
+	// Class tiles are on the same grid as height tiles, so one set of arithmetic does for both.
+	for (const key of ["tileIntervals", "apron", "levels"]) {
+		if (classes[key] !== heights[key]) {
+			throw new ManifestError(`Manifest field "${key}" must be the same for classes and heights`);
+		}
+	}
+	const tileIntervals = number(classes, "tileIntervals");
+	const levels = number(classes, "levels");
+	const noData = number(classes, "noData", { min: 0, integer: true });
+	const entries = object(classes, "table");
+	const table: Record<string, GroundClass> = {};
+	for (const code of Object.keys(entries)) {
+		const value = Number(code);
+		if (String(value) !== code || !Number.isInteger(value) || value > 255 || value === noData) {
+			throw new ManifestError(`Invalid ground class code: ${JSON.stringify(code)}`);
+		}
+		const entry = object(entries, code);
+		table[code] = { name: string(entry, "name"), priority: number(entry, "priority") };
+	}
+	return {
+		tileIntervals,
+		apron: number(classes, "apron"),
+		levels,
+		encoding: exactly(classes, "encoding", "uint8"),
+		noData,
+		rowOrder: exactly(classes, "rowOrder", "south-to-north"),
+		blobSuffix: string(classes, "blobSuffix"),
+		table,
+		tiles: tileIndex(classes, { ...extent, tileIntervals, levels }),
+	};
+}
+
+function chunkedLayer(json: Json, name: string, { width, height }: Extent): ChunkedLayer {
+	const layer = object(json, name);
+	const spacing = number(object(json, "lattice"), "spacing");
+	const chunkSize = number(layer, "chunkSize");
+	if (chunkSize <= 0) throw new ManifestError('Manifest field "chunkSize" must be positive');
+	const index = object(layer, "chunks");
+	const chunks: Record<string, string> = {};
+	for (const key of Object.keys(index)) {
+		const chunk = parseTileKey(key);
+		if (
+			!chunk ||
+			chunk.x * chunkSize >= width * spacing ||
+			chunk.y * chunkSize >= height * spacing
+		) {
+			throw new ManifestError(`Invalid chunk ${JSON.stringify(key)} in ${name}`);
+		}
+		chunks[key] = hash(index, key, `chunk ${key} of ${name}`);
+	}
+	return {
+		chunkLevel: number(layer, "chunkLevel", { min: 0, integer: true }),
+		chunkSize,
+		originE: number(layer, "originE"),
+		originN: number(layer, "originN"),
+		coordinateUnit: exactly(layer, "coordinateUnit", "cm"),
+		blobSuffix: string(layer, "blobSuffix"),
+		chunks,
+	};
 }
 
 /**
@@ -95,7 +251,7 @@ export function parseManifest(json: unknown): WorldManifest {
 	if (json.format !== "cursus-world") {
 		throw new ManifestError(`Unknown manifest format: ${JSON.stringify(json.format)}`);
 	}
-	if (json.version !== 0) {
+	if (json.version !== 0 && json.version !== 1) {
 		throw new ManifestError(`Unsupported manifest version: ${JSON.stringify(json.version)}`);
 	}
 
@@ -117,32 +273,9 @@ export function parseManifest(json: unknown): WorldManifest {
 	const noData = number(heights, "noData", { min: 0, integer: true });
 	if (noData > 65535) throw new ManifestError('Manifest field "noData" must fit in 16 bits');
 
-	const tiles = object(heights, "tiles");
-	const checked: Record<string, Record<string, string>> = {};
-	for (const levelKey of Object.keys(tiles)) {
-		const level = Number(levelKey);
-		if (String(level) !== levelKey || !Number.isInteger(level) || level < 0 || level >= levels) {
-			throw new ManifestError(`Unknown level in the tile index: ${JSON.stringify(levelKey)}`);
-		}
-		const span = tileIntervals * 2 ** level;
-		const entries = object(tiles, levelKey);
-		const level_: Record<string, string> = {};
-		for (const [key, hash] of Object.entries(entries)) {
-			const tile = parseTileKey(key);
-			if (!tile || tile.x * span >= width || tile.y * span >= height) {
-				throw new ManifestError(`Invalid tile ${JSON.stringify(key)} at level ${levelKey}`);
-			}
-			if (typeof hash !== "string" || !HASH.test(hash)) {
-				throw new ManifestError(`Invalid blob hash for tile ${levelKey}/${key}`);
-			}
-			level_[key] = hash;
-		}
-		checked[levelKey] = level_;
-	}
-
-	return {
+	const extent = { width, height };
+	const base: BaseManifest = {
 		format: "cursus-world",
-		version: 0,
 		game: string(json, "game"),
 		style: string(json, "style"),
 		reconstruction: string(json, "reconstruction"),
@@ -166,7 +299,32 @@ export function parseManifest(json: unknown): WorldManifest {
 			noData,
 			rowOrder: exactly(heights, "rowOrder", "south-to-north"),
 			blobSuffix: string(heights, "blobSuffix"),
-			tiles: checked,
+			tiles: tileIndex(heights, { ...extent, tileIntervals, levels }),
+		},
+	};
+	if (json.version === 0) return { ...base, version: 0 };
+
+	const redirects = object(json, "redirects");
+	const trees = chunkedLayer(json, "trees", extent);
+	if (object(json, "trees").recordBytes !== 16) {
+		throw new ManifestError('Unsupported manifest field "recordBytes": expected 16');
+	}
+	return {
+		...base,
+		version: 1,
+		classes: classLayer(json, extent),
+		vectors: {
+			...chunkedLayer(json, "vectors", extent),
+			encoding: exactly(object(json, "vectors"), "encoding", "json"),
+		},
+		trees: {
+			...trees,
+			encoding: exactly(object(json, "trees"), "encoding", "binary-le"),
+			recordBytes: 16,
+		},
+		redirects: {
+			blobSuffix: string(redirects, "blobSuffix"),
+			hash: hash(redirects, "hash", "the redirects"),
 		},
 	};
 }
