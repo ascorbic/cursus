@@ -351,6 +351,10 @@ export class DetailSurfaces {
 			const close = vec3(0).toVar();
 			const bump = float(0.42).toVar();
 			const rutted = vec2(0).toVar();
+			// Flints lie in patches, where the ground has worn down to them.
+			const flinty = smoothstep(-0.12, 0.1, noise.w.add(noise.x.mul(0.3)))
+				.mul(0.85)
+				.add(0.15);
 			If(isChalk, () => {
 				// Two ruts, worn smooth, where wheels go either side of the middle.
 				const middle = (offset: Node<"vec2">) =>
@@ -372,13 +376,22 @@ export class DetailSurfaces {
 						.mul(-1.1)
 						.mul(amount),
 				);
-				const worn = mix(CHALK, DAMP_CHALK, rut.mul(0.55).add(ragged.y.mul(0.5)).clamp());
+				const worn = mix(CHALK, DAMP_CHALK, rut.mul(0.62).add(ragged.y.mul(0.5)).clamp());
 				const chalk = mix(
 					worn.mul(light.mul(0.6).add(1)),
 					FLINT.mul(light.mul(0.9).add(1)),
-					mark.mul(rut.mul(0.75).oneMinus()),
+					mark.mul(rut.mul(0.6).oneMinus()).mul(flinty),
 				);
-				close.assign(mix(picture, chalk, isWay));
+				// Grass creeps in from the sides, other than where wheels go.
+				// It starts in the hollows between the rubble, so the grain of the chalk breaks it up.
+				const creeping = smoothstep(
+					0,
+					0.12,
+					shares.y.oneMinus().mul(1.1).add(noise.y.mul(0.5)).sub(light.mul(1.1)).sub(0.38),
+				).mul(rut.oneMinus());
+				close.assign(
+					mix(picture, mix(chalk, picture.mul(light.mul(0.8).add(0.95)), creeping.mul(0.8)), isWay),
+				);
 			})
 				.ElseIf(isTarmac, () => {
 					// Earth and dust gather at the sides of a road that is not looked after.
@@ -410,7 +423,7 @@ export class DetailSurfaces {
 					const trodden = mix(
 						mix(WORN_GROUND.mul(1.12), EARTH, earth.mul(0.45)).mul(light.mul(0.7).add(1)),
 						FLINT.mul(light.mul(0.9).add(1)),
-						mark.mul(0.6),
+						mark.mul(0.7).mul(flinty),
 					);
 					bump.assign(mix(0.42, 0.34, chalky));
 					close.assign(mix(soil, mix(picture, trodden, 0.85), smoothstep(0.4, 0.6, chalky)));

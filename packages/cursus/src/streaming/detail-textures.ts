@@ -137,27 +137,32 @@ function turf(size: number): Sheet {
 	return sheet;
 }
 
+/**
+ * Chalk packed down by wheels, with fine rubble in it, and flints from one to
+ * four centimetres across, or up to seven in the larger of the two samples that
+ * are mixed.
+ */
 function chalk(size: number): Sheet {
 	return paint(size, (u, v) => {
 		const broad = waves(u, v, 4, 5, 30);
-		const fine = waves(u, v, 60, 2, 36);
-		let height = broad * 0.02 + fine * 0.002;
-		let light = broad * 0.25 + fine * 0.25;
+		const fine = waves(u, v, 90, 2, 36);
+		let height = broad * 0.012 + fine * 0.001;
+		let light = broad * 0.3 + fine * 0.25;
 		for (const [cells, share, size] of [
-			[22, 0.2, 0.007],
-			[50, 0.35, 0.004],
-			[110, 0.4, 0.002],
+			[48, 0.12, 0.003],
+			[100, 0.3, 0.002],
+			[190, 0.4, 0.001],
 		] as const) {
 			const { top, id } = lumps(u, v, cells, share, 40 + cells);
 			if (top === 0) continue;
 			height += top * size;
 			light += 0.1 + id * 0.3;
 		}
-		const bend = wave(u, v, 30, 190) * 0.012;
-		const flint = lumps(u + bend, v, 24, 0.1, 200);
-		const flints = lumps(u, v + bend, 56, 0.07, 210);
+		const bend = wave(u, v, 60, 190) * 0.006;
+		const flint = lumps(u + bend, v, 54, 0.05, 200);
+		const flints = lumps(u, v + bend, 110, 0.07, 210);
 		const mark = Math.max(ramp(0, 0.35, flint.top), ramp(0, 0.35, flints.top));
-		height += flint.top * 0.01 + flints.top * 0.005;
+		height += flint.top * 0.005 + flints.top * 0.0025;
 		return [mark > 0.5 ? flint.id - 0.5 + fine * 0.3 : light, height, mark];
 	});
 }

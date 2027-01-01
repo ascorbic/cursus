@@ -3,7 +3,11 @@ import type { GroundClass } from "../src/data.ts";
 import { groundPalette } from "../src/rendering/palette.ts";
 import { CoverStreamer, InlineJobRunner, PLANTS, TileStreamer } from "../src/streaming.ts";
 import { COVER_RULES, coverTable } from "../src/streaming/cover-rules.ts";
-import { buildDetailTextures, DETAIL_LAYERS } from "../src/streaming/detail-textures.ts";
+import {
+	buildDetailTextures,
+	DETAIL_LAYERS,
+	DETAIL_SIZE,
+} from "../src/streaming/detail-textures.ts";
 import {
 	buildGroundCover,
 	buildSurfaces,
@@ -398,6 +402,23 @@ describe("buildDetailTextures", () => {
 		expect(cracked("tarmac")).toBe(0);
 		expect(cracked("wornTarmac")).toBeGreaterThan(0);
 		expect(cracked("wornTarmac") / 255).toBeLessThan(0.04);
+	});
+
+	it("has flints of a few centimetres in chalk, and not many", () => {
+		const fine = 128;
+		const start = DETAIL_LAYERS.indexOf("chalk") * fine * fine * 4;
+		const sheet = buildDetailTextures(fine).subarray(start, start + fine * fine * 4);
+		let [longest, run, flints] = [0, 0, 0];
+		for (let k = 0; k < fine * fine; k++) {
+			if (k % fine === 0) run = 0;
+			const isFlint = sheet[k * 4 + 3]! > 128;
+			run = isFlint ? run + 1 : 0;
+			flints += Number(isFlint);
+			longest = Math.max(longest, run);
+		}
+		expect((longest * DETAIL_SIZE) / fine).toBeLessThan(0.065);
+		expect(flints / fine ** 2).toBeGreaterThan(0.005);
+		expect(flints / fine ** 2).toBeLessThan(0.08);
 	});
 
 	it("repeats without a seam", () => {
