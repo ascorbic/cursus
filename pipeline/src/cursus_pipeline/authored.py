@@ -29,7 +29,7 @@ from cursus_pipeline.tables import (
 DIRECTORY = REPOSITORY_ROOT / "authored"
 
 # Observation layers that a source can be pinned for.
-LAYERS = ("osm", "habitat", "landcover", "crops", "woods_nfi")
+LAYERS = ("osm", "habitat", "landcover", "crops", "woods_nfi", "bareness")
 
 # How a reconstruction treats dates that are not exactly known.
 type DateRule = Literal["possible", "certain"]

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from cursus_pipeline import osgb
-from cursus_pipeline.osgb import ConversionError, to_degrees, to_national_grid
+from cursus_pipeline.osgb import ConversionError, to_degrees, to_national_grid, to_utm30
 
 # The Ordnance Survey's own test points, as published with the grid in OSTN15-NTv2.zip.
 POINTS = Path(__file__).parent / "ostn15"
@@ -100,3 +100,14 @@ def test_bad_positions_are_refused(longitude: float, latitude: float) -> None:
 def test_axes_must_match() -> None:
     with pytest.raises(ConversionError, match="1 coordinates on one axis and 2"):
         to_national_grid(longitudes=[1.0], latitudes=[1.0, 2.0])
+
+
+def test_utm_agrees_with_the_mosaic_it_is_for() -> None:
+    """The corners that the publisher of the Sentinel-2 mosaics gives for one, which are rounded to
+    a tenth of a metre of longitude or so."""
+    eastings, northings = to_national_grid(
+        longitudes=[-1.56026, -1.587836], latitudes=[51.442342, 50.54265]
+    )
+    x, y = to_utm30(eastings=eastings, northings=northings)
+    assert x == pytest.approx([600_060, 600_060], abs=0.15)
+    assert y == pytest.approx([5_700_000, 5_599_920], abs=0.15)

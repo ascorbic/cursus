@@ -9,12 +9,13 @@ sample counts once. The class with the most samples there wins.
 """
 
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from itertools import product
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import brotli
@@ -23,7 +24,7 @@ import shapely
 from numpy.typing import NDArray
 
 from cursus_pipeline import decks as decking
-from cursus_pipeline import heights, rasters, tables, way_profiles
+from cursus_pipeline import heights, rasters, tables, way_profiles, worn
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.decks import decks_key
@@ -36,6 +37,7 @@ from cursus_pipeline.terrain import BLOCK_LEVEL, Build, Reconstruction, ground_k
 from cursus_pipeline.tiles import TILE_SIZE, Tile
 from cursus_pipeline.versions import feature_key
 from cursus_pipeline.way_profiles import PROFILES, is_on_ground
+from cursus_pipeline.worn import WEAR, Piece, Shares, Unexplained, Wear
 
 type Codes = NDArray[np.uint8]
 # The coarsest samples stand for 65,536 others, which is one too many for 16 bits.
@@ -153,7 +155,7 @@ class Painting:
 PAINTING = Painting()
 
 
-def laid(way: Version) -> Laid:
+def laid(way: Version | Observation) -> Laid:
     """What a way's surface is, from its surface tag, then its track grade, then its class.
 
     A track that says nothing is a chalk track.
@@ -172,6 +174,10 @@ def laid(way: Version) -> Laid:
     return Laid.PATH if way.class_ == "way.path" else Laid.CHALK
 
 
+def lies_on_ground(way: Version) -> bool:
+    return is_on_ground(*(way.attrs.get(name) for name in ("bridge", "tunnel", "layer")))
+
+
 def paint_ways(
     codes: Codes,
     tile: Tile,
@@ -179,9 +185,13 @@ def paint_ways(
     widths: Mapping[str, float],
     grass: float,
     decks: Iterable[Deck] = (),
+    outlines: Mapping[str, Sequence[shapely.Geometry]] = MappingProxyType({}),
 ) -> Codes:
     """Put ways on top of whatever covers a tile. Those off the ground leave no mark, other than
-    bridges over a gap that is filled."""
+    bridges over a gap that is filled.
+
+    A way has the width of its class, unless `outlines` has the ground that it covers.
+    """
     ways, decks = list(ways), list(decks)
     grounded = way_profiles.on_filled_ground(decks)
     found: dict[Laid, list[shapely.Geometry]] = {kind: [] for kind in Laid}
@@ -192,7 +202,7 @@ def paint_ways(
         if not (is_on_ground(bridge, tunnel, layer) or bears):
             continue
         kind = laid(way)
-        found[kind].append(way.geometry.buffer(widths[way.class_] / 2))
+        found[kind] += outlines.get(way.feature) or [way.geometry.buffer(widths[way.class_] / 2)]
         if kind is Laid.WHEELS:
             lines.append(way.geometry.buffer(grass))
     grassed = burn(tile, [(each, 1) for each in (*found[Laid.GRASS], *found[Laid.WHEELS])]) == 1
@@ -389,19 +399,185 @@ def observed_cover(
             (each.geometry, WOODS.get(each.class_, "woodland"))
             for each in rows.get("woods_nfi", ())
         ),
-        *((shape, "water") for shape in _water(rows.get("osm", ()), options)),
+        *((shape, "water") for shape in water_shapes(rows.get("osm", ()), options)),
     ]
     over = burn(tile, [(shape, CODES[name]) for shape, name in marks])
     return np.where(over == NO_DATA, codes, over)
 
 
-def _water(rows: Iterable[Observation], options: Painting) -> Iterator[shapely.Geometry]:
+def water_shapes(rows: Iterable[Observation], options: Painting) -> Iterator[shapely.Geometry]:
     for row in rows:
         if row.class_ == "water.area":
             yield row.geometry
         elif row.class_ == "water.line" and row.tags.get("tunnel", "no") == "no":
             width = options.water.get(str(row.tags.get("waterway")), options.other_water)
             yield row.geometry.buffer(width / 2)
+
+
+# What covers the ground of a source tile: what has been worn bare.
+
+# What worn ground can show through. Farmed land is left out, as a field that is bare every spring
+# is a crop that is sown late, and so is built-up land, whose yards may be sealed.
+WEARS = ("chalk_grassland", "grassland", "rough_grassland", "scrub")
+FARMED = ("arable", "winter_cereal", "spring_cereal", "oilseed_rape", "temporary_grass")
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """The tables and rasters that say what is worn, by source tile: a tile and its neighbours."""
+
+    # Shares of bare ground, in `worn.Shares`.
+    shares: Mapping[Tile, str]
+    # The `touches` table of ways.
+    ways: Mapping[Tile, str]
+    # Measured terrain, which still has the ruts that the finished ground does not.
+    terrain: Mapping[Tile, str]
+
+    @property
+    def inputs(self) -> dict[str, str]:
+        """By name."""
+        return {
+            f"{what}_{tile.ea_name.lower()}": key
+            for what, keys in self._tables()
+            for tile, key in keys.items()
+        }
+
+    def paths(self, context: TaskContext) -> list[dict[Tile, Path]]:
+        """Shares, ways and terrain."""
+        return [
+            {tile: context.input(f"{what}_{tile.ea_name.lower()}") for tile in keys}
+            for what, keys in self._tables()
+        ]
+
+    def _tables(self) -> tuple[tuple[str, Mapping[Tile, str]], ...]:
+        return ("shares", self.shares), ("ways", self.ways), ("terrain", self.terrain)
+
+
+def track_widths(
+    tile: Tile,
+    ways: Iterable[Version],
+    shares: Shares,
+    widths: Mapping[str, float],
+    options: Wear,
+) -> dict[str, list[Piece]]:
+    """The pieces of every unsealed track that reaches a tile, by feature, with their widths.
+
+    `ways` has those around the neighbouring tiles too, because the bare ground beside a track may
+    belong to another way.
+    """
+    loose = [way for way in ways if lies_on_ground(way) and laid(way) is not Laid.TARMAC]
+    tree = shapely.STRtree([way.geometry for way in loose])
+    found = {}
+    for way in loose:
+        if way.class_ != "way.track" or laid(way) is Laid.GRASS:
+            continue
+        if not tables.touches(way.geometry, tile):
+            continue
+        near = tree.query(way.geometry, "dwithin", 2 * options.aside + options.nearer)
+        others = [loose[each].geometry for each in sorted(near.tolist()) if loose[each] is not way]
+        found[way.feature] = worn.track_pieces(
+            way.geometry, widths[way.class_], others, shares, options
+        )
+    return found
+
+
+@dataclass
+class Worn:
+    """What the evidence says of a tile, and what came of it, for the record."""
+
+    pieces: dict[str, list[Piece]]
+    bare: NDArray[np.bool_]
+    unexplained: list[Unexplained]
+
+    def on(self, codes: Codes) -> tuple[Codes, dict[str, Json]]:
+        """Show worn ground where it can show, and give how much of it each class has."""
+        under = np.bincount(codes[self.bare], minlength=len(TABLE) + 1)
+        shows = self.bare & np.isin(codes, [CODES[name] for name in WEARS])
+        return np.where(shows, np.uint8(CODES["bare_ground"]), codes), {
+            "painted": int(shows.sum()),
+            "on": {each.name: int(under[each.code]) for each in TABLE if under[each.code]},
+        }
+
+    def widths(self, tile: Tile, widths: Mapping[str, float]) -> dict[str, Json]:
+        """The tracks that are wider than their class: how far along, in metres, how wide each
+        piece there is and how much bare ground was measured."""
+        here = shapely.box(*tile.bounds)
+        lengths: defaultdict[float, float] = defaultdict(float)
+        wider: dict[str, Json] = {}
+        measured = count = 0
+        for feature, pieces in sorted(self.pieces.items()):
+            along, listed = 0.0, []
+            for piece in pieces:
+                start, along = along, along + piece.line.length
+                if inside := piece.line.intersection(here).length:
+                    lengths[piece.width] += inside
+                    count += 1
+                    measured += piece.bare is not None
+                    if piece.bare is not None and piece.width > widths["way.track"]:
+                        listed.append([round(start), piece.width, round(piece.bare, 1)])
+            if listed:
+                wider[feature] = listed
+        return {
+            "pieces": count,
+            "measured": measured,
+            "metres_by_width": {f"{each:g}": round(lengths[each]) for each in sorted(lengths)},
+            "wider": wider,
+        }
+
+
+def weigh_evidence(
+    tile: Tile,
+    evidence: Evidence,
+    context: TaskContext,
+    widths: Mapping[str, float],
+    options: Wear,
+) -> Worn:
+    shared, mapped, measured = evidence.paths(context)
+    shares = Shares.read(shared, tile, worn.MARGIN)
+    # By feature, as neighbours' tables have some of the same ones.
+    ways = {way.feature: way for way in tables.read_all(mapped.values(), Version)}
+    near = [
+        ways[each]
+        for each in sorted(ways)
+        if tables.touches(ways[each].geometry, tile, worn.MARGIN)
+    ]
+    tracks = [
+        way.geometry
+        for way in near
+        if way.class_ != "way.path" and lies_on_ground(way) and laid(way) is not Laid.TARMAC
+    ]
+    with Mosaic(measured) as terrain:
+        bare, worn_shares = worn.worn_ground(tile, shares, tracks, terrain, options)
+    unexplained = worn.unexplained(
+        tile, shares, [way.geometry for way in near], worn_shares, options
+    )
+    return Worn(track_widths(tile, near, shares, widths, options), bare, unexplained)
+
+
+def review_list(tile: Tile, found: Iterable[Unexplained], codes: Codes) -> dict[str, Any]:
+    """What looks bare and is not explained, as GeoJSON, without what is on farmed land."""
+    features = []
+    for each in found:
+        under = np.bincount(codes[burn(tile, [(each.shape, 1)]) == 1], minlength=len(TABLE) + 1)
+        most = TABLE[int(np.argmax(under[1:]))].name
+        if most in FARMED:
+            continue
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "kind": each.kind,
+                "length": round(each.length),
+                "width": round(each.width),
+                "bare": each.bare,
+                "class": most,
+            },
+            "geometry": shapely.geometry.mapping(each.shape),
+        })  # fmt: skip
+    return {
+        "type": "FeatureCollection",
+        "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::27700"}},
+        "features": features,
+    }
 
 
 def class_keys(reconstruction: str, tile: Tile) -> dict[str, str]:
@@ -414,18 +590,27 @@ def class_keys(reconstruction: str, tile: Tile) -> dict[str, str]:
     }
 
 
+def review_key(reconstruction: str, tile: Tile) -> str:
+    """Where the list is of what looks bare and no mapped way explains."""
+    return f"{class_keys(reconstruction, tile)['classes'].rpartition('/')[0]}/unexplained.geojson"
+
+
 def classes_task(
     plan: Plan,
     tile: Tile,
     cover: Sequence[Cover],
     observed: Mapping[str, str],
+    evidence: Evidence | None = None,
     widths: Mapping[str, float] = PROFILES.widths,
     options: Painting = PAINTING,
+    wear: Wear = WEAR,
 ) -> Task:
-    """Classify a source tile: the fallback, then what covers it, then ways, then buildings.
+    """Classify a source tile: the fallback, then what covers it, what is worn bare, then ways,
+    then buildings.
 
     `cover` is the cover polygons of a reconstruction whose classes come from those. `observed` is
     for one whose classes come from observations: the key of the `touches` table of each layer.
+    `evidence` is for one that admits observations of bare ground.
     """
     edited = Reconstruction(plan.name, edited=True)
     keys = class_keys(plan.name, tile)
@@ -445,8 +630,22 @@ def classes_task(
             codes = burn(tile, [(each.geometry, code_of(each.ground_class)) for each in near])
         codes = np.where(codes == NO_DATA, np.uint8(code_of(plan.fallback)), codes)
         ways = tables.read(context.input("ways"), Version)
+        details: dict[str, Json] = {}
+        outlines: Mapping[str, Sequence[shapely.Geometry]] = {}
+        if evidence:
+            seen = weigh_evidence(tile, evidence, context, widths, wear)
+            review = review_list(tile, seen.unexplained, codes)
+            context.output(review_key(plan.name, tile)).write_bytes(heights.canonical_json(review))
+            codes, showing = seen.on(codes)
+            outlines = {name: worn.outlines(each, wear) for name, each in seen.pieces.items()}
+            kinds = Counter(each["properties"]["kind"] for each in review["features"])
+            details = {
+                "worn": showing,
+                "tracks": seen.widths(tile, widths),
+                "unexplained": {"line": kinds["line"], "patch": kinds["patch"]},
+            }
         decks = tables.read(context.input("decks"), Deck)
-        codes = paint_ways(codes, tile, ways, widths, options.grass_centre, decks)
+        codes = paint_ways(codes, tile, ways, widths, options.grass_centre, decks, outlines)
         buildings = tables.read(context.input("buildings"), Version)
         codes[burn(tile, [(each.geometry, 1) for each in buildings]) == 1] = CODES["building"]
         valid = rasters.valid_samples(context.input("ground"))
@@ -463,7 +662,7 @@ def classes_task(
         covered = coverage(valid, tile)
         context.output(keys["coverage"]).write_bytes(heights.canonical_json(covered))
         found = np.bincount(codes.ravel(), minlength=len(TABLE) + 1)
-        return {"samples": {each.name: int(found[each.code]) for each in TABLE}}
+        return {"samples": {each.name: int(found[each.code]) for each in TABLE}, **details}
 
     return Task(
         name="reconstruct-classes",
@@ -475,6 +674,7 @@ def classes_task(
             "widths": dict(widths),
             "painting": asdict(options),
             "cover": [{"class": each.ground_class, "geometry": each.geometry.wkt} for each in near],
+            **({"wear": asdict(wear)} if evidence else {}),
         },
         inputs={
             "ground": ground_key(edited, tile),
@@ -483,10 +683,11 @@ def classes_task(
             "buildings": feature_key(plan.name, "building", tile, "touches"),
             **({"woods": feature_key(plan.name, "wood", tile, "touches")} if observed else {}),
             **observed,
+            **(evidence.inputs if evidence else {}),
         },
-        outputs=list(keys.values()),
+        outputs=[*keys.values(), *([review_key(plan.name, tile)] if evidence else [])],
         run=run,
-        modules=[decking, heights, rasters, tables, tile_grid, way_profiles],
+        modules=[decking, heights, rasters, tables, tile_grid, way_profiles, worn],
     )
 
 

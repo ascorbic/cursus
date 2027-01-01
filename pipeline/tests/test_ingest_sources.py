@@ -36,6 +36,7 @@ def test_all(sources: FakeSources, local: LocalStore, lidar: list[argparse.Names
     assert options.verify and options.year is None
     assert [tile.os_name for tile in options.tile] == ["SU14SW"]
     assert products(local) == {
+        "copernicus/sentinel2_quarterly_mosaics",
         "fc/national_forest_inventory_england",
         "fr/trees_outside_woodland",
         "ne/living_england",
@@ -66,6 +67,7 @@ def test_one_failure_does_not_stop_the_rest(
     assert "SU14SW Prediction: FAILED: could not fetch Prediction for SU14SW" in error
     assert "cursus: 17 failed" in error
     assert products(local) == {
+        "copernicus/sentinel2_quarterly_mosaics",
         "fc/national_forest_inventory_england",
         "os/openmap_local",
         "os/terrain50",

@@ -37,19 +37,20 @@ Files use **GeoParquet** (Apache Parquet storing geometries as **well-known bina
 
 ### Observation layers
 
-| Layer       | Source                                                | Scope in phase 2                                       |
-| ----------- | ----------------------------------------------------- | ------------------------------------------------------ |
-| `osm`       | OpenStreetMap                                         | Ways, buildings, woods, sites, water and land use.     |
-| `habitat`   | Natural England Priority Habitats Inventory           | Habitat polygons (chalk grassland).                    |
-| `landcover` | Natural England Living England                        | Broad land-cover polygons.                             |
-| `crops`     | Rural Payments Agency Crop Map of England             | Hexagonal crop-map cells.                              |
-| `woods_nfi` | Forestry Commission National Forest Inventory England | Woodland polygons; attributes only (never identities). |
+| Layer       | Source                                                | Scope in phase 2                                                                       |
+| ----------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `osm`       | OpenStreetMap                                         | Ways, buildings, woods, sites, water and land use.                                     |
+| `habitat`   | Natural England Priority Habitats Inventory           | Habitat polygons (chalk grassland).                                                    |
+| `landcover` | Natural England Living England                        | Broad land-cover polygons.                                                             |
+| `crops`     | Rural Payments Agency Crop Map of England             | Hexagonal crop-map cells.                                                              |
+| `woods_nfi` | Forestry Commission National Forest Inventory England | Woodland polygons; attributes only (never identities).                                 |
+| `bareness`  | Copernicus Sentinel-2                                 | How bare the ground is. A raster, not rows: see [Observed rasters](#observed-rasters). |
 
 Deferred beyond phase 2: Trees Outside Woodland, and barriers (fences, hedges and walls).
 
 In `osm`, elements tagged as proposed are dropped in Observe: those where `proposed` is the value of one of the keys that the mirror selects by, or that have `proposed=yes`. In `woods_nfi`, the clearings that the inventory draws inside woods (category `Non woodland`) are dropped. Both are counted in the task's record.
 
-The other four layers are read by `observe_cover.py` from the pages that `wfs.py` and `forest_inventory.py` mirror. A tile counts as mirrored only if every layer of the service was asked about it, and the task fails if a page is missing. `cursus observe cover` makes them.
+The `habitat`, `landcover`, `crops` and `woods_nfi` layers are read by `observe_cover.py` from the pages that `wfs.py` and `forest_inventory.py` mirror. A tile counts as mirrored only if every layer of the service was asked about it, and the task fails if a page is missing. `cursus observe cover` makes them.
 
 ### Rows and columns
 
@@ -111,6 +112,14 @@ Two rasters are observed from lidar, for each source tile:
 
 - **Measured terrain**, at `work/terrain/measured/tile=<tile>/year=<year>/dtm.tif`: the bare-earth digital terrain model.
 - **Canopy height model**, at `work/terrain/canopy/tile=<tile>/year=<year>/canopy.tif`: the first-return digital surface model minus the digital terrain model from the same flight, giving the height of trees, hedges and buildings above ground. Where noise puts the surface below the ground it is `0`.
+
+One is observed from satellite images, for each source tile: `work/observe/bareness/snapshot=<id>/tile=<tile>/bareness.tif`. Its values are `5` m apart, and each is the share of the `10` m around it that is bare, in percent, or `255` where that is not known. The image has pixels of `10` m, and the closer spacing only keeps what is lost by moving them onto the National Grid. It is never published.
+
+- **The index.** NDVI, from the red and near-infrared bands. Ground is as green as it was in the greenest of three springs, because in any one spring many fields have only just been sown. Where any of the three has no data the share is unknown.
+- **The share.** From `0` at the index of full turf to `1` at that of bare ground, allowing for bare ground being `1.17` times as bright. Turf is the median of `21` by `21` pixels around, kept from `0.75` to `0.9`. Bare ground is `0.23`.
+- **Hidden.** The images cannot tell chalk from concrete. So the share is unknown within `8` m of sealed ways at their class width, buildings and water, and of anywhere that is mapped as barracks, residential, retail, commercial, industrial or a farmyard, whose yards are mostly sealed without the map saying so.
+
+`snapshot` names the quarters, such as `2023-2025-q2`, and `sentinel2.py` lists them. The task also reads the pinned OpenStreetMap observations, for what is hidden. `cursus observe cover` makes this layer too.
 
 ## Features and versions
 
@@ -576,20 +585,21 @@ Phase 2 needs one convincing track and adversarial seam tests, not a general roa
 
 These are the producers for phase 2. Every number here is provisional, and is a parameter of its task; they are expected to change in later phases. Each writes, for a source tile, under `work/reconstruct/reconstruction=<name>/`:
 
-| Layer                | Path                                | Contents                                                                                                                                                                                                                                                                                                                 |
-| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Ground classes       | `classes/tile=<tile>/classes.tif`   | Class codes, with the table in [world.md](world.md#ground-classes).                                                                                                                                                                                                                                                      |
-|                      | `classes/tile=<tile>/counts.npz`    | For each code, how many samples have it in each block of `8` by `8`, which is what the coarsest levels are made from.                                                                                                                                                                                                    |
-|                      | `classes/tile=<tile>/coverage.json` | The runtime class tiles that it has data for.                                                                                                                                                                                                                                                                            |
-| Buildings and blocks | `solids/tile=<tile>/solids.parquet` | `record` (`building` or `block`), `feature`, `part` (which polygon of the feature), `base`, `height`, `min_height`, `height_source` (`measured`, `inferred` or `authored`), `material` (null unless it is a stone whose material is known), `class`, `name`, `state`, `version`, `confidence`, `geometry`, `owner_tile`. |
-| Trees                | `trees/tile=<tile>/trees.parquet`   | `easting`, `northing`, `ground`, `height`, `crown` (radius, `0` if unknown) and `type` (a code), in metres. Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                                                                                                           |
+| Layer                | Path                                      | Contents                                                                                                                                                                                                                                                                                                                 |
+| -------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ground classes       | `classes/tile=<tile>/classes.tif`         | Class codes, with the table in [world.md](world.md#ground-classes).                                                                                                                                                                                                                                                      |
+|                      | `classes/tile=<tile>/counts.npz`          | For each code, how many samples have it in each block of `8` by `8`, which is what the coarsest levels are made from.                                                                                                                                                                                                    |
+|                      | `classes/tile=<tile>/unexplained.geojson` | What looks bare and no mapped way explains, for [review](#worn-ground-and-wide-tracks). Only with the `bareness` layer.                                                                                                                                                                                                  |
+|                      | `classes/tile=<tile>/coverage.json`       | The runtime class tiles that it has data for.                                                                                                                                                                                                                                                                            |
+| Buildings and blocks | `solids/tile=<tile>/solids.parquet`       | `record` (`building` or `block`), `feature`, `part` (which polygon of the feature), `base`, `height`, `min_height`, `height_source` (`measured`, `inferred` or `authored`), `material` (null unless it is a stone whose material is known), `class`, `name`, `state`, `version`, `confidence`, `geometry`, `owner_tile`. |
+| Trees                | `trees/tile=<tile>/trees.parquet`         | `easting`, `northing`, `ground`, `height`, `crown` (radius, `0` if unknown) and `type` (a code), in metres. Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                                                                                                           |
 
 #### Ground classes
 
 One class per sample of the terrain's lattice. Priority, highest first:
 
 1. building footprints
-2. ways at their class width, by their surface
+2. ways at their class width, or wider for some tracks, by their surface (see [Worn ground and wide tracks](#worn-ground-and-wide-tracks))
 3. water: OpenStreetMap's areas, and its lines at a width by kind (rivers and canals `10` m, streams `2` m, others `1.5` m, and none for those in a tunnel)
 4. woodland: the National Forest Inventory, over the woods of OpenStreetMap. Inventory woods that are felled or being prepared for planting are `rough_grassland`, and its shrub is `scrub`
 5. Priority Habitats Inventory lowland calcareous grassland, as `chalk_grassland`
@@ -597,6 +607,8 @@ One class per sample of the terrain's lattice. Priority, highest first:
 7. Crop Map of England
 8. the rest of Living England
 9. the reconstruction's fallback class
+
+Ground that is worn bare goes over grassland and scrub, and under everything from `1` to `4`.
 
 Living England's built-up land is above the crop map because crop cells are `69` m across and do not stop at the edge of a village: below them, grass cells covered much of Larkhill. Parts of it narrower than `15` m are left out, as they are the verges of roads.
 
@@ -621,7 +633,36 @@ Living England's built-up land is above the crop map because crop cells are `69`
 
 Grass ways turn what is under them into `grassland`, apart from water and the classes that are grass already. The two lines of a grade 4 track are each `1` m wide, with `1` m of grass between them, and are `chalk_track`. Tunnels, ways on another layer and bridges over a gap that is not filled do not mark the ground. Where a [gap under a deck](#gaps-under-decks) is filled, all of the fill between its ends has the class of the way on it, in place of the water or track beneath. Where ways meet, tarmac is on top, then chalk, then paths.
 
-Bare chalk is placed from the map in this way and no other. An experiment on the first tile showed that it cannot be told from lidar.
+Bare chalk is placed from the map in this way and no other. An experiment on the first tile showed that it cannot be told from lidar, and satellite images show only that ground is bare, not that it is chalk.
+
+#### Worn ground and wide tracks
+
+A reconstruction that admits the `bareness` layer uses it for three things, all of them in the ground classes task. Nothing else reads it, and nothing is published at its resolution. Every number here is a parameter in `worn.Wear`.
+
+**Widths.** A track that is drawn as `chalk_track`, all over or as two lines, is cut into pieces of about `50` m.
+
+- The bare ground across each is added up, out to `18` m on each side. What counts is how much barer it is than the land from `24` to `46` m away, and only where no other unsealed way is nearer.
+- A piece takes the median of itself and its two neighbours, rounded to `2` m, up to `12` m. None is narrower than its class, because a tree over a track hides it, and `3` m cannot be told from `2`. Where less than half can be seen, it is as its class.
+- A wider piece narrows over `12` m to the next.
+- Two bare lines of `2` m and one strip of `4` m measure the same.
+
+Only the painted class is widened. The `width` of the centreline is still that of the class, and so is the strip that [way profiles](#way-profiles) flatten: a width that is good to `2` or `3` m is no reason to level real ruts.
+
+**Worn ground.** It is painted `bare_ground`, and never `chalk_track`.
+
+- It is where a disc of `7.5` m radius fits into ground that is at least `50%` bare. That finds round patches from about `23` m across and strips from about `15` m.
+- It has to be within `50` m of an unsealed track or road, or joined to such a place by no more than `100` m of the same. A bare block away from any track is usually a strip sown late for game birds.
+- It then reaches up to `15` m further, as far as the ground is bare at all.
+- The share says how much of it is bare, and finer data says where. In any `21` by `21` samples, the samples with the highest score are painted, as many as the share there. The score is noise that depends only on position, with bumps of `2`, `5` and `13` m, plus up to `0.3` for ground that is lower than the `21` m around it, as ruts are, and less up to `0.3` for a slope. Heights are those of the measured terrain, before tracks are smoothed.
+- It shows only through `chalk_grassland`, `grassland`, `rough_grassland` and `scrub`. Crops, temporary grass, woodland and built-up land stay as they are.
+
+The relief makes the pattern look like the ground that it lies on, but it is not evidence. On `SU04NW`, where nearly all the worn ground tried so far is, neither relief nor slope went with the lidar intensity that is lower over bare ground (rank correlations under `0.1`).
+
+**For review.** `unexplained.geojson`, beside the class raster, lists what is at least `30%` bare, more than `20` m from any way and not painted, unless it is mostly on crops. Its `kind` is `line` if it is at least `50` m long and `4` times as long as it is wide. Otherwise it is `patch`, if it covers at least `300` m2. Each has its `length`, `width`, mean share (`bare`) and the `class` that it lies on. Good ones can be drawn in `authored/`, or added to OpenStreetMap from a source that it permits.
+
+The task's record has what came of it all. `tracks` gives the length of track at each width, and for every widened piece where it starts along its way, its width and what was measured. `worn` gives how many samples were painted, and which classes worn ground fell on, painted or not. `unexplained` counts the list.
+
+What a sample gets depends on nothing more than `250` m away, so a tile is the same whether it is built alone or with its neighbours, as long as their images, ways and terrain are there.
 
 #### Buildings
 
@@ -713,4 +754,4 @@ To be settled before the model is frozen in phase 3:
 - Whether to group `way` mapping segments into named roads (for example, The Packway in Larkhill is 32 OpenStreetMap ways on the first tile).
 - At full extent the identity ledger holds tens of thousands of rows: whether it stays in git or moves to an object whose hash is pinned in git.
 - Whether ways should keep some of their crossfall and camber, and be moved onto the track that the lidar shows where the map is a metre or two out. On the three ways looked at on the first tile, levelling them changes the ground more than smoothing along the way does.
-- Whether anything can find bare chalk away from mapped tracks, as lidar cannot.
+- Whether anything can tell bare chalk from other bare ground away from mapped tracks. Lidar and Sentinel-2 cannot.

@@ -13,18 +13,22 @@ import shutil
 import zipfile
 from collections.abc import Callable
 from functools import cache
+from itertools import pairwise
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import numpy as np
 from fake_sources import terrain50_tile, terrain50_zip
+from mosaics import mosaic
 from numpy.typing import NDArray
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 
-from cursus_pipeline import backdrop, os_terrain50
+from cursus_pipeline import backdrop, bareness, os_terrain50, sentinel2
 from cursus_pipeline.authored import Authored
-from cursus_pipeline.osgb import to_degrees
+from cursus_pipeline.osgb import to_degrees, to_utm30
+from cursus_pipeline.sentinel2 import NORTH, PIXEL, SQUARE, Part
 from cursus_pipeline.store import LocalStore
 from cursus_pipeline.tiles import TILE_SIZE, Tile, parse_tile
 
@@ -430,6 +434,73 @@ def terrain50() -> bytes:
     return terrain50_zip(tiles)
 
 
+# What is bare in the satellite images: the track, 9 m wide from its second vertex to its fourth, a
+# disc worn beside it, and a field that is green in every spring but one.
+WIDE, WIDE_HALF = (NODES[2], NODES[3], NODES[4]), 4.5
+YARD, YARD_RADIUS = (306, 160), 24
+FIELD, FIELD_SPRING = (20, 5, 120, 45), "2024Q2"
+
+
+def bare(x: Metres, y: Metres, quarter: str) -> NDArray[np.bool_]:
+    """Whether the ground is bare in a spring. Positions are metres from the corner."""
+    found: NDArray[np.bool_] = (x - YARD[0]) ** 2 + (y - YARD[1]) ** 2 < YARD_RADIUS**2
+    for (x0, y0), (x1, y1) in pairwise(WIDE):
+        dx, dy = x1 - x0, y1 - y0
+        along = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        found |= (x - x0 - along * dx) ** 2 + (y - y0 - along * dy) ** 2 < WIDE_HALF**2
+    if quarter == FIELD_SPRING:
+        west, south, east, north = FIELD
+        found |= (x > west) & (x < east) & (y > south) & (y < north)
+    return found
+
+
+@cache
+def images() -> dict[str, bytes]:
+    """The parts of the satellite mosaics, by key. Where the place is not, all is turf."""
+    edge = 50
+    x, y = np.meshgrid(
+        *(np.arange(-edge, size + edge, dtype=np.float64) + 0.5 for size in SIZE), indexing="xy"
+    )
+    eastings, northings = to_utm30(
+        eastings=(CORNER[0] + x).ravel().tolist(), northings=(CORNER[1] + y).ravel().tolist()
+    )
+    columns = ((np.array(eastings) - sentinel2.WEST) // PIXEL).astype(int)
+    rows = ((NORTH - np.array(northings)) // PIXEL).astype(int)
+    parts = {
+        part
+        for tile in (WEST, EAST)
+        for part in sentinel2.parts_of(sentinel2.pixels_around(tile, bareness.MARGIN))
+    }
+    found = {}
+    for quarter in sentinel2.SNAPSHOTS[sentinel2.LATEST]:
+        is_bare = bare(x, y, quarter).ravel()
+
+        def share(part: Part, is_bare: NDArray[np.bool_] = is_bare) -> Metres | None:
+            row, column = rows - part.row * SQUARE, columns - part.column * SQUARE
+            here = (row >= 0) & (row < SQUARE) & (column >= 0) & (column < SQUARE)
+            if not here.any():
+                return None
+            at = row[here] * SQUARE + column[here]
+            size = SQUARE * SQUARE
+            total = np.maximum(np.bincount(at, minlength=size), 1)
+            return (np.bincount(at, is_bare[here], size) / total).reshape(SQUARE, SQUARE)
+
+        for band, name in enumerate(sentinel2.BANDS):
+            content = mosaic(band, parts, share)
+            start = content[: sentinel2.START_BYTES]
+            found[sentinel2.key(quarter, name, sentinel2.START)] = start
+            with TemporaryDirectory() as directory:
+                path = Path(directory) / "start"
+                path.write_bytes(start)
+                with sentinel2.assembled(path, {}) as raster:
+                    places = {part: sentinel2.ranges(raster, part) for part in parts}
+            for part, ranges in places.items():
+                found[sentinel2.key(quarter, name, part.name)] = b"".join(
+                    content[each.start : each.start + each.size] for each in ranges
+                )
+    return found
+
+
 def mirror(store: LocalStore) -> None:
     """Fill the source layer with the whole synthetic world."""
     shutil.copytree(FIXTURE / "source", store.root / "source", dirs_exist_ok=True)
@@ -439,6 +510,8 @@ def mirror(store: LocalStore) -> None:
         for key, body in cover_pages(tile).items():
             put(store, key, json.dumps(body).encode())
     put(store, os_terrain50.KEY, terrain50())
+    for key, content in images().items():
+        put(store, key, content)
 
 
 def authored(directory: Path, snapshot: str = SNAPSHOT) -> Authored:

@@ -46,6 +46,16 @@ def to_degrees(
     return _convert(eastings, northings, "INVERSE")
 
 
+def to_utm30(
+    *, eastings: Sequence[float], northings: Sequence[float]
+) -> tuple[list[float], list[float]]:
+    """Positions in UTM zone 30N (EPSG:32630), which satellite images are in, from eastings and
+    northings. As with degrees, WGS84 is taken to be ETRS89."""
+    longitudes, latitudes = to_degrees(eastings=eastings, northings=northings)
+    found = _utm30().transform(longitudes, latitudes, errcheck=True)
+    return list(found[0]), list(found[1])
+
+
 @cache
 def grid_definition() -> dict[str, Any]:
     """EPSG:27700 as PROJJSON, which GeoParquet files have to carry."""
@@ -73,6 +83,17 @@ def _convert(
     except ProjError as error:
         raise ConversionError(f"the OSTN15 conversion failed: {error}") from error
     return list(converted[0]), list(converted[1])
+
+
+@cache
+def _utm30() -> "Transformer":
+    """Only a projection: both sides are on the same datum."""
+    from pyproj import Transformer
+
+    return Transformer.from_pipeline(
+        "+proj=pipeline +step +proj=unitconvert +xy_in=deg +xy_out=rad "
+        "+step +proj=utm +zone=30 +ellps=GRS80"
+    )
 
 
 @cache

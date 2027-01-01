@@ -15,7 +15,10 @@ from urllib.parse import parse_qs
 import httpx
 import numpy as np
 from extracts import Published, boundary, plain
+from mosaics import mosaic
 from numpy.typing import NDArray
+
+from cursus_pipeline.sentinel2 import Part
 
 FIXTURES = Path(__file__).parent / "fixtures"
 WFS = {
@@ -135,6 +138,10 @@ class FakeSources:
         flat = terrain50_tile((410_000, 140_000), lambda e, _: 100 + 0 * e)
         self.terrain50 = terrain50_zip({"SU14": flat})
         self.terrain50_release = "2026-07"
+        self.mosaic_parts = [Part(row, column) for row in (2, 3) for column in (7, 8)]
+        # The side of the blocks in the satellite mosaics, which differs from year to year.
+        self.mosaic_block = 1024
+        self.mosaic_tag = '"1"'
         self.requests: list[httpx.Request] = []
         self.failures: list[httpx.Response | Exception] = []
         self.change: Callable[[dict[str, Any]], object] = lambda _: None
@@ -179,10 +186,21 @@ class FakeSources:
                 if "/Terrain50" in request.url.path:
                     return self._terrain50(request.url)
                 return self._openmap(request.url)
+            case "data.source.coop":
+                return self._mosaic(request)
             case "blob.test":
                 terrain = request.url.path == "/terrain50.zip"
                 return httpx.Response(200, content=self.terrain50 if terrain else self.zip)
         raise AssertionError(f"unexpected request to {request.url}")
+
+    def _mosaic(self, request: httpx.Request) -> httpx.Response:
+        """Part of a file, as the server sends it."""
+        band = 0 if request.url.path.endswith("B04.tif") else 1
+        whole = mosaic(band, self.mosaic_parts, lambda _: None, self.mosaic_block)
+        first, last = map(int, request.headers["range"].removeprefix("bytes=").split("-"))
+        content = whole[first : last + 1].ljust(last + 1 - first, b"\0")
+        headers = {"content-range": f"bytes {first}-{last}/170000000", "etag": self.mosaic_tag}
+        return httpx.Response(206, content=content, headers=headers)
 
     def _answer(self, body: dict[str, Any]) -> httpx.Response:
         self.change(body)

@@ -87,7 +87,7 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
     add(
         "observe",
         "cover",
-        "habitats, land cover, crops and types of wood",
+        "habitats, land cover, crops, types of wood and bare ground",
         once(World.observe_covers),
         runner,
     )

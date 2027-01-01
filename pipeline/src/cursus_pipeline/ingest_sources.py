@@ -16,8 +16,10 @@ from cursus_pipeline import (
     os_openmap,
     os_terrain50,
     overpass,
+    sentinel2,
     wfs,
 )
+from cursus_pipeline.bareness import MARGIN
 from cursus_pipeline.config import open_store
 from cursus_pipeline.errors import IngestError, ObjectError
 from cursus_pipeline.fetching import Fetcher
@@ -87,6 +89,13 @@ def _terrain50_jobs(_: Tile) -> Iterable[Job]:
     yield Job(os_terrain50.TASK_NAME, run)
 
 
+def _sentinel2_jobs(tile: Tile) -> Iterable[Job]:
+    def run(session: Session) -> list[Result]:
+        return sentinel2.ingest(tile, MARGIN, session.fetcher, session.store, verify=session.verify)
+
+    yield Job(f"{tile.os_name} {sentinel2.TASK_NAME}", run)
+
+
 def _openstreetmap_jobs(_: Tile) -> Iterable[Job]:
     def run(session: Session) -> list[Result]:
         fetcher, store = session.fetcher, session.store
@@ -137,6 +146,11 @@ SOURCES = {
         "Ordnance Survey OS Terrain 50, July 2026: 162 MB for the whole of Great Britain, whatever "
         "the tiles",
         _terrain50_jobs,
+    ),
+    sentinel2.TASK_NAME: Source(
+        "Copernicus Sentinel-2 quarterly mosaics, red and near-infrared, for the springs of 2023 "
+        "to 2025: about 30 MB for a tile, much of which its neighbours share",
+        _sentinel2_jobs,
     ),
     geofabrik.TASK_NAME: Source(
         "OpenStreetMap for the whole area, from the extract of England of one day: about 1.7 GB, "

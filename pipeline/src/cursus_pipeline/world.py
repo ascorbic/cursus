@@ -17,12 +17,14 @@ import brotli
 
 from cursus_pipeline import (
     backdrop,
+    bareness,
     classes,
     decks,
     geofabrik,
     heights,
     identity,
     registration,
+    sentinel2,
     solids,
     tables,
     trees,
@@ -30,6 +32,7 @@ from cursus_pipeline import (
 )
 from cursus_pipeline.authored import Authored, Cover, Plan, TerrainEdit
 from cursus_pipeline.canopy import canopy_key, canopy_task, surface_surveys
+from cursus_pipeline.classes import Evidence
 from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.heights import TileId
@@ -58,6 +61,7 @@ from cursus_pipeline.terrain import (
     Report,
     TerrainError,
     coverage_key,
+    measured_key,
     plan_bake,
     surveys,
     tile_of,
@@ -212,6 +216,37 @@ class World:
         for name in self.plan.observations:
             if name in COVER_LAYERS:
                 self.observe_cover(name)
+        if bareness.LAYER in self.plan.observations:
+            for tile in self.tiles:
+                self.observe_bareness([tile], tile)
+
+    @cached_property
+    def _images(self) -> tuple[str, dict[Tile, dict[str, str]]]:
+        """The pinned snapshot of satellite images, and what each tile needs of it."""
+        pin = self.authored.pins().get(bareness.LAYER)
+        if pin is None:
+            raise WorldError(f"sources.json pins no snapshot of {bareness.LAYER}")
+        if pin not in sentinel2.SNAPSHOTS:
+            known = ", ".join(sentinel2.SNAPSHOTS)
+            raise WorldError(f"{bareness.LAYER} has no snapshot {pin}: there is {known}")
+        return pin, sentinel2.mirrored(self.store, pin, self.surveys, bareness.MARGIN)
+
+    def observe_bareness(self, tiles: Iterable[Tile], needed: Tile) -> dict[Tile, str]:
+        """Observe how bare some tiles are. Only the one being built has to have images. Gives the
+        keys of the rasters."""
+        pin, images = self._images
+        if needed not in images:
+            raise WorldError(
+                f"{bareness.LAYER} as of {pin}, which sources.json pins, is not mirrored for "
+                f"{needed.os_name}: see `cursus ingest {sentinel2.TASK_NAME}`"
+            )
+        mapped, found = self.observe_osm(), {}
+        for tile in sorted(each for each in tiles if each in images and each in mapped):
+            osm = table_key(LAYER, self.snapshot, tile, "touches")
+            task = bareness.observe_task(pin, tile, images[tile], osm)
+            self._run(f"observe {bareness.LAYER} {tile.os_name}", task)
+            found[tile] = bareness.bareness_key(pin, tile)
+        return found
 
     def propose_shifts(self, tile: Tile) -> dict[str, Any]:
         """Fit OpenStreetMap's buildings to the lidar of a tile, and propose areas to shift."""
@@ -338,8 +373,20 @@ class World:
             cover, observed = [], self._cover_tables(classes.OBSERVED, tile)
             if LAYER in self.plan.observations:
                 observed[LAYER] = table_key(LAYER, self.snapshot, tile, "touches")
-        task = classes.classes_task(self.plan, tile, cover, observed)
+        evidence = self._worn(tile) if bareness.LAYER in self.plan.observations else None
+        task = classes.classes_task(self.plan, tile, cover, observed, evidence)
         self._run(f"classes {tile.os_name}", task)
+
+    def _worn(self, tile: Tile) -> Evidence:
+        """Everything that says what is worn bare in a tile, from it and its neighbours."""
+        around = sorted(trees.near(tile, self.surveys))
+        for each in around:
+            self.observe_terrain(each)
+        return Evidence(
+            shares=self.observe_bareness(around, tile),
+            ways={each: feature_key(self.plan.name, "way", each, "touches") for each in around},
+            terrain={each: measured_key(self.surveys[each]) for each in around},
+        )
 
     def trees(self, tile: Tile) -> None:
         self.ground(tile)

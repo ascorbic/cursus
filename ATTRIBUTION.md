@@ -103,15 +103,11 @@ Outlines, sizes, heights and numbers of stones, and which of them are bluestones
 - W. Long, _Stonehenge and its Barrows_, 1876
 - E. Barclay, _Stonehenge and its Earth-Works_, 1895
 
-## Under consideration
-
-This source has not yet been adopted; its required credit is recorded here in case it is.
-
 ### Copernicus Sentinel-2
 
-Under consideration for ground colour. Statement for adapted data:
+Widths of tracks, and ground worn bare around them. Adapted from quarterly mosaics mirrored by Taylor Geospatial Engine at [Source Cooperative](https://data.source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics/), which adds no terms of its own.
 
 - **Licence:** Free and open, allowing adaptation and redistribution
 - **Page:** <https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice>
 
-> Contains modified Copernicus Sentinel data [Year]
+> Contains modified Copernicus Sentinel data 2023-2025

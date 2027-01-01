@@ -337,6 +337,55 @@ def test_height_boundaries(built: LayeredStore) -> None:
         assert checked.keys() == {"edge", "corner", "apron", "level"}
 
 
+def class_codes(store: LayeredStore, name: str = "present") -> Any:  # noqa: ANN401
+    """The classes of the whole place, over both tiles, from south to north."""
+    paths = {t: store.local_path(classes.class_keys(name, t)["classes"]) for t in (WEST, EAST)}
+    with Mosaic(paths, "uint8", 0) as mosaic:
+        return mosaic.read(Box.around((414_800.5, 142_050.5, 415_199.5, 142_289.5)))
+
+
+def test_worn_ground_and_wide_tracks(built: LayeredStore) -> None:
+    """The images have a disc worn bare by the track, and a stretch of the track 9 m wide."""
+    codes = class_codes(built)
+    bare, chalk = (classes.CODES[name] for name in ("bare_ground", "chalk_track"))
+    y, x = np.nonzero(codes == bare)
+    # In the disc, and broken up around its edge, and nowhere else.
+    away = np.hypot(x + 0.5 - synthetic.YARD[0], y + 0.5 - synthetic.YARD[1])
+    assert away.max() < synthetic.YARD_RADIUS + 20
+    inner = np.hypot(*np.meshgrid(np.arange(400) + 0.5 - synthetic.YARD[0],
+                                  np.arange(240) + 0.5 - synthetic.YARD[1])) < 12  # fmt: skip
+    assert (codes[inner] == bare).mean() > 0.9
+    # Across the edge of the tiles as well as away from it, but not where the image is of turf.
+    for column, least, most in ((150, 7, 11), (199, 7, 11), (200, 7, 11), (230, 7, 11), (45, 3, 5)):
+        assert least <= (codes[:, column] == chalk).sum() <= most, column
+    record = publish(built, "present")[1]._results["classes SU14SW"].record["details"]
+    assert record["tracks"]["wider"].keys() == {TRACK}
+    assert set(record["worn"]) == {"painted", "on"}
+
+
+def test_bareness_only_reaches_the_ground_classes(copied: LayeredStore, tmp_path: Path) -> None:
+    """Without it the terrain, the ways and the past are all as they were, and no track is wide."""
+    files = synthetic.authored(tmp_path / "authored")
+    plan = files.root / "reconstructions" / "present.json"
+    plan.write_text(plan.read_text().replace(', "bareness"', ""))
+    with_it = class_codes(copied)
+    _, _, ran = publish(copied, "present", files)
+    assert {label.split(" ")[0] for label in ran} <= {"features", "classes", "bake"}
+    assert not any(label.startswith(("bake block", "bake vectors", "bake trees")) for label in ran)
+    without = class_codes(copied)
+    assert (with_it == classes.CODES["bare_ground"]).sum() > 500
+    assert not (without == classes.CODES["bare_ground"]).any()
+    assert not publish(copied, "past", files)[2]
+
+
+def test_images_have_to_be_mirrored(copied: LayeredStore) -> None:
+    for path in copied.local.path("source/copernicus").rglob("03-07.bin"):
+        path.unlink()
+    World(copied, AUTHORED, "present", Log(), tiles=[EAST]).classes(EAST)
+    with pytest.raises(WorldError, match=r"bareness as of 2023-2025-q2, .* SU14SW: see"):
+        World(copied, AUTHORED, "present", Log(), tiles=[WEST]).classes(WEST)
+
+
 # No modern evidence in the past.
 
 
@@ -390,6 +439,16 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "observe-canopy": {"canopy", *shared},
         "observe-cover": {"observe_cover", "tables", "tiles"},
         "observe-osm": {"observe_osm", "osgb", "tables", "tiles"},
+        "observe-bareness": {
+            "bareness",
+            "classes",
+            "osgb",
+            "sentinel2",
+            "tables",
+            "tiles",
+            "way_profiles",
+            "worn",
+        },
         "reconstruct-features": {"versions", "authored", "identity", "tables", "tiles"},
         "reconstruct-graph": {"waygraph", "tables"},
         "reconstruct-shaped": {"terrain_edits", "authored", *shared},
@@ -397,7 +456,15 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "reconstruct-centrelines": {"way_profiles", "decks", "tables", *shared},
         "reconstruct-ground": {"way_profiles", "decks", "heights", "tables", *shared},
         "reconstruct-solids": {"solids", "decks", "tables", *shared},
-        "reconstruct-classes": {"classes", "decks", "heights", "tables", "way_profiles", *shared},
+        "reconstruct-classes": {
+            "classes",
+            "decks",
+            "heights",
+            "tables",
+            "way_profiles",
+            "worn",
+            *shared,
+        },
         "reconstruct-trees": {"trees", "decks", "solids", "tables", *shared},
         "bake-heights": {"terrain", "heights", *shared},
         "bake-heights-coarse": {"terrain", "heights"},
