@@ -44,13 +44,13 @@ pnpm build
 pnpm --filter @demo/viewer preview              # or `dev`, while working on the viewer
 ```
 
-The viewer uses the built package, so run `pnpm build` again after changing it. To use other published data, set `CURSUS_WORLD_DIR` to its directory (absolute, or relative to the root of the repository):
+The viewer uses the built package, so run `pnpm build` again after changing it. To try the client at its full size, `generate-world --whole` writes a made-up world of the whole 45 km by 25 km area to `data/synthetic-whole`: about 23,000 tiles in 900 MB, which takes a minute or two. To use that or other published data, set `CURSUS_WORLD_DIR` to its directory (absolute, or relative to the root of the repository):
 
 ```sh
 CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
 ```
 
-The page's query string can set the start (`e`, `n`, `bearing`), a different `world` URL, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `fog` (density per metre, or 0) and `pixelratio` (the highest allowed; the default is 1.5).
+The page's query string can set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a different `world` URL, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `fog` (density per metre near the ground, or 0; it thins with height) and `pixelratio` (the highest allowed; the default is 1.5).
 
 On a touchscreen, the left thumb moves a stick that appears where it lands in the lower left: push to walk, and past the outer ring to run, or to fly four times faster. Dragging anywhere else turns the view. Buttons in the lower right jump, fly and walk on by itself, and set the speed of the last two. On small screens the readout is one line, with the position and the median, 95th percentile and worst frame times since the last reset; tap it for the rest.
 

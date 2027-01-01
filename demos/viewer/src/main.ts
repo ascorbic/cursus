@@ -9,6 +9,7 @@ import { bindKeyboardAndMouse } from "./keyboard-mouse.ts";
 import { compactReadout, Panels, watchScreenSize } from "./panels.ts";
 import { readSettings } from "./settings.ts";
 import { addSky } from "./sky.ts";
+import { startingPlace } from "./starting-place.ts";
 import { bindTouch, hasTouch } from "./touch-controls.ts";
 import { readWalk, topSpeed } from "./walking.ts";
 
@@ -40,10 +41,6 @@ function describe(error: unknown): string {
 
 async function start(): Promise<void> {
 	const settings = readSettings(location.href);
-	const world = await loadWorld(settings.world);
-	const bounds = world.bounds();
-	if (!bounds) throw new Error("This world has no terrain tiles");
-
 	const renderer = new WebGPURenderer({
 		canvas,
 		antialias: true,
@@ -51,7 +48,9 @@ async function start(): Promise<void> {
 		// Keeps depth precise from the player's feet to the horizon.
 		reversedDepthBuffer: true,
 	});
-	await renderer.init();
+	const [world] = await Promise.all([loadWorld(settings.world), renderer.init()]);
+	const place = startingPlace(world);
+	if (!place) throw new Error("This world has no terrain tiles");
 	const isWebGPU = "isWebGPUBackend" in renderer.backend;
 
 	const jobs = new WorkerJobRunner();
@@ -60,13 +59,13 @@ async function start(): Promise<void> {
 	const runSpeed = 5.5 * settings.speed;
 	const walker = await Walker.create(
 		{ streamer, walkSpeed: 1.8 * settings.speed, runSpeed: topSpeed(runSpeed) },
-		settings.easting ?? (bounds.minE + bounds.maxE) / 2,
-		settings.northing ?? (bounds.minN + bounds.maxN) / 2,
+		settings.easting ?? place.easting,
+		settings.northing ?? place.northing,
 	);
 
 	const scene = new Scene();
 	scene.add(terrain.object);
-	addSky(scene, settings.fog);
+	const setHaze = addSky(scene, settings.fog);
 	const camera = new PerspectiveCamera(65, 1, 0.1, 100_000);
 	camera.rotation.order = "YXZ";
 
@@ -209,7 +208,7 @@ async function start(): Promise<void> {
 			`meshes ${drawn.meshes} loaded, ${drawn.waiting} pending, ${drawn.visible} drawn (${(drawn.triangles / 1e6).toFixed(1)} M triangles)`,
 			`${isWebGPU ? "WebGPU" : "WebGL 2"}${settings.forceWebGL ? " (forced)" : ""}`,
 		];
-		const error = streamer.lastError ?? terrain.lastError;
+		const error = tiles.failed > 0 ? streamer.lastError : terrain.lastError;
 		if (error !== undefined) lines.push(describe(error));
 		readoutText.textContent = lines.join("\n");
 	}
@@ -243,6 +242,7 @@ async function start(): Promise<void> {
 			immediate: arriving,
 		});
 		streamer.endFrame();
+		setHaze(eye.height);
 		renderer.render(scene, camera);
 
 		if (arriving) {

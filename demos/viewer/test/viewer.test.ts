@@ -1,6 +1,9 @@
+import type { World } from "@ascorbic/cursus/data";
 import { describe, expect, it } from "vite-plus/test";
 import { FrameStats } from "../src/frame-stats.ts";
 import { readSettings } from "../src/settings.ts";
+import { hazeDensity } from "../src/sky.ts";
+import { startingPlace } from "../src/starting-place.ts";
 import { worldFile, worldHeaders } from "../world-server.ts";
 
 describe("FrameStats", () => {
@@ -62,5 +65,39 @@ describe("readSettings", () => {
 			easting: 412250,
 			northing: undefined,
 		});
+	});
+});
+
+describe("hazeDensity", () => {
+	it("is even near the ground, and lets the ground be seen from high up", () => {
+		const density = 0.00022;
+		const visible = (distance: number, height: number) =>
+			Math.exp(-((distance * hazeDensity(density, height)) ** 2));
+		expect(hazeDensity(density, 50)).toBe(density);
+		expect(hazeDensity(density, 250)).toBe(density);
+		expect(visible(10_000, 200)).toBeLessThan(0.01);
+		expect(visible(3000, 3000)).toBeGreaterThan(0.9);
+		expect(visible(10_000, 10_000)).toBeGreaterThan(0.9);
+	});
+});
+
+describe("startingPlace", () => {
+	const bounds = { minE: 385000.5, minN: 135000.5, maxE: 429999.5, maxN: 159999.5 };
+	const world = (hasStonehenge: boolean, hasTiles = true) =>
+		({
+			grid: {
+				toI: (easting: number) => easting - 385000.5,
+				toJ: (northing: number) => northing - 135000.5,
+				tileAt: (_: number, index: number) => Math.floor(index / 256),
+			},
+			tileHash: (level: number, x: number, y: number) =>
+				hasStonehenge && level === 0 && x === 107 && y === 29 ? "hash" : undefined,
+			bounds: () => (hasTiles ? bounds : undefined),
+		}) as unknown as World;
+
+	it("is near Stonehenge wherever that is covered, and otherwise the middle", () => {
+		expect(startingPlace(world(true))).toEqual({ easting: 412520.5, northing: 142552.5 });
+		expect(startingPlace(world(false))).toEqual({ easting: 407500, northing: 147500 });
+		expect(startingPlace(world(false, false))).toBeUndefined();
 	});
 });

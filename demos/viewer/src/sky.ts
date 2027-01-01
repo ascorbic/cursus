@@ -5,11 +5,23 @@ const HORIZON = new Color(0xc3cfd6);
 const ZENITH = new Color(0x4f86bd);
 const SUN = new Color(0xfff0d8);
 
+/** Height in metres, above all the ground, up to which haze is at its thickest. */
+const HAZE_TOP = 300;
+
+/**
+ * Density of haze for a viewer at a height in metres. It thins with height, so
+ * that from high up, where everything is far away, the ground can still be seen.
+ */
+export function hazeDensity(groundDensity: number, height: number): number {
+	return groundDensity / (1 + Math.max(0, height - HAZE_TOP) / 1000);
+}
+
 /**
  * Adds a sky, a low sun that brings out relief, and haze. Haze and the sky
  * below the horizon are one colour, so the far edge of the terrain fades into it.
+ * Call the function returned with the height of the viewer before each render.
  */
-export function addSky(scene: Scene, fogDensity: number): void {
+export function addSky(scene: Scene, fogDensity: number): (height: number) => void {
 	// Early evening: bearing 245 degrees, 17 degrees above the horizon.
 	const bearing = (245 * Math.PI) / 180;
 	const elevation = (17 * Math.PI) / 180;
@@ -26,9 +38,11 @@ export function addSky(scene: Scene, fogDensity: number): void {
 	scene.backgroundNode = mix(color(HORIZON), color(ZENITH), height).add(
 		color(SUN).mul(glow).mul(direction.y.smoothstep(-0.02, 0.05)),
 	);
-	if (fogDensity > 0) scene.fogNode = fog(color(HORIZON), densityFogFactor(uniform(fogDensity)));
+	const density = uniform(fogDensity);
+	if (fogDensity > 0) scene.fogNode = fog(color(HORIZON), densityFogFactor(density));
 
 	const sun = new DirectionalLight(SUN, 6);
 	sun.position.copy(towardsSun);
 	scene.add(sun, new HemisphereLight(0xbdd3ea, 0x6b6a4a, 1.1));
+	return (viewerHeight) => (density.value = hazeDensity(fogDensity, viewerHeight));
 }

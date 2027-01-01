@@ -5,7 +5,7 @@ export interface Settings {
 	world: string;
 	/** Uses WebGL 2 even where WebGPU is available. */
 	forceWebGL: boolean;
-	/** Starting position; the middle of the published tiles if not given. */
+	/** Starting position; chosen by `startingPlace` if not given. */
 	easting: number | undefined;
 	northing: number | undefined;
 	/** Degrees clockwise from north. */
@@ -14,7 +14,7 @@ export interface Settings {
 	speed: number;
 	/** Starts running forwards at once, for measuring. */
 	autowalk: boolean;
-	/** Fog density per metre; 0 for none. */
+	/** Fog density per metre near the ground; 0 for none. */
 	fog: number;
 	/** Highest ratio of drawn to CSS pixels. */
 	pixelRatio: number;
