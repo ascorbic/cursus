@@ -435,7 +435,7 @@ def world_manifest(
     tree_chunks: Mapping[Chunk, str],
     redirects: str,
 ) -> dict[str, object]:
-    """Describe a version 1 world, given the hash of each of its files."""
+    """Describe a version 1 world, given the SHA-256 of each of its files."""
     # Version 0 with more layers.
     manifest = heights.manifest(
         game=build.game,
@@ -445,7 +445,8 @@ def world_manifest(
     )
     levels: dict[str, dict[str, str]] = {}
     for tile, digest in class_tiles.items():
-        levels.setdefault(str(tile.level), {})[f"{tile.x},{tile.y}"] = digest
+        name = heights.published_name(digest)
+        levels.setdefault(str(tile.level), {})[f"{tile.x},{tile.y}"] = name
     grid = {
         "chunkLevel": vectors.CHUNK_LEVEL,
         "chunkSize": vectors.CHUNK_SIZE,
@@ -455,7 +456,10 @@ def world_manifest(
     }
 
     def index(chunks: Mapping[Chunk, str]) -> dict[str, str]:
-        return {f"{chunk.x},{chunk.y}": digest for chunk, digest in chunks.items()}
+        return {
+            f"{chunk.x},{chunk.y}": heights.published_name(digest)
+            for chunk, digest in chunks.items()
+        }
 
     return {
         **manifest,
@@ -487,5 +491,8 @@ def world_manifest(
             "blobSuffix": vectors.TREE_SUFFIX,
             "chunks": index(tree_chunks),
         },
-        "redirects": {"blobSuffix": vectors.VECTOR_SUFFIX, "hash": redirects},
+        "redirects": {
+            "blobSuffix": vectors.VECTOR_SUFFIX,
+            "hash": heights.published_name(redirects),
+        },
     }

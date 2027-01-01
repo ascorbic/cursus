@@ -2,7 +2,7 @@
 
 **Status:** Provisional. Written for phase 2 and due to be frozen in phase 3 alongside the [terrain format](terrain.md) and the [feature model](features.md). Until the freeze this specification can change; the manifest's `version` field identifies which version a world uses.
 
-This document extends [version 0](terrain.md) with three more layers — ground classes, vectors and trees — plus a world-level redirect table for retired feature IDs. Terrain heights, the global lattice, coordinate reference system (`EPSG:27700`), vertical datum (`ODN`), deterministic JSON serialisation and SHA-256 hashing rules are unchanged and are not repeated here.
+This document extends [version 0](terrain.md) with three more layers — ground classes, vectors and trees — plus a world-level redirect table for retired feature IDs. Terrain heights, the global lattice, coordinate reference system (`EPSG:27700`), vertical datum (`ODN`), deterministic JSON serialisation and hashing rules are unchanged and are not repeated here.
 
 The pipeline writes these formats in `classes.py`, `vectors.py` and `world.py`, and the client reads them in `packages/cursus/src/data/`. A small invented world in `packages/cursus/test/fixtures/synthetic-world` is written by the one and read by the other in their tests.
 
@@ -10,19 +10,21 @@ The pipeline writes these formats in `classes.py`, `vectors.py` and `world.py`, 
 
 The deployed viewer reads only manifest version `0` and rejects any other version. Version `1` worlds are therefore published under a new game name (`patch`), leaving `viewer/plain` at version `0`. The client is updated to read both version `0` and version `1` manifests and deployed before any version `1` world is published.
 
+The [older form](terrain.md#the-older-form) of height tiles and hashes exists in version `1` as well as version `0`, and the same order applies: deploy a client that reads the new form before publishing a world in it.
+
 ## Published layout
 
-The published layout is unchanged from [version 0](terrain.md#storage-and-published-layout): content-addressed blobs under `blobs/<first two hex characters of the hash>/<sha256><suffix>`, an immutable manifest under `manifests/<game>/<style>/<reconstruction>/<sha256>.json`, and a release pointer at `current/<game>/<style>/<reconstruction>.json`. Publishing writes blobs first, then the manifest, then the pointer.
+The published layout is unchanged from [version 0](terrain.md#storage-and-published-layout): content-addressed blobs under `blobs/<first two characters of the hash>/<hash><suffix>`, an immutable manifest under `manifests/<game>/<style>/<reconstruction>/<hash>.json`, and a release pointer at `current/<game>/<style>/<reconstruction>.json`. Publishing writes blobs first, then the manifest, then the pointer. In every layer, as for the manifest, the hash is the first `16` hexadecimal characters of the SHA-256 of the file's bytes.
 
 All the layers of a world are in one release, so they always change together. Blobs carry a suffix per layer:
 
-| Layer          | Blob suffix | Contents                                                                   | `Content-Type`             |
-| -------------- | ----------- | -------------------------------------------------------------------------- | -------------------------- |
-| Heights        | `.u16.br`   | Raw 16-bit height tiles, Brotli-compressed (see [terrain.md](terrain.md)). | `application/octet-stream` |
-| Ground classes | `.u8.br`    | Raw 8-bit ground class tiles, Brotli-compressed.                           | `application/octet-stream` |
-| Vectors        | `.json.br`  | Per-chunk vector records as JSON, Brotli-compressed.                       | `application/json`         |
-| Trees          | `.trees.br` | Per-chunk fixed-size binary tree records, Brotli-compressed.               | `application/octet-stream` |
-| Redirects      | `.json.br`  | The [redirect table](#redirect-table), Brotli-compressed.                  | `application/json`         |
+| Layer          | Blob suffix | Contents                                                                                              | `Content-Type`             |
+| -------------- | ----------- | ----------------------------------------------------------------------------------------------------- | -------------------------- |
+| Heights        | `.u16.br`   | 16-bit height tiles, as differences in byte planes, Brotli-compressed (see [terrain.md](terrain.md)). | `application/octet-stream` |
+| Ground classes | `.u8.br`    | Raw 8-bit ground class tiles, Brotli-compressed.                                                      | `application/octet-stream` |
+| Vectors        | `.json.br`  | Per-chunk vector records as JSON, Brotli-compressed.                                                  | `application/json`         |
+| Trees          | `.trees.br` | Per-chunk fixed-size binary tree records, Brotli-compressed.                                          | `application/octet-stream` |
+| Redirects      | `.json.br`  | The [redirect table](#redirect-table), Brotli-compressed.                                             | `application/json`         |
 
 Every blob is served with `Content-Encoding: br` and is cacheable forever.
 
@@ -172,13 +174,13 @@ A version `1` manifest extends [version 0](terrain.md#manifest) with `classes`, 
 		"tileIntervals": 256,
 		"apron": 1,
 		"levels": 9,
-		"encoding": "uint16-le",
+		"encoding": "uint16-delta-planes",
 		"scale": 0.005,
 		"offset": 0,
 		"noData": 65535,
 		"rowOrder": "south-to-north",
 		"blobSuffix": ".u16.br",
-		"tiles": { "0": { "97,19": "<sha256>" } }
+		"tiles": { "0": { "97,19": "<hash>" } }
 	},
 	"classes": {
 		"tileIntervals": 256,
@@ -193,7 +195,7 @@ A version `1` manifest extends [version 0](terrain.md#manifest) with `classes`, 
 			"2": { "name": "tarmac", "priority": 110 },
 			"3": { "name": "chalk_track", "priority": 100 }
 		},
-		"tiles": { "0": { "97,19": "<sha256>" } }
+		"tiles": { "0": { "97,19": "<hash>" } }
 	},
 	"vectors": {
 		"chunkLevel": 2,
@@ -203,7 +205,7 @@ A version `1` manifest extends [version 0](terrain.md#manifest) with `classes`, 
 		"coordinateUnit": "cm",
 		"encoding": "json",
 		"blobSuffix": ".json.br",
-		"chunks": { "24,4": "<sha256>" }
+		"chunks": { "24,4": "<hash>" }
 	},
 	"trees": {
 		"chunkLevel": 2,
@@ -214,9 +216,9 @@ A version `1` manifest extends [version 0](terrain.md#manifest) with `classes`, 
 		"encoding": "binary-le",
 		"recordBytes": 16,
 		"blobSuffix": ".trees.br",
-		"chunks": { "24,4": "<sha256>" }
+		"chunks": { "24,4": "<hash>" }
 	},
-	"redirects": { "blobSuffix": ".json.br", "hash": "<sha256>" }
+	"redirects": { "blobSuffix": ".json.br", "hash": "<hash>" }
 }
 ```
 
@@ -233,7 +235,7 @@ The top-level metadata, `lattice` and `heights` fields are defined in [terrain.m
 | `classes.rowOrder`       | `"south-to-north"` | Order in which rows are written in each tile file (`b` ascending).                                                                       |
 | `classes.blobSuffix`     | `".u8.br"`         | Filename suffix appended to the blob hash.                                                                                               |
 | `classes.table`          | Object             | Append-only mapping from class code (as a string, `"1"` upwards) to an object with its `name` and `priority`. All of it is always there. |
-| `classes.tiles`          | Object             | Maps level (as a string) to an object mapping `"x,y"` to the blob's SHA-256 hex hash.                                                    |
+| `classes.tiles`          | Object             | Maps level (as a string) to an object mapping `"x,y"` to the blob's hash.                                                                |
 | `vectors.chunkLevel`     | `2`                | Quadtree level defining the chunk grid.                                                                                                  |
 | `vectors.chunkSize`      | `1024`             | Side length of one chunk, in metres.                                                                                                     |
 | `vectors.originE`        | `385000.5`         | Easting of chunk `(0, 0)`'s south-west corner, in metres.                                                                                |
@@ -241,7 +243,7 @@ The top-level metadata, `lattice` and `heights` fields are defined in [terrain.m
 | `vectors.coordinateUnit` | `"cm"`             | Unit of chunk-relative integer coordinates (centimetres).                                                                                |
 | `vectors.encoding`       | `"json"`           | Chunk payload encoding.                                                                                                                  |
 | `vectors.blobSuffix`     | `".json.br"`       | Filename suffix appended to the blob hash.                                                                                               |
-| `vectors.chunks`         | Object             | Maps `"cx,cy"` to the chunk blob's SHA-256 hex hash.                                                                                     |
+| `vectors.chunks`         | Object             | Maps `"cx,cy"` to the chunk blob's hash.                                                                                                 |
 | `trees.chunkLevel`       | `2`                | Quadtree level defining the chunk grid.                                                                                                  |
 | `trees.chunkSize`        | `1024`             | Side length of one chunk, in metres.                                                                                                     |
 | `trees.originE`          | `385000.5`         | Easting of chunk `(0, 0)`'s south-west corner, in metres.                                                                                |
@@ -250,9 +252,9 @@ The top-level metadata, `lattice` and `heights` fields are defined in [terrain.m
 | `trees.encoding`         | `"binary-le"`      | Chunk payload encoding (little-endian fixed-size binary records).                                                                        |
 | `trees.recordBytes`      | `16`               | Size of each tree record, in bytes.                                                                                                      |
 | `trees.blobSuffix`       | `".trees.br"`      | Filename suffix appended to the blob hash.                                                                                               |
-| `trees.chunks`           | Object             | Maps `"cx,cy"` to the chunk blob's SHA-256 hex hash.                                                                                     |
+| `trees.chunks`           | Object             | Maps `"cx,cy"` to the chunk blob's hash.                                                                                                 |
 | `redirects.blobSuffix`   | `".json.br"`       | Filename suffix appended to the blob hash.                                                                                               |
-| `redirects.hash`         | SHA-256 hex string | Hash of the world-level redirect table blob.                                                                                             |
+| `redirects.hash`         | String             | Hash of the world-level redirect table blob.                                                                                             |
 
 The manifest is written deterministically following the rules in [terrain.md](terrain.md#manifest). A level with no tiles is omitted from `heights.tiles` and `classes.tiles`. A client must read these values from the manifest rather than assuming them, and must reject a manifest whose `format` or `version` it does not recognise.
 
@@ -262,6 +264,6 @@ To be settled before the format is frozen in phase 3:
 
 - Chunk size (`1,024` m) and whether buildings and ways move from JSON to binary placement records after the phase 3 stress test.
 - How dense vegetation behaves under streaming and memory budgets.
-- Manifest size with four layers at full extent, and whether the manifest should be split.
+- Manifest size with four layers at full extent: about 1.3 MB, or 0.46 MB compressed, by an estimate with `48,000` files. It stays one JSON file unless the real one is much larger.
 - Whether the redirect table belongs in the manifest of a historic reconstruction, which then changes whenever a modern feature is retired.
 - Whether ground classes need a separate representation for narrow linear features at coarse levels.

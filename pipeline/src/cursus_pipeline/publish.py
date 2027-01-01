@@ -98,9 +98,13 @@ class Directory:
             written.replace(target)
 
 
+class NameCollisionError(CursusError):
+    """Two different files of a release would have the same name."""
+
+
 @dataclass(frozen=True)
 class Blob:
-    """A baked file to publish: its hash, and a store key that has that content."""
+    """A baked file to publish: its full hash, and a store key that has that content."""
 
     digest: str
     key: str
@@ -139,7 +143,9 @@ class Published:
 
 
 def blob_path(digest: str, kind: Kind = BLOB) -> str:
-    return f"{kind.directory}/{digest[:2]}/{digest}{kind.suffix}"
+    """Where a blob goes, given its full hash."""
+    name = heights.published_name(digest)
+    return f"{kind.directory}/{name[:2]}/{name}{kind.suffix}"
 
 
 def plan_release(build: Build, tiles: Mapping[TileId, str]) -> Release:
@@ -157,10 +163,11 @@ def lay_out(
     build: Build, manifest: Mapping[str, object], files: Mapping[Kind, Mapping[str, str]]
 ) -> Release:
     """Lay out a release, given its manifest and the hash of every baked file, by its store key."""
+    _check_names(files)
     path = f"{build.game}/{build.style}/{build.reconstruction.name}"
     content = heights.canonical_json(manifest)
-    digest = hashlib.sha256(content).hexdigest()
-    manifest_path = f"{MANIFEST.directory}/{path}/{digest}{MANIFEST.suffix}"
+    name = heights.published_name(hashlib.sha256(content).hexdigest())
+    manifest_path = f"{MANIFEST.directory}/{path}/{name}{MANIFEST.suffix}"
     return Release(
         blobs={
             blob_path(digest, kind): Blob(digest, key)
@@ -172,6 +179,21 @@ def lay_out(
         pointer_path=f"{POINTER.directory}/{path}{POINTER.suffix}",
         pointer=heights.canonical_json({"manifest": manifest_path}),
     )
+
+
+def _check_names(files: Mapping[Kind, Mapping[str, str]]) -> None:
+    """Refuse a release in which two different files have the same shortened hash."""
+    named: dict[str, tuple[str, str]] = {}
+    for baked in files.values():
+        for key, digest in baked.items():
+            name = heights.published_name(digest)
+            other, other_key = named.setdefault(name, (digest, key))
+            if other != digest:
+                raise NameCollisionError(
+                    f"{other_key} and {key} differ, but the first {heights.NAME_LENGTH} "
+                    f"characters of their hashes are both {name}. Nothing was published. Names "
+                    "must be longer: raise `NAME_LENGTH` in heights.py, once clients accept it"
+                )
 
 
 def publish(

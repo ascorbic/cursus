@@ -1,9 +1,13 @@
 /**
  * Writes a synthetic world to a directory, by default `data/synthetic` at the
- * root of the repository: node scripts/generate-world.ts [--whole] [directory]
+ * root of the repository: node scripts/generate-world.ts [--whole] [--old-form]
+ * [directory]
  *
  * With `--whole` it covers the whole 45 km by 25 km area, about 23,000 tiles,
  * and the default directory is `data/synthetic-whole`.
+ *
+ * With `--old-form` it is as worlds were first published: height tiles hold
+ * plain samples, and names are whole hashes.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -24,6 +28,7 @@ interface Share {
 	root: string;
 	index: number;
 	count: number;
+	oldForm: boolean;
 }
 interface Baked {
 	tiles: [level: number, key: string, hash: string][];
@@ -38,14 +43,14 @@ function write(root: string, { path, bytes }: WorldFile): number {
 }
 
 /** Bakes every `count`th tile of the whole area. Runs in a worker thread. */
-function bakeShare({ root, index, count }: Share): Baked {
+function bakeShare({ root, index, count, oldForm }: Share): Baked {
 	const { i1, j1 } = WHOLE_AREA;
 	const sample = (i: number, j: number) =>
 		encodeHeight(i < 0 || j < 0 || i > i1 || j > j1 ? undefined : wholeAreaHeight(i, j));
 	const baked: Baked = { tiles: [], size: 0 };
 	for (const [position, { level, x, y }] of tilesCovering(WHOLE_AREA).entries()) {
 		if (position % count !== index) continue;
-		const tile = bakeTile(sample, level, x, y);
+		const tile = bakeTile(sample, level, x, y, { oldForm });
 		if (!tile) continue;
 		baked.size += write(root, tile);
 		baked.tiles.push([level, `${x},${y}`, tile.hash]);
@@ -53,14 +58,17 @@ function bakeShare({ root, index, count }: Share): Baked {
 	return baked;
 }
 
-async function writeWholeArea(root: string): Promise<{ files: number; size: number }> {
+async function writeWholeArea(
+	root: string,
+	oldForm: boolean,
+): Promise<{ files: number; size: number }> {
 	const count = Math.max(1, Math.min(8, availableParallelism() - 2));
 	const shares = await Promise.all(
 		Array.from(
 			{ length: count },
 			(_, index) =>
 				new Promise<Baked>((done, fail) => {
-					const share: Share = { root, index, count };
+					const share: Share = { root, index, count, oldForm };
 					new Worker(new URL(import.meta.url), { workerData: share })
 						.once("message", done)
 						.once("error", fail);
@@ -77,13 +85,14 @@ async function writeWholeArea(root: string): Promise<{ files: number; size: numb
 			hashes.add(hash);
 		}
 	}
-	const release = releaseFiles(tiles);
+	const release = releaseFiles(tiles, { oldForm });
 	for (const file of release) size += write(root, file);
 	return { files: hashes.size + release.length, size };
 }
 
 async function main(): Promise<void> {
 	const whole = process.argv.includes("--whole");
+	const oldForm = process.argv.includes("--old-form");
 	const directory = process.argv.slice(2).find((argument) => !argument.startsWith("--"));
 	const root = directory
 		? resolve(directory)
@@ -94,9 +103,9 @@ async function main(): Promise<void> {
 	let files = 0;
 	let size = 0;
 	if (whole) {
-		({ files, size } = await writeWholeArea(root));
+		({ files, size } = await writeWholeArea(root, oldForm));
 	} else {
-		for (const file of syntheticWorld()) {
+		for (const file of syntheticWorld({ oldForm })) {
 			files++;
 			size += write(root, file);
 		}

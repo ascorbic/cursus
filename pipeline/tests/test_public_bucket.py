@@ -15,7 +15,15 @@ from cursus_pipeline.cli import main
 from cursus_pipeline.errors import CursusError, ImmutableObjectError, StoreError
 from cursus_pipeline.heights import TileId
 from cursus_pipeline.public_bucket import Findings, PublicBucket, check
-from cursus_pipeline.publish import blob_path, plan_release, publish
+from cursus_pipeline.publish import (
+    BLOB,
+    CLASS_BLOB,
+    NameCollisionError,
+    blob_path,
+    lay_out,
+    plan_release,
+    publish,
+)
 from cursus_pipeline.store import LayeredStore, LocalStore, S3Store
 from cursus_pipeline.terrain import RECONSTRUCTIONS, Build, Stages
 
@@ -210,6 +218,25 @@ def test_another_writer_gets_there_first(
         with pytest.raises(ImmutableObjectError):
             public.write(blob_path(digest), b"mine")
     assert bucket.objects[key(digest)][0] == content
+
+
+def test_shortened_hashes_that_collide_are_refused(
+    bucket: FakeS3Client, store: LayeredStore, tiles: dict[TileId, str], public: PublicBucket
+) -> None:
+    taken = tiles[TileId(0, 3, 0)]
+    # The same content twice is one file, and not a collision.
+    tiles[TileId(0, 3, 1)] = taken
+    assert len(plan_release(BUILD, tiles).blobs) == COUNT
+    # Alike in all that is published, and different after that.
+    tiles[TileId(0, 3, 2)] = taken[:16] + "0" * 48
+    with pytest.raises(
+        NameCollisionError, match=r"heights/0/3/0\S+ and \S+/heights/0/3/2\S+ differ"
+    ):
+        publish(BUILD, tiles, store, public)
+    assert not bucket.events
+    # Layers have different suffixes, but names are still not reused between them.
+    with pytest.raises(NameCollisionError, match="one and other differ"):
+        lay_out(BUILD, {}, {BLOB: {"one": taken}, CLASS_BLOB: {"other": taken[:16] + "0" * 48}})
 
 
 def test_pointer_follows_the_manifest(

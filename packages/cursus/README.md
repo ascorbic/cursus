@@ -62,7 +62,7 @@ pnpm build
 pnpm --filter @demo/viewer preview              # or `dev`, while working on the viewer
 ```
 
-The viewer uses the built package, so run `pnpm build` again after changing it. To try the client at its full size, `generate-world --whole` writes a made-up world of the whole 45 km by 25 km area to `data/synthetic-whole`: about 23,000 tiles in 900 MB, which takes a minute or two. To use that or other published data, set `CURSUS_WORLD_DIR` to its directory (absolute, or relative to the root of the repository):
+The viewer uses the built package, so run `pnpm build` again after changing it. To try the client at its full size, `generate-world --whole` writes a made-up world of the whole 45 km by 25 km area to `data/synthetic-whole`: about 23,000 tiles in 300 MB, which takes a minute or two. Adding `--old-form` writes either world in the [form that was published first](../../docs/formats/terrain.md#the-older-form), which the client still reads. To use that or other published data, set `CURSUS_WORLD_DIR` to its directory (absolute, or relative to the root of the repository):
 
 ```sh
 CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview

@@ -41,7 +41,7 @@ export class World {
 		this.tiles = tiles;
 	}
 
-	/** SHA-256 of a tile's blob, or `undefined` if the tile is not published. */
+	/** Hash that names a tile's blob, or `undefined` if the tile is not published. */
 	tileHash(level: number, x: number, y: number): string | undefined {
 		return this.#hashes.get(tileId(level, x, y));
 	}
@@ -84,7 +84,7 @@ export interface LoadWorldOptions extends LoadOptions {
 	/**
 	 * Root that blob paths are relative to. By default it is worked out from
 	 * the published layout: `current/<game>/<style>/<reconstruction>.json` and
-	 * `manifests/<game>/<style>/<reconstruction>/<sha256>.json`.
+	 * `manifests/<game>/<style>/<reconstruction>/<hash>.json`.
 	 */
 	baseUrl?: string;
 }

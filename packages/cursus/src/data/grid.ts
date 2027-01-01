@@ -1,4 +1,4 @@
-import type { WorldManifest } from "./manifest.ts";
+import type { HeightEncoding, WorldManifest } from "./manifest.ts";
 
 const TILE_AXIS = 2 ** 21;
 
@@ -21,6 +21,7 @@ export class TerrainGrid {
 	readonly intervals: number;
 	readonly apron: number;
 	readonly levels: number;
+	readonly encoding: HeightEncoding;
 	readonly scale: number;
 	readonly offset: number;
 	readonly noData: number;
@@ -39,6 +40,7 @@ export class TerrainGrid {
 		this.intervals = heights.tileIntervals;
 		this.apron = heights.apron;
 		this.levels = heights.levels;
+		this.encoding = heights.encoding;
 		this.scale = heights.scale;
 		this.offset = heights.offset;
 		this.noData = heights.noData;

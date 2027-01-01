@@ -1,3 +1,11 @@
+/**
+ * How the bytes of a height tile are arranged, before compression. Worlds
+ * published before `uint16-delta-planes` existed have `uint16-le`.
+ */
+export type HeightEncoding = (typeof HEIGHT_ENCODINGS)[number];
+
+const HEIGHT_ENCODINGS = ["uint16-le", "uint16-delta-planes"] as const;
+
 /** What every version of the Cursus world manifest has. See docs/formats/terrain.md. */
 interface BaseManifest {
 	format: "cursus-world";
@@ -17,13 +25,13 @@ interface BaseManifest {
 		tileIntervals: number;
 		apron: number;
 		levels: number;
-		encoding: "uint16-le";
+		encoding: HeightEncoding;
 		scale: number;
 		offset: number;
 		noData: number;
 		rowOrder: "south-to-north";
 		blobSuffix: string;
-		/** Level, then `"x,y"`, to the SHA-256 of the tile's blob. */
+		/** Level, then `"x,y"`, to the hash that names the tile's blob. */
 		tiles: Record<string, Record<string, string>>;
 	};
 }
@@ -51,7 +59,7 @@ export interface ChunkedLayer {
 	/** Positions in a chunk are whole centimetres from its south-west corner. */
 	coordinateUnit: "cm";
 	blobSuffix: string;
-	/** `"x,y"` to the SHA-256 of the chunk's blob. A chunk with nothing in it is left out. */
+	/** `"x,y"` to the hash that names the chunk's blob. A chunk with nothing in it is left out. */
 	chunks: Record<string, string>;
 }
 
@@ -68,7 +76,7 @@ export interface WorldManifestV1 extends BaseManifest {
 		blobSuffix: string;
 		/** Class code to what it means. */
 		table: Record<string, GroundClass>;
-		/** Level, then `"x,y"`, to the SHA-256 of the tile's blob. */
+		/** Level, then `"x,y"`, to the hash that names the tile's blob. */
 		tiles: Record<string, Record<string, string>>;
 	};
 	vectors: ChunkedLayer & { encoding: "json" };
@@ -113,6 +121,14 @@ function exactly<T extends string>(parent: Json, key: string, expected: T): T {
 	return expected;
 }
 
+function heightEncoding(heights: Json): HeightEncoding {
+	const found = HEIGHT_ENCODINGS.find((encoding) => encoding === heights.encoding);
+	if (!found) {
+		throw new ManifestError(`Unsupported height encoding: ${JSON.stringify(heights.encoding)}`);
+	}
+	return found;
+}
+
 function number(parent: Json, key: string, { min = -Infinity, integer = false } = {}): number {
 	const value = parent[key];
 	if (
@@ -137,7 +153,8 @@ function hash(parent: Json, key: string, what: string): string {
 }
 
 const KEY = /^(0|[1-9]\d*),(0|[1-9]\d*)$/;
-const HASH = /^[0-9a-f]{64}$/;
+/** The start of a SHA-256, or the whole of it in worlds published before names were shortened. */
+const HASH = /^(?:[0-9a-f]{16}|[0-9a-f]{64})$/;
 
 /** Parses the `"x,y"` key of the manifest's tile index. */
 export function parseTileKey(key: string): { x: number; y: number } | undefined {
@@ -293,7 +310,7 @@ export function parseManifest(json: unknown): WorldManifest {
 			// Normals need at least one sample beyond the tile's edge.
 			apron: number(heights, "apron", { min: 1, integer: true }),
 			levels,
-			encoding: exactly(heights, "encoding", "uint16-le"),
+			encoding: heightEncoding(heights),
 			scale,
 			offset: number(heights, "offset"),
 			noData,

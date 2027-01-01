@@ -6,6 +6,7 @@ export { heightAt, type TileSource } from "./data/heights.ts";
 export {
 	type ChunkedLayer,
 	type GroundClass,
+	type HeightEncoding,
 	ManifestError,
 	parseManifest,
 	parseTileKey,

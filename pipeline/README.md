@@ -96,9 +96,11 @@ The output is described in the [terrain format](../docs/formats/terrain.md). Eac
 
 To split a bake into jobs, reconstruct every tile, run `cursus bake terrain --block X,Y` for each block (x from 0 to 10, y from 0 to 6), and then `cursus bake terrain --coarse` and `cursus publish terrain`. A block with no terrain does nothing.
 
-Blobs are named by the hash of their compressed bytes, so `brotli` is pinned to an exact version and a test fixes the hash of one tile. Changing either renames every published file.
+Blobs are named by the start of the hash of their compressed bytes, so `brotli` is pinned to an exact version and a test fixes the hash of one tile. Changing either renames every published file.
 
-- **A change to a module that the keys cover**, such as `heights.py` or `rasters.py`, makes every terrain task run again once. If the output is the same, publishing uploads nothing.
+- **A change to a module that the keys cover**, such as `heights.py` or `rasters.py`, makes every terrain task run again once. `heights.py` is covered by the baking tasks of every other layer too, and by those that make the ground and its classes. If the output is the same, publishing uploads nothing.
+- **The change of height encoding** to `uint16-delta-planes` was one of these. The next run bakes every height tile again and publishes it under a new name, so first deploy a viewer that reads the [new form](../docs/formats/terrain.md#the-older-form).
+- **Names are short**, so publishing first checks that no two different files of the release share one, and stops if they do.
 
 ### Whole worlds
 

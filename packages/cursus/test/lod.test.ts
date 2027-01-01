@@ -25,7 +25,7 @@ const grid = new TerrainGrid(
 			tileIntervals: 256,
 			apron: 1,
 			levels: 9,
-			encoding: "uint16-le",
+			encoding: "uint16-delta-planes",
 			scale: 0.005,
 			offset: 0,
 			noData: 65535,

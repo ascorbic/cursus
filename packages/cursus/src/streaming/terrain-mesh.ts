@@ -7,7 +7,8 @@ import type { TileLayout } from "../data/tile.ts";
 export const NO_MORPH = -1e6;
 
 export interface TerrainMeshInput {
-	layout: TileLayout;
+	/** Samples are already decoded, so how they were encoded does not matter. */
+	layout: Omit<TileLayout, "encoding">;
 	/** Distance between the tile's samples in metres. */
 	spacing: number;
 	samples: Uint16Array<ArrayBuffer>;

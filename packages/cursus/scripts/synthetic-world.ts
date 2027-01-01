@@ -132,9 +132,41 @@ export function canonicalJson(value: unknown): string {
 	return JSON.stringify(value);
 }
 
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+/**
+ * Which form to publish in. Worlds published before height tiles held
+ * differences and names were shortened are in the old one, which clients still
+ * read.
+ */
+export interface FormOptions {
+	oldForm?: boolean;
+}
 
-export interface SyntheticWorldOptions {
+function nameOf(bytes: Uint8Array, { oldForm = false }: FormOptions): string {
+	const hash = createHash("sha256").update(bytes).digest("hex");
+	return oldForm ? hash : hash.slice(0, 16);
+}
+
+/** Rearranges samples as `uint16-delta-planes`; see docs/formats/terrain.md. */
+function deltaPlanes(samples: Uint16Array, stride: number): Uint8Array {
+	const bytes = new Uint8Array(samples.length * 2);
+	const at = (a: number, b: number) => (a < 0 || b < 0 ? 0 : samples[b * stride + a]!);
+	for (let b = 0, k = 0; b < stride; b++) {
+		for (let a = 0; a < stride; a++, k++) {
+			const value = at(a, b) - at(a - 1, b) - at(a, b - 1) + at(a - 1, b - 1) + 128;
+			bytes[k] = value;
+			bytes[k + samples.length] = value >> 8;
+		}
+	}
+	return bytes;
+}
+
+function plainBytes(samples: Uint16Array): Uint8Array {
+	const view = new DataView(new ArrayBuffer(samples.length * 2));
+	for (const [k, value] of samples.entries()) view.setUint16(k * 2, value, true);
+	return new Uint8Array(view.buffer);
+}
+
+export interface SyntheticWorldOptions extends FormOptions {
 	range?: SampleRange;
 	height?: (i: number, j: number) => number | undefined;
 }
@@ -171,35 +203,38 @@ export function bakeTile(
 	level: number,
 	x: number,
 	y: number,
+	form: FormOptions = {},
 ): (WorldFile & { hash: string }) | undefined {
 	const step = 2 ** level;
 	const stride = INTERVALS + 3;
-	const bytes = new Uint8Array(stride * stride * 2);
-	const view = new DataView(bytes.buffer);
+	const samples = new Uint16Array(stride * stride);
 	let hasData = false;
 	let position = 0;
 	for (let b = -1; b <= INTERVALS + 1; b++) {
 		for (let a = -1; a <= INTERVALS + 1; a++) {
 			const value = sample((x * INTERVALS + a) * step, (y * INTERVALS + b) * step);
-			view.setUint16(position, value, true);
-			position += 2;
+			samples[position++] = value;
 			const interior = a >= 0 && b >= 0 && a <= INTERVALS && b <= INTERVALS;
 			if (interior && value !== NO_DATA) hasData = true;
 		}
 	}
 	if (!hasData) return undefined;
+	const bytes = form.oldForm ? plainBytes(samples) : deltaPlanes(samples, stride);
 	const blob = brotliCompressSync(bytes, {
 		params: {
 			[constants.BROTLI_PARAM_QUALITY]: 5,
 			[constants.BROTLI_PARAM_SIZE_HINT]: bytes.length,
 		},
 	});
-	const hash = sha256(blob);
+	const hash = nameOf(blob, form);
 	return { path: `blobs/${hash.slice(0, 2)}/${hash}.u16.br`, bytes: blob, hash };
 }
 
 /** The manifest for a tile index, and the pointer to it. */
-export function releaseFiles(tiles: Record<string, Record<string, string>>): WorldFile[] {
+export function releaseFiles(
+	tiles: Record<string, Record<string, string>>,
+	form: FormOptions = {},
+): WorldFile[] {
 	const manifest = new TextEncoder().encode(
 		canonicalJson({
 			format: "cursus-world",
@@ -214,7 +249,7 @@ export function releaseFiles(tiles: Record<string, Record<string, string>>): Wor
 				tileIntervals: INTERVALS,
 				apron: 1,
 				levels: LEVELS,
-				encoding: "uint16-le",
+				encoding: form.oldForm ? "uint16-le" : "uint16-delta-planes",
 				scale: 0.005,
 				offset: 0,
 				noData: NO_DATA,
@@ -224,7 +259,7 @@ export function releaseFiles(tiles: Record<string, Record<string, string>>): Wor
 			},
 		}),
 	);
-	const path = `manifests/viewer/plain/present/${sha256(manifest)}.json`;
+	const path = `manifests/viewer/plain/present/${nameOf(manifest, form)}.json`;
 	return [
 		{ path, bytes: manifest },
 		{ path: POINTER, bytes: new TextEncoder().encode(canonicalJson({ manifest: path })) },
@@ -253,10 +288,10 @@ export function* syntheticWorld(options: SyntheticWorldOptions = {}): Generator<
 
 	const tiles: Record<string, Record<string, string>> = {};
 	for (const { level, x, y } of tilesCovering(range)) {
-		const baked = bakeTile(sample, level, x, y);
+		const baked = bakeTile(sample, level, x, y, options);
 		if (!baked) continue;
 		(tiles[level] ??= {})[`${x},${y}`] = baked.hash;
 		yield { path: baked.path, bytes: baked.bytes };
 	}
-	yield* releaseFiles(tiles);
+	yield* releaseFiles(tiles, options);
 }

@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { brotliDecompressSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import {
 	decodeSamples,
@@ -24,7 +27,7 @@ import {
 } from "../scripts/synthetic-world.ts";
 import { BASE, memoryWorld, POINTER_URL } from "./helpers.ts";
 
-const HASH = "a".repeat(64);
+const HASH = "a".repeat(16);
 
 function manifest(): WorldManifest {
 	return {
@@ -40,7 +43,7 @@ function manifest(): WorldManifest {
 			tileIntervals: 256,
 			apron: 1,
 			levels: 9,
-			encoding: "uint16-le",
+			encoding: "uint16-delta-planes",
 			scale: 0.005,
 			offset: 0,
 			noData: 65535,
@@ -54,6 +57,14 @@ function manifest(): WorldManifest {
 describe("parseManifest", () => {
 	it("accepts the example in the specification", () => {
 		expect(parseManifest(structuredClone(manifest()))).toEqual(manifest());
+	});
+
+	it("accepts the older encoding and whole hashes", () => {
+		const old = manifest();
+		old.heights.encoding = "uint16-le";
+		old.heights.tiles = { "8": { "0,0": "a".repeat(64) } };
+		expect(parseManifest(structuredClone(old))).toEqual(old);
+		expect(tileLayout(new TerrainGrid(old)).encoding).toBe("uint16-le");
 	});
 
 	it.each<[string, (m: Record<string, any>) => void]>([
@@ -70,6 +81,8 @@ describe("parseManifest", () => {
 		["a level that does not exist", (m) => (m.heights.tiles["9"] = {})],
 		["a malformed tile key", (m) => (m.heights.tiles["0"]["1,-1"] = HASH)],
 		["a tile outside the lattice", (m) => (m.heights.tiles["0"]["176,0"] = HASH)],
+		["a missing encoding", (m) => delete m.heights.encoding],
+		["a hash of another length", (m) => (m.heights.tiles["0"]["1,1"] = "a".repeat(32))],
 		["a malformed hash", (m) => (m.heights.tiles["0"]["1,1"] = HASH.toUpperCase())],
 	])("rejects %s", (_, change) => {
 		const changed = structuredClone(manifest());
@@ -116,7 +129,7 @@ describe("TerrainGrid", () => {
 
 describe("decodeSamples", () => {
 	const grid = new TerrainGrid(manifest());
-	const layout = tileLayout(grid);
+	const layout = { ...tileLayout(grid), encoding: "uint16-le" as const };
 
 	function file(value: (a: number, b: number) => number): ArrayBuffer {
 		const view = new DataView(new ArrayBuffer(grid.tileBytes));
@@ -165,7 +178,38 @@ describe("decodeSamples", () => {
 	});
 
 	it("rejects a file of the wrong size", () => {
-		expect(() => decodeSamples(new ArrayBuffer(100), layout)).toThrow(/Content-Encoding/);
+		for (const encoding of ["uint16-le", "uint16-delta-planes"] as const) {
+			expect(() => decodeSamples(new ArrayBuffer(100), { ...layout, encoding })).toThrow(
+				/Content-Encoding/,
+			);
+		}
+	});
+
+	// Written by the pipeline: see pipeline/tests/height_cases.py.
+	const directory = join(import.meta.dirname, "fixtures/height-tiles");
+	const read = (name: string) => {
+		const bytes = brotliDecompressSync(readFileSync(join(directory, name)));
+		return new Uint8Array(bytes).buffer;
+	};
+	const names = readdirSync(directory)
+		.filter((name) => name.endsWith(".u16.br"))
+		.map((name) => name.slice(0, -".u16.br".length));
+
+	it.each(names)("reads differences in byte planes as the pipeline writes them: %s", (name) => {
+		const decoded = decodeSamples(read(`${name}.u16.br`), tileLayout(grid));
+		expect(decoded).toEqual(decodeSamples(read(`${name}.plain.br`), layout));
+	});
+
+	it("has tiles at the limits of the format to read", () => {
+		const decode = (name: string) => decodeSamples(read(`${name}.u16.br`), tileLayout(grid));
+		expect(names).toHaveLength(7);
+		expect(decode("empty").samples.every((value) => value === 65535)).toBe(true);
+		expect(decode("low")).toMatchObject({ min: 0, hasNoData: false });
+		expect(decode("high").max).toBeCloseTo(327.67, 9);
+		expect(decode("hole").hasNoData).toBe(true);
+		const apron = decode("apron");
+		expect(apron).toMatchObject({ min: 100, max: 100, hasNoData: false });
+		expect(Array.from(apron.samples.slice(259, 261))).toEqual([65535, 20000]);
 	});
 });
 
@@ -244,6 +288,25 @@ describe("heightAt", () => {
 	});
 });
 
+describe("a world in the old form", () => {
+	it("has the same heights as one in the new form", async () => {
+		const range = { i0: 24990, i1: 25300, j0: 5000, j1: 5130 };
+		const [old, current] = [memoryWorld({ range, oldForm: true }), memoryWorld({ range })];
+		const before = await loadWorld(POINTER_URL, { fetch: old.fetch });
+		const after = await loadWorld(POINTER_URL, { fetch: current.fetch });
+		expect(before.manifest.heights.encoding).toBe("uint16-le");
+		expect(after.manifest.heights.encoding).toBe("uint16-delta-planes");
+		expect(before.tiles.every(({ hash }) => hash.length === 64)).toBe(true);
+		expect(after.tiles.every(({ hash }) => hash.length === 16)).toBe(true);
+		expect(after.tiles.length).toBe(before.tiles.length);
+		for (const { level, x, y } of before.tiles) {
+			const tile = await loadTile(before, level, x, y, { fetch: old.fetch });
+			const same = await loadTile(after, level, x, y, { fetch: current.fetch });
+			expect(same!.samples).toEqual(tile!.samples);
+		}
+	});
+});
+
 describe("gridReference", () => {
 	it("names squares", () => {
 		expect(gridReference(412250, 142190)).toBe("SU 12250 42190");
@@ -267,7 +330,7 @@ describe("a world of the whole area", () => {
 		const addresses = tilesCovering(WHOLE_AREA);
 		const tiles: Record<string, Record<string, string>> = {};
 		for (const [k, { level, x, y }] of addresses.entries()) {
-			(tiles[level] ??= {})[`${x},${y}`] = k.toString(16).padStart(64, "0");
+			(tiles[level] ??= {})[`${x},${y}`] = k.toString(16).padStart(16, "0");
 		}
 		const manifest = releaseFiles(tiles)[0]!.bytes;
 		const world = new World(parseManifest(JSON.parse(new TextDecoder().decode(manifest))), BASE);

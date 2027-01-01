@@ -30,14 +30,19 @@ import {
 } from "../src/data.ts";
 import { memoryWorld, POINTER_URL } from "./helpers.ts";
 
-const ROOT = join(import.meta.dirname, "fixtures/synthetic-world");
 const COTTAGE = "f_e74d10d5413772a2";
 const TRACK = "f_3e75152aaafb61ea";
 
-const fetch: Fetch = async (url) => {
-	const bytes = readFileSync(join(ROOT, new URL(url).pathname));
-	return new Response(new Uint8Array(url.endsWith(".br") ? brotliDecompressSync(bytes) : bytes));
-};
+const serve =
+	(fixture: string): Fetch =>
+	async (url) => {
+		const bytes = readFileSync(
+			join(import.meta.dirname, "fixtures", fixture, new URL(url).pathname),
+		);
+		return new Response(new Uint8Array(url.endsWith(".br") ? brotliDecompressSync(bytes) : bytes));
+	};
+
+const fetch = serve("synthetic-world");
 
 const load = (reconstruction: string) =>
 	loadWorld(`https://example.test/current/patch/plain/${reconstruction}.json`, { fetch });
@@ -176,6 +181,51 @@ describe("a version 1 world", () => {
 	});
 });
 
+/**
+ * A release as the pipeline made it when height tiles held plain samples and
+ * names were whole hashes. Worlds like it are still published, so it is never
+ * baked again.
+ */
+describe("a world in the old form", () => {
+	it("can still be read, in every layer", async () => {
+		const fetch = serve("old-form-world");
+		const old = await loadWorld("https://example.test/current/patch/plain/past.json", { fetch });
+		const manifest = manifestOf(old);
+		expect(manifest.heights.encoding).toBe("uint16-le");
+		expect(old.tiles).toHaveLength(14);
+		for (const { level, x, y, hash } of old.tiles) {
+			expect(hash).toHaveLength(64);
+			expect(await loadTile(old, level, x, y, { fetch })).toBeDefined();
+		}
+		for (const [level, tiles] of Object.entries(manifest.classes.tiles)) {
+			for (const key of Object.keys(tiles)) {
+				const { x, y } = parseTileKey(key)!;
+				expect(await loadClassTile(old, Number(level), x, y, { fetch })).toBeDefined();
+			}
+		}
+		const chunks = Object.keys(manifest.vectors.chunks).map((key) => parseTileKey(key)!);
+		const vectors = await Promise.all(
+			chunks.map(({ x, y }) => loadVectorChunk(old, x, y, { fetch })),
+		);
+		const buildings = vectors.flatMap((chunk) => chunk!.buildings.map((each) => each.id));
+		expect(buildings.sort()).toEqual(["a_barn", COTTAGE]);
+		expect(await loadRedirects(old, { fetch })).toEqual(new Map());
+
+		// Trees carry the height of the ground, so they say whether the heights are right.
+		const trees = (await loadTreeChunk(old, 29, 7, { fetch }))!;
+		const grid = new ChunkGrid(manifest.trees);
+		expect(trees.count).toBeGreaterThan(80);
+		for (let k = 0; k < trees.count; k++) {
+			const i = Math.round(old.grid.toI(grid.toEasting(29, trees.east[k]!)));
+			const j = Math.round(old.grid.toJ(grid.toNorthing(7, trees.north[k]!)));
+			const [x, y] = [old.grid.tileAt(0, i), old.grid.tileAt(0, j)];
+			const tile = (await loadTile(old, 0, x, y, { fetch }))!;
+			const height = tile.heightAt(i - x * 256, j - y * 256)!;
+			expect(Math.abs(trees.ground[k]! / 100 - height)).toBeLessThan(0.15);
+		}
+	});
+});
+
 describe("a version 0 world", () => {
 	it("loads, and has nothing but terrain", async () => {
 		const { fetch } = memoryWorld({
@@ -205,7 +255,7 @@ describe("bad data", () => {
 		expect(changed((m) => Object.assign(m.trees, { recordBytes: 20 }))).toThrow(/recordBytes/);
 		expect(changed((m) => Object.assign(m.classes, { apron: 2 }))).toThrow(/apron/);
 		expect(changed((m) => (m.classes.table["0"] = { name: "x", priority: 1 }))).toThrow(/code/);
-		expect(changed((m) => (m.vectors.chunks["99,0"] = "a".repeat(64)))).toThrow(/99,0/);
+		expect(changed((m) => (m.vectors.chunks["99,0"] = "a".repeat(16)))).toThrow(/99,0/);
 		expect(changed((m) => (m.redirects.hash = "x"))).toThrow(/hash/);
 	});
 

@@ -36,7 +36,7 @@ Each tile file also carries an **apron** (an extra border of samples around a ti
 
 ## Encoding and tile files
 
-Samples are stored as unsigned 16-bit little-endian integers (`uint16-le`), written row by row:
+Samples are unsigned 16-bit integers. In a tile file they are ordered row by row:
 
 - rows run from south to north (`b` ascending, `-1` to `257`)
 - each row runs from west to east (`a` ascending, `-1` to `257`)
@@ -55,10 +55,41 @@ The exact rules, so that two implementations produce the same bytes:
 - Numbers in the manifest are written in their shortest form that reads back exactly, such as `0.005` and `385000.5`.
 - The pointer file follows the manifest's serialisation rules.
 - A negative height cannot be encoded and is an error at bake time, like one that is too high.
-- Hashes are SHA-256, written as `64` lowercase hexadecimal characters.
+- Files are named by a hash: the first `16` lowercase hexadecimal characters of the SHA-256 of the file's bytes. The [older form](#the-older-form) has all `64`.
 - A blob's hash is taken over the compressed bytes of the file. Identical tiles are only shared if the compression is reproducible, so the pipeline fixes its Brotli settings and pins the library version.
 
-Each tile file holds the `259 * 259 * 2 = 134,162` raw bytes, Brotli-compressed.
+### Arrangement of the bytes
+
+`heights.encoding` in the manifest names how the samples are arranged before compression. Worlds are written with `uint16-delta-planes`, which stores each sample as its difference from its neighbours. It loses nothing, and the files are about 45% smaller than with plain samples.
+
+Number the rows and columns of the file from zero, so that `row = b + 1` and `column = a + 1`, and let `v[row][column]` be the encoded sample. All arithmetic is on integers modulo `65536`. To encode:
+
+1. Take the difference from the sample to the west, then the difference of that from the row to the south, and add `128`. Anything outside the file counts as `0`:
+
+   `d[row][column] = v[row][column] - v[row][column - 1] - v[row - 1][column] + v[row - 1][column - 1] + 128`
+
+2. Write the low byte (`d mod 256`) of all `259 * 259 = 67,081` differences, in the order above, then the high byte (`d div 256`) of all of them, in the same order.
+
+The apron and the no-data value `65535` are treated like any other sample. Adding `128` gives small differences of either sign the same high byte.
+
+To decode, with `n = 67,081` and `k = row * 259 + column`:
+
+1. `d[k] = bytes[k] + 256 * bytes[k + n]`
+2. Within each row, from west to east, keep a running sum of `d[k] - 128`, starting from `0`.
+3. `v[k]` is that sum, plus `v[k - 259]` for every row but the first, modulo `65536`.
+
+For example, a file whose southern row starts `0, 3, 6` and whose next row starts `200, 204, 208` has the differences `128, 131, 131` and `328, 129, 129`. The low bytes of the second row are then `72, 129, 129`, and the high bytes are `1, 0, 0`.
+
+Each tile file holds these `259 * 259 * 2 = 134,162` bytes, Brotli-compressed.
+
+### The older form
+
+The first worlds were published in another form, which is no longer written. It differs in two ways:
+
+- `heights.encoding` is `uint16-le`: the samples themselves, as 16-bit little-endian integers in the same order, Brotli-compressed.
+- Hashes, in paths and in the manifest, are the whole `64` characters.
+
+Everything else is the same, including the manifest's `version`. A client must read both encodings, going by `heights.encoding`, and both lengths of hash, which it can use as it finds them. It must reject any other encoding. A client from before the change rejects the new form rather than misreading it, so every client has to be updated before a world that it reads is published in the new form.
 
 ## Source tiles
 
@@ -74,13 +105,17 @@ runtime/game=<game>/style=<style>/reconstruction=<name>/heights/<L>/<x>/<y>.u16.
 
 When published, files are laid out relative to a base URL as follows:
 
-| Path                                                                                       | Contents              | Notes                                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `blobs/<first two hex characters of the hash>/<sha256 of the file's bytes, in hex>.u16.br` | A tile file           | **Content-addressed** (named by the hash of its own bytes), so identical tiles from different reconstructions are stored once. Served with `Content-Encoding: br` and cacheable forever. |
-| `manifests/<game>/<style>/<reconstruction>/<sha256 of the manifest's bytes>.json`          | An immutable manifest | Describes one release for a given game, style and reconstruction.                                                                                                                        |
-| `current/<game>/<style>/<reconstruction>.json`                                             | Release pointer       | Contains `{"manifest": "<path of the manifest relative to the base>"}`. The only mutable file; a session loads it once and stays on that manifest.                                       |
+| Path                                                                            | Contents              | Notes                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blobs/<first two characters of the hash>/<hash of the file's bytes>.u16.br`    | A tile file           | **Content-addressed** (named by the hash of its own bytes), so identical tiles from different reconstructions are stored once. Served with `Content-Encoding: br` and cacheable forever. |
+| `manifests/<game>/<style>/<reconstruction>/<hash of the manifest's bytes>.json` | An immutable manifest | Describes one release for a given game, style and reconstruction.                                                                                                                        |
+| `current/<game>/<style>/<reconstruction>.json`                                  | Release pointer       | Contains `{"manifest": "<path of the manifest relative to the base>"}`. The only mutable file; a session loads it once and stays on that manifest.                                       |
 
 Publishing writes blobs first, then the manifest, then the pointer, so nothing is ever referenced before it exists.
+
+A hash is `16` characters (64 bits), which makes the chance that any two of `23,000` files share one about 1 in 70 billion. Before writing anything, publishing compares the full SHA-256 of all the blobs of a release, in every layer, and fails if two that differ have the same shortened hash.
+
+Hashes are there so that files can be cached forever and shared between reconstructions. They are not an integrity check, and a client does not need to compute them.
 
 ## Manifest
 
@@ -106,41 +141,41 @@ A version `0` manifest has the following structure:
 		"tileIntervals": 256,
 		"apron": 1,
 		"levels": 9,
-		"encoding": "uint16-le",
+		"encoding": "uint16-delta-planes",
 		"scale": 0.005,
 		"offset": 0,
 		"noData": 65535,
 		"rowOrder": "south-to-north",
 		"blobSuffix": ".u16.br",
-		"tiles": { "0": { "97,19": "<sha256>" } }
+		"tiles": { "0": { "97,19": "<hash>" } }
 	}
 }
 ```
 
-| Field                   | Value in version 0               | Meaning                                                                               |
-| ----------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
-| `format`                | `"cursus-world"`                 | Format identifier.                                                                    |
-| `version`               | `0`                              | Specification version number.                                                         |
-| `game`                  | String (for example `"viewer"`)  | Target game name.                                                                     |
-| `style`                 | String (for example `"plain"`)   | Visual style name.                                                                    |
-| `reconstruction`        | String (for example `"present"`) | Reconstruction name.                                                                  |
-| `crs`                   | `"EPSG:27700"`                   | Horizontal coordinate reference system.                                               |
-| `verticalDatum`         | `"ODN"`                          | Vertical datum (Ordnance Datum Newlyn).                                               |
-| `lattice.originE`       | `385000.5`                       | Easting of sample `i = 0`, in metres.                                                 |
-| `lattice.originN`       | `135000.5`                       | Northing of sample `j = 0`, in metres.                                                |
-| `lattice.spacing`       | `1`                              | Level-`0` sample spacing, in metres.                                                  |
-| `lattice.width`         | `45000`                          | Number of samples along the easting axis (`i = 0..44999`).                            |
-| `lattice.height`        | `25000`                          | Number of samples along the northing axis (`j = 0..24999`).                           |
-| `heights.tileIntervals` | `256`                            | Number of sample intervals across one tile (`257` samples per side before the apron). |
-| `heights.apron`         | `1`                              | Number of extra samples added to each side of a tile file.                            |
-| `heights.levels`        | `9`                              | Number of levels of detail (`0` to `8`).                                              |
-| `heights.encoding`      | `"uint16-le"`                    | Sample binary encoding (unsigned 16-bit little-endian integer).                       |
-| `heights.scale`         | `0.005`                          | Height step per integer unit, in metres.                                              |
-| `heights.offset`        | `0`                              | Height offset, in metres.                                                             |
-| `heights.noData`        | `65535`                          | Sentinel integer value meaning no data.                                               |
-| `heights.rowOrder`      | `"south-to-north"`               | Order in which rows are written in each tile file (`b` ascending).                    |
-| `heights.blobSuffix`    | `".u16.br"`                      | Filename suffix appended to the blob hash.                                            |
-| `heights.tiles`         | Object                           | Maps level (as a string) to an object mapping `"x,y"` to the blob's SHA-256 hex hash. |
+| Field                   | Value in version 0               | Meaning                                                                                               |
+| ----------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `format`                | `"cursus-world"`                 | Format identifier.                                                                                    |
+| `version`               | `0`                              | Specification version number.                                                                         |
+| `game`                  | String (for example `"viewer"`)  | Target game name.                                                                                     |
+| `style`                 | String (for example `"plain"`)   | Visual style name.                                                                                    |
+| `reconstruction`        | String (for example `"present"`) | Reconstruction name.                                                                                  |
+| `crs`                   | `"EPSG:27700"`                   | Horizontal coordinate reference system.                                                               |
+| `verticalDatum`         | `"ODN"`                          | Vertical datum (Ordnance Datum Newlyn).                                                               |
+| `lattice.originE`       | `385000.5`                       | Easting of sample `i = 0`, in metres.                                                                 |
+| `lattice.originN`       | `135000.5`                       | Northing of sample `j = 0`, in metres.                                                                |
+| `lattice.spacing`       | `1`                              | Level-`0` sample spacing, in metres.                                                                  |
+| `lattice.width`         | `45000`                          | Number of samples along the easting axis (`i = 0..44999`).                                            |
+| `lattice.height`        | `25000`                          | Number of samples along the northing axis (`j = 0..24999`).                                           |
+| `heights.tileIntervals` | `256`                            | Number of sample intervals across one tile (`257` samples per side before the apron).                 |
+| `heights.apron`         | `1`                              | Number of extra samples added to each side of a tile file.                                            |
+| `heights.levels`        | `9`                              | Number of levels of detail (`0` to `8`).                                                              |
+| `heights.encoding`      | `"uint16-delta-planes"`          | How samples are arranged in a tile file: this, or `"uint16-le"` in the [older form](#the-older-form). |
+| `heights.scale`         | `0.005`                          | Height step per integer unit, in metres.                                                              |
+| `heights.offset`        | `0`                              | Height offset, in metres.                                                                             |
+| `heights.noData`        | `65535`                          | Sentinel integer value meaning no data.                                                               |
+| `heights.rowOrder`      | `"south-to-north"`               | Order in which rows are written in each tile file (`b` ascending).                                    |
+| `heights.blobSuffix`    | `".u16.br"`                      | Filename suffix appended to the blob hash.                                                            |
+| `heights.tiles`         | Object                           | Maps level (as a string) to an object mapping `"x,y"` to the blob's hash.                             |
 
 The manifest is written deterministically, so identical input produces an identical manifest and hash: UTF-8, object keys sorted by code point at every depth, no whitespace between tokens, no trailing newline and no timestamps. A level with no tiles is left out of `tiles`.
 
@@ -178,7 +213,11 @@ To be settled before the format is frozen in phase 3:
 
 - whether decimation aliases visibly at coarse levels
 - whether `256` intervals is the right tile size for streaming
-- how the manifest's tile index scales to the whole area (about `23,000` tiles) and whether it should be split
 - how missing source data inside a tile should be filled
-- whether to transform the samples before compression: raw heights compress only about 2.1 times for a full tile, and on a sample of 42 tiles storing the differences along each row reached about 3 times
+- whether a coarser height step is good enough: on the 616 tiles of the first tile, a step of 1 cm would compress about 5.5 times and 2 cm about 7.3 times, against 4.4 times for 5 mm, or roughly 0.67 GB and 0.50 GB for the whole area against 0.84 GB. It needs a visual check for stair-stepping in the lighting on flat ground
 - whether a height a fraction of a millimetre below zero should round to zero instead of being an error
+
+Settled since the first draft, by measurements on the 616 tiles of the first tile:
+
+- **Samples are transformed before compression**, as [`uint16-delta-planes`](#arrangement-of-the-bytes). Tiles compress 4.4 times, against 2.4 times for plain samples, so the whole area should take about 0.84 GB instead of 1.53 GB. Undoing it takes a client about 0.1 ms a tile. The best of the cleverer predictors that were tried saved 3% more, for five times that cost.
+- **The manifest stays one JSON file.** With `16`-character hashes it is about 0.62 MB for the whole area's `23,056` height tiles, or 0.22 MB compressed, against 1.73 MB with `64`. Splitting it, or a binary index, would save too little to be worth the machinery.

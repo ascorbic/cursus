@@ -415,13 +415,13 @@ def test_published_layout(built: LayeredStore, tmp_path: Path) -> None:
 
     pointer = json.loads(found["current/viewer/plain/present.json"])
     assert pointer == {"manifest": published.manifest}
-    name = hashlib.sha256(found[published.manifest]).hexdigest()
+    name = hashlib.sha256(found[published.manifest]).hexdigest()[:16]
     assert published.manifest == f"manifests/viewer/plain/present/{name}.json"
     listed = json.loads(found[published.manifest])["heights"]["tiles"]
     assert sum(map(len, listed.values())) == len(tiles)
     for (level, x, y), content in read_tiles(built, tiles).items():
         digest = listed[str(level)][f"{x},{y}"]
-        assert digest == hashlib.sha256(content).hexdigest()
+        assert digest == hashlib.sha256(content).hexdigest()[:16]
         assert found[f"blobs/{digest[:2]}/{digest}.u16.br"] == content
     # Nothing is written before what it refers to, and nothing else is there.
     assert destination.written[-2:] == [published.manifest, published.pointer]

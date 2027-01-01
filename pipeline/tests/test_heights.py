@@ -4,6 +4,8 @@ import json
 import brotli
 import numpy as np
 import pytest
+from bake_client_fixture import HEIGHT_TILES, height_tiles
+from height_cases import cases
 
 from cursus_pipeline import heights
 from cursus_pipeline.heights import NO_DATA, HeightError, Patch, TileId
@@ -122,31 +124,53 @@ def test_high_heights_are_refused() -> None:
 # Files.
 
 
-def ramp() -> heights.Samples:
-    """Different in every row and column, and not symmetric."""
-    rows, columns = np.mgrid[0 : heights.SIDE, 0 : heights.SIDE]
-    return (rows * 200 + columns * 3 + rows * columns % 7).astype(np.uint16)
+RAMP = cases()["ramp"]
 
 
 def test_file_layout() -> None:
-    raw = brotli.decompress(heights.pack(ramp()))
+    raw = brotli.decompress(heights.pack(RAMP))
     assert len(raw) == 134_162
-    # Little-endian, along the southern row first.
-    assert raw[:6] == b"\x00\x00\x03\x00\x06\x00"
-    assert int.from_bytes(raw[2 * heights.SIDE :][:2], "little") == 200
-    assert np.array_equal(heights.unpack(heights.pack(ramp())), ramp())
+    low, high = raw[: heights.SIDE**2], raw[heights.SIDE**2 :]
+    # Along the southern row first, where there is nothing to the south: 0, 3 and 6.
+    assert low[:3] == bytes([128, 131, 131])
+    # Then 200, 204 and 208.
+    assert low[heights.SIDE :][:3] == bytes([(128 + 200) % 256, 129, 129])
+    assert (high[0], high[heights.SIDE]) == (0, 1)
     with pytest.raises(HeightError, match="257"):
-        heights.pack(ramp()[1:-1, 1:-1])
+        heights.pack(RAMP[1:-1, 1:-1])
+
+
+@pytest.mark.parametrize("name", cases())
+def test_tiles_survive(name: str) -> None:
+    """Written as the specification says, worked out one sample at a time, and read back."""
+    samples = cases()[name]
+    content = heights.pack(samples)
+    assert np.array_equal(heights.unpack(content), samples)
+    values = samples.tolist()
+    low, high = bytearray(), bytearray()
+    for b, row in enumerate(values):
+        south = values[b - 1] if b else [0] * heights.SIDE
+        for a, value in enumerate(row):
+            west, south_west = (row[a - 1], south[a - 1]) if a else (0, 0)
+            difference = ((value - west) - (south[a] - south_west) + 128) % 65536
+            low.append(difference % 256)
+            high.append(difference // 256)
+    assert brotli.decompress(content) == bytes(low + high)
+
+
+def test_client_fixture_is_what_the_pipeline_makes() -> None:
+    committed = {path.name: path.read_bytes() for path in HEIGHT_TILES.iterdir()}
+    assert committed == height_tiles(), "run tests/bake_client_fixture.py"
 
 
 def test_compression_is_fixed() -> None:
     """The name of every published file depends on this. If it changes, they all do."""
-    content = heights.pack(ramp())
-    assert content == heights.pack(ramp().copy(order="F"))
+    content = heights.pack(RAMP)
+    assert content == heights.pack(RAMP.copy(order="F"))
     assert hashlib.sha256(content).hexdigest() == GOLDEN
 
 
-GOLDEN = "10e310236edb768b6a462b0a6c713433363252a85f5448c5e498cac78fbee567"
+GOLDEN = "3971152bb751cce842df4c622f722f3ba228cb20746ee91f1bd48e41de88d822"
 
 
 # The manifest.
@@ -161,9 +185,9 @@ def test_manifest() -> None:
     # Sorted by code point at every depth, with no spaces, final newline or empty levels.
     assert text == (
         '{"crs":"EPSG:27700","format":"cursus-world","game":"viewer","heights":{"apron":1,'
-        '"blobSuffix":".u16.br","encoding":"uint16-le","levels":9,"noData":65535,"offset":0,'
+        '"blobSuffix":".u16.br","encoding":"uint16-delta-planes","levels":9,"noData":65535,"offset":0,'
         '"rowOrder":"south-to-north","scale":0.005,"tileIntervals":256,"tiles":{'
-        f'"0":{{"100,2":"{"c" * 64}","97,19":"{"b" * 64}"}},"8":{{"0,0":"{"a" * 64}"}}}}}},'
+        f'"0":{{"100,2":"{"c" * 16}","97,19":"{"b" * 16}"}},"8":{{"0,0":"{"a" * 16}"}}}}}},'
         '"lattice":{"height":25000,"originE":385000.5,"originN":135000.5,"spacing":1,'
         '"width":45000},"reconstruction":"present","style":"plain","version":0,'
         '"verticalDatum":"ODN"}'

@@ -150,11 +150,9 @@ describe("TileStreamer", () => {
 			[97, 19, 1],
 			[97, 20, 2],
 		]);
-		expect(memory.requests.map((path) => path.slice(9, 73))).toEqual([
-			world.tileHash(0, 97, 19),
-			world.tileHash(0, 97, 20),
-			world.tileHash(0, 98, 20),
-		]);
+		expect(
+			memory.requests.map((path) => path.slice("blobs/00/".length, -".u16.br".length)),
+		).toEqual([world.tileHash(0, 97, 19), world.tileHash(0, 97, 20), world.tileHash(0, 98, 20)]);
 		expect(streamer.stats).toMatchObject({ loaded: 3, pending: 0, active: 0, failed: 0 });
 		expect(streamer.heightAt(410050.5, 140030.5)).toBeCloseTo(80 + 0.5 + 0.9, 2);
 		expect(streamer.entry(0, 1, 1)).toBeUndefined();

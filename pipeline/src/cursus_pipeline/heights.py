@@ -31,7 +31,13 @@ SIDE = INTERVALS + 1 + 2 * APRON
 
 SCALE = 0.005
 NO_DATA = 65535
+# How `pack` arranges samples. Manifests name it, so that clients know how to undo it.
+ENCODING = "uint16-delta-planes"
+# Added to every difference, so that small ones of either sign have the same high byte.
+BIAS = 128
 SUFFIX = ".u16.br"
+# Published files go by this much of their SHA-256, in hexadecimal characters.
+NAME_LENGTH = 16
 
 # Files are named by the hash of their compressed bytes, so these settings are part of the output,
 # as is the exact version of the library pinned in pyproject.toml.
@@ -127,13 +133,30 @@ def pack(samples: Samples) -> bytes:
     """Contents of a tile file, from its samples and apron."""
     if samples.shape != (SIDE, SIDE):
         raise HeightError(f"a tile has {SIDE} x {SIDE} samples, not {samples.shape}")
-    packed: bytes = brotli.compress(samples.astype("<u2").tobytes(), **BROTLI)
+    packed: bytes = brotli.compress(_to_planes(samples), **BROTLI)
     return packed
 
 
 def unpack(content: bytes) -> Samples:
-    raw = brotli.decompress(content)
-    return np.frombuffer(raw, "<u2").reshape(SIDE, SIDE).astype(np.uint16)
+    return _from_planes(brotli.decompress(content))
+
+
+def _to_planes(samples: Samples) -> bytes:
+    """Differences from the neighbours to the west and south, as low bytes and then high bytes.
+
+    The arithmetic wraps at 16 bits, so every value survives, no data included.
+    """
+    eastward = np.diff(samples, axis=1, prepend=np.uint16(0))
+    differences = np.diff(eastward, axis=0, prepend=np.uint16(0)) + np.uint16(BIAS)
+    planes = np.stack([differences & 0xFF, differences >> 8])
+    return planes.astype(np.uint8).tobytes()
+
+
+def _from_planes(raw: bytes) -> Samples:
+    low, high = np.frombuffer(raw, np.uint8).reshape(2, SIDE, SIDE).astype(np.uint16)
+    differences = (low | high << 8) - np.uint16(BIAS)
+    eastward = np.cumsum(differences, axis=0, dtype=np.uint16)
+    return np.cumsum(eastward, axis=1, dtype=np.uint16)
 
 
 class Patch:
@@ -183,13 +206,18 @@ def canonical_json(value: object) -> bytes:
     ).encode()
 
 
+def published_name(digest: str) -> str:
+    """What a file with this SHA-256 is called, in its path and in manifests."""
+    return digest[:NAME_LENGTH]
+
+
 def manifest(
     *, game: str, style: str, reconstruction: str, tiles: Mapping[TileId, str]
 ) -> dict[str, object]:
-    """Describe a release, given the hash of each tile file."""
+    """Describe a release, given the SHA-256 of each tile file."""
     levels: dict[str, dict[str, str]] = {}
     for tile, digest in tiles.items():
-        levels.setdefault(str(tile.level), {})[f"{tile.x},{tile.y}"] = digest
+        levels.setdefault(str(tile.level), {})[f"{tile.x},{tile.y}"] = published_name(digest)
     return {
         "format": "cursus-world",
         "version": 0,
@@ -209,7 +237,7 @@ def manifest(
             "tileIntervals": INTERVALS,
             "apron": APRON,
             "levels": LEVELS,
-            "encoding": "uint16-le",
+            "encoding": ENCODING,
             "scale": SCALE,
             "offset": 0,
             "noData": NO_DATA,

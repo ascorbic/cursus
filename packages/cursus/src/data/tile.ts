@@ -1,13 +1,15 @@
 import type { TerrainGrid } from "./grid.ts";
+import type { HeightEncoding } from "./manifest.ts";
 
 export class TileDecodeError extends Error {
 	override name = "TileDecodeError";
 }
 
-/** The plain numbers needed to decode tile bytes; can be sent to a worker. */
+/** What is needed to decode tile bytes, as plain values that can be sent to a worker. */
 export interface TileLayout {
 	intervals: number;
 	apron: number;
+	encoding: HeightEncoding;
 	scale: number;
 	offset: number;
 	noData: number;
@@ -17,6 +19,7 @@ export function tileLayout(grid: TerrainGrid): TileLayout {
 	return {
 		intervals: grid.intervals,
 		apron: grid.apron,
+		encoding: grid.encoding,
 		scale: grid.scale,
 		offset: grid.offset,
 		noData: grid.noData,
@@ -35,9 +38,38 @@ export interface DecodedSamples {
 
 const littleEndianHost = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
+/** Reads samples stored as they are, in place. */
+function readPlain(buffer: ArrayBuffer): Uint16Array<ArrayBuffer> {
+	const samples = new Uint16Array(buffer);
+	if (!littleEndianHost) {
+		const view = new DataView(buffer);
+		for (let k = 0; k < samples.length; k++) samples[k] = view.getUint16(k * 2, true);
+	}
+	return samples;
+}
+
+/**
+ * Undoes `uint16-delta-planes`: every low byte, then every high byte, of each
+ * sample's difference from its neighbours, plus 128. Storing into the array
+ * wraps to 16 bits, as the format requires.
+ */
+function readDeltaPlanes(buffer: ArrayBuffer, stride: number): Uint16Array<ArrayBuffer> {
+	const bytes = new Uint8Array(buffer);
+	const count = stride * stride;
+	const samples = new Uint16Array(count);
+	for (let b = 0, k = 0; b < stride; b++) {
+		let sum = 0;
+		for (let a = 0; a < stride; a++, k++) {
+			sum += (bytes[k]! | (bytes[k + count]! << 8)) - 128;
+			samples[k] = b > 0 ? samples[k - stride]! + sum : sum;
+		}
+	}
+	return samples;
+}
+
 /** Decodes the uncompressed bytes of a tile file. Takes ownership of `buffer`. */
 export function decodeSamples(buffer: ArrayBuffer, layout: TileLayout): DecodedSamples {
-	const { intervals, apron, noData } = layout;
+	const { intervals, apron, encoding, noData } = layout;
 	const stride = intervals + 1 + 2 * apron;
 	const expected = stride * stride * 2;
 	if (buffer.byteLength !== expected) {
@@ -46,11 +78,7 @@ export function decodeSamples(buffer: ArrayBuffer, layout: TileLayout): DecodedS
 				`If it is smaller, the server may be missing the "Content-Encoding: br" header.`,
 		);
 	}
-	const samples = new Uint16Array(buffer);
-	if (!littleEndianHost) {
-		const view = new DataView(buffer);
-		for (let k = 0; k < samples.length; k++) samples[k] = view.getUint16(k * 2, true);
-	}
+	const samples = encoding === "uint16-le" ? readPlain(buffer) : readDeltaPlanes(buffer, stride);
 	let low = 65536;
 	let high = -1;
 	let hasNoData = false;

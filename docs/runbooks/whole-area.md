@@ -52,7 +52,7 @@ uv run cursus terrain --to-bucket --local
 
 `--local` matters. It bakes on this machine's disk and then publishes with many uploads at once. Without it, every baked tile is first copied to the bucket's private `runtime/` area one at a time, at about a second each, which takes hours for the whole area and sends every tile twice.
 
-With no `--tile`, it takes every tile whose terrain is mirrored through observe, reconstruct and bake, then publishes to `public/` in the bucket. Expect roughly 23,000 height tiles and a manifest of about 1.7 MB. The moment the pointer is written, <https://cursus.mk.gg> serves the new world.
+With no `--tile`, it takes every tile whose terrain is mirrored through observe, reconstruct and bake, then publishes to `public/` in the bucket. Expect roughly 23,000 height tiles and a manifest of about 0.6 MB. The moment the pointer is written, <https://cursus.mk.gg> serves the new world, so the viewer deployed there must already read the form that this commit writes: see [the older form](../formats/terrain.md#the-older-form).
 
 ### 5. Check what was published
 
