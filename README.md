@@ -7,7 +7,7 @@ Start with [docs/plan.md](docs/plan.md) for the architecture, data sources, phas
 ## Repository layout
 
 - `packages/cursus` — shared TypeScript world client (`@ascorbic/cursus`). Exists as a stub.
-- `demos/viewer` — walkable viewer app. Exists as an empty package.
+- `demos/viewer` — walkable viewer app, and the Cloudflare Worker that serves it with its world data.
 - `pipeline/` — Python data pipeline, outside the pnpm workspace (storage, task runner and lidar ingest). See [pipeline/README.md](pipeline/README.md).
 - `docs/` — the project plan and the data source register, and later the format specifications.
 - `ATTRIBUTION.md` — data licence and required attribution statements for every source.
@@ -16,7 +16,7 @@ Start with [docs/plan.md](docs/plan.md) for the architecture, data sources, phas
 
 ## Development
 
-Requires Node 22.18 or later, 24.11 or later, or 26, and pnpm 12.
+Requires Node 22.19 or later, 24.11 or later, or 26, and pnpm 12.
 
 ```sh
 pnpm install         # install dependencies

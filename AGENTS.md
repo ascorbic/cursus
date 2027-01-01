@@ -9,7 +9,7 @@ Cursus is a faithful, open-data 3D model of Salisbury Plain, built as a shared b
 This is a pnpm workspace monorepo:
 
 - `packages/` — publishable TypeScript packages (currently `packages/cursus`, published name `@ascorbic/cursus`).
-- `demos/` — apps (currently `demos/viewer`, private, named `@demo/viewer`).
+- `demos/` — apps (currently `demos/viewer`, private, named `@demo/viewer`). `demos/viewer/worker/` is the Cloudflare Worker that serves the viewer and its world data.
 - `pipeline/` — Python data pipeline, outside the pnpm workspace (package `cursus_pipeline`, command `cursus`). Currently holds storage, the hash-keyed task runner, ingest for every source in the register, and coordinate conversion; see [pipeline/README.md](pipeline/README.md).
 - `docs/` — the project plan (`plan.md`) and the data source register (`sources.md`). Update the register when a source, its licence or its download method changes.
 - `ATTRIBUTION.md` — data licence and required attribution statements for every source.
@@ -42,6 +42,16 @@ Package level (within `packages/`):
 - Version pins that must move together: `vite` and `vitest` are root dev dependencies and also `pnpm-workspace.yaml` overrides, pinned to exactly what the installed `vite-plus` depends on (check with `pnpm view vite-plus@<version> dependencies`). Update all of them whenever `vite-plus` changes.
 - Changesets is set up for versioning. Pull request titles must follow Conventional Commits (`fix`, `feat`, `chore`, `docs`, `ci`, `test`, `revert`); a workflow checks this.
 - CI (`.github/workflows/test.yml`) runs `vp check`, `vp test`, `vp run -r build` and `vp run -r check:publish` using the `voidzero-dev/setup-vp` action.
+
+## Viewer Worker
+
+`demos/viewer` deploys as the Cloudflare Worker `cursus-viewer`, using the `cf` CLI and the Cloudflare Vite plugin; do not add Wrangler or a Wrangler configuration file.
+
+- `demos/viewer/cloudflare.config.ts` declares the Worker and its bindings. Read bindings with `import { env } from "cloudflare:workers"`. Account identifiers must not be committed: the account comes from `CLOUDFLARE_ACCOUNT_ID` at deploy time.
+- The Worker must serve only objects under `public/` in the bucket, which also holds private data.
+- Types for the bindings and the runtime are generated into `demos/viewer/.cloudflare/types/` on install. Run `pnpm --filter @demo/viewer types` after changing the configuration. The Worker has its own `tsconfig.json`, because its global types conflict with the browser's.
+- `pnpm test` runs two Vitest projects, both listed in the root `vite.config.ts`: `node` for everything else, and `worker` (`demos/viewer/worker/vite.config.ts`), which runs inside workerd with a simulated bucket. Neither needs Cloudflare credentials. Run one with `vp test --project worker`.
+- From `demos/viewer`: `dev` and `preview` serve world data from a local directory. `dev:worker` and `preview:worker` serve it through the Worker from a simulated bucket, which `seed` fills.
 
 ## TypeScript configuration
 

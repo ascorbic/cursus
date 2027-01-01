@@ -239,13 +239,14 @@ Selecting features by date only at bake time would leave present-day road smooth
 
 ### Infrastructure
 
-**Storage:** All bulk data lives in Cloudflare R2 (object storage with no egress charges), split across two buckets because public access in R2 is set per bucket. A private bucket, `cursus-data`, holds `source/` and `work/`; it exists in Western Europe. A separate public bucket for `runtime/` is created in phase 1 when there is something to serve. The storage layer accepts either R2 access keys or a Cloudflare API token as its credential. Sizes below are estimates or unmeasured:
+**Storage:** All bulk data lives in Cloudflare R2 (object storage with no egress charges), in one private bucket, `cursus-data`, which exists in Western Europe. Nothing in it is reachable directly. Published world data is under `public/`, and a Cloudflare Worker, `cursus-viewer` (in `demos/viewer`), serves that prefix and nothing else, on the same origin as the viewer. A separate public bucket was planned, because public access in R2 is set per bucket; the Worker makes it unnecessary for now. The storage layer accepts either R2 access keys or a Cloudflare API token as its credential. Sizes below are estimates or unmeasured:
 
-| Bucket                  | Prefix     | Contents                              | Estimated size                                                                                                                                                  |
-| ----------------------- | ---------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cursus-data` (private) | `source/`  | Raw downloads                         | About 20 GB (about 50 GB with point clouds)                                                                                                                     |
-| `cursus-data` (private) | `work/`    | COGs and GeoParquet                   | About 10–15 GB                                                                                                                                                  |
-| Public bucket (phase 1) | `runtime/` | Baked game tiles, public behind a CDN | Unmeasured. Heights and classes for the whole area are about 4.5 GB uncompressed including the level-of-detail pyramid; compressed size is measured in phase 3. |
+| Bucket                  | Prefix     | Contents                                   | Estimated size                                                                                                                                                  |
+| ----------------------- | ---------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cursus-data` (private) | `source/`  | Raw downloads                              | About 20 GB (about 50 GB with point clouds)                                                                                                                     |
+| `cursus-data` (private) | `work/`    | COGs and GeoParquet                        | About 10–15 GB                                                                                                                                                  |
+| `cursus-data` (private) | `runtime/` | Baked game tiles                           | Unmeasured. Heights and classes for the whole area are about 4.5 GB uncompressed including the level-of-detail pyramid; compressed size is measured in phase 3. |
+| `cursus-data` (private) | `public/`  | Published world data, served by the Worker | About the size of the published part of `runtime/`                                                                                                              |
 
 Locally, only the tile being worked on is kept, in a gitignored `data/` directory. Because the formats support HTTP range requests, QGIS and DuckDB can read directly from the buckets.
 
@@ -281,7 +282,7 @@ One package, `@ascorbic/cursus` (in `packages/cursus`), exposes separate entry p
 | Path              | Purpose                                                                                                                          | Status                                                       |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `packages/cursus` | Shared TypeScript world client (published name `@ascorbic/cursus`)                                                               | Exists as a stub                                             |
-| `demos/viewer`    | Walkable viewer app                                                                                                              | Exists as an empty package                                   |
+| `demos/viewer`    | Walkable viewer app, and the Worker that serves it with its world data                                                           | Walks on streamed terrain                                    |
 | `pipeline/`       | Python data pipeline, outside the pnpm workspace                                                                                 | Exists as a skeleton (storage, task runner and lidar ingest) |
 | `docs/`           | This plan, the [data source register](sources.md), and the format specifications in `docs/formats/`                              | Contains plan, source register and terrain format v0         |
 | `ATTRIBUTION.md`  | Data licence and required attribution statements for every source ([ATTRIBUTION.md](../ATTRIBUTION.md))                          | Exists                                                       |
@@ -311,7 +312,7 @@ Completed on 1 January 2027. The first tile's four lidar products are in the pri
 ### Phase 1: a walkable tile
 
 - **Goal:** Stream and walk across the bare terrain of `SU14SW`.
-- **Tasks:** Create the public runtime bucket; run the `SU14SW` DTM through ingest, observe, reconstruct and bake; write the provisional terrain grid specification and its boundary tests; build the viewer with level of detail, a first-person walk, the local physics frame and collision surface, and a sky.
+- **Tasks:** Publish the baked tiles and serve them with the viewer from a Cloudflare Worker; run the `SU14SW` DTM through ingest, observe, reconstruct and bake; write the provisional terrain grid specification and its boundary tests; build the viewer with level of detail, a first-person walk, the local physics frame and collision surface, and a sky.
 - **Exit criterion:** On a walk across the whole tile on the development machine, 95% of frames take no longer than 16.7 ms (60 frames per second) and none takes longer than 50 ms, and the boundary tests pass.
 
 ### Phase 2: a playable patch

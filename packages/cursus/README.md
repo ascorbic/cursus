@@ -52,4 +52,22 @@ CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
 
 The page's query string can set the start (`e`, `n`, `bearing`), a different `world` URL, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `fog` (density per metre, or 0) and `pixelratio` (the highest allowed; the default is 1.5).
 
+### As a Cloudflare Worker
+
+`demos/viewer` also builds into a Worker, `cursus-viewer`, which serves the viewer and, under `/world/`, the published files in the `public/` part of the `cursus-data` bucket. To try the Worker locally with a simulated bucket, which needs no Cloudflare account:
+
+```sh
+pnpm --filter @demo/viewer dev:worker      # or `preview:worker`, for the production build
+pnpm --filter @demo/viewer seed            # in another terminal: fills the simulated bucket
+```
+
+`seed` copies the same directory as above. It takes another directory and the server's URL as arguments; the URL defaults to `http://localhost:5173`, and `preview:worker` prints a different one.
+
+To deploy, set `CLOUDFLARE_API_TOKEN` (or run `pnpm --filter @demo/viewer exec cf auth login`) and `CLOUDFLARE_ACCOUNT_ID`, which is deliberately not in the configuration:
+
+```sh
+pnpm build
+pnpm --filter @demo/viewer run deploy
+```
+
 `pnpm --filter @ascorbic/cursus check-world [directory] [easting northing]` checks published data without a browser: it loads every tile, compares neighbouring tiles and levels, and prints heights around a position.
