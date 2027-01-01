@@ -6,6 +6,25 @@ export type HeightEncoding = (typeof HEIGHT_ENCODINGS)[number];
 
 const HEIGHT_ENCODINGS = ["uint16-le", "uint16-delta-planes"] as const;
 
+/** Heights of one file of the backdrop. */
+interface BackdropHeights {
+	/** Metres between heights along the edge of the lattice. */
+	spacing: number;
+	scale: number;
+	offset: number;
+	hash: string;
+}
+
+/** Land beyond the lattice, for the view. See "Backdrop" in docs/formats/terrain.md. */
+export interface BackdropLayer {
+	encoding: HeightEncoding;
+	blobSuffix: string;
+	/** The published heights along the edge of the lattice. */
+	edge: BackdropHeights;
+	/** Rows of heights at a distance from the edge in metres: inside it if negative. */
+	land: BackdropHeights & { rows: number[] };
+}
+
 /** What every version of the Cursus world manifest has. See docs/formats/terrain.md. */
 interface BaseManifest {
 	format: "cursus-world";
@@ -34,6 +53,8 @@ interface BaseManifest {
 		/** Level, then `"x,y"`, to the hash that names the tile's blob. */
 		tiles: Record<string, Record<string, string>>;
 	};
+	/** Worlds need not have one. */
+	backdrop?: BackdropLayer;
 }
 
 /** Version 0: bare terrain. */
@@ -195,6 +216,45 @@ function tileIndex(
 	return checked;
 }
 
+function backdropLayer(json: Json): BackdropLayer {
+	const layer = object(json, "backdrop");
+	const heights = (name: string): BackdropHeights => {
+		const part = object(layer, name);
+		const scale = number(part, "scale");
+		if (scale <= 0) throw new ManifestError('Manifest field "scale" must be positive');
+		return {
+			spacing: number(part, "spacing", { min: 1, integer: true }),
+			scale,
+			offset: number(part, "offset"),
+			hash: hash(part, "hash", `the ${name} of the backdrop`),
+		};
+	};
+	const edge = heights("edge");
+	const land = heights("land");
+	if (land.spacing % edge.spacing !== 0) {
+		throw new ManifestError("The backdrop's land must be spaced at a multiple of its edge");
+	}
+	const { rows } = object(layer, "land");
+	if (
+		!Array.isArray(rows) ||
+		!rows.every(
+			(row, k): row is number => Number.isFinite(row) && (k === 0 || row > (rows[k - 1] as number)),
+		) ||
+		!rows.includes(0) ||
+		rows.at(-1) === 0
+	) {
+		throw new ManifestError(
+			'Manifest field "rows" must be rising distances that include 0 and end above it',
+		);
+	}
+	return {
+		encoding: heightEncoding(layer),
+		blobSuffix: string(layer, "blobSuffix"),
+		edge,
+		land: { ...land, rows },
+	};
+}
+
 function classLayer(json: Json, extent: Extent): WorldManifestV1["classes"] {
 	const classes = object(json, "classes");
 	const heights = object(json, "heights");
@@ -318,6 +378,7 @@ export function parseManifest(json: unknown): WorldManifest {
 			blobSuffix: string(heights, "blobSuffix"),
 			tiles: tileIndex(heights, { ...extent, tileIntervals, levels }),
 		},
+		...(json.backdrop !== undefined && { backdrop: backdropLayer(json) }),
 	};
 	if (json.version === 0) return { ...base, version: 0 };
 

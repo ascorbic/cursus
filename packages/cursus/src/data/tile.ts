@@ -38,6 +38,26 @@ export interface DecodedSamples {
 
 const littleEndianHost = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
+/**
+ * Arranges the uncompressed bytes of a file as rows of samples, south or
+ * innermost row first. Takes ownership of `buffer`.
+ */
+export function readSamples(
+	buffer: ArrayBuffer,
+	encoding: HeightEncoding,
+	columns: number,
+	rows: number,
+): Uint16Array<ArrayBuffer> {
+	const expected = columns * rows * 2;
+	if (buffer.byteLength !== expected) {
+		throw new TileDecodeError(
+			`The file should hold ${expected} bytes but has ${buffer.byteLength}. ` +
+				`If it is smaller, the server may be missing the "Content-Encoding: br" header.`,
+		);
+	}
+	return encoding === "uint16-le" ? readPlain(buffer) : readDeltaPlanes(buffer, columns, rows);
+}
+
 /** Reads samples stored as they are, in place. */
 function readPlain(buffer: ArrayBuffer): Uint16Array<ArrayBuffer> {
 	const samples = new Uint16Array(buffer);
@@ -53,11 +73,15 @@ function readPlain(buffer: ArrayBuffer): Uint16Array<ArrayBuffer> {
  * sample's difference from its neighbours, plus 128. Storing into the array
  * wraps to 16 bits, as the format requires.
  */
-function readDeltaPlanes(buffer: ArrayBuffer, stride: number): Uint16Array<ArrayBuffer> {
+function readDeltaPlanes(
+	buffer: ArrayBuffer,
+	stride: number,
+	rows: number,
+): Uint16Array<ArrayBuffer> {
 	const bytes = new Uint8Array(buffer);
-	const count = stride * stride;
+	const count = stride * rows;
 	const samples = new Uint16Array(count);
-	for (let b = 0, k = 0; b < stride; b++) {
+	for (let b = 0, k = 0; b < rows; b++) {
 		let sum = 0;
 		for (let a = 0; a < stride; a++, k++) {
 			sum += (bytes[k]! | (bytes[k + count]! << 8)) - 128;
@@ -71,14 +95,7 @@ function readDeltaPlanes(buffer: ArrayBuffer, stride: number): Uint16Array<Array
 export function decodeSamples(buffer: ArrayBuffer, layout: TileLayout): DecodedSamples {
 	const { intervals, apron, encoding, noData } = layout;
 	const stride = intervals + 1 + 2 * apron;
-	const expected = stride * stride * 2;
-	if (buffer.byteLength !== expected) {
-		throw new TileDecodeError(
-			`A tile should hold ${expected} bytes but has ${buffer.byteLength}. ` +
-				`If it is smaller, the server may be missing the "Content-Encoding: br" header.`,
-		);
-	}
-	const samples = encoding === "uint16-le" ? readPlain(buffer) : readDeltaPlanes(buffer, stride);
+	const samples = readSamples(buffer, encoding, stride, stride);
 	let low = 65536;
 	let high = -1;
 	let hasNoData = false;

@@ -2,6 +2,7 @@ import {
 	DataTexture,
 	type Mesh,
 	MeshLambertNodeMaterial,
+	type Node,
 	SRGBColorSpace,
 	type Texture,
 	Vector4,
@@ -41,6 +42,19 @@ export interface TerrainMaterial {
 	material: MeshLambertNodeMaterial;
 	/** Lattice position of the scene's origin, in metres east and north of the lattice's. */
 	setOrigin(east: number, north: number): void;
+}
+
+/**
+ * How much lighter or darker the ground is at a place, in metres east and north
+ * on the lattice. It fades out away from the viewer.
+ */
+export function mottled(place: Node<"vec2">): Node<"float"> {
+	const distance = positionView.length();
+	const near = distance.div(60).oneMinus().clamp();
+	const middle = distance.div(900).oneMinus().clamp();
+	const fine = mx_noise_float(place.mul(1.7)).mul(near);
+	const broad = mx_noise_float(place.mul(0.06)).mul(middle);
+	return fine.mul(0.3).add(broad.mul(0.18));
 }
 
 /**
@@ -118,22 +132,17 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 	// steep, with faint mottling near the viewer to give a sense of movement.
 	material.colorNode = Fn(() => {
 		const place = vec2(positionWorld.x.add(originEast), originNorth.sub(positionWorld.z));
-		const distance = positionView.length();
-		const near = distance.div(60).oneMinus().clamp();
-		const middle = distance.div(900).oneMinus().clamp();
-		const fine = mx_noise_float(place.mul(1.7)).mul(near);
-		const broad = mx_noise_float(place.mul(0.06)).mul(middle);
+		const mottling = mottled(place);
 		const steep = normalWorld.y.oneMinus().mul(5).clamp();
 		if (groundApron !== undefined) {
 			const ground = blend[0]!.add(blend[1]!).add(blend[2]!).add(blend[3]!).div(4);
 			// The same, but only as much as each class of ground varies.
 			const varies = ground.a;
 			const colour = mix(ground.rgb, vec3(0.45, 0.44, 0.26), steep.mul(varies).mul(0.7));
-			const mottling = fine.mul(0.3).add(broad.mul(0.18));
 			return colour.mul(mottling.mul(varies.mul(0.75).add(0.25)).add(1));
 		}
 		const grass = mix(vec3(0.16, 0.22, 0.075), vec3(0.42, 0.4, 0.25), steep);
-		return grass.mul(fine.mul(0.3).add(broad.mul(0.18)).add(1));
+		return grass.mul(mottling.add(1));
 	})();
 
 	return {

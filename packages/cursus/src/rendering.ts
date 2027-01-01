@@ -1,3 +1,4 @@
+export { BackdropRenderer, type BackdropRendererOptions } from "./rendering/backdrop-renderer.ts";
 export {
 	FeatureRenderer,
 	type FeatureRendererOptions,

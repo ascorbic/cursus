@@ -1,3 +1,9 @@
+export { loadBackdrop } from "./streaming/backdrop.ts";
+export {
+	type BackdropMeshData,
+	type BackdropSideMesh,
+	buildBackdropMesh,
+} from "./streaming/backdrop-mesh.ts";
 export { ChunkLayer, type ChunkLayerOptions, type LayerChunk } from "./streaming/chunk-layer.ts";
 export {
 	type Feature,

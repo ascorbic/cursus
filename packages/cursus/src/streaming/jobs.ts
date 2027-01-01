@@ -1,6 +1,8 @@
+import { type BackdropLayout, decodeBackdrop } from "../data/backdrop.ts";
 import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/tile.ts";
 import { decodeTrees, type TreeChunk } from "../data/trees.ts";
 import { decodeVectors, type VectorChunk } from "../data/vectors.ts";
+import { type BackdropMeshData, buildBackdropMesh } from "./backdrop-mesh.ts";
 import { buildSolidMesh, type SolidMeshData } from "./solid-mesh.ts";
 import { buildTerrainMesh, type TerrainMeshData, type TerrainMeshInput } from "./terrain-mesh.ts";
 import { buildTreeInstances, type TreeInstances } from "./tree-instances.ts";
@@ -23,6 +25,10 @@ export interface TerrainJobs {
 	mesh: { input: TerrainMeshInput; output: TerrainMeshData };
 	vectors: { input: { buffer: ArrayBuffer; chunkSize: number }; output: VectorChunkData };
 	trees: { input: { buffer: ArrayBuffer }; output: TreeChunkData };
+	backdrop: {
+		input: { edge: ArrayBuffer; land: ArrayBuffer; layout: BackdropLayout };
+		output: BackdropMeshData;
+	};
 }
 
 export type TerrainJobName = keyof TerrainJobs;
@@ -58,6 +64,18 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 			const mesh = buildSolidMesh(records, job.input.chunkSize);
 			const transfer = mesh ? [mesh.positions.buffer, mesh.surfaces.buffer, mesh.index.buffer] : [];
 			return { output: { records, mesh }, transfer };
+		}
+		case "backdrop": {
+			const { edge, land, layout } = job.input;
+			const output = buildBackdropMesh(decodeBackdrop(edge, land, layout));
+			return {
+				output,
+				transfer: output.sides.flatMap(({ positions, normals, index }) => [
+					positions.buffer,
+					normals.buffer,
+					index.buffer,
+				]),
+			};
 		}
 		case "trees": {
 			const trees = decodeTrees(job.input.buffer);

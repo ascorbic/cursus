@@ -1,7 +1,8 @@
 import { Color, DirectionalLight, HemisphereLight, type Scene, Vector3 } from "three/webgpu";
 import { color, densityFogFactor, fog, mix, normalWorldGeometry, uniform } from "three/tsl";
 
-const HORIZON = new Color(0xc3cfd6);
+/** Colour of the sky at the horizon, and of haze. */
+export const HORIZON = new Color(0xc3cfd6);
 const ZENITH = new Color(0x4f86bd);
 const SUN = new Color(0xfff0d8);
 

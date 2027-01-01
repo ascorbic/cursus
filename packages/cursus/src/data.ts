@@ -1,9 +1,19 @@
+export {
+	type Backdrop,
+	BACKDROP_SIDES,
+	type BackdropLayout,
+	backdropLayout,
+	type BackdropSide,
+	backdropStops,
+	decodeBackdrop,
+} from "./data/backdrop.ts";
 export { ChunkDecodeError, ChunkGrid } from "./data/chunks.ts";
 export { ClassTile, decodeClasses, loadClassTile } from "./data/classes.ts";
 export { gridReference } from "./data/grid-reference.ts";
 export { TerrainGrid, tileId } from "./data/grid.ts";
 export { heightAt, type TileSource } from "./data/heights.ts";
 export {
+	type BackdropLayer,
 	type ChunkedLayer,
 	type GroundClass,
 	type HeightEncoding,

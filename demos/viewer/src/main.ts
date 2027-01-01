@@ -1,9 +1,10 @@
 import { gridReference, loadWorld } from "@ascorbic/cursus/data";
 import { Walker, type WalkerInput, type WorldPosition } from "@ascorbic/cursus/physics";
-import { FeatureRenderer, TerrainRenderer } from "@ascorbic/cursus/rendering";
+import { BackdropRenderer, FeatureRenderer, TerrainRenderer } from "@ascorbic/cursus/rendering";
 import {
 	FeatureStreamer,
 	hasFeatures,
+	loadBackdrop,
 	TileStreamer,
 	WorkerJobRunner,
 } from "@ascorbic/cursus/streaming";
@@ -14,7 +15,7 @@ import { FrameStats } from "./frame-stats.ts";
 import { bindKeyboardAndMouse } from "./keyboard-mouse.ts";
 import { compactReadout, Panels, watchScreenSize } from "./panels.ts";
 import { readSettings } from "./settings.ts";
-import { addSky } from "./sky.ts";
+import { addSky, HORIZON } from "./sky.ts";
 import { startingPlace } from "./starting-place.ts";
 import { bindTouch, hasTouch } from "./touch-controls.ts";
 import { readWalk, topSpeed } from "./walking.ts";
@@ -83,6 +84,16 @@ async function start(): Promise<void> {
 	scene.add(terrain.object);
 	if (standing) scene.add(standing.object);
 	const setHaze = addSky(scene, settings.fog);
+	let backdrop: BackdropRenderer | undefined;
+	// Nothing waits for it: the land beyond the edge only adds to the view.
+	loadBackdrop(world, jobs).then(
+		(data) => {
+			if (!data) return;
+			backdrop = new BackdropRenderer({ world, data, terrain, sky: HORIZON });
+			scene.add(backdrop.object);
+		},
+		(error: unknown) => console.error("Could not load the land beyond the edge", error),
+	);
 	const camera = new PerspectiveCamera(65, 1, 0.1, 100_000);
 	camera.rotation.order = "YXZ";
 
@@ -297,6 +308,7 @@ async function start(): Promise<void> {
 			immediate: arriving,
 		});
 		standing?.update();
+		backdrop?.update();
 		streamer.endFrame();
 		setHaze(eye.height);
 		renderer.render(scene, camera);
