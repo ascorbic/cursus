@@ -27,6 +27,7 @@ from rasterio.transform import from_origin
 from rasterio.windows import Window
 
 from cursus_pipeline import heights
+from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.ea_lidar import DESTINATION, PRODUCTS, Survey, mirrored
 from cursus_pipeline.errors import CursusError, TaskError
 from cursus_pipeline.heights import HeightError, Patch, TileId
@@ -115,6 +116,7 @@ def observe_task(survey: Survey) -> Task:
         inputs={"dtm": mirrored_key(survey)},
         outputs=[measured_key(survey)],
         run=lambda context: _observe(context, survey),
+        modules=[tile_grid],
     )
 
 
@@ -215,6 +217,7 @@ def reconstruct_task(survey: Survey, reconstruction: Reconstruction) -> Task:
         inputs={"measured": measured_key(survey)},
         outputs=[ground, covered],
         run=run,
+        modules=[heights, tile_grid],
     )
 
 
@@ -295,6 +298,7 @@ def _block_task(build: Build, block: TileId, tiles: list[TileId], sources: list[
         },
         outputs=[build.key(tile) for tile in tiles],
         run=run,
+        modules=[heights, tile_grid],
     )
 
 
@@ -330,6 +334,7 @@ def _coarse_task(build: Build, tiles: list[TileId], parts: list[TileId]) -> Task
         inputs={name(part): build.key(part) for part in parts},
         outputs=[build.key(tile) for tile in tiles],
         run=run,
+        modules=[heights],
     )
 
 

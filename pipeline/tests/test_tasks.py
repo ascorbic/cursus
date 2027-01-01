@@ -1,14 +1,19 @@
 import json
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from functools import partial
 from io import BytesIO
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
 from fakes import FakeS3Client
 
-from cursus_pipeline import tasks
+from cursus_pipeline import heights, publish, tasks, terrain, tiles
+from cursus_pipeline.config import PIPELINE_ROOT
+from cursus_pipeline.ea_lidar import PRODUCTS, Survey
 from cursus_pipeline.errors import DamagedObjectError, IngestError, ObjectError, TaskError
 from cursus_pipeline.store import LayeredStore, LocalStore, S3Store, hash_file
 from cursus_pipeline.tasks import Ingest, Json, Task, TaskContext, run_ingest, run_task
@@ -102,16 +107,70 @@ def test_key_covers_everything_that_matters(
     assert len(set(keys)) == len(keys) == upper.runs
 
 
-@pytest.mark.parametrize("part", ["source", "lockfile"])
-def test_key_covers_the_code(
-    task: Task, store: LayeredStore, monkeypatch: pytest.MonkeyPatch, part: str
+@pytest.fixture
+def edit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[[ModuleType], None]:
+    """Makes a module's source appear to have been edited."""
+
+    def apply(module: ModuleType) -> None:
+        assert module.__file__
+        source = Path(module.__file__)
+        edited = tmp_path / source.name
+        edited.write_bytes(source.read_bytes() + b"# edited\n")
+        monkeypatch.setattr(module, "__file__", str(edited))
+
+    return apply
+
+
+@pytest.mark.parametrize(
+    ("module", "status"),
+    [(sys.modules[__name__], "ran"), (heights, "ran"), (tiles, "skipped")],
+    ids=["defining", "named", "unnamed"],
+)
+def test_key_covers_the_modules_a_task_names(
+    task: Task,
+    store: LayeredStore,
+    edit: Callable[[ModuleType], None],
+    module: ModuleType,
+    status: str,
 ) -> None:
-    digests = dict(tasks.code_digests())
-    first = run_task(task, store)
-    monkeypatch.setattr(tasks, "code_digests", lambda: {**digests, part: "changed"})
-    second = run_task(task, store)
-    assert second.status == "ran"
-    assert second.key != first.key
+    task = replace(task, modules=[heights])
+    run_task(task, store)
+    edit(module)
+    assert run_task(task, store).status == status
+
+
+def test_wrapping_a_function_does_not_hide_its_module(task: Task) -> None:
+    assert list(tasks.code_digests(replace(task, run=partial(task.run)))) == [__name__]
+
+
+def test_key_does_not_cover_the_lockfile(
+    task: Task, store: LayeredStore, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    run_task(task, store)
+    lockfile = (PIPELINE_ROOT / "uv.lock").read_text()
+    added = '\n[[package]]\nname = "another"\nversion = "1.0"\n'
+    (tmp_path / "uv.lock").write_text(lockfile + added)
+    monkeypatch.setattr(tasks, "PIPELINE_ROOT", tmp_path)
+    assert run_task(task, store).status == "skipped"
+
+
+def test_modules_in_the_keys_of_terrain_tasks(edit: Callable[[ModuleType], None]) -> None:
+    survey = Survey(PRODUCTS["dtm"], 2021, tiles.parse_tile("SU14SW"))
+    present = terrain.RECONSTRUCTIONS["present"]
+    covered = {survey.tile: [heights.TileId(level, 0, 0) for level in range(heights.LEVELS)]}
+    plan = terrain.plan_bake(terrain.Build(present, "viewer", "plain"), covered)
+    assert plan.coarse
+    expected: list[tuple[Task, set[ModuleType]]] = [
+        (terrain.observe_task(survey), {terrain, tiles}),
+        (terrain.reconstruct_task(survey, present), {terrain, heights, tiles}),
+        (next(iter(plan.blocks.values())), {terrain, heights, tiles}),
+        (plan.coarse, {terrain, heights}),
+    ]
+    before = [tasks.code_digests(each) for each, _ in expected]
+    for (_, modules), digests in zip(expected, before, strict=True):
+        assert set(digests) == {module.__name__ for module in modules}
+    edit(publish)
+    assert [tasks.code_digests(each) for each, _ in expected] == before
 
 
 def test_order_and_number_type_do_not_matter(
@@ -436,11 +495,11 @@ RAW = "source/x/SU1040"
 
 
 def test_ingest_fetches_once(
-    local: LocalStore, store: LayeredStore, monkeypatch: pytest.MonkeyPatch
+    local: LocalStore, store: LayeredStore, edit: Callable[[ModuleType], None]
 ) -> None:
     download = Download()
     first = run_ingest(download.task(), store)
-    monkeypatch.setattr(tasks, "code_digests", lambda: {"source": "changed"})
+    edit(sys.modules[__name__])
     second = run_ingest(download.task(), store, verify=True)
     assert (first.status, second.status, download.fetches) == ("ran", "skipped", 1)
     assert first.record["retrieval"] == {"url": "https://example.test/raw"}

@@ -89,7 +89,7 @@ The output is described in the [terrain format](../docs/formats/terrain.md). Eac
 - **Blocks** nest exactly in the quadtree, so each runtime tile belongs to one. Source tiles do not: a runtime tile can straddle four.
 - **Coverage** lists the runtime tiles that a source tile has data for. Bake reads it to know which files to declare, because a tile without data is not written.
 - **Missing source tiles** are no data. When one arrives, the blocks it touches have a new input and are baked again, then the coarse levels are, and the rest is skipped.
-- **Stale work is refused.** Bake and publish stop if the terrain they would use is not what the current code and sources give, and say what to run. After a change to the code, that means running without `--tile`.
+- **Stale work is refused.** Bake and publish stop if the terrain they would use is not what the current code and sources give, and say what to run. After a change to code that the terrain tasks' [keys](#tasks) cover, that means running without `--tile`.
 - **Tiles that lose their data** stay in the `runtime` layer, which has no deletion, but are left out of the next manifest.
 
 To split a bake into jobs, reconstruct every tile, run `cursus bake terrain --block X,Y` for each block (x from 0 to 10, y from 0 to 6), and then `cursus bake terrain --coarse` and `cursus publish terrain`. A block with no terrain does nothing.
@@ -106,7 +106,7 @@ cursus check terrain
 ```
 
 - **`--local`** takes the bake from the local store alone. Without it, the remote store is first brought up to date with the bake, one file at a time, as for any other command. That sends every tile twice: once to `runtime/` and once to `public/`.
-- **If the bake is out of date**, which it is after any change to the code, `cursus terrain --to-bucket --local` bakes and publishes in one go.
+- **If the bake is out of date**, as it is after a change to code that its tasks' [keys](#tasks) cover, `cursus terrain --to-bucket --local` bakes and publishes in one go.
 - **Headers** are stored with each object, for a web server to pass on. They are defined once, by `LAYOUT` in `publish.py`:
 
   | Files        | Content-Type               | Content-Encoding | Cache-Control                         |
@@ -163,15 +163,20 @@ When there is a remote store it is authoritative, and local files are copies of 
 
 A task declares:
 
-- **A name and a version.** Raise the version when the meaning of the output changes.
+- **A name and a version.** Raise the version when the output changes for a reason that the key does not cover, as explained below.
 - **Inputs**, each under a name of its own. An input is a store key, including any neighbouring tile that is read, or a file from the repository such as an override. Order never matters. If precedence does, make it a parameter.
+- **Modules**, if code outside the task's own module computes part of its output. Terrain's bake, for example, names `heights.py`.
 - **Parameters.** `1` and `1.0` are the same; NaN and infinity are refused.
 - **A scope**: which build the outputs belong to, such as the reconstruction, game, style or tile.
 - **Outputs**, as store keys.
 
 **Output keys must contain every part of the scope** as a `name=value` segment, for example `work/ground/reconstruction=present/tile=SU1040/classes.tif`. Two builds that are both valid then never share a key. The runner refuses a key that leaves one out, and refuses `reconstruction`, `game`, `style` or `tile` as a parameter. It cannot know about other dimensions, so put any new one in the scope, not in the parameters.
 
-The task's key is a sha256 over all of that, with the content hash of each input, a hash of this package's Python source and a hash of `uv.lock`. Any change to the code or to a dependency therefore rebuilds every derived output. That is deliberate: it costs time, but never leaves something the current code would not make.
+The task's key is a sha256 over all of that, with the content hash of each input and the hash of the source of each module it covers: the one its `run` function is defined in, and any it names. Any edit to those files, even to a comment, makes the task run again. Changes to other modules and to `uv.lock` do not.
+
+The key does not follow imports, so it cannot see a change to a helper in a module that is not named, or a library upgrade that changes the output. Raise the task's version for those. If in doubt, run with `--force`.
+
+Keys used to cover the whole package and `uv.lock`, so anything built before that changed is out of date once and is built again on the next run; published worlds are not affected.
 
 Inputs are pulled to the local store to be hashed, even if the task is then skipped. The terrain commands first compare the hashes that the remote has recorded, so what they skip is not pulled. A task that runs is given private copies of its inputs, and the key is taken from those copies, so the key always describes the bytes that were read.
 

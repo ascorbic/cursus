@@ -10,15 +10,17 @@ import math
 import platform
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from functools import cache
+from functools import cache, partial
 from importlib import metadata
 from io import BytesIO
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Literal
 
 from cursus_pipeline.config import PIPELINE_ROOT
@@ -102,8 +104,11 @@ class Task:
     build: the reconstruction, the game, the style, the tile. Each must be a `dimension=value`
     segment of every output key, so that two valid builds never overwrite each other.
 
-    `params` holds anything else that affects the output. Raise `version` when the meaning of the
-    output changes. Changes to the code are noticed without it.
+    `params` holds anything else that affects the output.
+
+    The key covers the source of the module that `run` is defined in, and of any others listed in
+    `modules`. List those that compute part of the output. Raise `version` when the output changes
+    for a reason that the key cannot see, such as code in a module not listed, or a library.
     """
 
     name: str
@@ -113,6 +118,7 @@ class Task:
     inputs: Inputs = field(default_factory=dict)
     params: Mapping[str, Json] = field(default_factory=dict)
     scope: Mapping[str, str] = field(default_factory=dict)
+    modules: Sequence[ModuleType] = ()
 
     def __post_init__(self) -> None:
         pairs: Iterable[tuple[str, str | Path]] = (
@@ -319,7 +325,7 @@ def _identity(task: Task, hashes: Mapping[str, str]) -> dict[str, Json]:
         "params": dict(task.params),
         "inputs": dict(hashes),
         "outputs": sorted(task.outputs),
-        "code": dict(code_digests()),
+        "code": dict(code_digests(task)),
     }
 
 
@@ -351,21 +357,23 @@ def _completed(
     return Result(key, "skipped", record)
 
 
-@cache
-def code_digests() -> Mapping[str, str]:
-    """Hashes of this package's source and of the lockfile, which are part of every task's key.
+def code_digests(task: Task) -> Mapping[str, str]:
+    """Hashes of the source of the modules that a task's key covers, by module name."""
+    run: Any = task.run
+    while isinstance(run, partial):
+        run = run.func
+    digests = {}
+    for module in (sys.modules[run.__module__], *task.modules):
+        if module.__file__ is None:
+            raise TaskError(f"{task.name}: {module.__name__} has no source file")
+        digests[module.__name__] = _source_digest(Path(module.__file__))
+    return digests
 
-    Coarse on purpose: any change to the code rebuilds everything, which costs time but never
-    leaves an output that the current code would not produce.
-    """
-    package = Path(__file__).parent
-    digest = hashlib.sha256()
-    for path in sorted(package.rglob("*.py")):
-        digest.update(f"{path.relative_to(package).as_posix()}\0{hash_file(path)}\n".encode())
-    lockfile = PIPELINE_ROOT / "uv.lock"
-    if not lockfile.is_file():
-        raise TaskError(f"{lockfile} is missing, so the environment cannot be identified")
-    return {"source": digest.hexdigest(), "lockfile": hash_file(lockfile)}
+
+@cache
+def _source_digest(path: Path) -> str:
+    """Hash of a source file, read once so that an edit during a run does not change its keys."""
+    return hash_file(path)
 
 
 def run_ingest(task: Ingest, store: LayeredStore, *, verify: bool = False) -> Result:

@@ -77,7 +77,7 @@ Rules for working on the pipeline:
 
 - Bulk data lives under `data/` (gitignored) and in the R2 bucket; never commit it.
 - Objects under `source/` are immutable once written.
-- A task's key does not detect code changes: when you change what a task computes, raise its version.
+- A task's key covers the source of its own module and of any it names in `modules`, and nothing else. Raise the task's version when you change what it computes somewhere the key does not cover, such as an unnamed module or a library. When in doubt, run with `--force`.
 - Credentials come from environment variables only: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, or `CURSUS_R2_ACCESS_KEY_ID` and `CURSUS_R2_SECRET_ACCESS_KEY` (alongside `CURSUS_DATA_DIR`, `CURSUS_R2_BUCKET` and `CURSUS_R2_ENDPOINT` for store configuration). Never write credentials to code, config files, logs, records or test fixtures. A local `.env` file is gitignored.
 - Tests must not touch the network or the bucket.
 - Every conversion into British National Grid must use the Ordnance Survey OSTN15 correction grid and fail without it. Convert only through `cursus_pipeline.osgb`; the linter refuses `pyproj`, `rasterio.warp` and `rasterio.vrt` anywhere else.

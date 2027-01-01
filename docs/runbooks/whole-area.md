@@ -23,7 +23,7 @@ cd cursus/pipeline
 uv sync --locked
 ```
 
-Stay on the commit you cloned for the whole run. A task's key includes a digest of the pipeline's code, so pulling new commits part-way makes finished work count as out of date.
+Stay on the commit you cloned for the whole run if you can, so that one version of the code made everything. Pulling an unrelated commit part-way does not discard finished work: a task runs again only if its version, its inputs or parameters, or the modules its key covers have changed.
 
 ### 2. Check access to the bucket
 
