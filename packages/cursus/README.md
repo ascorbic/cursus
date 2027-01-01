@@ -52,6 +52,8 @@ CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
 
 The page's query string can set the start (`e`, `n`, `bearing`), a different `world` URL, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `fog` (density per metre, or 0) and `pixelratio` (the highest allowed; the default is 1.5).
 
+On a touchscreen, the left thumb moves a stick that appears where it lands in the lower left: push to walk, and past the outer ring to run, or to fly four times faster. Dragging anywhere else turns the view. Buttons in the lower right jump, fly and walk on by itself, and set the speed of the last two. On small screens the readout is one line, with the position and the median, 95th percentile and worst frame times since the last reset; tap it for the rest.
+
 ### As a Cloudflare Worker
 
 `demos/viewer` also builds into a Worker, `cursus-viewer`, which serves the viewer and, under `/world/`, the published files in the `public/` part of the `cursus-data` bucket. To try the Worker locally with a simulated bucket, which needs no Cloudflare account:

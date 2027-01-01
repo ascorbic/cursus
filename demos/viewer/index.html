@@ -2,20 +2,55 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<title>Cursus viewer</title>
 		<link rel="icon" href="data:," />
 		<link rel="stylesheet" href="/src/style.css" />
 	</head>
 	<body>
-		<canvas id="view"></canvas>
-		<pre id="readout" hidden></pre>
-		<div id="message" role="status">Loading&hellip;</div>
-		<div id="help">
-			Click to look around. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move,
-			<kbd>Shift</kbd> run, <kbd>Space</kbd> jump, <kbd>P</kbd> walk on by itself, <kbd>F</kbd> fly
-			(<kbd>E</kbd> up, <kbd>Q</kbd> down, wheel for speed), <kbd>G</kbd> land here,
-			<kbd>R</kbd> reset the run statistics, <kbd>H</kbd> hide.
+		<div id="viewer">
+			<canvas id="view"></canvas>
+			<div id="stick" aria-hidden="true"><div id="knob"></div></div>
+			<div id="panels">
+				<div id="readout" hidden>
+					<button type="button" id="readout-text" data-control="expand"></button>
+					<div id="readout-actions">
+						<button type="button" data-control="reset">Reset statistics</button>
+						<button type="button" data-control="hide">Hide</button>
+					</div>
+				</div>
+				<button type="button" id="show-readout" data-control="show-readout" hidden>Stats</button>
+				<div id="help">
+					<div class="for-keyboard">
+						Click to look around. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move,
+						<kbd>Shift</kbd> run, <kbd>Space</kbd> jump, <kbd>P</kbd> walk on by itself,
+						<kbd>F</kbd> fly (<kbd>E</kbd> up, <kbd>Q</kbd> down, wheel for speed),
+						<kbd>G</kbd> land here, <kbd>R</kbd> reset the run statistics, <kbd>H</kbd> hide.
+					</div>
+					<div class="for-touch">
+						<b>Left thumb</b> in the lower left: push to walk, push past the outer ring to run.
+						<b>Drag</b> anywhere else to look around. <b>Walk on</b> keeps going by itself.
+						<b>Fly</b> takes off; tap it again to return to where you took off, or
+						<b>Land here</b> to stay. Tap the numbers at the top for more, and <b>?</b> for this
+						help.
+					</div>
+				</div>
+			</div>
+			<button type="button" id="help-button" data-control="help" aria-label="Help">?</button>
+			<div id="buttons">
+				<div id="speed" hidden>
+					<button type="button" data-control="slower" aria-label="Slower">&minus;</button>
+					<output id="speed-value"></output>
+					<button type="button" data-control="faster" aria-label="Faster">+</button>
+				</div>
+				<button type="button" id="autowalk" data-control="autowalk">Walk on</button>
+				<button type="button" id="land" data-control="land" hidden>Land here</button>
+				<button type="button" id="fly" data-control="fly">Fly</button>
+				<button type="button" id="jump" data-control="jump">Jump</button>
+				<button type="button" id="down" data-control="down" hidden>Down</button>
+				<button type="button" id="up" data-control="up" hidden>Up</button>
+			</div>
+			<div id="message" role="status">Loading&hellip;</div>
 		</div>
 		<script type="module" src="/src/main.ts"></script>
 	</body>

@@ -1,73 +1,122 @@
-const LOOK_SPEED = 0.0022;
 const MAX_PITCH = (89 * Math.PI) / 180;
+const MIN_FLY_SPEED = 2;
+const MAX_FLY_SPEED = 2000;
+/** An ordinary walking pace, in metres per second. */
+const STROLL = 1.4;
+const SPEED_STEP = 1.5;
 
-/** Keyboard and mouse state. Angles are in radians. */
-export class Controls {
+/** How much faster than running the player can go when walking by itself. */
+export const MAX_AUTOWALK_FACTOR = 4;
+
+/** What one kind of input is asking for at the moment. */
+export interface InputSource {
+	/** From -1 to 1, along the view, to its right, and upwards. */
+	readonly forward: number;
+	readonly right: number;
+	readonly up: number;
+	/** Run, or fly faster. */
+	readonly fast: boolean;
+	readonly jump: boolean;
+}
+
+/** Something done once each time a key or button is pressed. */
+export type Action =
+	| "fly"
+	| "land"
+	| "autowalk"
+	| "faster"
+	| "slower"
+	| "reset"
+	| "hide"
+	| "help"
+	| "expand"
+	| "show-readout";
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/**
+ * The movement and view that the player is asking for. Each kind of input adds
+ * itself as a source, and calls `turn` and `act`. Angles are in radians.
+ */
+export class Controls implements InputSource {
 	/** Clockwise from north. */
 	bearing: number;
 	/** Upwards from the horizon. */
 	pitch = 0;
 	/** Metres per second when flying. */
 	flySpeed = 60;
-	/** Called with the code of each key as it is pressed, without repeats. */
-	onPress: ((code: string) => void) | undefined;
-	readonly #held = new Set<string>();
+	/** Metres per second when walking by itself. Starts at the running speed. */
+	autowalkSpeed: number;
+	/** Called for each action. */
+	onAction: ((action: Action) => void) | undefined;
+	readonly #runSpeed: number;
+	readonly #sources: InputSource[] = [];
 
-	constructor(element: HTMLElement, bearing: number) {
+	constructor(bearing: number, runSpeed: number) {
 		this.bearing = bearing;
-		element.addEventListener("click", () => {
-			if (document.pointerLockElement === element) return;
-			// Refused if the lock was released a moment ago; another click works.
-			Promise.resolve(element.requestPointerLock()).catch(() => {});
-		});
-		document.addEventListener("mousemove", (event) => {
-			if (document.pointerLockElement !== element) return;
-			this.bearing = (this.bearing + event.movementX * LOOK_SPEED) % (2 * Math.PI);
-			this.pitch = Math.min(
-				MAX_PITCH,
-				Math.max(-MAX_PITCH, this.pitch - event.movementY * LOOK_SPEED),
+		this.autowalkSpeed = this.#runSpeed = runSpeed;
+	}
+
+	addSource(source: InputSource): void {
+		this.#sources.push(source);
+	}
+
+	turn(right: number, up: number): void {
+		this.bearing = (this.bearing + right) % (2 * Math.PI);
+		this.pitch = clamp(this.pitch + up, -MAX_PITCH, MAX_PITCH);
+	}
+
+	act(action: Action): void {
+		this.onAction?.(action);
+	}
+
+	scaleFlySpeed(factor: number): void {
+		this.flySpeed = clamp(this.flySpeed * factor, MIN_FLY_SPEED, MAX_FLY_SPEED);
+	}
+
+	/** Changes the speed of flying, or of walking by itself, by whole steps. */
+	stepSpeed(steps: number, flying: boolean): void {
+		const factor = SPEED_STEP ** steps;
+		if (flying) {
+			this.scaleFlySpeed(factor);
+		} else {
+			this.autowalkSpeed = clamp(
+				this.autowalkSpeed * factor,
+				Math.min(STROLL, this.#runSpeed),
+				this.#runSpeed * MAX_AUTOWALK_FACTOR,
 			);
-		});
-		element.addEventListener(
-			"wheel",
-			(event) => {
-				event.preventDefault();
-				this.flySpeed = Math.min(2000, Math.max(2, this.flySpeed * 0.998 ** event.deltaY));
-			},
-			{ passive: false },
-		);
-		window.addEventListener("keydown", (event) => {
-			if (event.ctrlKey || event.metaKey || event.altKey) return;
-			if (event.code === "Space") event.preventDefault();
-			if (event.repeat) return;
-			this.#held.add(event.code);
-			this.onPress?.(event.code);
-		});
-		window.addEventListener("keyup", (event) => this.#held.delete(event.code));
-		window.addEventListener("blur", () => this.#held.clear());
+		}
 	}
 
 	get forward(): number {
-		return this.#axis("KeyW", "ArrowUp") - this.#axis("KeyS", "ArrowDown");
+		return this.#axis("forward");
 	}
 
 	get right(): number {
-		return this.#axis("KeyD", "ArrowRight") - this.#axis("KeyA", "ArrowLeft");
+		return this.#axis("right");
 	}
 
 	get up(): number {
-		return this.#axis("KeyE", "Space") - this.#axis("KeyQ", "KeyC");
+		return this.#axis("up");
 	}
 
 	get fast(): boolean {
-		return this.#held.has("ShiftLeft") || this.#held.has("ShiftRight");
+		return this.#sources.some((source) => source.fast);
 	}
 
 	get jump(): boolean {
-		return this.#held.has("Space");
+		return this.#sources.some((source) => source.jump);
 	}
 
-	#axis(key: string, alternative: string): number {
-		return this.#held.has(key) || this.#held.has(alternative) ? 1 : 0;
+	/** Whether the player is asking to move. */
+	get moving(): boolean {
+		return this.forward !== 0 || this.right !== 0 || this.up !== 0 || this.jump;
+	}
+
+	/** Sources add up, so opposite ones cancel, but never exceed one source at full. */
+	#axis(name: "forward" | "right" | "up"): number {
+		let sum = 0;
+		for (const source of this.#sources) sum += source[name];
+		return clamp(sum, -1, 1);
 	}
 }

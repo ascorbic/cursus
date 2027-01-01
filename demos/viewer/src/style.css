@@ -3,11 +3,35 @@ body {
 	margin: 0;
 	height: 100%;
 	overflow: hidden;
+	overscroll-behavior: none;
 	background: #b9c7d2;
 	font:
 		13px/1.5 system-ui,
 		sans-serif;
 	color: #fff;
+}
+
+#viewer {
+	/* Clear of notches, rounded corners and the browser's own bars. */
+	--top: calc(12px + env(safe-area-inset-top, 0px));
+	--right: calc(12px + env(safe-area-inset-right, 0px));
+	--bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+	--left: calc(12px + env(safe-area-inset-left, 0px));
+	--panel: rgb(0 0 0 / 60%);
+
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	/* Follows the address bar as it shows and hides. */
+	height: 100dvh;
+	overflow: hidden;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
 }
 
 #view {
@@ -19,34 +43,243 @@ body {
 #readout,
 #help,
 #message {
-	position: absolute;
-	margin: 0;
-	padding: 8px 12px;
 	border-radius: 6px;
-	background: rgb(0 0 0 / 60%);
+	background: var(--panel);
+}
+
+#help,
+#message {
+	padding: 8px 12px;
 	pointer-events: none;
 }
 
-#readout {
-	top: 12px;
-	left: 12px;
-	font:
-		12px/1.5 ui-monospace,
-		monospace;
+#panels {
+	position: absolute;
+	top: var(--top);
+	left: var(--left);
+	right: var(--right);
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	pointer-events: none;
 }
 
 #help {
-	bottom: 12px;
-	left: 12px;
+	position: fixed;
+	bottom: var(--bottom);
+	left: var(--left);
 	max-width: 46em;
 }
 
 #message {
+	position: absolute;
 	top: 50%;
 	left: 50%;
 	transform: translate(-50%, -50%);
-	max-width: 40em;
+	box-sizing: border-box;
+	width: max-content;
+	max-width: min(40em, 100% - 24px);
 	font-size: 15px;
+}
+
+button {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0 8px;
+	border: 1px solid rgb(255 255 255 / 35%);
+	border-radius: 12px;
+	background: rgb(0 0 0 / 40%);
+	color: inherit;
+	font: inherit;
+	pointer-events: auto;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+button.pressed,
+button[aria-pressed="true"] {
+	background: rgb(255 255 255 / 75%);
+	color: #1d2a33;
+}
+
+#readout-text {
+	display: block;
+	padding: 8px 12px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font:
+		12px/1.5 ui-monospace,
+		monospace;
+	text-align: left;
+	white-space: pre-wrap;
+}
+
+#readout-actions {
+	display: flex;
+	gap: 8px;
+	padding: 0 8px 8px;
+}
+
+#readout-actions button,
+#show-readout {
+	min-height: 44px;
+	padding: 0 14px;
+}
+
+#stick,
+#buttons,
+#help-button,
+#show-readout,
+#readout-actions,
+.for-touch {
+	display: none;
+}
+
+/* Devices with a touchscreen. */
+
+.touch #readout {
+	/* Leaves room for the help button. */
+	max-width: calc(100% - 52px);
+}
+
+.touch #readout-text {
+	min-height: 44px;
+}
+
+.touch #readout:not(.expanded) #readout-text {
+	/* One line, even on the narrowest phones. */
+	font-size: clamp(10px, 3vw, 12px);
+	white-space: pre;
+}
+
+.touch #readout.expanded #readout-actions {
+	display: flex;
+}
+
+.touch #show-readout {
+	display: block;
+}
+
+/* The lower corners are for thumbs. */
+.touch #help {
+	position: static;
+	box-sizing: border-box;
+	max-width: min(46em, 100%);
+}
+
+.touch[data-input="touch"] .for-touch {
+	display: block;
+}
+
+.touch[data-input="touch"] .for-keyboard {
+	display: none;
+}
+
+.touch #help-button {
+	position: absolute;
+	top: var(--top);
+	right: var(--right);
+	display: block;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	font-size: 18px;
+}
+
+.touch #buttons {
+	position: absolute;
+	right: var(--right);
+	bottom: var(--bottom);
+	display: grid;
+	grid-template-columns: 72px 72px;
+	grid-auto-rows: 64px;
+	gap: 10px;
+	font-size: 14px;
+	line-height: 1.2;
+	pointer-events: none;
+}
+
+#jump,
+#speed {
+	grid-column: span 2;
+}
+
+#speed {
+	display: flex;
+	align-self: end;
+	align-items: center;
+	justify-content: space-between;
+	height: 48px;
+	border-radius: 12px;
+	background: rgb(0 0 0 / 40%);
+	pointer-events: auto;
+}
+
+#speed button {
+	width: 48px;
+	height: 48px;
+	font-size: 22px;
+}
+
+/* Zero-sized, at the centre of the stick; the rings are drawn around it. */
+.touch #stick {
+	position: absolute;
+	top: calc(100% - var(--bottom) - 84px);
+	left: calc(var(--left) + 84px);
+	display: block;
+	opacity: 0.45;
+	pointer-events: none;
+}
+
+.touch #stick.active {
+	opacity: 1;
+}
+
+#stick::before,
+#stick::after,
+#knob {
+	position: absolute;
+	box-sizing: border-box;
+	border-radius: 50%;
+	content: "";
+	transform: translate(-50%, -50%);
+}
+
+/* These sizes are twice the distances in STICK, in touch.ts. */
+#stick::before {
+	width: 96px;
+	height: 96px;
+	border: 1px solid rgb(255 255 255 / 50%);
+	background: rgb(0 0 0 / 25%);
+}
+
+#stick::after {
+	width: 144px;
+	height: 144px;
+	border: 2px dashed rgb(255 255 255 / 50%);
+}
+
+#stick.running::after {
+	border: 2px solid #fff;
+}
+
+#knob {
+	z-index: 1;
+	width: 52px;
+	height: 52px;
+	background: rgb(255 255 255 / 70%);
+	transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px)));
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+	/* Beside the buttons, not under them. */
+	.touch #help {
+		max-width: min(46em, 100% - 170px);
+	}
 }
 
 [hidden] {

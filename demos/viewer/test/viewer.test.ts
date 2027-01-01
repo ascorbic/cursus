@@ -51,7 +51,9 @@ describe("readSettings", () => {
 			forceWebGL: false,
 			easting: undefined,
 			autowalk: false,
+			pixelRatio: 1.5,
 		});
+		expect(readSettings("http://x/?pixelratio=2.5").pixelRatio).toBe(2.5);
 		expect(
 			readSettings("http://x/?world=https://y/current/a/b/c.json&renderer=webgl&e=412250&n=oops"),
 		).toMatchObject({
