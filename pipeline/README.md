@@ -63,18 +63,18 @@ The share of missing pixels and the lowest and highest values of each raster go 
 
 ### Other sources
 
-| Source                   | Stored as                                                                             |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| `priority-habitats`      | `source/ne/priority_habitats_inventory/2026-09/<layer>/<tile>/<start>.json`           |
-| `living-england`         | `source/ne/living_england/2022-23/<layer>/<tile>/<start>.json`                        |
-| `crop-map`               | `source/rpa/crop_map_of_england/2025/<layer>/<tile>/<start>.json`                     |
-| `trees-outside-woodland` | `source/fr/trees_outside_woodland/v2/<layer>/<tile>/<start>.json`                     |
-| `forest-inventory`       | `source/fc/national_forest_inventory_england/2025-20260909/<tile>/<start>.json`       |
-| `os-openmap-local`       | `source/os/openmap_local/2026-10/shapefile/<square>.zip`, for the whole 100 km square |
-| `os-terrain-50`          | `source/os/terrain50/2026-07/ascii-grid/GB.zip`, for the whole of Great Britain       |
-| `sentinel-2` | `source/copernicus/sentinel2_quarterly_mosaics/<quarter>/30UWB_0_0/<band>/<part>.bin`, parts of larger files |
-| `openstreetmap`          | `source/osm/geofabrik/<date>/england.osm.pbf`, with its boundary in `england.poly`    |
-| `overpass`               | `source/osm/overpass/features-v1/<date>/<tile>.json`, in longitude and latitude       |
+| Source                   | Stored as                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `priority-habitats`      | `source/ne/priority_habitats_inventory/2026-09/<layer>/<tile>/<start>.json`                                  |
+| `living-england`         | `source/ne/living_england/2022-23/<layer>/<tile>/<start>.json`                                               |
+| `crop-map`               | `source/rpa/crop_map_of_england/2025/<layer>/<tile>/<start>.json`                                            |
+| `trees-outside-woodland` | `source/fr/trees_outside_woodland/v2/<layer>/<tile>/<start>.json`                                            |
+| `forest-inventory`       | `source/fc/national_forest_inventory_england/2025-20260909/<tile>/<start>.json`                              |
+| `os-openmap-local`       | `source/os/openmap_local/2026-10/shapefile/<square>.zip`, for the whole 100 km square                        |
+| `os-terrain-50`          | `source/os/terrain50/2026-07/ascii-grid/GB.zip`, for the whole of Great Britain                              |
+| `sentinel-2`             | `source/copernicus/sentinel2_quarterly_mosaics/<quarter>/30UWB_0_0/<band>/<part>.bin`, parts of larger files |
+| `openstreetmap`          | `source/osm/geofabrik/<date>/england.osm.pbf`, with its boundary in `england.poly`                           |
+| `overpass`               | `source/osm/overpass/features-v1/<date>/<tile>.json`, in longitude and latitude                              |
 
 Each object is a response exactly as it arrived. For a source that is fetched by tile, it holds every feature that touches the tile, whole, so a feature on an edge is in both tiles. The services match by bounding box, so a few features are just outside the tile.
 

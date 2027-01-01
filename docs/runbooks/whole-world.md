@@ -27,10 +27,11 @@ uv run cursus status
 uv run cursus tiles | awk 'NR>1 {print $1}' | xargs uv run cursus ingest all --date 2026-12-31 --tile
 ```
 
-Nearly everything is already in the bucket and is skipped. Two things are new:
+Nearly everything is already in the bucket and is skipped. Three things are new:
 
 - the OpenStreetMap extract of England for 31 December 2026 (1.7 GB), which `authored/sources.json` pins. The publisher deletes daily files after about a week, so this step matters: once it is in the bucket the project no longer depends on them;
 - OS Terrain 50 for Great Britain (162 MB), for the land beyond the edge.
+- Sentinel-2 mosaics for three springs (about 120 MB for the whole area, fetched as parts of larger files), which show worn ground. A present-day world stops if a tile lacks them.
 
 The command will exit with status 1 because of one known fault at the source: the 2021 intensity raster for `SU24NE` (`SU2545`) is a file of zeros. Nothing needs it. Any other failure is news: run the command again, and report what still fails.
 
