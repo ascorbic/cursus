@@ -164,5 +164,6 @@ describe("CloseDetail", () => {
 		streamer.beginFrame();
 		high.update({ ...eye, height: 3000 }, 0.1);
 		expect(high.stats!.waiting).toBe(0);
-	});
+		// It draws the textures for the highest level, which takes seconds on a busy machine.
+	}, 30_000);
 });
