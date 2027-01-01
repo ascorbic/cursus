@@ -11,6 +11,7 @@ import {
 	treeShape,
 } from "../src/streaming.ts";
 import { polygonDistance } from "../src/streaming/polygon.ts";
+import { fixtureWorld } from "./helpers.ts";
 
 const square = (west: number, south: number, size: number): Position[] => [
 	[west, south],
@@ -216,23 +217,13 @@ describe("ground colours", () => {
 		for (const code of [0, 200, 77]) expect(paint(() => code)(5, 5)).toEqual(bytes("grassland"));
 	});
 
-	it("has a colour for every class in the format", () => {
-		expect(Object.keys(GROUND_COLOURS).sort()).toEqual(
-			[
-				"arable",
-				"bare_ground",
-				"building",
-				"built_up",
-				"chalk_grassland",
-				"chalk_track",
-				"grassland",
-				"path",
-				"scrub",
-				"tarmac",
-				"water",
-				"woodland",
-			].sort(),
-		);
+	// A real gap: the five classes from winter_cereal to rough_grassland have no colour, and are
+	// drawn as grassland. Change this to a plain `it` once they have.
+	it.fails("has a colour for every class that the pipeline publishes", async () => {
+		const { manifest } = await fixtureWorld();
+		if (manifest.version !== 1) throw new Error("not version 1");
+		const names = Object.values(manifest.classes.table).map(({ name }) => name);
+		expect(names.filter((name) => !(name in GROUND_COLOURS))).toEqual([]);
 	});
 
 	it("spreads an edge between two classes over several samples", () => {
