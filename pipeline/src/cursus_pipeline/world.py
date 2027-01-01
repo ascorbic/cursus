@@ -597,10 +597,14 @@ class World:
                     decked[chunk] |= {tile, *near(self.tiles, [slab.geometry], 2 + slabs.MARGIN)}
         for tile in sorted({tile for tiles in decked.values() for tile in tiles}):
             self.classes(tile)
+        members = self._published(members)
+        decked = defaultdict(
+            set, {chunk: tiles for chunk, tiles in decked.items() if chunk.published}
+        )
         return self._bake(
             {
                 f"bake vectors {chunk.x},{chunk.y}": vectors.vectors_task(
-                    self.build, chunk, members[chunk], decked.get(chunk, ())
+                    self.build, chunk, members.get(chunk, set()), decked.get(chunk, ())
                 )
                 for chunk in sorted({*members, *decked})
             }
@@ -613,6 +617,7 @@ class World:
             path = self.store.local_path(trees.trees_key(self.plan.name, tile))
             for chunk in vectors.tree_chunks(read_trees(path)):
                 members[chunk].add(tile)
+        members = self._published(members)
         return self._bake(
             {
                 f"bake trees {chunk.x},{chunk.y}": vectors.trees_chunk_task(
@@ -621,6 +626,13 @@ class World:
                 for chunk, owners in sorted(members.items())
             }
         )
+
+    def _published(self, members: Mapping[Chunk, set[Tile]]) -> dict[Chunk, set[Tile]]:
+        """Without the chunks past the edge of the area, where ways and buildings can go on."""
+        found = {chunk: tiles for chunk, tiles in members.items() if chunk.published}
+        if left := len(members) - len(found):
+            self._tell(f"{left} chunks are left out, as they are outside the area")
+        return found
 
     def bake_backdrop(self) -> dict[str, str]:
         """Empty if OS Terrain 50 is not mirrored, as a world need not have a backdrop."""

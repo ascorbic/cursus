@@ -2,7 +2,7 @@
 
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,7 @@ from cursus_pipeline.tasks import Result, code_digests
 from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.terrain_edits import shaped_key
 from cursus_pipeline.tiles import Tile
+from cursus_pipeline.vectors import Chunk
 from cursus_pipeline.versions import feature_key
 from cursus_pipeline.world import World, WorldError
 
@@ -887,6 +888,25 @@ def test_what_is_left_out_is_said(copied: LayeredStore) -> None:
     assert "proposed: 1" in told
     # Nor can the override of the cottage apply, but that is nothing to settle.
     assert not any("conflict" in line for line in told)
+
+
+def test_chunks_outside_the_area_are_left_out(
+    copied: LayeredStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ways and buildings at the edge of the area go on past it."""
+    read = vectors.read_records
+
+    def past_the_edge(paths: Iterable[Mapping[str, Any]]) -> dict[Chunk, Any]:
+        found = read(paths)
+        return {**found, Chunk(-2, 5): found[min(found)], Chunk(44, 5): found[min(found)]}
+
+    world = World(copied, AUTHORED, "present", Log(), tiles=[WEST, EAST])
+    expected = world.bake_vectors()
+    monkeypatch.setattr(vectors, "read_records", past_the_edge)
+    told: list[str] = []
+    world = World(copied, AUTHORED, "present", Log(), tiles=[WEST, EAST], tell=told.append)
+    assert world.bake_vectors() == expected
+    assert "2 chunks are left out, as they are outside the area" in told
 
 
 def test_cover_has_to_be_mirrored_and_pinned(copied: LayeredStore, tmp_path: Path) -> None:
