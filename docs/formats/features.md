@@ -88,7 +88,7 @@ The vocabulary of classes so far:
 | `cover`    | `cover.arable`, `cover.bare_ground`, `cover.built_up`, `cover.fen`, `cover.grassland.chalk`, `cover.grassland.improved`, `cover.grassland.meadow`, `cover.grassland.rough`, `cover.grassland.wet`, `cover.heath`, `cover.orchard`, `cover.scrub`, `cover.water`, `cover.wood`, `cover.wood.broadleaved`, `cover.wood.conifer`, `cover.wood.felled`, `cover.wood.mixed`, `cover.wood.young`, `cover.other` |
 | `crop`     | `crop.barley.spring`, `crop.barley.winter`, `crop.beans.spring`, `crop.beans.winter`, `crop.cover`, `crop.fallow`, `crop.grass.permanent`, `crop.grass.temporary`, `crop.maize`, `crop.none` (not farmed), `crop.oats.spring`, `crop.oats.winter`, `crop.oilseed.winter`, `crop.peas.spring`, `crop.potato`, `crop.wheat.spring`, `crop.wheat.winter`, `crop.other`                                       |
 
-The names in `attrs` are `name`, `reference`, `surface`, `grade` (1 to 5), `levels`, `height` (metres from the ground to the top), `min_height` (metres from the ground to the underside, for what is held up, such as a lintel), `top_level` and `underside_level` (see [Authored features](#authored-features)), `material` (of a stone: `sarsen`, `bluestone` or `sandstone`), `taper`, `lean_east`, `lean_north`, `slope_east` and `slope_north` (the shape of a stone, see [Stones](#stones)), `access`, `one_way` (`forward` or `backward`, along the way as it is drawn), `bridge`, `tunnel`, `layer`, `value`, `reliability` and `probability`. `value` is the source's own word for what something is: for a building, such as `building=house` or `man_made=clarifier`, and for `cover` and `crop`, the value that gave the class, such as `AC66`. `reliability` is Living England's, and `probability` the crop map's. A source value that the code does not know gives `cover.other` or `crop.other`, and is counted in the task's record.
+The names in `attrs` are `name`, `reference`, `surface`, `grade` (1 to 5), `smoothness` (OpenStreetMap's word for it, such as `good`), `levels`, `height` (metres from the ground to the top), `min_height` (metres from the ground to the underside, for what is held up, such as a lintel), `top_level` and `underside_level` (see [Authored features](#authored-features)), `material` (of a stone: `sarsen`, `bluestone` or `sandstone`), `taper`, `lean_east`, `lean_north`, `slope_east` and `slope_north` (the shape of a stone, see [Stones](#stones)), `access`, `one_way` (`forward` or `backward`, along the way as it is drawn), `bridge`, `tunnel`, `layer`, `value`, `reliability` and `probability`. `value` is the source's own word for what something is: for a building, such as `building=house` or `man_made=clarifier`, for a way, such as `highway=residential`, and for `cover` and `crop`, the value that gave the class, such as `AC66`. `reliability` is Living England's, and `probability` the crop map's. A source value that the code does not know gives `cover.other` or `crop.other`, and is counted in the task's record.
 
 `habitat`, `landcover` and `woods_nfi` rows have the role `cover`, and never `wood`, which is a kind with an identity. The `landuse` role is recorded, but the phase 2 ground classes do not use it.
 
@@ -660,16 +660,28 @@ Living England's built-up land is above the crop map because crop cells are `69`
 
 | A way with                                                                                                                          | Is                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| A sealed surface: `asphalt`, `concrete`, `paved`, `paving_stones`, `sett`, `chipseal` or `metal`                                    | `tarmac`                               |
+| A sealed surface: `asphalt`, `concrete`, `paved`, `paving_stones`, `sett`, `chipseal` or `metal`                                    | Tarmac, of one of two grades           |
 | Surface `grass`, or track grade 5                                                                                                   | Grass                                  |
 | Track grade 4                                                                                                                       | Two wheel lines, with grass in between |
 | A loose surface: `gravel`, `fine_gravel`, `pebblestone`, `compacted`, `dirt`, `earth`, `ground`, `mud`, `rock`, `sand` or `unpaved` | `chalk_track`                          |
 | Track grade 2 or 3                                                                                                                  | `chalk_track`                          |
-| Track grade 1, or the class of a road                                                                                               | `tarmac`                               |
+| Track grade 1, or the class of a road                                                                                               | Tarmac, of one of two grades           |
 | The class of a path                                                                                                                 | `path`                                 |
 | Nothing else, which leaves tracks with no tags                                                                                      | `chalk_track`                          |
 
-Grass ways turn what is under them into `grassland`, apart from water and the classes that are grass already. The two lines of a grade 4 track are each `1` m wide, with `1` m of grass between them, and are `chalk_track`. Tunnels, ways on another layer and bridges over a gap that is not filled do not mark the ground. Where a [gap under a deck](#gaps-under-decks) is filled, all of the fill between its ends has the class of the way on it, in place of the water or track beneath. Where ways meet, tarmac is on top, then chalk, then paths.
+Grass ways turn what is under them into `grassland`, apart from water and the classes that are grass already. The two lines of a grade 4 track are each `1` m wide, with `1` m of grass between them, and are `chalk_track`. Tunnels, ways on another layer and bridges over a gap that is not filled do not mark the ground. Where a [gap under a deck](#gaps-under-decks) is filled, all of the fill between its ends has the class of the way on it, in place of the water or track beneath. Where ways meet, `tarmac` is on top, then `worn_tarmac`, then chalk, then paths, so the better road goes on unbroken through a junction.
+
+**Grades of tarmac.** `tarmac` is in good repair, and `worn_tarmac` is cracked and patched. The map seldom says how good a surface is, so the grade mostly goes by who looks after the road. The first of these that applies:
+
+| A sealed way with                                                                                                                         | Is            |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `smoothness` `excellent` or `good`                                                                                                        | `tarmac`      |
+| `smoothness` `bad` or worse                                                                                                               | `worn_tarmac` |
+| The class `way.road.major`, or `highway=residential` or `living_street`, whatever its access                                              | `tarmac`      |
+| The class `way.road.minor`, unless its `access` is `private`, `no`, `military`, `permit`, `forestry` or `agricultural`                    | `tarmac`      |
+| Anything else: service roads, car parks, drives, closed minor roads (which are military, farm or works roads), and sealed tracks or paths | `worn_tarmac` |
+
+`way.road.minor` has village streets, public lanes and some military roads in it, which is why a way keeps its `highway` tag in `value`. An unclassified road that is military, but is not tagged as closed, comes out as `tarmac`. Concrete has no class of its own.
 
 Bare chalk is placed from the map in this way and no other. An experiment on the first tile showed that it cannot be told from lidar, and satellite images show only that ground is bare, not that it is chalk.
 
@@ -682,6 +694,7 @@ A reconstruction that admits the `bareness` layer uses it for three things, all 
 - The bare ground across each is added up, out to `18` m on each side. What counts is how much barer it is than the land from `24` to `46` m away, and only where no other unsealed way is nearer.
 - A piece takes the median of itself and its two neighbours, rounded to `2` m, up to `12` m. None is narrower than its class, because a tree over a track hides it, and `3` m cannot be told from `2`. Where less than half can be seen, it is as its class.
 - A wider piece narrows over `12` m to the next.
+- A track stops at a sealed way that it joins. Its end is round, and would otherwise come out on the far side of the road.
 - Two bare lines of `2` m and one strip of `4` m measure the same.
 
 Only the painted class is widened. The `width` of the centreline is still that of the class, and so is the strip that [way profiles](#way-profiles) flatten: a width that is good to `2` or `3` m is no reason to level real ruts.

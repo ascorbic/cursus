@@ -87,7 +87,7 @@ if (world.manifest.version === 1) {
 }
 ```
 
-`loadClassTile`, `loadTreeChunk` and `loadRedirects` work in the same way.
+`loadClassTile`, `loadTreeChunk` and `loadRedirects` work in the same way. A ground class has a `name`, and some have a `variant` too, which says which sort of it they are: `worn_tarmac` has the name `tarmac`, so code that asks for roads by name finds both.
 
 ## Running the viewer
 

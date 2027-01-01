@@ -329,6 +329,26 @@ describe("buildSurfaces", () => {
 		expect(road(slanting, 16, 16).angle).toBeCloseTo(Math.PI / 4, 1);
 	});
 
+	it("smooths the steps of a slanting road's edge, but leaves its end where it is", () => {
+		/** Where the edge is, as the row at which half of a column is tarmac. */
+		const edge = (pictures: Uint8Array, a: number) => {
+			for (let b = 2; b < size; b++) {
+				const [low, high] = [share(pictures, a, b - 1, "tarmac"), share(pictures, a, b, "tarmac")];
+				if (low < 0.5 && high >= 0.5) return b - 1 + (0.5 - low) / (high - low);
+			}
+			return NaN;
+		};
+		const slope = 0.15;
+		const pictures = build((a, b) =>
+			Math.abs(b - 16 - (a - 16) * slope) <= 3.2 ? "tarmac" : "grassland",
+		);
+		const off = Array.from({ length: 16 }, (_, n) => edge(pictures, n + 8) - n * slope);
+		expect(Math.max(...off) - Math.min(...off)).toBeLessThan(0.45);
+		const ending = build((a, b) => (a < 16 && b >= 13 && b <= 18 ? "tarmac" : "grassland"));
+		expect(share(ending, 17, 15, "tarmac")).toBe(0);
+		expect(share(ending, 14, 15, "tarmac")).toBe(1);
+	});
+
 	it("has a surface for every class that the pipeline publishes, but water and buildings", async () => {
 		const { manifest } = await fixtureWorld();
 		if (manifest.version !== 1) throw new Error("not version 1");

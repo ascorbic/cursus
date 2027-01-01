@@ -50,7 +50,7 @@ The table so far:
 | Code | Name              | Priority | What it is                                                                        |
 | ---- | ----------------- | -------- | --------------------------------------------------------------------------------- |
 | `1`  | `building`        | `120`    | Building footprint.                                                               |
-| `2`  | `tarmac`          | `110`    | Sealed way.                                                                       |
+| `2`  | `tarmac`          | `110`    | Sealed way in good repair, or of any sort in a world without `worn_tarmac`.       |
 | `3`  | `chalk_track`     | `100`    | Unsealed way: chalk, stone, gravel or earth.                                      |
 | `4`  | `path`            | `90`     | Trodden footpath.                                                                 |
 | `5`  | `water`           | `80`     | Open water.                                                                       |
@@ -66,6 +66,9 @@ The table so far:
 | `15` | `oilseed_rape`    | `54`     | Oilseed rape: yellow in late spring.                                              |
 | `16` | `temporary_grass` | `45`     | Grass sown as a crop.                                                             |
 | `17` | `rough_grassland` | `35`     | Unimproved grass, fen and felled woods, with no claim that it is chalk grassland. |
+| `18` | `worn_tarmac`     | `105`    | Sealed way that is cracked and patched. A sort of `tarmac`.                       |
+
+A class can be a **sort** of an older one. Its entry in the manifest then has the older class as its `name`, and its own name as its `variant`: code `18` is `{ "name": "tarmac", "priority": 105, "variant": "worn_tarmac" }`. So two codes can have one name. A client looks for the `variant` first and then the `name`, and one that knows neither this sort nor the field draws it as tarmac. In the other direction, a world from before there were two grades has all of its sealed ways under code `2`, which a newer client draws as tarmac in good repair.
 
 A client must expect classes that it does not know, as the table grows. What gives each class in the present day is in [features.md](features.md#ground-classes).
 
@@ -242,7 +245,8 @@ A version `1` manifest extends [version 0](terrain.md#manifest) with `classes`, 
 		"table": {
 			"1": { "name": "building", "priority": 120 },
 			"2": { "name": "tarmac", "priority": 110 },
-			"3": { "name": "chalk_track", "priority": 100 }
+			"3": { "name": "chalk_track", "priority": 100 },
+			"18": { "name": "tarmac", "priority": 105, "variant": "worn_tarmac" }
 		},
 		"tiles": { "0": { "97,19": "<hash>" } }
 	},
