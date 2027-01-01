@@ -10,7 +10,13 @@ import {
 import { type PerspectiveCamera, Vector3 } from "three/webgpu";
 import { Checklist, saveKey, type Store } from "./checklist.ts";
 import { chooseVisits } from "./choose-visits.ts";
-import { describeBarrier, describeDirection, describeFeature, describeKind } from "./describe.ts";
+import {
+	describeBarrier,
+	describeDirection,
+	describeFeature,
+	describeKind,
+	describeUse,
+} from "./describe.ts";
 import { startingPlace } from "./starting-place.ts";
 
 /** How near on foot counts as a visit, in metres. */
@@ -150,6 +156,7 @@ export class Explorer {
 		info.replaceChildren(
 			line(describeFeature(feature), "name"),
 			line(describeKind(feature)),
+			...describeUse(feature).map((text) => line(text)),
 			...describeBarrier(feature).map((text) => line(text)),
 			line(feature.id, "id"),
 		);

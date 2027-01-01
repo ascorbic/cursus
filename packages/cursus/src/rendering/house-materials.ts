@@ -24,7 +24,7 @@ import {
 	vec3,
 } from "three/tsl";
 import { DETAIL_SIZE } from "../streaming/detail-textures.ts";
-import { COVER, OPENING, TRIM, WALL } from "../streaming/house-rules.ts";
+import { COVER, FASCIA, OPENING, TRIM, WALL } from "../streaming/house-rules.ts";
 import { HOUSE_LAYERS } from "../streaming/house-textures.ts";
 
 /** A colour as a constant, in the linear light that lighting works in. */
@@ -41,6 +41,11 @@ function among(at: Node<"float">, ...colours: readonly string[]): Node<"vec3"> {
 		found = mix(found, colour(colours[k]!), smoothstep(k - 0.12, k + 0.12, step));
 	}
 	return found;
+}
+
+/** Quiet colours that shops and canopies are painted in. */
+function fasciaOf(at: Node<"float">): Node<"vec3"> {
+	return among(at, "#3f5f4a", "#31465e", "#7a3530", "#5a5f63", "#8d8a80", "#2f3134");
 }
 
 const LAYER = Object.fromEntries(HOUSE_LAYERS.map((name, k) => [name, k])) as Record<
@@ -243,6 +248,10 @@ export function createHouseMaterial(
 						.oneMinus(),
 				);
 			})
+			.ElseIf(is(FASCIA), () => {
+				// Plain paint, as a name or a sign would be somebody's.
+				face.assign(mix(fasciaOf(tint), colour("#d9d7d0"), 0.12));
+			})
 			.Else(() => {
 				face.assign(mix(colour("#3b3631"), colour("#dcdad1"), fabric.w.div(255)));
 			});
@@ -266,6 +275,9 @@ export function createHouseMaterial(
 				const random = hash(bay.add(level.mul(17)).add(tint.mul(4096).floor())).toVar();
 				const isModern = isKind(OPENING.modern).toVar();
 				const isHall = isKind(OPENING.hall).toVar();
+				// Only the ground floor of a shop has shop windows.
+				const isShop = isKind(OPENING.shop).and(level.equal(0)).toVar();
+				const isPlain = isKind(OPENING.plain).toVar();
 				const isWide = isKind(OPENING.garage).or(isKind(OPENING.shed)).toVar();
 				const isDoor = bay
 					.add(1)
@@ -280,12 +292,20 @@ export function createHouseMaterial(
 					select(
 						isDoor,
 						float(0.48),
-						select(isModern, float(0.66), select(isHall, float(0.42), float(0.5))),
+						select(
+							isShop,
+							wide.mul(0.5).sub(0.16),
+							select(isModern, float(0.66), select(isHall, float(0.42), float(0.5))),
+						),
 					),
 				)
-					.min(most)
+					.min(select(isShop, wide.mul(0.5).sub(0.16), most))
 					.toVar();
-				const sill = select(isDoor, float(-1), select(isHall, float(1.25), float(0.95))).toVar();
+				const sill = select(
+					isDoor,
+					float(-1),
+					select(isShop, float(0.5), select(isHall, float(1.25), float(0.95))),
+				).toVar();
 				const head = select(
 					isWide,
 					storey.sub(0.35).min(select(isKind(OPENING.shed), float(4.2), float(2.1))),
@@ -296,6 +316,7 @@ export function createHouseMaterial(
 					.and(level.lessThan(opening.z.add(0.5).floor()))
 					.and(half.greaterThan(0.15))
 					// Old houses were never so regular.
+					.and(isPlain.and(isDoor.not()).not())
 					.and(isKind(OPENING.cottage).and(isDoor.not()).and(random.lessThan(0.13)).not());
 				const aside = abs(x).sub(half).toVar();
 				/** In metres out of the opening. */
@@ -326,7 +347,7 @@ export function createHouseMaterial(
 				const up = y.sub(sill).div(tall);
 				const frame = smoothstep(soft.negate(), soft, out.add(0.075)).toVar();
 				const panes = select(
-					isModern,
+					isShop.or(isModern),
 					bar(x.sub(half.mul(0.12)), 0.04).max(bar(y.sub(head.sub(0.38)), 0.025)),
 					bar(x, 0.04)
 						.max(bar(abs(x).sub(half.mul(0.5)), 0.014))
@@ -371,6 +392,12 @@ export function createHouseMaterial(
 				// It is set back, so the top of it is in shadow.
 				const reveal = smoothstep(0.16, 0, head.sub(y)).mul(0.5).oneMinus();
 				face.assign(mix(face, select(isDoor, door, window).mul(reveal), inside));
+				// The board over the windows of a shop, from end to end.
+				const sign = smoothstep(soft, soft.negate(), abs(v.sub(2.58)).sub(0.24)).mul(
+					smoothstep(soft.negate(), soft, u.min(long.sub(u)).sub(0.2)),
+				);
+				const isBoarded = isKind(OPENING.shop).and(storey.greaterThan(2.7));
+				face.assign(mix(face, fasciaOf(shade), sign.mul(select(isBoarded, float(1), float(0)))));
 				bump.mulAssign(inside.oneMinus());
 			});
 		});

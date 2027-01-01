@@ -242,6 +242,42 @@ def test_a_wing_that_cannot_be_read_is_a_guess_from_the_house() -> None:
     assert FITTING.eaves <= found[1].eaves <= found[1].ridge < 3.5
 
 
+def test_wings_that_are_not_square_to_each_other_each_have_a_roof() -> None:
+    """As at Tilshead's petrol station, whose two ranges are 33 degrees apart."""
+    front, back = rectangle(26, 11, 60), rectangle(16, 8, 27)
+    back = shapely.transform(back, lambda points: points + np.array([2.0, 15.0]))
+    whole = front.union(back)
+    assert whole.geom_type == "Polygon"
+
+    def shape(x: Metres, y: Metres) -> Metres:
+        over = shapely.contains_xy(front, x + EAST, y + NORTH)
+        return np.where(
+            over, pitched(4.5, 8, 26, 11, 60)(x, y), pitched(3, 6, 16, 8, 27)(x - 2, y - 15)
+        )
+
+    found = roofs(whole, shape)
+    assert len(found) >= 2
+    assert shapely.union_all([each.outline for each in found]).area == pytest.approx(
+        whole.area, rel=0.01
+    )
+    directions = sorted(each.direction % 180 for each in found[:2])
+    assert directions == pytest.approx([27, 60], abs=1)
+    assert {each.source for each in found[:2]} == {"measured"}
+
+
+def test_a_guess_at_a_wing_is_no_higher_than_what_is_over_it() -> None:
+    house, wing = rectangle(20, 8), shapely.box(EAST - 4, NORTH + 3.9, EAST + 4, NORTH + 13)
+
+    def shape(x: Metres, y: Metres) -> Metres:
+        # Two ridges and a dip between them, which no one roof fits.
+        rough = 3.2 + 0.9 * np.cos(x * 2.4) * np.cos(y * 1.3)
+        return np.where(y > 4, rough, pitched(5, 9, 20, 8, 90)(x, y))
+
+    found = roofs(house.union(wing), shape)
+    assert [each.source for each in found] == ["measured", "inferred"]
+    assert found[1].ridge <= 4.2
+
+
 def test_a_courtyard_is_left_alone() -> None:
     whole: Any = rectangle(30, 30)
     yard = whole.difference(rectangle(10, 10))

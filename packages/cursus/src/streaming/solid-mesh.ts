@@ -1,7 +1,7 @@
 import earcut from "earcut";
 import type { BlockRecord, Polygon, Position, VectorChunk } from "../data/vectors.ts";
 import { ringArea } from "./polygon.ts";
-import { roofShell } from "./roof-shell.ts";
+import { canopyShell, roofShell } from "./roof-shell.ts";
 import { type Solid, solidShape } from "./solid-shape.ts";
 
 /** Triangles for a set of extruded footprints, in metres, with x east, y up and z south. */
@@ -179,6 +179,7 @@ export function extrudeSolid(solid: Solid): {
 	positions: Float32Array<ArrayBuffer>;
 	index: Uint32Array<ArrayBuffer>;
 } {
+	if (solid.open) return canopyShell(solid, FOOTING);
 	if (solid.roofs?.length) return roofShell(solid, FOOTING);
 	return build([{ solid, shape: triangulate(solid.footprint), surface: SURFACE.wall }]);
 }

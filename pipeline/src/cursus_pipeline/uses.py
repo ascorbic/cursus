@@ -153,7 +153,9 @@ def own_use(tags: Tags) -> tuple[str | None, bool]:
     if tags.get("ruins") == "yes":
         return "ruin", False
     kind = tags.get("building", "")
-    built, within = BUILDINGS.get(kind), place_use(tags) or _by_name(tags.get("name", ""))
+    built, within = BUILDINGS.get(kind), place_use(tags)
+    if within is None and built not in HOMES:
+        within = _by_name(tags.get("name", ""))
     if built is None:
         # That there is only an office in it says little.
         return within, within in (None, "office")
@@ -166,6 +168,9 @@ def own_use(tags: Tags) -> tuple[str | None, bool]:
 
 
 def _by_name(name: str) -> str | None:
+    # An old school or chapel is mostly a house now.
+    if re.search(r"(?i)\bold\b", name):
+        return None
     return next((use for pattern, use in NAMES if pattern.search(name)), None)
 
 

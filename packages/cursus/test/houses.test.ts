@@ -9,7 +9,15 @@ import {
 } from "../src/data.ts";
 import { buildSolidMesh, extrudeSolid } from "../src/streaming.ts";
 import { buildHouseMesh, type HouseMeshData } from "../src/streaming/house-mesh.ts";
-import { COVER, dressBuildings, OPENING, TRIM, WALL } from "../src/streaming/house-rules.ts";
+import {
+	COVER,
+	dressBuildings,
+	FASCIA,
+	OPENING,
+	TRIM,
+	WALL,
+} from "../src/streaming/house-rules.ts";
+import { postsOf } from "../src/streaming/canopy-posts.ts";
 import { castToSolid } from "../src/streaming/pick.ts";
 import { roofHeight, roofParts, topOf } from "../src/streaming/roof-shape.ts";
 import { solidDistance } from "../src/streaming/solid-shape.ts";
@@ -56,6 +64,10 @@ function building(
 		heightSource: "measured",
 		roofs,
 		type: null,
+		use: null,
+		useSource: null,
+		storeys: null,
+		open: false,
 		wall: null,
 		wallSource: null,
 		cover: null,
@@ -184,10 +196,78 @@ describe("buildings with roofs as solids", () => {
 	});
 });
 
+describe("canopies", () => {
+	/** Twenty metres by seven, as one over some pumps is, with its underside 4.5 m up. */
+	const PUMPS = box(1000, 1000, 2000, 700);
+	const canopy = (roofs = [roof({ form: "flat", eaves: 500, ridge: 500 })], outer = PUMPS) =>
+		building(outer, roofs, { use: "canopy", open: true, height: 500, minHeight: 455 });
+
+	it("stand on a row of posts beneath, and on one at each corner if they are small", () => {
+		const { places, width } = postsOf(canopy());
+		expect(places).toHaveLength(4);
+		for (const [east, north] of places) {
+			expect(north).toBe(1350);
+			expect(east).toBeGreaterThan(1100);
+			expect(east).toBeLessThan(2900);
+		}
+		const small = postsOf(canopy(undefined, box(0, 0, 500, 300)));
+		expect(small.places).toHaveLength(4);
+		expect(small.width).toBeLessThan(width);
+	});
+
+	it("are drawn without walls, whichever roof they have", () => {
+		for (const shape of [roof({ form: "flat", eaves: 500, ridge: 500 }), roof()]) {
+			const mesh = buildHouseMesh([canopy([shape])], [], 1024)!;
+			const posts = postsOf(canopy([shape]));
+			for (let k = 0; k < mesh.positions.length / 3; k++) {
+				const fabric = mesh.fabrics[k * 4]!;
+				expect(fabric > WALL.metal).toBe(true);
+				// What is lower than the underside is a post.
+				if (mesh.positions[k * 3 + 1]! > 104.5) continue;
+				const [x, z] = [mesh.positions[k * 3]! * 100, mesh.positions[k * 3 + 2]! * -100];
+				const nearest = Math.min(...posts.places.map(([a, b]) => Math.hypot(a - x, b - z)));
+				expect(nearest).toBeLessThanOrEqual(posts.width);
+			}
+			expect(mesh.fabrics.filter((_, k) => k % 4 === 0)).toContain(FASCIA);
+			expect(new Set(mesh.openings)).toEqual(new Set([0]));
+		}
+	});
+
+	it("are in nobody's way beneath, but for the posts", () => {
+		const open = canopy();
+		expect(solidDistance(open, 1500, 1200, 10_000, 10_180)).toBe(Infinity);
+		expect(solidDistance(open, 1500, 1200, 10_400, 10_480)).toBe(0);
+		const { positions } = extrudeSolid(open);
+		const { places } = postsOf(open);
+		for (let k = 0; k < positions.length; k += 3) {
+			if (positions[k + 1]! > 104) continue;
+			const at = [positions[k]! * 100, positions[k + 2]! * -100] as const;
+			expect(Math.min(...places.map(([a, b]) => Math.hypot(a - at[0], b - at[1])))).toBeLessThan(
+				25,
+			);
+		}
+		// A line of sight goes under it from one side to the other.
+		const across = { x: 1500, y: 0, z: 10_170, dx: 0, dy: 1, dz: 0 };
+		for (const shape of [open, canopy([roof()])])
+			expect(castToSolid(shape, across)).toBeUndefined();
+	});
+});
+
 describe("decodeVectors", () => {
 	it("reads buildings from before there were roofs as level, with nothing known of them", () => {
 		const old: Partial<BuildingRecord> = building(HOUSE);
-		for (const key of ["roofs", "type", "wall", "wallSource", "cover", "coverSource"] as const) {
+		for (const key of [
+			"roofs",
+			"type",
+			"use",
+			"useSource",
+			"storeys",
+			"open",
+			"wall",
+			"wallSource",
+			"cover",
+			"coverSource",
+		] as const) {
 			delete old[key];
 		}
 		const chunk = { blocks: [], buildings: [old], sites: [], ways: [] };
@@ -275,6 +355,29 @@ describe("dressBuildings", () => {
 		expect(kindOf("barn", box(0, 0, 4000, 1800), roof({ ridge: 700 }))).toBe("shed");
 	});
 
+	it("goes by what a building is used for, before the source's word and its shape", () => {
+		const kindOf = (use: string | null, more: Partial<BuildingRecord> = {}) =>
+			dressBuildings([building(HOUSE, [roof()], { use, type: "house", ...more })])[0]!.dress.kind;
+		expect(kindOf("fuel_shop")).toBe("shop");
+		expect(kindOf("pub")).toBe("house");
+		expect(kindOf("chapel")).toBe("hall");
+		expect(kindOf("farm_shed")).toBe("barn");
+		expect(kindOf("tank")).toBe("tank");
+		// One that is from a later version, or none, leaves it to the rest.
+		expect(kindOf("zeppelin", { type: "garage" })).toBe("outbuilding");
+		expect(kindOf(null, { type: "garage" })).toBe("outbuilding");
+		// A roof on posts is that, whatever is beneath it.
+		expect(kindOf("barn", { open: true, minHeight: 400 })).toBe("canopy");
+	});
+
+	it("has no more storeys than somebody has said", () => {
+		const storeys = (said: number | null) =>
+			dressBuildings([building(HOUSE, [roof({ eaves: 460 })], { storeys: said })])[0]!.dress;
+		expect(storeys(null)).toMatchObject({ storeys: 2, roomsInRoof: false });
+		expect(storeys(15)).toMatchObject({ storeys: 1, roomsInRoof: true });
+		expect(storeys(30)).toMatchObject({ storeys: 2, roomsInRoof: false });
+	});
+
 	it("takes a low building for a barn where those around it are mapped as houses", () => {
 		const houses = (type: string | null) =>
 			Array.from({ length: 5 }, (_, k) =>
@@ -346,13 +449,28 @@ describe("buildHouseMesh", () => {
 		).toBeCloseTo(108, 3);
 	});
 
+	it("has shop windows on the front of a shop only, and none on a store", () => {
+		const kinds = (use: string) => {
+			const { openings } = buildHouseMesh([building(HOUSE, [roof()], { use })], [], 1024)!;
+			return openings.filter((_, k) => k % 4 === 0);
+		};
+		expect(kinds("shop").filter((kind) => kind === OPENING.shop)).toHaveLength(4);
+		expect(new Set(kinds("utility"))).toEqual(new Set([OPENING.none, OPENING.plain]));
+		expect(new Set(kinds("tank"))).toEqual(new Set([OPENING.none]));
+	});
+
 	it("turns every triangle the way that its normal faces", () => {
-		for (const shape of [
-			roof(),
-			roof({ form: "hipped", hips: [true, false], direction: 450 }),
-			roof({ form: "mono-pitch", direction: 0 }),
-		]) {
-			const mesh = buildHouseMesh([building(HOUSE, [shape])], [], 1024)!;
+		const open = { open: true, minHeight: 460 };
+		for (const [shape, more] of [
+			[roof(), {}],
+			[roof({ form: "hipped", hips: [true, false], direction: 450 }), {}],
+			[roof({ form: "mono-pitch", direction: 0 }), {}],
+			[roof(), { use: "chapel" }],
+			[roof({ eaves: 460, ridge: 820 }), { use: "shop", storeys: 15 }],
+			[roof({ form: "flat", ridge: 500 }), open],
+			[roof(), open],
+		] satisfies [RoofRecord, Partial<BuildingRecord>][]) {
+			const mesh = buildHouseMesh([building(HOUSE, [shape], more)], [], 1024)!;
 			const made = vertices(mesh);
 			expect(Math.max(...mesh.index)).toBeLessThan(made.length);
 			for (let k = 0; k < mesh.index.length; k += 3) {
@@ -467,6 +585,6 @@ describe("buildHouseMesh", () => {
 	});
 
 	it("has a cover for every name in the format", () => {
-		expect(new Set([...Object.values(WALL), ...Object.values(COVER), TRIM]).size).toBe(13);
+		expect(new Set([...Object.values(WALL), ...Object.values(COVER), TRIM, FASCIA]).size).toBe(14);
 	});
 });

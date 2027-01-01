@@ -1,5 +1,6 @@
 import earcut from "earcut";
 import type { Position } from "../data/vectors.ts";
+import { postCorners, postsOf } from "./canopy-posts.ts";
 import {
 	bends,
 	heightOn,
@@ -54,6 +55,58 @@ export function roofShell(
 			if (face.length < 3) continue;
 			const corners = face.map((at) => add(at, heightOn(slope, at)));
 			for (const corner of fill(face)) index.push(corners[corner]!);
+		}
+	}
+	return { positions: new Float32Array(positions), index: new Uint32Array(index) };
+}
+
+/**
+ * The same for a roof with no walls: its top, its underside, the edge between them, and the posts
+ * that hold it up.
+ */
+export function canopyShell(
+	building: Roofed & { base: number; minHeight: number },
+	footing: number,
+): { positions: Float32Array<ArrayBuffer>; index: Uint32Array<ArrayBuffer> } {
+	const positions: number[] = [];
+	const index: number[] = [];
+	const add = ([east, north]: Position, height: number) => {
+		positions.push(east / 100, (building.base + height) / 100, -north / 100);
+		return positions.length / 3 - 1;
+	};
+	const wall = (from: Position, to: Position, low: number, tops: readonly [number, number]) => {
+		const [a, b] = [add(from, low), add(to, low)];
+		const [c, d] = [add(to, tops[1]), add(from, tops[0])];
+		index.push(a, b, c, a, c, d);
+	};
+	for (const part of roofParts(building)) {
+		const thick = part.eaves - building.minHeight;
+		const ring = part.rings[0]!;
+		for (const [k, slope] of part.slopes.entries()) {
+			const face = underSlope(ring, part.slopes, k);
+			if (face.length < 3) continue;
+			const top = face.map((at) => add(at, heightOn(slope, at)));
+			const under = face.map((at) => add(at, heightOn(slope, at) - thick));
+			const triangles = fill(face);
+			for (const corner of triangles) index.push(top[corner]!);
+			for (let n = triangles.length - 1; n >= 0; n--) index.push(under[triangles[n]!]!);
+		}
+		for (let k = 0; k < ring.length; k++) {
+			const line = wallTop(part, ring[k]!, ring[(k + 1) % ring.length]!);
+			for (let n = 1; n < line.length; n++) {
+				const [from, to] = [line[n - 1]!, line[n]!];
+				const tops = [roofHeight(part, from), roofHeight(part, to)] as const;
+				const [a, b] = [add(from, tops[0] - thick), add(to, tops[1] - thick)];
+				const [c, d] = [add(to, tops[1]), add(from, tops[0])];
+				index.push(a, b, c, a, c, d);
+			}
+		}
+	}
+	const posts = postsOf(building);
+	for (const place of posts.places) {
+		const corners = postCorners(place, posts);
+		for (const [k, from] of corners.entries()) {
+			wall(from, corners[(k + 1) % 4]!, -footing, [building.minHeight, building.minHeight]);
 		}
 	}
 	return { positions: new Float32Array(positions), index: new Uint32Array(index) };

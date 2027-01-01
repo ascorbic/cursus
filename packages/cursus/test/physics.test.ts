@@ -374,6 +374,33 @@ describe("buildings and trees", () => {
 		}
 	}
 
+	/** The fixture with the cottage made into a canopy on two posts. */
+	class Opened extends InlineJobRunner {
+		override async run<Name extends TerrainJobName>(
+			name: Name,
+			input: TerrainJobs[Name]["input"],
+		): Promise<TerrainJobs[Name]["output"]> {
+			const output = await super.run(name, input);
+			if (name !== "vectors") return output;
+			for (const building of (output as TerrainJobs["vectors"]["output"]).records.buildings) {
+				Object.assign(building, { open: true, height: 400, minHeight: 355, roofs: [] });
+			}
+			return output;
+		}
+	}
+
+	it("lets a player walk under a canopy, but not through its posts", async () => {
+		const { walker, walk } = await walkIn("present", 414_876, 142_197, { jobs: new Opened() });
+		walk(0, 1, 4);
+		expect(walker.obstacles!.count).toBeGreaterThan(0);
+		expect(walker.position.northing).toBeGreaterThan(142_209);
+		// It has a post a quarter of the way along, in the middle.
+		const other = await walkIn("present", 414_873, 142_197, { jobs: new Opened() });
+		other.walk(0, 1, 4);
+		expect(other.walker.position.northing).toBeGreaterThan(142_202);
+		expect(other.walker.position.northing).toBeLessThan(142_203.9);
+	});
+
 	it("never lets a player through a pitched roof, wherever they land on it", async () => {
 		const jobs = new Gabled();
 		for (const northing of [142_201, 142_203.5, 142_206.5]) {

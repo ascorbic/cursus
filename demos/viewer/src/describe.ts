@@ -26,6 +26,32 @@ export function describeFeature(feature: Pick<Feature, "class" | "name" | "ways"
 	return feature.name ?? reference ?? `A ${describeClass(feature.class)}`;
 }
 
+const USES: Readonly<Record<string, string>> = {
+	barracks: "barrack block",
+	farm_shed: "farm building",
+	flats: "block of flats",
+	fuel_shop: "petrol station shop",
+	industrial_shed: "industrial building",
+	terrace: "terraced house",
+	utility: "utility building",
+};
+const USE_SOURCES: Readonly<Record<string, string>> = {
+	seen: "seen in a photograph",
+	mapped: "as mapped",
+	point: "from a place mapped inside it",
+	land: "from the land that it is on",
+};
+
+/** What a building is used for, and what says so. Nothing if that is not known. */
+export function describeUse({ solids }: Pick<Feature, "solids">): string[] {
+	const record = solids[0]?.record;
+	if (!record || !("use" in record) || !record.use) return [];
+	const { use, useSource } = record;
+	const words = USES[use] ?? use.replaceAll("_", " ");
+	const source = USE_SOURCES[useSource ?? ""];
+	return [`${words[0]!.toUpperCase()}${words.slice(1)}${source ? ` (${source})` : ""}`];
+}
+
 const SOURCES: Readonly<Record<string, string>> = {
 	measured: "measured in lidar",
 	mapped: "as mapped",

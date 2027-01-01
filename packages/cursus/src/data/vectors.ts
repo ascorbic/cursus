@@ -82,6 +82,20 @@ export interface BuildingRecord extends BaseRecord {
 	/** What the map says that it is, such as `house` or `barn`, or null if only that it is a building. */
 	type: string | null;
 	/**
+	 * What it is used for, such as `shop` or `barn`, or null if nothing says. A client must expect
+	 * words that it does not know.
+	 */
+	use: string | null;
+	/**
+	 * `seen` is from looking at it, `mapped` from its own tags on the map, `point` from a place such
+	 * as a shop that is mapped inside it, and `land` from what it stands in, such as a farmyard.
+	 */
+	useSource: "seen" | "mapped" | "point" | "land" | null;
+	/** Tenths of a storey, if somebody has said: 15 is one, and rooms in the roof. */
+	storeys: number | null;
+	/** Whether it is a roof on posts without walls. `minHeight` is then the underside of its roof. */
+	open: boolean;
+	/**
 	 * What its walls are made of, such as `brick`, and what covers its roof, such as `thatch`, if
 	 * somebody has said. Most are null, and a client may choose. `seen` is from looking at the
 	 * building, and `mapped` from a tag on the map.
@@ -100,7 +114,16 @@ export interface BuildingRecord extends BaseRecord {
 /** A stone, as a solid. The site that it is for has the same ID. */
 export interface BlockRecord extends Omit<
 	BuildingRecord,
-	"roofs" | "type" | "wall" | "wallSource" | "cover" | "coverSource"
+	| "roofs"
+	| "type"
+	| "use"
+	| "useSource"
+	| "storeys"
+	| "open"
+	| "wall"
+	| "wallSource"
+	| "cover"
+	| "coverSource"
 > {
 	/** Such as `sarsen`, `bluestone` or `sandstone`, or null if it is not known. */
 	material: string | null;
@@ -330,6 +353,10 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	for (const building of decoded.buildings) {
 		building.roofs ??= [];
 		building.type ??= null;
+		building.use ??= null;
+		building.useSource ??= null;
+		building.storeys ??= null;
+		building.open ??= false;
 		building.wall ??= null;
 		building.wallSource ??= null;
 		building.cover ??= null;

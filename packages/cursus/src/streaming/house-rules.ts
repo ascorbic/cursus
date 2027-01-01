@@ -20,14 +20,64 @@ export const COVER = {
 } as const;
 /** Gutters, bargeboards and the undersides of eaves. */
 export const TRIM = 12;
+/** The plain coloured edge of a canopy, and the board over a shop window. */
+export const FASCIA = 13;
 
 export type Wall = keyof typeof WALL;
 export type Cover = keyof typeof COVER;
 
 /** The sort of openings that a wall has, as a byte. */
-export const OPENING = { none: 0, cottage: 1, modern: 2, shed: 3, garage: 4, hall: 5 } as const;
+export const OPENING = {
+	none: 0,
+	cottage: 1,
+	modern: 2,
+	shed: 3,
+	garage: 4,
+	hall: 5,
+	shop: 6,
+	plain: 7,
+} as const;
 
-export type HouseKind = "house" | "outbuilding" | "barn" | "shed" | "block" | "hall";
+export type HouseKind =
+	| "house"
+	| "outbuilding"
+	| "barn"
+	| "shed"
+	| "block"
+	| "hall"
+	| "shop"
+	| "utility"
+	| "tank"
+	| "canopy";
+
+/** What the uses that a record can have look like. */
+const USES: Readonly<Record<string, HouseKind>> = {
+	house: "house",
+	terrace: "house",
+	bungalow: "house",
+	flats: "block",
+	garage: "outbuilding",
+	outbuilding: "outbuilding",
+	shelter: "outbuilding",
+	barn: "barn",
+	farm_shed: "barn",
+	ruin: "barn",
+	industrial_shed: "shed",
+	hangar: "shed",
+	shop: "shop",
+	fuel_shop: "shop",
+	// An inn looks like a large house.
+	pub: "house",
+	church: "hall",
+	chapel: "hall",
+	hall: "hall",
+	school: "block",
+	office: "block",
+	barracks: "block",
+	canopy: "canopy",
+	utility: "utility",
+	tank: "tank",
+};
 
 /** OpenStreetMap's types of building that say which kind one is. Its shape says for the rest. */
 const TYPES: Readonly<Record<string, HouseKind>> = {
@@ -88,6 +138,8 @@ export interface Dress {
 	/** Nearly every old house has one, and no house of this century. */
 	chimney: boolean;
 	storeys: number;
+	/** Whether somebody has said that it has rooms in its roof, which need dormers. */
+	roomsInRoof: boolean;
 }
 
 /** A building of a chunk, with what is worked out about it from the buildings around it. */
@@ -166,13 +218,33 @@ export function storeysUnder(eaves: number): number {
 	return eaves < 6.75 ? 2 : 2 + Math.ceil((eaves - 6.75) / 2.8);
 }
 
+/** The storeys under some eaves of a building: no more than somebody has said that it has. */
+export function storeysOf({ storeys }: BuildingRecord, eaves: number): number {
+	const under = storeysUnder(eaves);
+	return storeys === null ? under : Math.max(1, Math.min(under, Math.floor(storeys / 10)));
+}
+
 /**
  * The kind of a building. With `amongHouses`, those around it are mapped as houses and this one
  * is not, so if it is low it is taken for a barn or an outbuilding.
  */
-function kindOf({ name, type }: BuildingRecord, size: Size, amongHouses: boolean): HouseKind {
+function kindOf(building: BuildingRecord, size: Size, amongHouses: boolean): HouseKind {
+	const { name, type, use, useSource, open } = building;
 	const { area, width, eaves, pitch, measured } = size;
 	const wideAndLow = width > 11 && pitch < 0.45;
+	if (open) return "canopy";
+	if (use !== null && Object.hasOwn(USES, use)) {
+		const kind = USES[use]!;
+		if (kind === "barn" && measured && wideAndLow) return "shed";
+		// A workshop is often an old building, and not a shed.
+		if (use === "industrial_shed" && measured && width < 11 && pitch > 0.45) return "barn";
+		// There are stores and garages in barracks too, which are wide for how high they are.
+		if (useSource === "land" && kind === "block" && measured && wideAndLow && area > 220) {
+			if (pitch > 0 && storeysUnder(eaves) === 1) return "shed";
+		}
+		// The roof over some pumps, where nothing of it is known, has to have something under it.
+		return kind === "canopy" ? "shed" : kind;
+	}
 	if (type !== null && Object.hasOwn(TYPES, type)) {
 		const kind = TYPES[type]!;
 		// A modern barn is a shed.
@@ -220,12 +292,15 @@ function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKi
 		paleTrim,
 		chimney: kind === "house",
 		storeys,
+		roomsInRoof: false,
 	});
 	const level = size.pitch < 0.09;
 	if (kind === "shed") {
 		const roof: Cover = level && size.area < 900 ? "felt" : "metal";
 		return made(at(1) < 0.85 ? "metal" : "brick", roof, false);
 	}
+	if (kind === "canopy" || kind === "tank") return made("metal", "metal");
+	if (kind === "utility") return made("brick", level ? "felt" : "brown_tile", false);
 	if (kind === "outbuilding") {
 		const wall = pick<Wall>(at(1), [
 			["brick", 0.55],
@@ -258,7 +333,12 @@ function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKi
 		return made(wall, level ? "felt" : cover, false);
 	}
 	if (kind === "hall") {
-		return made(at(1) < 0.6 ? "banded" : "brick", at(2) < 0.6 ? "brown_tile" : "slate");
+		// Village halls and chapels are of brick, and parish churches mostly of flint.
+		const banded = lead.use === "hall" || lead.use === "chapel" ? 0.1 : 0.6;
+		return made(at(1) < banded ? "banded" : "brick", at(2) < 0.6 ? "brown_tile" : "slate");
+	}
+	if (kind === "shop" && !level) {
+		return made(at(1) < 0.65 ? "brick" : "render", at(2) < 0.6 ? "brown_tile" : "slate");
 	}
 	if (level) return made(at(1) < 0.6 ? "brick" : "render", "felt");
 	if (kind === "block") {
@@ -359,7 +439,8 @@ export function dressBuildings(
 		Math.abs(sizes[a]!.width - sizes[b]!.width) < ALIKE.size &&
 		isNear(a, b, ALIKE.reach);
 	const houses = order.filter((k) => {
-		const { type } = buildings[k]!;
+		const { type, use } = buildings[k]!;
+		if (use !== null && Object.hasOwn(USES, use)) return USES[use] === "house" && use !== "pub";
 		return type !== null && Object.hasOwn(TYPES, type) && TYPES[type] === "house";
 	});
 	const countAlike = (k: number) =>
@@ -368,6 +449,7 @@ export function dressBuildings(
 		// Those that are all alike are bungalows or huts that nobody has said more about.
 		const amongHouses =
 			building.type === null &&
+			building.use === null &&
 			countAlike(k) < ALIKE.count &&
 			houses.filter((house) => isNear(k, house, MAPPED.reach)).length >= MAPPED.count;
 		return kindOf(building, sizes[k]!, amongHouses);
@@ -402,7 +484,8 @@ export function dressBuildings(
 					building.wall && Object.hasOwn(WALL, building.wall)
 						? (building.wall as Wall)
 						: dress.wall,
-				storeys: storeysUnder(own.eaves),
+				storeys: storeysOf(building, own.eaves),
+				roomsInRoof: (building.storeys ?? 0) % 10 >= 5,
 			};
 		}
 	}

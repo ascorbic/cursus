@@ -78,6 +78,8 @@ class Fitting:
     # Walls whose directions are this many degrees apart, or more, can be those of different wings
     # that are not square to each other. Each wing then goes by walls of its own.
     askew: float = 8.0
+    # Such wings have to explain this many times as much of the footprint as square ones do.
+    turning: float = 1.1
     # The most ridges side by side that a shed may have, each over a strip at least this wide.
     spans: int = 4
     strip: float = 6.0
@@ -249,8 +251,11 @@ def wings(polygon: shapely.Polygon, options: Fitting = FITTING) -> list[shapely.
     return _divide(polygon, parts) or whole
 
 
-def askew(polygon: shapely.Polygon, options: Fitting = FITTING) -> list[shapely.Polygon]:
-    """A footprint cut as `wings` does, but where they need not be square to each other.
+def askew(
+    polygon: shapely.Polygon, options: Fitting = FITTING
+) -> list[tuple[shapely.Polygon, float]]:
+    """A footprint cut as `wings` does, but where they need not be square to each other. Gives the
+    direction of each too.
 
     Each is the largest rectangle that is left along any of the walls. Nothing if that does not
     cover the footprint, or if one rectangle would do.
@@ -259,24 +264,32 @@ def askew(polygon: shapely.Polygon, options: Fitting = FITTING) -> list[shapely.
     if len(angles) < 2 or polygon.interiors:
         return []
     rest: shapely.Geometry = polygon
-    found: list[shapely.Polygon] = []
+    found: list[tuple[shapely.Polygon, float]] = []
     while len(found) < options.wings:
         pieces = [each for each in tables.polygons(rest) if each.area >= options.wing]
-        best = max(
-            (each for piece in pieces for angle in angles if (each := _rectangle(piece, angle))),
-            key=lambda each: each.area,
-            default=None,
+        best, angle = max(
+            (
+                (each, angle)
+                for piece in pieces
+                for angle in angles
+                if (each := _rectangle(piece, angle))
+            ),
+            key=lambda each: each[0].area,
+            default=(None, 0.0),
         )
         if best is None or best.area < options.wing:
             break
         # What sticks out past a wall is no part of it.
         rest = rest.difference(best)
-        frame = frame_of(best, main_angle(best))
+        frame = frame_of(best, angle)
         if 2 * min(frame.along, frame.across) >= options.narrow:
-            found.append(best)
-    if len(found) < 2 or sum(each.area for each in found) < options.covers * polygon.area:
+            found.append((best, angle))
+    covered = sum(each.area for each, _ in found)
+    if len(found) < 2 or covered < options.covers * polygon.area:
         return []
-    return _divide(polygon, found)
+    parts = _divide(polygon, [each for each, _ in found])
+    # Bits that were joined on to a part do not turn it.
+    return [(part, angle) for part, (_, angle) in zip(parts, found, strict=True)] if parts else []
 
 
 def _directions(polygon: shapely.Polygon, options: Fitting) -> list[float]:
@@ -570,7 +583,6 @@ def _fitted(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> lis
     # A level roof is the same over every part, and needs no cutting up.
     if whole and (len(parts) == 1 or whole.form == "flat"):
         return [_roof(whole, polygon)]
-    angles = [main] * len(parts)
     if len(parts) == 1:
         for strips in _strips(polygon, main, options):
             fits = [measured(strip) for strip in strips]
@@ -578,23 +590,33 @@ def _fitted(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> lis
                 return [
                     _roof(each, strip) for each, strip in zip(fits, strips, strict=True) if each
                 ]
-        parts = askew(polygon, options)
-        angles = [main_angle(part) for part in parts]
-    found: list[Roof] = []
-    first: Fit | None = None
-    for part, angle in zip(parts, angles, strict=True):
-        each = measured(part, angle)
-        if each:
-            found.append(_roof(each, part))
-            first = first or each
-        elif first:
-            over = returns.heights[returns.over(part.buffer(-0.2))]
-            middle = float(np.median(over)) if over.size else 0.0
-            top = float(np.percentile(over, 90)) if over.size else np.inf
-            found.append(_roof(_like(first, frame_of(part, angle), middle, options, top), part))
-        else:
-            return []
-    return found
+        parts = []
+
+    def over(parts: Sequence[tuple[shapely.Polygon, float]]) -> list[Roof]:
+        """A roof for each part, going by the largest, or nothing if that has none that fits."""
+        found: list[Roof] = []
+        first: Fit | None = None
+        for part, angle in parts:
+            each = measured(part, angle)
+            if each:
+                found.append(_roof(each, part))
+                first = first or each
+            elif first:
+                above = returns.heights[returns.over(part.buffer(-0.2))]
+                middle = float(np.median(above)) if above.size else 0.0
+                top = float(np.percentile(above, 90)) if above.size else np.inf
+                found.append(_roof(_like(first, frame_of(part, angle), middle, options, top), part))
+            else:
+                return []
+        return found
+
+    def told(found: Sequence[Roof]) -> float:
+        """How much of the footprint is under a roof that was measured."""
+        return sum(each.outline.area for each in found if each.source == "measured")
+
+    square = over([(part, main) for part in parts])
+    other = over(askew(polygon, options))
+    return other if told(other) > options.turning * told(square) else square
 
 
 def _guessed(

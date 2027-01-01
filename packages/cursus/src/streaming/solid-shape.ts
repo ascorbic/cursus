@@ -8,7 +8,7 @@ import { clip, heightOn, roofParts, topOf } from "./roof-shape.ts";
  */
 export type Solid = Pick<BuildingRecord, "footprint" | "base" | "height" | "minHeight"> &
 	Partial<Pick<BlockRecord, "taper" | "lean" | "slope">> &
-	Partial<Pick<BuildingRecord, "roofs">>;
+	Partial<Pick<BuildingRecord, "roofs" | "open">>;
 
 /** A solid's form, in centimetres, as `docs/formats/world.md` defines it. */
 export interface SolidShape {
