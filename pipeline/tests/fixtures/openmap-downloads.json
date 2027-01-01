@@ -1,0 +1,28 @@
+[
+	{
+		"md5": "a2c25c9e1b78c47ab3e2967408e07fa0",
+		"size": 139432723,
+		"url": "https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads?area=SU&format=ESRI%C2%AE+Shapefile&redirect",
+		"format": "ESRI® Shapefile",
+		"area": "SU",
+		"fileName": "opmplc_essh_su.zip"
+	},
+	{
+		"md5": "27d51fc225829e547851cf4702647b58",
+		"size": 142225225,
+		"url": "https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads?area=SU&format=GML&subformat=3&redirect",
+		"format": "GML",
+		"subformat": "3",
+		"area": "SU",
+		"fileName": "opmplc_gml3_su.zip"
+	},
+	{
+		"md5": "2165d5afbbe598defd55db504a94d1ef",
+		"size": 817882383,
+		"url": "https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads?area=SU&format=GeoTIFF&subformat=Full+Colour&redirect",
+		"format": "GeoTIFF",
+		"subformat": "Full Colour",
+		"area": "SU",
+		"fileName": "omlras_gtfc_su.zip"
+	}
+]

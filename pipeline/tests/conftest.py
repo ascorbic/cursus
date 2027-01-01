@@ -1,9 +1,12 @@
 import socket
 from pathlib import Path
 
+import httpx
 import pytest
+from fake_sources import FakeSources
 from fakes import FakeS3Client
 
+from cursus_pipeline import fetching
 from cursus_pipeline.store import LayeredStore, LocalStore, S3Store
 
 
@@ -45,3 +48,17 @@ def remote(bucket: FakeS3Client) -> S3Store:
 @pytest.fixture
 def layered(local: LocalStore, remote: S3Store) -> LayeredStore:
     return LayeredStore(local, remote)
+
+
+@pytest.fixture
+def sources(monkeypatch: pytest.MonkeyPatch) -> FakeSources:
+    """The data services, with no waits between attempts."""
+    fake = FakeSources()
+    headers = fetching.http_client().headers
+
+    def client() -> httpx.Client:
+        return httpx.Client(transport=httpx.MockTransport(fake), headers=headers)
+
+    monkeypatch.setattr(fetching, "http_client", client)
+    monkeypatch.setattr(fetching, "FIRST_DELAY", 0.0)
+    return fake

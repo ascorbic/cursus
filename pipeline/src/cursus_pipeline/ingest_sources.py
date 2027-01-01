@@ -1,0 +1,213 @@
+"""The `cursus ingest` commands for everything but lidar, and `cursus ingest all`."""
+
+import argparse
+import sys
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from functools import partial
+from typing import Any
+
+from cursus_pipeline import ea_lidar, fetching, forest_inventory, os_openmap, overpass, wfs
+from cursus_pipeline.config import open_store
+from cursus_pipeline.errors import IngestError, ObjectError
+from cursus_pipeline.fetching import Fetcher
+from cursus_pipeline.store import LayeredStore
+from cursus_pipeline.tasks import Result
+from cursus_pipeline.tiles import Tile
+
+LIDAR = "ea-lidar"
+
+
+@dataclass(frozen=True)
+class Session:
+    fetcher: Fetcher
+    store: LayeredStore
+    verify: bool
+    refresh: bool
+
+
+@dataclass(frozen=True)
+class Job:
+    """One thing that can fail without stopping the rest."""
+
+    label: str
+    run: Callable[[Session], Sequence[Result]]
+
+
+@dataclass(frozen=True)
+class Source:
+    summary: str
+    jobs: Callable[[Tile], Iterable[Job]]
+
+
+def _wfs_jobs(dataset: wfs.Dataset, tile: Tile) -> Iterable[Job]:
+    def run(layer: str, session: Session) -> list[Result]:
+        return wfs.ingest(
+            dataset, layer, tile, session.fetcher, session.store, verify=session.verify
+        )
+
+    for layer in dataset.layers:
+        yield Job(f"{tile.os_name} {layer}", partial(run, layer))
+
+
+def _forest_jobs(tile: Tile) -> Iterable[Job]:
+    def run(session: Session) -> list[Result]:
+        return forest_inventory.ingest(tile, session.fetcher, session.store, verify=session.verify)
+
+    yield Job(f"{tile.os_name} {forest_inventory.TASK_NAME}", run)
+
+
+def _openmap_jobs(tile: Tile) -> Iterable[Job]:
+    def run(session: Session) -> list[Result]:
+        return [os_openmap.ingest(tile, session.fetcher, session.store, verify=session.verify)]
+
+    # Tiles in the same square share a label, and so a download.
+    yield Job(f"{os_openmap.square_of(tile)} {os_openmap.TASK_NAME}", run)
+
+
+def _openstreetmap_jobs(tile: Tile) -> Iterable[Job]:
+    def run(session: Session) -> list[Result]:
+        date = overpass.choose_date(tile, session.store, refresh=session.refresh)
+        return [overpass.ingest(tile, date, session.fetcher, session.store, verify=session.verify)]
+
+    yield Job(f"{tile.os_name} {overpass.TASK_NAME}", run)
+
+
+SOURCES = {
+    wfs.PRIORITY_HABITATS.name: Source(
+        "Natural England Priority Habitats Inventory, September 2026",
+        partial(_wfs_jobs, wfs.PRIORITY_HABITATS),
+    ),
+    wfs.LIVING_ENGLAND.name: Source(
+        "Natural England Living England 2022-23, from every zone that covers the tile",
+        partial(_wfs_jobs, wfs.LIVING_ENGLAND),
+    ),
+    wfs.CROP_MAP.name: Source(
+        "Rural Payments Agency Crop Map of England 2025",
+        partial(_wfs_jobs, wfs.CROP_MAP),
+    ),
+    wfs.TREES_OUTSIDE_WOODLAND.name: Source(
+        "Forest Research Trees Outside Woodland, version 2",
+        partial(_wfs_jobs, wfs.TREES_OUTSIDE_WOODLAND),
+    ),
+    forest_inventory.TASK_NAME: Source(
+        "Forestry Commission National Forest Inventory England 2025", _forest_jobs
+    ),
+    os_openmap.TASK_NAME: Source(
+        "Ordnance Survey OS OpenMap Local, October 2026: about 140 MB for the whole 100 km "
+        "square that holds the tile",
+        _openmap_jobs,
+    ),
+    overpass.TASK_NAME: Source(
+        "OpenStreetMap features, as they are on the day (Open Database Licence)",
+        _openstreetmap_jobs,
+    ),
+}
+
+
+def register(
+    sources: Any,  # noqa: ANN401 (argparse does not export the type)
+    tile_type: Callable[[str], Tile],
+    ingest_lidar: Callable[[argparse.Namespace], int],
+) -> None:
+    """Add a command for each source, and one for all of them."""
+
+    def add(name: str, summary: str, description: str) -> argparse.ArgumentParser:
+        parser: argparse.ArgumentParser = sources.add_parser(
+            name,
+            help=summary,
+            description=f"{description} Anything already in the store is not fetched again.",
+        )
+        parser.add_argument(
+            "--tile",
+            nargs="+",
+            required=True,
+            type=tile_type,
+            help="tile names, either Ordnance Survey (SU14SW) or Environment Agency (SU1040)",
+        )
+        parser.add_argument(
+            "--verify",
+            action="store_true",
+            help="read every stored copy in full, including the remote one, and check its hash",
+        )
+        return parser
+
+    for name, source in SOURCES.items():
+        summary = source.summary.split(":")[0]
+        parser = add(name, summary, f"Mirror {source.summary}.")
+        parser.set_defaults(command=_ingest, sources=[name], refresh=False)
+        if name == overpass.TASK_NAME:
+            _add_refresh(parser)
+
+    parser = add("all", "every source", "Mirror every source, lidar included, for each tile.")
+    _add_refresh(parser)
+    parser.add_argument(
+        "--except",
+        dest="excluded",
+        nargs="+",
+        default=[],
+        choices=(LIDAR, *SOURCES),
+        metavar="SOURCE",
+        help=f"sources to leave out: {', '.join((LIDAR, *SOURCES))}",
+    )
+    parser.set_defaults(command=partial(_ingest_all, ingest_lidar))
+
+
+def _add_refresh(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="take a new OpenStreetMap snapshot today, even if a tile has an older one",
+    )
+
+
+def _ingest_all(
+    ingest_lidar: Callable[[argparse.Namespace], int], options: argparse.Namespace
+) -> int:
+    status = 0
+    if LIDAR not in options.excluded:
+        lidar = {"product": list(ea_lidar.PRODUCTS), "year": None}
+        status = ingest_lidar(argparse.Namespace(**{**vars(options), **lidar}))
+    options.sources = [name for name in SOURCES if name not in options.excluded]
+    return _ingest(options) or status
+
+
+def _ingest(options: argparse.Namespace) -> int:
+    store = open_store(options.data_dir)
+    print(f"storing in {store.local.root}{' and the remote store' if store.remote else ' only'}")
+    # A label names what is fetched, so repeated tiles and shared squares are done once.
+    jobs = {
+        job.label: job
+        for tile in options.tile
+        for name in options.sources
+        for job in SOURCES[name].jobs(tile)
+    }
+    failures = 0
+    with fetching.http_client() as client:
+        session = Session(Fetcher(client), store, options.verify, options.refresh)
+        for job in jobs.values():
+            try:
+                _report(job.label, job.run(session))
+            except (IngestError, ObjectError) as error:
+                # A problem with this source and tile only. Any other store error ends the command.
+                print(f"{job.label}: FAILED: {error}", file=sys.stderr, flush=True)
+                failures += 1
+    if failures:
+        print(f"cursus: {failures} failed", file=sys.stderr, flush=True)
+    return 1 if failures else 0
+
+
+def _report(label: str, results: Sequence[Result]) -> None:
+    for result in results:
+        action = "fetched" if result.status == "ran" else "already mirrored"
+        ((key, output),) = result.record["outputs"].items()
+        features = result.record["details"].get("returned")
+        if features == 0:
+            print(f"{label}: {action}: no features here", flush=True)
+            continue
+        parts = [f"{output['size']} bytes"]
+        if features is not None:
+            parts.insert(0, f"{features} features")
+        if result.status == "ran":
+            parts.append(f"{result.record['duration_seconds']} s")
+        print(f"{label}: {action}: {key} ({', '.join(parts)})", flush=True)

@@ -1,0 +1,116 @@
+{
+	"type": "FeatureCollection",
+	"features": [
+		{
+			"type": "Feature",
+			"id": "Priority_Habitat_Inventory_England.630029",
+			"geometry": {
+				"type": "MultiPolygon",
+				"coordinates": [
+					[
+						[
+							[411517.99, 141762.08],
+							[411543.22, 141777.67],
+							[411566.83, 141742.78],
+							[411539.96, 141728.02],
+							[411517.99, 141762.08]
+						]
+					]
+				]
+			},
+			"geometry_name": "shape",
+			"properties": {
+				"mainhabs": "No main habitat but additional habitats present",
+				"habcodes": "NMHAB",
+				"featdesc": "",
+				"featcodes": "",
+				"otherclass": "",
+				"addhabs": "LCGRA",
+				"primsource": "",
+				"areaha": 0.12,
+				"version": "Sept_26",
+				"uid": "PHID41154241_014175326"
+			},
+			"bbox": [411517.99, 141728.02, 411566.83, 141777.67]
+		},
+		{
+			"type": "Feature",
+			"id": "Priority_Habitat_Inventory_England.219770",
+			"geometry": {
+				"type": "MultiPolygon",
+				"coordinates": [
+					[
+						[
+							[414275.66, 143803.94],
+							[414282.5, 143803.2],
+							[414296.2, 143802.25],
+							[414295.19, 143784.3],
+							[414282.1, 143785],
+							[414274.9456, 143785.477],
+							[414275.66, 143803.94]
+						]
+					]
+				]
+			},
+			"geometry_name": "shape",
+			"properties": {
+				"mainhabs": "Deciduous woodland",
+				"habcodes": "DWOOD",
+				"featdesc": "",
+				"featcodes": "",
+				"otherclass": "",
+				"addhabs": "",
+				"primsource": "National Forest Inventory 2024 (DWOOD)",
+				"areaha": 0.04,
+				"version": "Sept_26",
+				"uid": "PHID41428551_014379412"
+			},
+			"bbox": [414274.9456, 143784.3, 414296.2, 143803.94]
+		},
+		{
+			"type": "Feature",
+			"id": "Priority_Habitat_Inventory_England.630238",
+			"geometry": {
+				"type": "MultiPolygon",
+				"coordinates": [
+					[
+						[
+							[412313.74, 144915.73],
+							[412316.0692, 144913.9646],
+							[412314.3, 144913.85],
+							[412312.75, 144914.11],
+							[412312.1, 144914.38],
+							[412182.6, 144995.65],
+							[412313.74, 144915.73]
+						]
+					]
+				]
+			},
+			"geometry_name": "shape",
+			"properties": {
+				"mainhabs": "No main habitat but additional habitats present",
+				"habcodes": "NMHAB",
+				"featdesc": "",
+				"featcodes": "",
+				"otherclass": "",
+				"addhabs": "LCGRA",
+				"primsource": "",
+				"areaha": 0.02,
+				"version": "Sept_26",
+				"uid": "PHID41224874_014495475"
+			},
+			"bbox": [412182.6, 144913.85, 412316.0692, 144995.65]
+		}
+	],
+	"totalFeatures": 3,
+	"numberMatched": 3,
+	"numberReturned": 3,
+	"timeStamp": "2027-01-01T11:18:52.778Z",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"bbox": [409644.7, 139556.7, 415383.909, 146092.99]
+}

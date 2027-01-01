@@ -1,0 +1,81 @@
+{
+	"id": "OpenMapLocal",
+	"name": "OS OpenMap - Local",
+	"version": "2026-10",
+	"url": "https://api.os.uk/downloads/v1/products/OpenMapLocal",
+	"formats": [
+		{
+			"format": "ESRI® Shapefile"
+		},
+		{
+			"format": "GML",
+			"subformat": "3"
+		},
+		{
+			"format": "GeoTIFF",
+			"subformat": "Full Colour"
+		},
+		{
+			"format": "GeoPackage"
+		}
+	],
+	"downloadsUrl": "https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads",
+	"areas": [
+		"GB",
+		"HP",
+		"HT",
+		"HU",
+		"HW",
+		"HX",
+		"HY",
+		"HZ",
+		"NA",
+		"NB",
+		"NC",
+		"ND",
+		"NF",
+		"NG",
+		"NH",
+		"NJ",
+		"NK",
+		"NL",
+		"NM",
+		"NN",
+		"NO",
+		"NR",
+		"NS",
+		"NT",
+		"NU",
+		"NW",
+		"NX",
+		"NY",
+		"NZ",
+		"OV",
+		"SD",
+		"SE",
+		"SH",
+		"SJ",
+		"SK",
+		"SM",
+		"SN",
+		"SO",
+		"SP",
+		"SR",
+		"SS",
+		"ST",
+		"SU",
+		"SV",
+		"SW",
+		"SX",
+		"SY",
+		"SZ",
+		"TA",
+		"TF",
+		"TG",
+		"TL",
+		"TM",
+		"TQ",
+		"TR",
+		"TV"
+	]
+}

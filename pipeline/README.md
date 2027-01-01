@@ -1,6 +1,6 @@
 # Cursus data pipeline
 
-A command-line tool, `cursus`, that turns open data into the world Cursus is built from. So far it has the foundations and one real job: mirroring Environment Agency lidar into the `source` layer. The [plan](../docs/plan.md) describes the stages still to come, and the [source register](../docs/sources.md) describes the data.
+A command-line tool, `cursus`, that turns open data into the world Cursus is built from. So far it has the foundations and the first stage, ingest: mirroring lidar, habitat, crop, tree and map data into the `source` layer. The [plan](../docs/plan.md) describes the stages still to come, and the [source register](../docs/sources.md) describes the data.
 
 ## Setup
 
@@ -11,7 +11,7 @@ uv sync
 uv run cursus --help
 ```
 
-uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` lists. GDAL comes bundled with `rasterio`, so nothing else is needed.
+uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` lists. GDAL comes bundled with `rasterio`, and the correction grid for coordinates is in the package, so nothing else is needed.
 
 ## Commands
 
@@ -19,6 +19,8 @@ uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` list
 | ---------------------------------------------------- | -------------------------------------------------------------------- |
 | `cursus tiles`                                       | Lists the 45 tiles of the area, with both names and their bounds.    |
 | `cursus ingest ea-lidar --product dtm --tile SU14SW` | Mirrors lidar rasters. Takes several products and several tiles.     |
+| `cursus ingest openstreetmap --tile SU14SW`          | Mirrors another source. `cursus ingest --help` lists them.           |
+| `cursus ingest all --tile SU14SW`                    | Mirrors every source, lidar included. `--except` leaves some out.    |
 | `cursus status`                                      | Counts what is in each layer, locally and remotely.                  |
 | `cursus store push source/ea`                        | Copies local objects to the remote, skipping those that match.       |
 | `cursus store pull source/ea`                        | Copies remote objects to the local store, skipping those that match. |
@@ -45,6 +47,31 @@ Before a ZIP enters the store it is checked:
 - Every raster is a GeoTIFF in EPSG:27700 with 1 m pixels and the tile's bounds, to within a millimetre.
 
 The share of missing pixels and the lowest and highest values of each raster go into the record.
+
+### Other sources
+
+| Source                   | Stored as                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| `priority-habitats`      | `source/ne/priority_habitats_inventory/2026-09/<layer>/<tile>/<start>.json`           |
+| `living-england`         | `source/ne/living_england/2022-23/<layer>/<tile>/<start>.json`                        |
+| `crop-map`               | `source/rpa/crop_map_of_england/2025/<layer>/<tile>/<start>.json`                     |
+| `trees-outside-woodland` | `source/fr/trees_outside_woodland/v2/<layer>/<tile>/<start>.json`                     |
+| `forest-inventory`       | `source/fc/national_forest_inventory_england/2025-20260909/<tile>/<start>.json`       |
+| `os-openmap-local`       | `source/os/openmap_local/2026-10/shapefile/<square>.zip`, for the whole 100 km square |
+| `openstreetmap`          | `source/osm/overpass/features-v1/<date>/<tile>.json`, in longitude and latitude       |
+
+Each object is a response exactly as it arrived. It holds every feature that touches the tile, whole, so a feature on an edge is in both tiles. The services match by bounding box, so a few features are just outside the tile.
+
+- **Pages.** `<start>` is the position of a page's first feature. Each page starts where the last one ended, until the service's own total is reached, so a service that cuts an answer short is still read to the end. Pages that overlap, or a total that changes part of the way, are errors.
+- **Empty answers are kept.** All 13 zones of Living England and both regions of Trees Outside Woodland are asked about each tile. An answer of no features is stored too, which shows that the layer was asked.
+- **Releases are fixed in the code.** Where a response names its release, a different one is refused. To take a new release, add it to the code. It gets new keys, and the old objects stay.
+- **OpenStreetMap has no releases**, so its key has the retrieval date, and the record has the timestamp of the data. A tile keeps the snapshot it has unless `--refresh` is given. `features-v1` names the query, which selects by tag and leaves out routes and administrative areas. Proposed roads are included, for a later stage to drop. This data is under the Open Database Licence.
+
+## Coordinates
+
+`cursus_pipeline.osgb` converts between longitude and latitude and British National Grid, always with the Ordnance Survey's OSTN15 grid. The grid is a 3 MB file in `src/cursus_pipeline/grids/`, checked against a fixed hash, so conversion works offline. If the grid is missing or a point is outside it, conversion fails.
+
+Do not convert coordinates any other way. GDAL and PROJ fall back to an approximation without warning, which is about 0.9 m out here. The linter refuses `pyproj`, `rasterio.warp` and `rasterio.vrt` everywhere else.
 
 ## Environment variables
 

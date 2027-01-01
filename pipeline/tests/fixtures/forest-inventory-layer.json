@@ -1,0 +1,24 @@
+{
+	"currentVersion": 12,
+	"id": 0,
+	"name": "NFI_England_IFT_Data_20260909",
+	"type": "Feature Layer",
+	"geometryType": "esriGeometryPolygon",
+	"maxRecordCount": 2000,
+	"editingInfo": {
+		"lastEditDate": 1790352337051,
+		"schemaLastEditDate": 1790352337051,
+		"dataLastEditDate": 1790352030391
+	},
+	"extent": {
+		"xmin": 65210.09999999963,
+		"ymin": 9567.269999999553,
+		"xmax": 655210.3100000002,
+		"ymax": 1209178.5199999996,
+		"spatialReference": {
+			"wkid": 27700,
+			"latestWkid": 27700
+		}
+	},
+	"objectIdField": "FID"
+}

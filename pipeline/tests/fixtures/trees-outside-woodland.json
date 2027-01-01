@@ -1,0 +1,115 @@
+{
+	"type": "FeatureCollection",
+	"features": [
+		{
+			"type": "Feature",
+			"id": "FR_TOW_V2_South_West.4061778",
+			"geometry": {
+				"type": "MultiPolygon",
+				"coordinates": [
+					[
+						[
+							[413591.7338, 141223.0004],
+							[413596.9864, 141225.9849],
+							[413593.0625, 141215.551],
+							[413591.7338, 141223.0004]
+						]
+					]
+				]
+			},
+			"geometry_name": "shape",
+			"properties": {
+				"tow_id": "00235_SU1040",
+				"woodland_type": "NFI OHC",
+				"area_sq_m": 21,
+				"mean_height": 7.14,
+				"min_height": 2.83,
+				"max_height": 14.48,
+				"std_height": 3.08,
+				"tile_name": "SU1040",
+				"polygon_id": "P_11780",
+				"lidar_year": 2021,
+				"urban_ons_code": 1,
+				"living_england_land_use": 0
+			},
+			"bbox": [413591.7338, 141215.551, 413596.9864, 141225.9849]
+		},
+		{
+			"type": "Feature",
+			"id": "FR_TOW_V2_South_West.4061575",
+			"geometry": {
+				"type": "MultiPolygon",
+				"coordinates": [
+					[
+						[
+							[414772.0731, 142089.2853],
+							[414780.0468, 142085.9907],
+							[414762.6133, 142088.4083],
+							[414772.0731, 142089.2853]
+						]
+					]
+				]
+			},
+			"geometry_name": "shape",
+			"properties": {
+				"tow_id": "00032_SU1040",
+				"woodland_type": "NFI OHC",
+				"area_sq_m": 19,
+				"mean_height": 7.2,
+				"min_height": 3.46,
+				"max_height": 12.97,
+				"std_height": 3.58,
+				"tile_name": "SU1040",
+				"polygon_id": "P_11780",
+				"lidar_year": 2021,
+				"urban_ons_code": 1,
+				"living_england_land_use": 5
+			},
+			"bbox": [414762.6133, 142085.9907, 414780.0468, 142089.2853]
+		},
+		{
+			"type": "Feature",
+			"id": "FR_TOW_V2_South_West.4062088",
+			"geometry": {
+				"type": "MultiPolygon",
+				"coordinates": [
+					[
+						[
+							[411652.0054, 144178.7203],
+							[411649.2128, 144180.5852],
+							[411660.6995, 144181.2008],
+							[411652.0054, 144178.7203]
+						]
+					]
+				]
+			},
+			"geometry_name": "shape",
+			"properties": {
+				"tow_id": "00545_SU1040",
+				"woodland_type": "NFI OHC",
+				"area_sq_m": 11,
+				"mean_height": 3.77,
+				"min_height": 2.51,
+				"max_height": 8.63,
+				"std_height": 1.2,
+				"tile_name": "SU1040",
+				"polygon_id": "P_11780",
+				"lidar_year": 2021,
+				"urban_ons_code": 1,
+				"living_england_land_use": 13
+			},
+			"bbox": [411649.2128, 144178.7203, 411660.6995, 144181.2008]
+		}
+	],
+	"totalFeatures": 3,
+	"numberMatched": 3,
+	"numberReturned": 3,
+	"timeStamp": "2027-01-01T11:18:57.508Z",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"bbox": [409991.8035, 139677.0381, 415083.0919, 145106.934]
+}

@@ -1,0 +1,118 @@
+{
+	"type": "FeatureCollection",
+	"features": [
+		{
+			"type": "Feature",
+			"id": "Living_England_2022_2023_Zone_12.297767",
+			"geometry": {
+				"type": "MultiPolygon",
+				"coordinates": [
+					[
+						[
+							[414300, 141370],
+							[414300, 141380],
+							[414330, 141380],
+							[414330, 141370],
+							[414300, 141370]
+						]
+					]
+				]
+			},
+			"geometry_name": "shape",
+			"properties": {
+				"segid": "LE2223_BGZ12_0299273",
+				"prmry_h": "Water",
+				"relblty": "Very High",
+				"mdl_hbs": null,
+				"mdl_prb": null,
+				"mixd_sg": "Unlikely",
+				"source": "Vector OSMM Water",
+				"sorcrsn": "N/A",
+				"shap_ar": 300,
+				"globalid": "{46807D18-9643-4C38-9786-57BEF07CE69F}",
+				"shape_length": null,
+				"shape_area": null
+			},
+			"bbox": [414300, 141370, 414330, 141380]
+		},
+		{
+			"type": "Feature",
+			"id": "Living_England_2022_2023_Zone_12.297868",
+			"geometry": {
+				"type": "MultiPolygon",
+				"coordinates": [
+					[
+						[
+							[413780, 140530],
+							[413840, 140530],
+							[413840, 140520],
+							[413780, 140520],
+							[413780, 140530]
+						]
+					]
+				]
+			},
+			"geometry_name": "shape",
+			"properties": {
+				"segid": "LE2223_BGZ12_0299374",
+				"prmry_h": "Water",
+				"relblty": "Very High",
+				"mdl_hbs": null,
+				"mdl_prb": null,
+				"mixd_sg": "Unlikely",
+				"source": "Vector OSMM Water",
+				"sorcrsn": "N/A",
+				"shap_ar": 600,
+				"globalid": "{75631C10-3E7D-4B32-9EDB-B1311D3925BC}",
+				"shape_length": null,
+				"shape_area": null
+			},
+			"bbox": [413780, 140520, 413840, 140530]
+		},
+		{
+			"type": "Feature",
+			"id": "Living_England_2022_2023_Zone_12.297935",
+			"geometry": {
+				"type": "MultiPolygon",
+				"coordinates": [
+					[
+						[
+							[414070, 140220],
+							[414070, 140160],
+							[414060, 140160],
+							[414060, 140220],
+							[414070, 140220]
+						]
+					]
+				]
+			},
+			"geometry_name": "shape",
+			"properties": {
+				"segid": "LE2223_BGZ12_0299441",
+				"prmry_h": "Water",
+				"relblty": "Very High",
+				"mdl_hbs": null,
+				"mdl_prb": null,
+				"mixd_sg": "Unlikely",
+				"source": "Vector OSMM Water",
+				"sorcrsn": "N/A",
+				"shap_ar": 600,
+				"globalid": "{852371EC-2362-43E3-B703-7A47E12044CC}",
+				"shape_length": null,
+				"shape_area": null
+			},
+			"bbox": [414060, 140160, 414070, 140220]
+		}
+	],
+	"totalFeatures": 3,
+	"numberMatched": 3,
+	"numberReturned": 3,
+	"timeStamp": "2027-01-01T11:18:55.156Z",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"bbox": [409550, 139570, 415350, 145240]
+}

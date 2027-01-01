@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
 
-from cursus_pipeline import ea_lidar, fetching
+from cursus_pipeline import ea_lidar, fetching, ingest_sources
 from cursus_pipeline.config import (
     ACCOUNT_VARIABLE,
     BUCKET_VARIABLE,
@@ -103,6 +103,7 @@ def _parser() -> argparse.ArgumentParser:
         help="read every stored copy in full, including the remote one, and check its hash",
     )
     lidar.set_defaults(command=_ingest_ea_lidar)
+    ingest_sources.register(sources, _tile, _ingest_ea_lidar)
 
     status = commands.add_parser(
         "status",
