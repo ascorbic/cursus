@@ -8,3 +8,8 @@ packages:
 overrides:
   vite: "npm:@voidzero-dev/vite-plus-core@8.4.5000"
   vitest: "5.1.2"
+
+# Build scripts that the Cloudflare toolchain in demos/viewer needs.
+allowBuilds:
+  esbuild: true
+  workerd: true

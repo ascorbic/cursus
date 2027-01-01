@@ -7,5 +7,5 @@
 			"@ascorbic/cursus/*": ["../../packages/cursus/src/*.ts"]
 		}
 	},
-	"include": ["src", "test", "vite.config.ts", "world-server.ts"]
+	"include": ["src", "test", "scripts", "vite.config.ts", "world-server.ts"]
 }

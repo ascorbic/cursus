@@ -1,5 +1,12 @@
 # build output
 dist/
+.cloudflare/
+
+# local Cloudflare state
+.wrangler/
+
+# cf CLI project config (contains account ids)
+.cfrc
 
 # local data cache: source downloads and pipeline outputs live in R2, never in git.
 # Anchored to the repository root, so that source directories named data are not ignored.
@@ -23,6 +30,9 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 
 # agent worktrees
 .claude/worktrees/

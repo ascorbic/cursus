@@ -2,6 +2,8 @@ import { defineConfig } from "vite-plus";
 
 const ignorePatterns = [
 	"**/dist/**",
+	"**/.cloudflare/**",
+	"**/.wrangler/**",
 	"data/**",
 	".claude/worktrees/**",
 	"**/.venv/**",
@@ -13,8 +15,24 @@ const ignorePatterns = [
 
 export default defineConfig({
 	test: {
-		// Agent worktrees are whole copies of the repository; their tests are not this checkout's.
-		exclude: ["**/node_modules/**", "**/dist/**", "**/.venv/**", ".claude/worktrees/**"],
+		projects: [
+			{
+				extends: true,
+				test: {
+					name: "node",
+					exclude: [
+						"**/node_modules/**",
+						"**/dist/**",
+						"**/.venv/**",
+						// Agent worktrees are whole copies of the repository; their tests are not this checkout's.
+						".claude/worktrees/**",
+						// Run in workerd instead, by the project below.
+						"demos/viewer/worker/**",
+					],
+				},
+			},
+			"demos/viewer/worker/vite.config.ts",
+		],
 	},
 	lint: {
 		ignorePatterns,

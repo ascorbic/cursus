@@ -6,15 +6,25 @@
 	"license": "MIT",
 	"type": "module",
 	"scripts": {
+		"postinstall": "cf workers types",
 		"dev": "vp dev",
-		"build": "vp build",
-		"preview": "vp preview"
+		"dev:worker": "cf dev --mode worker",
+		"seed": "node scripts/seed-bucket.ts",
+		"build": "cf build",
+		"preview": "vp preview",
+		"preview:worker": "vp preview --mode worker",
+		"deploy": "cf deploy --no-provision",
+		"types": "cf workers types"
 	},
 	"dependencies": {
 		"@ascorbic/cursus": "workspace:^",
 		"three": "^0.188.0"
 	},
 	"devDependencies": {
-		"@types/three": "^0.188.0"
+		"@cloudflare/vite-plugin": "^2.2.3",
+		"@cloudflare/vitest-plugin": "^1.13.2",
+		"@types/three": "^0.188.0",
+		"aws4fetch": "^1.0.20",
+		"cf": "^1.4.0"
 	}
 }

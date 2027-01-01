@@ -1,3 +1,5 @@
+import { WORLD_PATH } from "./world-path.ts";
+
 export interface Settings {
 	/** Absolute URL of a manifest or release pointer. */
 	world: string;
@@ -29,7 +31,8 @@ export function readSettings(pageUrl: string): Settings {
 		return Number.isFinite(value) ? value : undefined;
 	};
 	return {
-		world: new URL(query.get("world") ?? "/world/current/viewer/plain/present.json", page).href,
+		world: new URL(query.get("world") ?? `${WORLD_PATH}current/viewer/plain/present.json`, page)
+			.href,
 		forceWebGL: query.get("renderer") === "webgl",
 		easting: number("e"),
 		northing: number("n"),

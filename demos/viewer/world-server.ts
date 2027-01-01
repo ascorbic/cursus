@@ -3,9 +3,7 @@ import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve, sep } from "node:path";
 import type { Plugin } from "vite-plus";
-
-/** Path that published data is served under. */
-export const WORLD_PATH = "/world/";
+import { WORLD_PATH } from "./src/world-path.ts";
 
 /** Finds the file for a request path, or `undefined` if it is outside `directory`. */
 export function worldFile(directory: string, pathname: string): string | undefined {
