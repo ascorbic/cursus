@@ -232,7 +232,11 @@ export class TerrainLod {
 		const h = this.#height;
 		const dx = e < west ? west - e : e > west + size ? e - west - size : 0;
 		const dy = n < south ? south - n : n > south + size ? n - south - size : 0;
-		const dz = h < node.min ? node.min - h : h > node.max ? h - node.max : 0;
+		// Until a tile has loaded, guess its heights from the coarser tile above it.
+		// Otherwise everything below a viewer high up would seem to be at their feet.
+		let known: LodNode | undefined = node;
+		while (known && known.max === Infinity) known = known.parent;
+		const dz = !known ? 0 : h < known.min ? known.min - h : h > known.max ? h - known.max : 0;
 		node.distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
 	}
 

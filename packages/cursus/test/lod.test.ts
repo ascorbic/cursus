@@ -9,6 +9,7 @@ import {
 	TerrainLod,
 	WEST,
 } from "../src/rendering/lod.ts";
+import { tilesCovering, WHOLE_AREA } from "../scripts/synthetic-world.ts";
 
 const grid = new TerrainGrid(
 	parseManifest({
@@ -106,6 +107,79 @@ const view = (easting: number, northing: number, height = 100) => ({
 	northing,
 	height,
 	pixelScale: 800,
+});
+
+describe("TerrainLod over the whole area", () => {
+	const tiles = tilesCovering(WHOLE_AREA);
+	const places = {
+		"the middle": [407500, 147500],
+		"easting 400000": [400000, 145000],
+		"the south-west corner": [385001, 135001],
+		"the north-east corner": [429999, 159999],
+		"the east edge": [429999, 147500],
+		"outside the area": [380000, 150000],
+	} as const;
+
+	it.each(Object.entries(places))("selects a bounded number of tiles at %s", (_, [e, n]) => {
+		const lod = new TerrainLod(grid, tiles);
+		expect(lod.nodes).toHaveLength(23_056);
+		for (const node of lod.nodes) {
+			load(node);
+			// Ground so rough that every tile splits as far away as it may.
+			node.error = 1e6;
+		}
+		for (let k = 0; k < 10; k++) lod.update(view(e, n), 1 / 60, true);
+		expect(lod.settled).toBe(true);
+		expect(lod.requiredCount).toBeLessThan(250);
+		expect(lod.shownCount).toBeLessThan(200);
+		const shown = shownOf(lod);
+		// Together they cover the area, which is 176 by 98 finest tiles, once.
+		const finest = shown.reduce((sum, { level, x, y }) => {
+			const size = 2 ** level;
+			return (
+				sum + (Math.min((x + 1) * size, 176) - x * size) * (Math.min((y + 1) * size, 98) - y * size)
+			);
+		}, 0);
+		expect(finest).toBe(176 * 98);
+	});
+
+	it("does not ask for fine tiles far below the viewer", () => {
+		const lod = new TerrainLod(grid, tiles);
+		load(lod.roots[0]!);
+		const asked = new Set<LodNode>();
+		for (let round = 0; round < 20; round++) {
+			lod.update(view(407500, 147500, 3000), 1 / 60, true);
+			for (const node of lod.required.slice(0, lod.requiredCount)) asked.add(node);
+			for (const node of asked) load(node);
+		}
+		expect(lod.settled).toBe(true);
+		expect(Math.min(...[...asked].map((node) => node.level))).toBeGreaterThanOrEqual(3);
+		expect(asked.size).toBeLessThan(60);
+	});
+
+	it("keeps the selection whole beside tiles that do not exist", () => {
+		// A missing 5 km source tile, and everything that lay wholly inside it.
+		const some = tiles.filter(({ level, x, y }) => {
+			const span = 256 * 2 ** level;
+			const inside = (at: number, from: number) =>
+				at * span >= from && (at + 1) * span < from + 5000;
+			return !(inside(x, 20000) && inside(y, 10000));
+		});
+		expect(some.length).toBeLessThan(tiles.length - 300);
+		const near = some.filter(
+			({ level, x, y }) => level === 0 && x > 70 && x < 100 && y > 30 && y < 65,
+		);
+		const lod = new TerrainLod(grid, some);
+		for (const node of lod.nodes) load(node);
+		for (const [e, n] of [
+			[404990, 147000],
+			[407500, 147500],
+		] as const) {
+			for (let k = 0; k < 10; k++) lod.update(view(e, n), 1 / 60, true);
+			expect(lod.settled).toBe(true);
+			checkSelection(lod, near);
+		}
+	});
 });
 
 describe("TerrainLod", () => {
