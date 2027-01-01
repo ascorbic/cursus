@@ -93,6 +93,11 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "top_level": (int, float),
     "underside_level": (int, float),
     "material": str,
+    "taper": (int, float),
+    "lean_east": (int, float),
+    "lean_north": (int, float),
+    "slope_east": (int, float),
+    "slope_north": (int, float),
     "access": str,
     "one_way": str,
     "bridge": bool,
@@ -105,6 +110,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
 
 # What a stone can be made of.
 MATERIALS = ("sarsen", "bluestone", "sandstone")
+# The attributes that shape a stone. Without them it is its outline, raised straight up.
+SHAPE = ("taper", "lean_east", "lean_north", "slope_east", "slope_north")
 
 
 class TableError(CursusError):
@@ -256,13 +263,38 @@ class Solid:
     height_source: str
     # One of MATERIALS, or None if it is not known. Only blocks have one.
     material: str | None
+    # How a stone's top differs from its footprint: see SHAPE and `top`. All 0 for a building.
+    taper: float
+    lean_east: float
+    lean_north: float
+    slope_east: float
+    slope_north: float
     class_: str
     name: str | None
     state: str
     version: str
     confidence: str
-    geometry: BaseGeometry
+    geometry: shapely.Polygon
     owner_tile: str
+
+    @property
+    def top(self) -> shapely.Polygon:
+        """The outline of its top: the footprint, shrunk about its centroid and then moved."""
+        if not (self.taper or self.lean_east or self.lean_north):
+            return self.geometry
+        outline = shapely.Polygon(self.geometry.exterior)
+        middle = np.array([outline.centroid.x, outline.centroid.y])
+        moved = middle + np.array([self.lean_east, self.lean_north])
+        top: shapely.Polygon = shapely.transform(
+            self.geometry, lambda points: moved + (points - middle) * (1 - self.taper)
+        )
+        return top
+
+    @property
+    def drop(self) -> float:
+        """How far the lowest corner of its top is below the highest, which is at its height."""
+        points = shapely.get_coordinates(self.top)
+        return float(np.ptp(points @ [self.slope_east, self.slope_north]))
 
 
 @dataclass(frozen=True)
@@ -370,6 +402,7 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "base": pa.float64(),
         "height": pa.float64(),
         "min_height": pa.float64(),
+        **{name: pa.float64() for name in SHAPE},
     },
 }
 # The order that rows are written in.

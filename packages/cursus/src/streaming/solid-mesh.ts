@@ -1,12 +1,7 @@
 import earcut from "earcut";
-import type {
-	BlockRecord,
-	BuildingRecord,
-	Polygon,
-	Position,
-	VectorChunk,
-} from "../data/vectors.ts";
+import type { BlockRecord, Polygon, Position, VectorChunk } from "../data/vectors.ts";
 import { ringArea } from "./polygon.ts";
+import { type Solid, solidShape } from "./solid-shape.ts";
 
 /** Triangles for a set of extruded footprints, in metres, with x east, y up and z south. */
 export interface SolidMeshData {
@@ -14,7 +9,10 @@ export interface SolidMeshData {
 	positions: Float32Array<ArrayBuffer>;
 	/** Per vertex: the unit normal as signed normalised bytes, then a `SURFACE`. */
 	surfaces: Int8Array<ArrayBuffer>;
+	/** Those of buildings come first, and then those of blocks. */
 	index: Uint32Array<ArrayBuffer>;
+	/** How many entries of `index` are of buildings. */
+	buildingIndices: number;
 	/** Centre and radius of a sphere around everything. */
 	sphere: [x: number, y: number, z: number, radius: number];
 	/** How many footprints are in it. */
@@ -26,13 +24,13 @@ export interface SolidMeshData {
  * which is the lowest ground under it, so that no gap shows where distant ground
  * is drawn a little lower.
  */
-const FOOTING = 30;
+export const FOOTING = 30;
 
 /** What a solid looks to be made of, as a byte. The material of the meshes reads it. */
 export const SURFACE = { wall: 0, sarsen: 32, bluestone: 64, sandstone: 96, stone: 127 } as const;
 
 /** Any stone that is not one of those known looks like plain stone. */
-function surfaceOf({ material }: BlockRecord): number {
+export function surfaceOf({ material }: BlockRecord): number {
 	switch (material) {
 		case "sarsen":
 		case "bluestone":
@@ -43,7 +41,7 @@ function surfaceOf({ material }: BlockRecord): number {
 	}
 }
 
-interface Triangulated {
+export interface Triangulated {
 	/** The outer ring and then the holes, with the outside to the right of each edge. */
 	rings: Position[][];
 	/** Every point of the rings, in order, and triangles that run anticlockwise from above. */
@@ -51,7 +49,7 @@ interface Triangulated {
 	triangles: number[];
 }
 
-function triangulate({ outer, holes }: Polygon): Triangulated {
+export function triangulate({ outer, holes }: Polygon): Triangulated {
 	const rings = [
 		ringArea(outer) >= 0 ? outer : [...outer].reverse(),
 		...holes.map((hole) => (ringArea(hole) <= 0 ? hole : [...hole].reverse())),
@@ -77,7 +75,7 @@ function triangulate({ outer, holes }: Polygon): Triangulated {
  * it. That is the one that holds the middle of its largest triangle. The
  * middle is inside the footprint, so the chunk it is in must have a copy.
  */
-function belongs({ points, triangles }: Triangulated, chunkSize: number): boolean {
+export function belongs({ points, triangles }: Triangulated, chunkSize: number): boolean {
 	let largest = 0;
 	let east = -1;
 	let north = -1;
@@ -94,16 +92,32 @@ function belongs({ points, triangles }: Triangulated, chunkSize: number): boolea
 	return largest > 0 && east >= 0 && north >= 0 && east < size && north < size;
 }
 
-type Solid = Pick<BuildingRecord, "footprint" | "base" | "height" | "minHeight">;
+/** The normal of a wall that is upright at its foot, once its top has moved by `low` to `high`. */
+function tilted(normal: number[], low: Position, high: Position, height: number): number[] {
+	// How far it leans outwards, for its height. The edge itself keeps its direction.
+	const out = (high[0] - low[0]) * normal[0]! - (high[1] - low[1]) * normal[2]!;
+	const length = Math.hypot(1, out / height);
+	return [normal[0]! / length, -out / height / length, normal[2]! / length];
+}
 
-/** Raises footprints into walls and flat roofs, with an underside if they are held up. */
+function indicesOf(solid: Solid, { points, triangles }: Triangulated): number {
+	return points.length * 6 + triangles.length * (solid.minHeight > 0 ? 2 : 1);
+}
+
+function roofNormal({ slope = [0, 0] }: Solid): number[] {
+	const [east, north] = [slope[0] / 1000, slope[1] / 1000];
+	const length = Math.hypot(east, north, 1);
+	return [east === 0 ? 0 : -east / length, 1 / length, north / length];
+}
+
+/** Raises footprints into walls and roofs, with an underside if they are held up. */
 function build(solids: readonly { solid: Solid; shape: Triangulated; surface: number }[]) {
 	let vertices = 0;
 	let indices = 0;
 	for (const { solid, shape } of solids) {
 		const levels = solid.minHeight > 0 ? 2 : 1;
 		vertices += shape.points.length * (4 + levels);
-		indices += shape.points.length * 6 + shape.triangles.length * levels;
+		indices += indicesOf(solid, shape);
 	}
 	const positions = new Float32Array(vertices * 3);
 	const surfaces = new Int8Array(vertices * 4);
@@ -123,6 +137,11 @@ function build(solids: readonly { solid: Solid; shape: Triangulated; surface: nu
 		const raised = solid.minHeight > 0;
 		const bottom = solid.base + (raised ? solid.minHeight : -FOOTING);
 		const top = solid.base + solid.height;
+		const form = solidShape(solid);
+		// Carried on down below the ground at the same angle, but no further than it goes up.
+		const foot = raised ? 0 : Math.max(-1, -FOOTING / solid.height);
+		const low = (point: Position) => (form.plain ? point : form.at(point, foot));
+		const high = (point: Position) => form.at(point, 1);
 		for (const ring of shape.rings) {
 			for (let k = 0; k < ring.length; k++) {
 				const from = ring[k]!;
@@ -130,16 +149,18 @@ function build(solids: readonly { solid: Solid; shape: Triangulated; surface: nu
 				const east = to[0] - from[0];
 				const north = to[1] - from[1];
 				const length = Math.hypot(east, north) || 1;
-				const normal = [north / length, 0, east / length];
-				const first = add(from, bottom, normal, surface);
-				add(to, bottom, normal, surface);
-				add(to, top, normal, surface);
-				add(from, top, normal, surface);
+				let normal = [north / length, 0, east / length];
+				if (!form.plain) normal = tilted(normal, low(from), high(from), top - bottom);
+				const first = add(low(from), bottom, normal, surface);
+				add(low(to), bottom, normal, surface);
+				add(high(to), top - form.drop(to), normal, surface);
+				add(high(from), top - form.drop(from), normal, surface);
 				for (const corner of [0, 1, 2, 0, 2, 3]) index[at++] = first + corner;
 			}
 		}
 		const roof = vertex;
-		for (const point of shape.points) add(point, top, [0, 1, 0], surface);
+		const up = roofNormal(solid);
+		for (const point of shape.points) add(high(point), top - form.drop(point), up, surface);
 		for (const corner of shape.triangles) index[at++] = roof + corner;
 		if (!raised) continue;
 		const underside = vertex;
@@ -187,5 +208,8 @@ export function buildSolidMesh(chunk: VectorChunk, chunkSize: number): SolidMesh
 	}
 	if (solids.length === 0) return undefined;
 	const mesh = build(solids);
-	return { ...mesh, sphere: boundingSphere(mesh.positions), count: solids.length };
+	const buildingIndices = solids
+		.filter(({ surface }) => surface === SURFACE.wall)
+		.reduce((sum, { solid, shape }) => sum + indicesOf(solid, shape), 0);
+	return { ...mesh, buildingIndices, sphere: boundingSphere(mesh.positions), count: solids.length };
 }

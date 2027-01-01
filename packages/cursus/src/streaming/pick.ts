@@ -2,6 +2,8 @@ import type { Polygon } from "../data/vectors.ts";
 import { type Feature, siteArea, siteDistance, wayDistance } from "./feature-index.ts";
 import type { FeatureStreamer } from "./feature-streamer.ts";
 import { inPolygon } from "./polygon.ts";
+import { extrudeSolid } from "./solid-mesh.ts";
+import { type Solid, solidShape } from "./solid-shape.ts";
 
 /** A line of sight, in world coordinates. The direction must have a length of 1. */
 export interface Ray {
@@ -98,6 +100,50 @@ export function castToPrism(
 	return nearest === Infinity ? undefined : nearest;
 }
 
+/** The same for any solid. One that is not an upright prism is looked at triangle by triangle. */
+export function castToSolid(
+	solid: Solid,
+	ray: Parameters<typeof castToPrism>[3],
+): number | undefined {
+	const { footprint, base, height, minHeight } = solid;
+	if (solidShape(solid).plain) {
+		return castToPrism(footprint, base + minHeight, base + height, ray);
+	}
+	const { positions, index } = extrudeSolid(solid);
+	// Its triangles are in metres, with x east, y up and z south.
+	const from = [ray.x / 100, ray.z / 100, -ray.y / 100] as const;
+	const along = [ray.dx, ray.dz, -ray.dy] as const;
+	let nearest = Infinity;
+	for (let k = 0; k < index.length; k += 3) {
+		const corner = (n: number, axis: number) => positions[index[k + n]! * 3 + axis]!;
+		const edge = (n: number): Vector => [
+			corner(n, 0) - corner(0, 0),
+			corner(n, 1) - corner(0, 1),
+			corner(n, 2) - corner(0, 2),
+		];
+		const [u, v] = [edge(1), edge(2)];
+		const across = cross(along, v);
+		const size = dot(u, across);
+		if (Math.abs(size) < 1e-12) continue;
+		const to: Vector = [from[0] - corner(0, 0), from[1] - corner(0, 1), from[2] - corner(0, 2)];
+		const a = dot(to, across) / size;
+		const turned = cross(to, u);
+		const b = dot(along, turned) / size;
+		if (a < 0 || b < 0 || a + b > 1) continue;
+		const t = dot(v, turned) / size;
+		if (t >= 0 && t < nearest) nearest = t;
+	}
+	return nearest === Infinity ? undefined : nearest * 100;
+}
+
+type Vector = readonly [number, number, number];
+const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vector, b: Vector): Vector => [
+	a[1] * b[2] - a[2] * b[1],
+	a[2] * b[0] - a[0] * b[2],
+	a[0] * b[1] - a[1] * b[0],
+];
+
 /** Whether a ray passes over a box on the level before `limit`. */
 function crosses(
 	[west, south, east, north]: readonly number[],
@@ -137,12 +183,12 @@ function pickSolid(features: FeatureStreamer, ray: Ray, range: number) {
 			dz: ray.up,
 		};
 		for (const records of [data!.records.buildings, data!.records.blocks]) {
-			for (const { bounds, footprint, base, height, minHeight, id: found } of records) {
-				if (!crosses(bounds, local, nearest)) continue;
-				const t = castToPrism(footprint, base + minHeight, base + height, local);
+			for (const solid of records) {
+				if (!crosses(solid.bounds, local, nearest)) continue;
+				const t = castToSolid(solid, local);
 				if (t === undefined || t >= nearest) continue;
 				nearest = t;
-				id = found;
+				id = solid.id;
 			}
 		}
 	}

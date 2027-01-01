@@ -89,7 +89,9 @@
 				"attrs": {
 					"name": "Invented Upright",
 					"top_level": 116.12,
-					"material": "bluestone"
+					"material": "bluestone",
+					"taper": 0.25,
+					"lean_east": -0.1
 				},
 				"valid_from": {
 					"kind": "known",

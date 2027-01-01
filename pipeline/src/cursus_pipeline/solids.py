@@ -17,7 +17,7 @@ from cursus_pipeline.decks import Fill, decks_key, fills
 from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.tables import Deck, Solid, Version, polygons
+from cursus_pipeline.tables import SHAPE, Deck, Solid, Version, polygons
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.tiles import Tile
@@ -185,7 +185,7 @@ def solid_of(
             height, source = measured, "measured"
     block = version.kind == "site"
     name, material = attrs.get("name"), attrs.get("material")
-    return Solid(
+    solid = Solid(
         record="block" if block else "building",
         feature=version.feature,
         part=part,
@@ -194,6 +194,7 @@ def solid_of(
         min_height=low,
         height_source=source,
         material=str(material) if block and material is not None else None,
+        **{each: float(attrs.get(each) or 0) if block else 0.0 for each in SHAPE},
         class_=version.class_,
         name=None if name is None else str(name),
         state=version.state,
@@ -203,6 +204,11 @@ def solid_of(
         geometry=polygon,
         owner_tile=version.owner_tile,
     )
+    if solid.drop and solid.height - solid.drop <= solid.min_height:
+        raise CursusError(
+            f"{version.feature}: its top slopes down by {solid.drop:.2f} m, which is below its foot"
+        )
+    return solid
 
 
 def solids_key(reconstruction: str, tile: Tile) -> str:

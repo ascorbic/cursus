@@ -135,7 +135,8 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
         "state": solid.state,
         "version": solid.version,
         "confidence": solid.confidence,
-        "bounds": _bounds(chunk, solid.geometry),
+        # Of all of it, so that what leans out beyond its footprint is found.
+        "bounds": _bounds(chunk, shapely.union(solid.geometry.envelope, solid.top.envelope)),
         "footprint": _polygon(chunk, solid.geometry),
         "base": centimetres(solid.base),
         "height": centimetres(solid.height),
@@ -144,6 +145,9 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
     }
     if solid.record == "block":
         record["material"] = solid.material
+        record["taper"] = round(solid.taper * 1000)
+        record["lean"] = [centimetres(solid.lean_east), centimetres(solid.lean_north)]
+        record["slope"] = [round(solid.slope_east * 1000), round(solid.slope_north * 1000)]
     return record
 
 

@@ -49,6 +49,15 @@ export interface BuildingRecord extends BaseRecord {
 export interface BlockRecord extends BuildingRecord {
 	/** Such as `sarsen`, `bluestone` or `sandstone`, or null if it is not known. */
 	material: string | null;
+	/** Thousandths by which its top is smaller than its footprint, about the footprint's centroid. */
+	taper: number;
+	/** How far the middle of its top is east and north of the footprint's. */
+	lean: Position;
+	/**
+	 * Thousandths of a metre that its top rises for each metre east and north.
+	 * `height` is that of its highest corner.
+	 */
+	slope: Position;
 }
 
 /** A place of interest. It has either a point or an outline. */
@@ -123,7 +132,8 @@ function parseJson(buffer: ArrayBuffer, what: string): Record<string, unknown> {
  * of their contents, so this checks that each record has the fields of its
  * kind, which a client of another version might not expect, but not every value.
  * Solids from before there was a `minHeight` all stand on the ground, and the
- * material of blocks from before there was a `material` is not known.
+ * material of blocks from before there was a `material` is not known. Blocks
+ * with no `taper`, `lean` or `slope` are their footprints raised straight up.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
@@ -144,7 +154,12 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	for (const solids of [decoded.blocks, decoded.buildings]) {
 		for (const solid of solids) solid.minHeight ??= 0;
 	}
-	for (const block of decoded.blocks) block.material ??= null;
+	for (const block of decoded.blocks) {
+		block.material ??= null;
+		block.taper ??= 0;
+		block.lean ??= [0, 0];
+		block.slope ??= [0, 0];
+	}
 	return decoded;
 }
 

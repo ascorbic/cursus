@@ -20,6 +20,7 @@ from cursus_pipeline.errors import CursusError
 from cursus_pipeline.tables import (
     CONFIDENCES,
     KINDS,
+    SHAPE,
     Attributes,
     Bound,
     check_attributes,
@@ -286,6 +287,10 @@ def read_versions(path: Path) -> Iterator[AuthoredVersion]:
                 f"{where}: levels are for a building or a site, in place of its heights, "
                 "and an underside_level needs a top_level above it"
             )
+        if attrs.keys() & set(SHAPE) and class_ != "site.stone":
+            raise AuthoredError(f"{where}: only a stone can have a taper, a lean or a slope")
+        if not 0 <= attrs.get("taper", 0) <= 0.9:
+            raise AuthoredError(f"{where}: its taper must be from 0 to 0.9")
         check_shape(kind, geometry, where)
         nodes = fields.take("nodes", list, default=[])
         if nodes and (kind != "way" or len(nodes) != len(geometry.coords)):

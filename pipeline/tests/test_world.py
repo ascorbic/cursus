@@ -187,7 +187,14 @@ def test_authored_stones_take_the_place_of_a_mapped_one(built: LayeredStore) -> 
         assert (each["heightSource"], each["confidence"]) == ("authored", "surveyed")
     assert lintel["base"] + lintel["height"] == 11712
     assert [each["material"] for each in (lintel, *uprights)] == ["sarsen", None, "bluestone"]
-    assert not any("material" in each for each in world.records("buildings").values())
+    # The eastern one narrows by a quarter and leans west, and its bounds are those of its foot.
+    shape = ("taper", "lean", "slope")
+    assert [uprights[1][each] for each in shape] == [250, [-10, 0], [0, 0]]
+    for each in (uprights[0], lintel, blocks[STONE, 0]):
+        assert [each[name] for name in shape] == [0, [0, 0], [0, 0]]
+    assert not any(
+        each.keys() & {"material", *shape} for each in world.records("buildings").values()
+    )
     # Every base is the lowest ground under the footprint, so the lintel cannot be above both.
     assert lintel["base"] == min(each["base"] for each in uprights)
     x, y = (each.ravel() + 0.5 for each in np.meshgrid([350.0, 351, 354, 355], [160.0, 161]))

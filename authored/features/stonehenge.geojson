@@ -19,7 +19,8 @@
 					"name": "Stone 1",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.22
 				},
 				"valid_from": {
 					"kind": "known",
@@ -35,6 +36,8 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.04 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): W. M. F. Petrie, Stonehenge, 1880, p. 6, has the entrance between Stones 1 and 30 20 in wider at the top than at the ground, which is shared between the two in proportion to their length",
+					"lean (inferred): none since it was set upright in 1919 or 1920; W. M. F. Petrie, Stonehenge, 1880, Plate I, has an arrow for its lean before",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -68,7 +71,8 @@
 					"name": "Stone 2",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.3
 				},
 				"valid_from": {
 					"kind": "known",
@@ -84,6 +88,7 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.32 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12, but no more than 0.3",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -113,7 +118,8 @@
 					"name": "Stone 3",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 4.34
+					"height": 4.34,
+					"taper": 0.22
 				},
 				"valid_from": {
 					"kind": "known",
@@ -130,6 +136,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207752, which gives the feature its ID and nothing else",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -160,7 +167,8 @@
 					"name": "Stone 4",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.19
 				},
 				"valid_from": {
 					"kind": "known",
@@ -176,6 +184,7 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.32 m for the height of this stone; measured in 1877, before it was straightened in 1959 or 1964",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -206,7 +215,8 @@
 					"name": "Stone 5",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.18
 				},
 				"valid_from": {
 					"kind": "known",
@@ -222,6 +232,7 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.42 m for the height of this stone; measured in 1877, before it was straightened in 1959 or 1964",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -250,7 +261,8 @@
 					"name": "Stone 6",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.3
 				},
 				"valid_from": {
 					"kind": "known",
@@ -266,6 +278,8 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.19 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"lean (inferred): none since it was set upright in 1919 or 1920; W. M. F. Petrie, Stonehenge, 1880, Plate I, has an arrow for its lean before",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -295,7 +309,8 @@
 					"name": "Stone 7",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.29
 				},
 				"valid_from": {
 					"kind": "known",
@@ -311,6 +326,8 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 4.11 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"lean (inferred): none since it was set upright in 1919 or 1920; W. M. F. Petrie, Stonehenge, 1880, Plate I, has an arrow for its lean before",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -343,7 +360,8 @@
 					"name": "Stone 8",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 0.32
+					"height": 0.32,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -360,6 +378,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207756, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -393,7 +412,10 @@
 					"name": "Stone 9a",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 0.44
+					"height": 0.44,
+					"taper": 0.1,
+					"slope_east": 0.04,
+					"slope_north": 0.225
 				},
 				"valid_from": {
 					"kind": "known",
@@ -410,6 +432,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207738, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (inferred): the plane that best fits the 4 samples of it in the Environment Agency National LIDAR Programme, flown 2021-04-04, made gentler to keep its low side above the ground",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -442,7 +466,10 @@
 					"name": "Stone 9b",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 0.49
+					"height": 0.49,
+					"taper": 0.1,
+					"slope_east": -0.004,
+					"slope_north": 0.234
 				},
 				"valid_from": {
 					"kind": "known",
@@ -459,6 +486,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207733, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (inferred): the plane that best fits the 4 samples of it in the Environment Agency National LIDAR Programme, flown 2021-04-04, made gentler to keep its low side above the ground",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -493,7 +522,8 @@
 					"name": "Stone 10",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 4.06
+					"height": 4.06,
+					"taper": 0.26
 				},
 				"valid_from": {
 					"kind": "known",
@@ -510,6 +540,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207734, which gives the feature its ID and nothing else",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -541,7 +572,10 @@
 					"name": "Stone 11",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 2.44
+					"height": 2.44,
+					"taper": 0.15,
+					"lean_east": 0.04,
+					"lean_north": -0.65
 				},
 				"valid_from": {
 					"kind": "known",
@@ -558,6 +592,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721472, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a stone of its kind",
+					"lean (surveyed): the arrow on W. M. F. Petrie, Stonehenge, 1880, Plate I, which shows how far its top has shifted, read to about 0.05 m; as it was in 1877",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -588,7 +624,10 @@
 					"name": "Stone 12",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 0.43
+					"height": 0.43,
+					"taper": 0.1,
+					"slope_east": 0.17,
+					"slope_north": 0.045
 				},
 				"valid_from": {
 					"kind": "known",
@@ -605,6 +644,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207747, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (inferred): the plane that best fits the 10 samples of it in the Environment Agency National LIDAR Programme, flown 2021-04-04, made gentler to keep its low side above the ground",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -643,7 +684,10 @@
 					"name": "Stone 14",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 0.64
+					"height": 0.64,
+					"taper": 0.1,
+					"slope_east": 0.071,
+					"slope_north": 0.097
 				},
 				"valid_from": {
 					"kind": "known",
@@ -660,6 +704,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207731, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (inferred): the plane that best fits the 8 samples of it in the Environment Agency National LIDAR Programme, flown 2021-04-04, made gentler to keep its low side above the ground. W. M. F. Petrie, Stonehenge, 1880, p. 10, has it rising 1 in 4 on to Stone 38, which is the same way",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -699,7 +745,10 @@
 					"name": "Stone 15",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 0.2
+					"height": 0.2,
+					"taper": 0.1,
+					"slope_east": -0.055,
+					"slope_north": 0.065
 				},
 				"valid_from": {
 					"kind": "known",
@@ -716,6 +765,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207754, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (inferred): the plane that best fits the 4 samples of it in the Environment Agency National LIDAR Programme, flown 2021-04-04, made gentler to keep its low side above the ground",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -750,7 +801,10 @@
 					"name": "Stone 16",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 4.19
+					"height": 4.19,
+					"taper": 0.3,
+					"lean_east": -0.13,
+					"lean_north": -0.11
 				},
 				"valid_from": {
 					"kind": "known",
@@ -767,6 +821,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207725, which gives the feature its ID and nothing else",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12, but no more than 0.3",
+					"lean (surveyed): the arrow on W. M. F. Petrie, Stonehenge, 1880, Plate I, which shows how far its top has shifted, read to about 0.05 m; as it was in 1877",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -801,7 +857,8 @@
 					"name": "Stone 19",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 0.33
+					"height": 0.33,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -818,6 +875,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207759, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -854,7 +912,8 @@
 					"name": "Stone 21",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.13
 				},
 				"valid_from": {
 					"kind": "known",
@@ -870,6 +929,8 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 3.86 m for the height of this stone; measured in 1877, before it was straightened in about 1958",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"lean (inferred): none since it was set upright in about 1958; W. M. F. Petrie, Stonehenge, 1880, Plate I, has an arrow for its lean before",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -901,7 +962,8 @@
 					"name": "Stone 22",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.21
 				},
 				"valid_from": {
 					"kind": "known",
@@ -917,6 +979,8 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 3.89 m for the height of this stone; measured in 1877, before it fell in 1900 and was put back up in 1958",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"lean (inferred): none since it was set upright in 1958; W. M. F. Petrie, Stonehenge, 1880, Plate I, has an arrow for its lean before",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -947,7 +1011,8 @@
 					"name": "Stone 23",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 3.89
+					"height": 3.89,
+					"taper": 0.05
 				},
 				"valid_from": {
 					"kind": "known",
@@ -964,6 +1029,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207720, which gives the feature its ID and nothing else",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12, but no less than 0.05",
+					"lean (inferred): none since it was set upright in 1964; W. M. F. Petrie, Stonehenge, 1880, Plate I, has an arrow for its lean before",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -996,7 +1063,8 @@
 					"name": "Stone 25",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 0.53
+					"height": 0.53,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1013,6 +1081,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207726, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1052,7 +1121,8 @@
 					"name": "Stone 26",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 0.24
+					"height": 0.24,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1069,6 +1139,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207736, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1106,7 +1177,8 @@
 					"name": "Stone 27",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 4.24
+					"height": 4.24,
+					"taper": 0.29
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1123,6 +1195,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207750, which gives the feature its ID and nothing else",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1157,7 +1230,8 @@
 					"name": "Stone 28",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"height": 4.19
+					"height": 4.19,
+					"taper": 0.3
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1174,6 +1248,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207729, which gives the feature its ID and nothing else",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12, but no more than 0.3",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1207,7 +1282,8 @@
 					"name": "Stone 29",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.29
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1223,6 +1299,7 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 3.96 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the uprights of the circle, 67.1 by 31.5 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1256,7 +1333,8 @@
 					"name": "Stone 30",
 					"value": "sarsen upright",
 					"material": "sarsen",
-					"top_level": 106.52
+					"top_level": 106.52,
+					"taper": 0.22
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1272,6 +1350,8 @@
 					"top_level (surveyed): the underside of the lintels of the circle, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 3.89 m for the height of this stone; measured in 1877, before it was straightened in 1919 or 1920",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): W. M. F. Petrie, Stonehenge, 1880, p. 6, has the entrance between Stones 1 and 30 20 in wider at the top than at the ground, which is shared between the two in proportion to their length",
+					"lean (inferred): none since it was set upright in 1919 or 1920; W. M. F. Petrie, Stonehenge, 1880, Plate I, has an arrow for its lean before",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1303,7 +1383,8 @@
 					"name": "Stone 31",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 2.07
+					"height": 2.07,
+					"taper": 0.25
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1320,6 +1401,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721468, which gives the feature its ID and nothing else",
+					"taper (conjectural): W. M. F. Petrie, Stonehenge, 1880, pp. 10-11, has its top rounded, without a measurement",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1351,7 +1433,8 @@
 					"name": "Stone 32",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1368,6 +1451,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721469, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1398,7 +1482,10 @@
 					"name": "Stone 33",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 1.22
+					"height": 1.22,
+					"taper": 0.15,
+					"lean_east": 0.15,
+					"lean_north": -0.12
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1414,6 +1501,8 @@
 					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a stone of its kind",
+					"lean (surveyed): the arrow on W. M. F. Petrie, Stonehenge, 1880, Plate I, which shows how far its top has shifted, read to about 0.05 m; as it was in 1877",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1445,7 +1534,8 @@
 					"name": "Stone 34",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.97
+					"height": 0.97,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1462,6 +1552,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721471, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1543,7 +1634,8 @@
 					"name": "Stone 35b",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1559,6 +1651,7 @@
 					"height (conjectural): a guess for a low fallen stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1590,7 +1683,8 @@
 					"name": "Stone 36",
 					"value": "bluestone (lintel)",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1606,6 +1700,7 @@
 					"height (conjectural): a guess for a low fallen stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1634,7 +1729,10 @@
 					"name": "Stone 37",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 1.22
+					"height": 1.22,
+					"taper": 0.15,
+					"lean_east": 0.1,
+					"lean_north": 0.33
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1651,6 +1749,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721475, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a stone of its kind",
+					"lean (surveyed): the arrow on W. M. F. Petrie, Stonehenge, 1880, Plate I, which shows how far its top has shifted, read to about 0.05 m; as it was in 1877",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1684,7 +1784,10 @@
 					"name": "Stone 38",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.54
+					"height": 0.54,
+					"taper": 0.1,
+					"slope_east": 0.0,
+					"slope_north": 0.351
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1700,6 +1803,8 @@
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample, which may be of a stone beside it",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (inferred): W. M. F. Petrie, Stonehenge, 1880, p. 10, has it rising 45 degrees to north in 1877; as much of that as its height allows",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1734,7 +1839,10 @@
 					"name": "Stone 39",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.52,
+					"taper": 0.1,
+					"slope_east": 0.0,
+					"slope_north": 0.5
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1747,9 +1855,11 @@
 				"evidence": [
 					"footprint (inferred): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04. Only the part clear of Stone 14",
 					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
-					"height (conjectural): a guess for a low fallen stone",
+					"height (inferred): what its slope comes to across its outline",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 10-11: it rises 1 in 2 to north, in 1877",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1781,7 +1891,8 @@
 					"name": "Stone 40",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1797,6 +1908,7 @@
 					"height (conjectural): a guess for a low fallen stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1833,7 +1945,8 @@
 					"name": "Stone 41",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1850,6 +1963,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721473, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1884,7 +1998,8 @@
 					"name": "Stone 42",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1900,6 +2015,7 @@
 					"height (conjectural): a guess for a low fallen stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1935,7 +2051,10 @@
 					"name": "Stone 43",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.74,
+					"taper": 0.1,
+					"slope_east": 1.192,
+					"slope_north": 0.0
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1948,9 +2067,11 @@
 				"evidence": [
 					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
 					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
-					"height (conjectural): a guess for a low fallen stone",
+					"height (inferred): what its slope comes to across its outline",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 10-11: it rises 50 degrees to east, in 1877",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -1984,7 +2105,8 @@
 					"name": "Stone 44",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2000,6 +2122,7 @@
 					"height (conjectural): a guess for a low fallen stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2035,7 +2158,8 @@
 					"name": "Stone 45",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2052,6 +2176,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721474, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2085,7 +2210,8 @@
 					"name": "Stone 46",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 1.22
+					"height": 1.22,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2102,6 +2228,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721464, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2132,7 +2259,8 @@
 					"name": "Stone 47",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 1.22
+					"height": 1.22,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2149,6 +2277,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721465, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2180,7 +2309,8 @@
 					"name": "Stone 48",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2197,6 +2327,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721466, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2227,7 +2358,10 @@
 					"name": "Stone 49",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 2.17
+					"height": 2.17,
+					"taper": 0.25,
+					"lean_east": -0.06,
+					"lean_north": -0.05
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2244,6 +2378,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721467, which gives the feature its ID and nothing else",
+					"taper (conjectural): W. M. F. Petrie, Stonehenge, 1880, pp. 10-11, has its top rounded, without a measurement",
+					"lean (surveyed): the arrow on W. M. F. Petrie, Stonehenge, 1880, Plate I, which shows how far its top has shifted, read to about 0.05 m; as it was in 1877",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2272,7 +2408,8 @@
 					"name": "Stone 51",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"top_level": 107.54
+					"top_level": 107.54,
+					"taper": 0.21
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2288,6 +2425,7 @@
 					"top_level (surveyed): the underside of Stone 152, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 5.11 m for the height of this stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the trilithon uprights, 73.2 by 39.7 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2319,7 +2457,8 @@
 					"name": "Stone 52",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"top_level": 107.54
+					"top_level": 107.54,
+					"taper": 0.3
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2335,6 +2474,7 @@
 					"top_level (surveyed): the underside of Stone 152, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 5.11 m for the height of this stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the trilithon uprights, 73.2 by 39.7 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12, but no more than 0.3",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2366,7 +2506,8 @@
 					"name": "Stone 53",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"top_level": 107.92
+					"top_level": 107.92,
+					"taper": 0.11
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2382,6 +2523,7 @@
 					"top_level (surveyed): the underside of Stone 154, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 5.38 m for the height of this stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the trilithon uprights, 73.2 by 39.7 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2417,7 +2559,8 @@
 					"name": "Stone 54",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"top_level": 107.92
+					"top_level": 107.92,
+					"taper": 0.3
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2433,6 +2576,7 @@
 					"top_level (surveyed): the underside of Stone 154, from W. M. F. Petrie, Stonehenge, 1880, pp. 9-12. He gives 5.38 m for the height of this stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the trilithon uprights, 73.2 by 39.7 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12, but no more than 0.3",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2465,7 +2609,8 @@
 					"name": "Stone 55a",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"height": 0.6
+					"height": 0.6,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2482,6 +2627,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207735, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2519,7 +2665,8 @@
 					"name": "Stone 55b",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"height": 1.03
+					"height": 1.03,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2536,6 +2683,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207722, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2570,7 +2718,8 @@
 					"name": "Stone 56",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"height": 6.68
+					"height": 6.68,
+					"taper": 0.12
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2587,6 +2736,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207718, which gives the feature its ID and nothing else",
+					"taper (inferred): from its outline to the average top of the trilithon uprights, 73.2 by 39.7 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"lean (inferred): none since it was set upright in 1901; W. M. F. Petrie, Stonehenge, 1880, Plate I, has an arrow for its lean before",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2619,7 +2770,8 @@
 					"name": "Stone 57",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"top_level": 107.83
+					"top_level": 107.83,
+					"taper": 0.07
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2635,6 +2787,7 @@
 					"top_level (inferred): the underside of Stone 158, from the lidar. W. M. F. Petrie, Stonehenge, 1880, p. 12, estimates 5.44 m for it before it fell",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the trilithon uprights, 73.2 by 39.7 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2665,7 +2818,8 @@
 					"name": "Stone 58",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"top_level": 107.83
+					"top_level": 107.83,
+					"taper": 0.16
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2681,6 +2835,7 @@
 					"top_level (inferred): the underside of Stone 158, from the lidar. W. M. F. Petrie, Stonehenge, 1880, p. 12, estimates 5.44 m for it before it fell",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): from its outline to the average top of the trilithon uprights, 73.2 by 39.7 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2713,7 +2868,8 @@
 					"name": "Stone 59a",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"height": 1.04
+					"height": 1.04,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2730,6 +2886,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207741, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2774,7 +2931,8 @@
 					"name": "Stone 59b",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"height": 0.29
+					"height": 0.29,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2791,6 +2949,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 227605772, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2820,7 +2979,8 @@
 					"name": "Stone 59c",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"height": 0.2
+					"height": 0.2,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2837,6 +2997,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 227605773, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2867,7 +3028,10 @@
 					"name": "Stone 60",
 					"value": "trilithon upright",
 					"material": "sarsen",
-					"height": 5.03
+					"height": 5.03,
+					"taper": 0.25,
+					"lean_east": 0.21,
+					"lean_north": -0.35
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2884,6 +3048,8 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207745, which gives the feature its ID and nothing else",
+					"taper (inferred): from its outline to the average top of the trilithon uprights, 73.2 by 39.7 in, from W. M. F. Petrie, Stonehenge, 1880, p. 12",
+					"lean (surveyed): the arrow on W. M. F. Petrie, Stonehenge, 1880, Plate I, which shows how far its top has shifted, read to about 0.05 m; as it was in 1877, and it may have been concreted since",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2924,7 +3090,8 @@
 					"name": "Stone 61",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 1.89
+					"height": 1.89,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2940,6 +3107,7 @@
 					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -2971,7 +3139,8 @@
 					"name": "Stone 62",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 2.29
+					"height": 2.29,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -2987,6 +3156,7 @@
 					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3017,7 +3187,8 @@
 					"name": "Stone 63",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 2.38
+					"height": 2.38,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3033,6 +3204,7 @@
 					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3196,7 +3368,8 @@
 					"name": "Stone 67",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.6
+					"height": 0.6,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3212,6 +3385,7 @@
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample, which may be of a stone beside it",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3240,7 +3414,8 @@
 					"name": "Stone 68",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 2.42
+					"height": 2.42,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3256,6 +3431,7 @@
 					"height (surveyed): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3289,7 +3465,8 @@
 					"name": "Stone 69",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 2.53
+					"height": 2.53,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3305,6 +3482,7 @@
 					"height (inferred): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m; measured in 1877, before it was taken out and put back in 1958",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3335,7 +3513,8 @@
 					"name": "Stone 70",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 2.2
+					"height": 2.2,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3351,6 +3530,7 @@
 					"height (inferred): the level of its top in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, above the ground of today, to about 0.13 m; measured in 1877, before it was taken out and put back in 1958",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3425,7 +3605,8 @@
 					"name": "Stone 72",
 					"value": "bluestone",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3441,6 +3622,7 @@
 					"height (conjectural): a guess for a low fallen stone",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3474,7 +3656,10 @@
 					"name": "Altar Stone",
 					"value": "altar stone",
 					"material": "sandstone",
-					"top_level": 102.67
+					"top_level": 102.75,
+					"taper": 0.1,
+					"slope_east": 0.027,
+					"slope_north": -0.026
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3487,10 +3672,12 @@
 				"evidence": [
 					"footprint (mapped): outline on W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, placed by fitting his uprights to the Environment Agency National LIDAR Programme, flown 2021-04-04",
 					"state (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877",
-					"top_level (inferred): the level of its middle in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, with his bench mark at 101.15 m",
+					"top_level (inferred): its high end, from the level of its middle and its slope in W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, with his bench mark at 101.15 m",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, which marks it as neither sarsen nor the usual bluestone; a pale green sandstone (general knowledge)",
 					"identity: this was OpenStreetMap way 227236258, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (surveyed): W. M. F. Petrie, Stonehenge, 1880, p. 12: it rises east, 7.3 in on its whole length, here 5.03 m",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3522,7 +3709,10 @@
 					"name": "Station Stone 91",
 					"value": "station stone",
 					"material": "sarsen",
-					"height": 0.23
+					"height": 0.23,
+					"taper": 0.1,
+					"slope_east": 0.078,
+					"slope_north": 0.011
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3538,6 +3728,8 @@
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground",
 					"number (mapped): OpenStreetMap",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (inferred): the plane that best fits the 5 samples of it in the Environment Agency National LIDAR Programme, flown 2021-04-04, made gentler to keep its low side above the ground",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3574,7 +3766,8 @@
 					"name": "Station Stone 93",
 					"value": "station stone",
 					"material": "sarsen",
-					"height": 0.82
+					"height": 0.82,
+					"taper": 0.15
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3590,6 +3783,7 @@
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, one sample, so at least this high",
 					"number (mapped): OpenStreetMap",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a stone of its kind",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3624,7 +3818,8 @@
 					"name": "Slaughter Stone",
 					"value": "slaughter stone",
 					"material": "sarsen",
-					"height": 0.2
+					"height": 0.2,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3640,6 +3835,8 @@
 					"height (inferred): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12, has its upper face level with the ground and the lidar shows no rise: 0.2 m is assumed",
 					"number (mapped): OpenStreetMap",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (surveyed): none; W. M. F. Petrie, Stonehenge, 1880, p. 12, has it lying quite flat",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3672,7 +3869,10 @@
 					"name": "Heel Stone",
 					"value": "heel stone",
 					"material": "sarsen",
-					"height": 4.88
+					"height": 4.88,
+					"taper": 0.55,
+					"lean_east": -1.07,
+					"lean_north": -0.88
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3688,6 +3888,8 @@
 					"height (inferred): E. Barclay, Stonehenge and its Earth-Works, 1895",
 					"number (mapped): OpenStreetMap",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (inferred): the lidar finds only its middle near its full height, as a blunt point would give; the amount is a guess",
+					"lean (inferred): E. Barclay, Stonehenge and its Earth-Works, 1895, p. 11, has its apex above the side of its base nearest the circle, and W. M. F. Petrie, Stonehenge, 1880, p. 12, has it leaning west; measured on its outline",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -3943,7 +4145,8 @@
 					"name": "Stone 120",
 					"value": "lintel",
 					"material": "sarsen",
-					"height": 0.41
+					"height": 0.41,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -3959,6 +4162,7 @@
 					"height (surveyed): W. M. F. Petrie, Stonehenge, 1880, pp. 9-12",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -4052,7 +4256,8 @@
 					"name": "Stone 127",
 					"value": "lintel",
 					"material": "sarsen",
-					"height": 0.2
+					"height": 0.2,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -4068,6 +4273,7 @@
 					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -4162,7 +4368,8 @@
 					"name": "Stone 150",
 					"value": "bluestone (lintel)",
 					"material": "bluestone",
-					"height": 0.3
+					"height": 0.3,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -4179,6 +4386,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 422721470, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -4299,7 +4507,8 @@
 					"name": "Stone 156",
 					"value": "lintel",
 					"material": "sarsen",
-					"height": 1.09
+					"height": 1.09,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -4316,6 +4525,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 99207761, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -4393,7 +4603,8 @@
 					"name": "Stone 160a",
 					"value": "lintel",
 					"material": "sarsen",
-					"height": 0.2
+					"height": 0.2,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -4410,6 +4621,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 227605776, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -4442,7 +4654,8 @@
 					"name": "Stone 160b",
 					"value": "lintel",
 					"material": "sarsen",
-					"height": 0.2
+					"height": 0.2,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -4459,6 +4672,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 227605775, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
@@ -4490,7 +4704,8 @@
 					"name": "Stone 160c",
 					"value": "lintel",
 					"material": "sarsen",
-					"height": 0.2
+					"height": 0.2,
+					"taper": 0.1
 				},
 				"valid_from": {
 					"kind": "known",
@@ -4507,6 +4722,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"identity: this was OpenStreetMap way 227605774, which gives the feature its ID and nothing else",
+					"taper (conjectural): typical of a weathered stone lying down",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},

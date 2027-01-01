@@ -1,8 +1,8 @@
 import RAPIER, { type Collider, type World as RapierWorld } from "@dimforge/rapier3d-compat";
 import type { BuildingRecord } from "../data/vectors.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
-import { polygonDistance } from "../streaming/polygon.ts";
 import { extrudeSolid } from "../streaming/solid-mesh.ts";
+import { solidDistance } from "../streaming/solid-shape.ts";
 import { treeShape } from "../streaming/tree-instances.ts";
 import type { LocalFrame } from "./local-frame.ts";
 
@@ -29,6 +29,8 @@ interface Obstacle {
 	/** Heights of its underside and its top above datum. What stands on the ground has no underside. */
 	readonly bottom: number;
 	readonly top: number;
+	/** Whether any of it is within the reach that was asked about, between two heights above datum. */
+	reaches(low: number, high: number): boolean;
 	/** Describes its collider, and says where that goes. */
 	create(): { description: RAPIER.ColliderDesc; easting: number; northing: number; height: number };
 }
@@ -96,8 +98,9 @@ export class CollisionFeatures {
 		const solids = [...this.#solids(easting, northing, playerRadius)];
 		let floor = ground;
 		// From the lowest up, so that one pass finds whatever is in the way.
-		for (const { bottom, top } of solids.sort((a, b) => a.bottom - b.bottom)) {
-			if (bottom < floor + playerHeight) floor = Math.max(floor, top);
+		for (const { bottom, top, reaches } of solids.sort((a, b) => a.bottom - b.bottom)) {
+			const head = floor + playerHeight;
+			if (bottom < head && reaches(floor, head)) floor = Math.max(floor, top);
 		}
 		return floor;
 	}
@@ -167,8 +170,9 @@ export class CollisionFeatures {
 			this.#solids(easting, northing, playerRadius),
 			this.#trees(easting, northing, playerRadius),
 		]) {
-			for (const { key, bottom, top } of obstacles) {
-				if (feet < top - 0.05 && feet + playerHeight > bottom) inside.add(key);
+			for (const { key, bottom, top, reaches } of obstacles) {
+				const head = feet + playerHeight;
+				if (feet < top - 0.05 && head > bottom && reaches(feet, head)) inside.add(key);
 			}
 		}
 		return inside;
@@ -214,13 +218,15 @@ export class CollisionFeatures {
 						Math.max(south - north, north - top, 0),
 					);
 					if (outside > reach * 100) continue;
-					const distance = polygonDistance(solid.footprint, east, north) / 100;
+					const distance = solidDistance(solid, east, north) / 100;
 					if (distance > reach) continue;
 					yield {
 						key: `${solids === blocks ? "block" : "building"}/${solid.id}/${solid.part}`,
 						distance,
 						bottom: solid.minHeight > 0 ? (solid.base + solid.minHeight) / 100 : -Infinity,
 						top: (solid.base + solid.height) / 100,
+						reaches: (low, high) =>
+							solidDistance(solid, east, north, low * 100, high * 100) <= reach * 100,
 						create: () => describeSolid(solid, grid.toEasting(x, 0), grid.toNorthing(y, 0)),
 					};
 				}
@@ -255,6 +261,7 @@ export class CollisionFeatures {
 						distance,
 						bottom: -Infinity,
 						top: ground + height,
+						reaches: () => true,
 						create: () => ({
 							description: RAPIER.ColliderDesc.cylinder(height / 2, trunkRadius),
 							easting: grid.toEasting(x, trees.east[k]!),

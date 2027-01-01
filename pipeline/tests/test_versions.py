@@ -139,6 +139,8 @@ def test_an_underside_is_below_the_top(
         ({"underside_level": 104}, "levels are for"),
         ({"top_level": 105, "height": 4}, "levels are for"),
         ({"height": 4, "material": "sarson"}, "not a material"),
+        ({"height": 4, "taper": 0.3, "lean_east": 0.5, "slope_north": 0.2}, None),
+        ({"height": 4, "taper": 1.2}, "taper must be"),
     ],
 )
 def test_levels_and_materials_are_checked(
@@ -241,3 +243,13 @@ def test_moving_a_feature_changes_its_owner_and_keeps_nodes_it_still_has() -> No
         f"{way.feature}/1",
         f"{way.feature}/2",
     ]
+
+
+def test_only_a_stone_has_a_shape(tmp_path: Path) -> None:
+    source = synthetic.FIXTURE / "authored" / "features" / "trilithon.geojson"
+    body = json.loads(source.read_text())
+    body["features"][0]["properties"] |= {"class": "site.monument", "attrs": {"lean_east": 1}}
+    path = tmp_path / source.name
+    path.write_text(json.dumps(body))
+    with pytest.raises(AuthoredError, match="only a stone"):
+        list(read_versions(path))
