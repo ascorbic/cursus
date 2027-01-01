@@ -13,6 +13,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from enum import Enum
+from itertools import product
 from pathlib import Path
 from typing import Any
 
@@ -285,16 +286,18 @@ def soften(codes: Codes, radius: int, *, fill: bool = False) -> Codes:
     that much on each side. With `fill`, no data never beats a class.
     """
     reach = 2 * radius
-    rows = codes.shape[0] - 2 * reach
-    smooth = np.zeros((rows, codes.shape[1] - 2 * reach), dtype=np.uint8)
-    for start in range(0, rows, rasters.STRIP):
-        window = codes[start : min(start + rasters.STRIP, rows) + 2 * reach]
-        target = smooth[start : start + rasters.STRIP]
-        most = np.zeros(target.shape, dtype=np.int32)
+    rows, columns = (size - 2 * reach for size in codes.shape)
+    smooth = np.zeros((rows, columns), dtype=np.uint8)
+    step = rasters.STRIP
+    for row, column in product(range(0, rows, step), range(0, columns, step)):
+        target = smooth[row : row + step, column : column + step]
+        height, width = target.shape
+        window = codes[row : row + height + 2 * reach, column : column + width + 2 * reach]
         present = np.unique(window)
         if len(present) == 1:
             target[:] = present[0]
             continue
+        most = np.zeros(target.shape, dtype=np.int32)
         for code in present:
             if fill and code == NO_DATA:
                 continue

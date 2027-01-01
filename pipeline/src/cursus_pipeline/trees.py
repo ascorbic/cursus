@@ -150,6 +150,8 @@ def detect(
             box.west - margin, box.south - margin, box.columns + 2 * margin, box.rows + 2 * margin
         )
         raw = canopy.read(wider)
+        if not (raw >= options.lowest).any():
+            continue
         known = np.isfinite(raw[margin:-margin, margin:-margin])
         raw = np.nan_to_num(raw, nan=0.0)
         samples = smoothed(raw)
@@ -173,7 +175,7 @@ def detect(
         eastings, northings = box.positions()
         found.append((eastings[columns], northings[rows], heights.astype(np.float64)))
         radii.append(crowns(samples, rows + margin, columns + margin, options))
-    return _join(found), np.concatenate(radii)
+    return _join(found), np.concatenate(radii or [np.empty(0)])
 
 
 def _join(parts: Sequence[Points]) -> Points:
