@@ -540,6 +540,13 @@ def test_a_way_with_a_vertex_on_an_edge_keeps_its_node_there() -> None:
     assert [[each.node for each in piece] for _, piece in pieces] == [["a", "b"], ["b", "c"]]
 
 
+def test_only_chunks_that_start_on_the_lattice_are_published() -> None:
+    """The client refuses a manifest with any other, and so would the store for a negative one."""
+    assert all(chunk.published for chunk in (Chunk(0, 0), Chunk(43, 0), Chunk(0, 24)))
+    outside = (Chunk(-1, 0), Chunk(0, -1), Chunk(44, 0), Chunk(0, 25))
+    assert not any(chunk.published for chunk in outside)
+
+
 def test_a_way_along_an_edge_is_in_one_chunk() -> None:
     pieces = cut(
         [line((EDGE_EAST, EDGE_NORTH + 5, 1.0, "a"), (EDGE_EAST, EDGE_NORTH + 50, 1.0, "b"))]

@@ -75,7 +75,7 @@ Vectors and trees are stored per **chunk**. A chunk `(cx, cy)` is a level-`2` ti
 
 Coordinates inside a chunk are signed integers in centimetres relative to the chunk's south-west corner. They are rounded from the lattice origin, before the corner is taken away, so that a point on an edge is at the same place in both chunks. Ties go to the even integer. Heights, widths and bounds are whole centimetres too, and heights are above the same datum as the terrain. They can be negative or exceed `102,400` cm (`1,024` m) for geometry that extends beyond the chunk.
 
-Records are written in a canonical order so that identical input gives identical bytes: by feature ID then by part for vectors, and by north then east (then ground, height, crown and type) for trees. Empty chunks are omitted from the manifest's chunk index.
+Records are written in a canonical order so that identical input gives identical bytes: by feature ID then by part for vectors, and by north then east (then ground, height, crown and type) for trees. Empty chunks are omitted from the manifest's chunk index. So are chunks whose south-west corner is not on the lattice: a building that stands over the edge of the area is whole in the chunks inside it, and a way stops at the edge of the outermost chunk.
 
 ## Vectors
 

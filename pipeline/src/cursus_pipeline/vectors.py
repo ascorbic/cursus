@@ -71,6 +71,13 @@ class Chunk(NamedTuple):
         east, north = self.corner
         return shapely.box(east, north, east + CHUNK_SIZE, north + CHUNK_SIZE)
 
+    @property
+    def published(self) -> bool:
+        """Whether it starts on the lattice. Clients refuse a manifest with any other chunk."""
+        return (
+            0 <= self.x * CHUNK_SIZE < heights.WIDTH and 0 <= self.y * CHUNK_SIZE < heights.HEIGHT
+        )
+
     def place(self, easting: float, northing: float) -> tuple[int, int]:
         """A position in whole centimetres from its corner."""
         return (
