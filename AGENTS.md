@@ -49,6 +49,9 @@ Package level (within `packages/`):
 
 - `demos/viewer/cloudflare.config.ts` declares the Worker and its bindings. Read bindings with `import { env } from "cloudflare:workers"`. Account identifiers must not be committed: the account comes from `CLOUDFLARE_ACCOUNT_ID` at deploy time.
 - The Worker must serve only objects under `public/` in the bucket, which also holds private data.
+- World data is kept at the edge by [Workers Cache](https://developers.cloudflare.com/workers/cache/), which sits in front of the `World` entrypoint and obeys its `CDN-Cache-Control` headers: a year for immutable files, 10 seconds for release pointers and missing files. The default entrypoint must stay uncached, because it checks the path and reduces `Accept-Encoding` to `br` or `identity` before the cache is consulted. Zone cache rules do not apply.
+- Cached responses outlive deployments (`crossVersionCache`). If a change must alter responses that are already cached, deploy once with it set to `false`.
+- The local runtime has no Workers Cache, so tests use a stand-in. Check the real one after a deployment: `cf-cache-status` should be `HIT` on a repeated request.
 - Types for the bindings and the runtime are generated into `demos/viewer/.cloudflare/types/` on install. Run `pnpm --filter @demo/viewer types` after changing the configuration. The Worker has its own `tsconfig.json`, because its global types conflict with the browser's.
 - `pnpm test` runs two Vitest projects, both listed in the root `vite.config.ts`: `node` for everything else, and `worker` (`demos/viewer/worker/vite.config.ts`), which runs inside workerd with a simulated bucket. Neither needs Cloudflare credentials. Run one with `vp test --project worker`.
 - From `demos/viewer`: `dev` and `preview` serve world data from a local directory. `dev:worker` and `preview:worker` serve it through the Worker from a simulated bucket, which `seed` fills.
