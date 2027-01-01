@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Cursus viewer</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="/src/style.css" />
+	</head>
+	<body>
+		<canvas id="view"></canvas>
+		<pre id="readout" hidden></pre>
+		<div id="message" role="status">Loading&hellip;</div>
+		<div id="help">
+			Click to look around. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move,
+			<kbd>Shift</kbd> run, <kbd>Space</kbd> jump, <kbd>P</kbd> walk on by itself, <kbd>F</kbd> fly
+			(<kbd>E</kbd> up, <kbd>Q</kbd> down, wheel for speed), <kbd>G</kbd> land here,
+			<kbd>R</kbd> reset the run statistics, <kbd>H</kbd> hide.
+		</div>
+		<script type="module" src="/src/main.ts"></script>
+	</body>
+</html>

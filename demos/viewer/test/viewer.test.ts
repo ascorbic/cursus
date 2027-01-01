@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vite-plus/test";
+import { FrameStats } from "../src/frame-stats.ts";
+import { readSettings } from "../src/settings.ts";
+import { worldFile, worldHeaders } from "../world-server.ts";
+
+describe("FrameStats", () => {
+	it("reports the median, 95th percentile and worst", () => {
+		const stats = new FrameStats(100);
+		for (let k = 1; k <= 100; k++) stats.record(k);
+		expect(stats.summary()).toEqual({ median: 50, p95: 95, worst: 100 });
+		expect(stats.runSummary().p95).toBeCloseTo(95, 6);
+		expect(stats.runFramesOver50).toBe(50);
+	});
+
+	it("forgets old frames in the window but not in the run", () => {
+		const stats = new FrameStats(10);
+		stats.record(900);
+		for (let k = 0; k < 10; k++) stats.record(16);
+		expect(stats.summary()).toEqual({ median: 16, p95: 16, worst: 16 });
+		expect(stats.runSummary().worst).toBe(900);
+		stats.reset();
+		expect(stats.runSummary()).toEqual({ median: 0, p95: 0, worst: 0 });
+		stats.record(20);
+		expect(stats.summary()).toEqual({ median: 20, p95: 20, worst: 20 });
+	});
+});
+
+describe("world server", () => {
+	it("maps paths to files inside the directory only", () => {
+		expect(worldFile("/data", "/world/blobs/ab/x.u16.br")).toBe("/data/blobs/ab/x.u16.br");
+		expect(worldFile("/data", "/world/%2e%2e/secret")).toBeUndefined();
+		expect(worldFile("/data", "/world/..%2f..%2fetc/passwd")).toBeUndefined();
+		expect(worldFile("/data", "/world/%")).toBeUndefined();
+		expect(worldFile("/data", "/other")).toBeUndefined();
+	});
+
+	it("marks tiles as Brotli and only pointers as changeable", () => {
+		const tile = worldHeaders("/world/blobs/ab/x.u16.br");
+		expect(tile["Content-Encoding"]).toBe("br");
+		expect(tile["Cache-Control"]).toMatch(/immutable/);
+		const pointer = worldHeaders("/world/current/viewer/plain/present.json");
+		expect(pointer["Content-Encoding"]).toBeUndefined();
+		expect(pointer["Cache-Control"]).toBe("no-cache");
+	});
+});
+
+describe("readSettings", () => {
+	it("has defaults and reads the query", () => {
+		expect(readSettings("http://localhost:5173/")).toMatchObject({
+			world: "http://localhost:5173/world/current/viewer/plain/present.json",
+			forceWebGL: false,
+			easting: undefined,
+			autowalk: false,
+		});
+		expect(
+			readSettings("http://x/?world=https://y/current/a/b/c.json&renderer=webgl&e=412250&n=oops"),
+		).toMatchObject({
+			world: "https://y/current/a/b/c.json",
+			forceWebGL: true,
+			easting: 412250,
+			northing: undefined,
+		});
+	});
+});

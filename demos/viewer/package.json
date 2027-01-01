@@ -5,7 +5,16 @@
 	"description": "Walkable viewer for the Cursus world",
 	"license": "MIT",
 	"type": "module",
+	"scripts": {
+		"dev": "vp dev",
+		"build": "vp build",
+		"preview": "vp preview"
+	},
 	"dependencies": {
-		"@ascorbic/cursus": "workspace:^"
+		"@ascorbic/cursus": "workspace:^",
+		"three": "^0.188.0"
+	},
+	"devDependencies": {
+		"@types/three": "^0.188.0"
 	}
 }

@@ -1,0 +1,11 @@
+{
+	"extends": "../../tsconfig.json",
+	"compilerOptions": {
+		"lib": ["es2024", "dom", "dom.iterable"],
+		"types": ["node"],
+		"paths": {
+			"@ascorbic/cursus/*": ["../../packages/cursus/src/*.ts"]
+		}
+	},
+	"include": ["src", "test", "vite.config.ts", "world-server.ts"]
+}

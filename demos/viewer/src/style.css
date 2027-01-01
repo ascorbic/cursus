@@ -1,0 +1,61 @@
+html,
+body {
+	margin: 0;
+	height: 100%;
+	overflow: hidden;
+	background: #b9c7d2;
+	font:
+		13px/1.5 system-ui,
+		sans-serif;
+	color: #fff;
+}
+
+#view {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+#readout,
+#help,
+#message {
+	position: absolute;
+	margin: 0;
+	padding: 8px 12px;
+	border-radius: 6px;
+	background: rgb(0 0 0 / 60%);
+	pointer-events: none;
+}
+
+#readout {
+	top: 12px;
+	left: 12px;
+	font:
+		12px/1.5 ui-monospace,
+		monospace;
+}
+
+#help {
+	bottom: 12px;
+	left: 12px;
+	max-width: 46em;
+}
+
+#message {
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	max-width: 40em;
+	font-size: 15px;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+kbd {
+	padding: 0 4px;
+	border: 1px solid rgb(255 255 255 / 40%);
+	border-radius: 3px;
+	font: inherit;
+}
