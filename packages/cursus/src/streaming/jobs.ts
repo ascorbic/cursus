@@ -1,5 +1,6 @@
 import { type BackdropLayout, decodeBackdrop } from "../data/backdrop.ts";
 import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/tile.ts";
+import type { TreeKinds } from "../data/manifest.ts";
 import { decodeTrees, type TreeChunk } from "../data/trees.ts";
 import { type BlockRecord, decodeVectors, type VectorChunk } from "../data/vectors.ts";
 import { type BackdropMeshData, buildBackdropMesh } from "./backdrop-mesh.ts";
@@ -28,6 +29,8 @@ export interface VectorChunkData {
 /** A chunk's trees, and the same ready to draw. */
 export interface TreeChunkData {
 	trees: TreeChunk;
+	/** What the codes in `trees.kind` mean, if the world says. */
+	kinds?: TreeKinds | undefined;
 	instances: TreeInstances | undefined;
 }
 
@@ -36,7 +39,10 @@ export interface TerrainJobs {
 	decode: { input: { buffer: ArrayBuffer; layout: TileLayout }; output: DecodedSamples };
 	mesh: { input: TerrainMeshInput; output: TerrainMeshData };
 	vectors: { input: { buffer: ArrayBuffer; chunkSize: number }; output: VectorChunkData };
-	trees: { input: { buffer: ArrayBuffer }; output: TreeChunkData };
+	trees: {
+		input: { buffer: ArrayBuffer; kinds?: TreeKinds | undefined };
+		output: TreeChunkData;
+	};
 	backdrop: {
 		input: { edge: ArrayBuffer; land: ArrayBuffer; layout: BackdropLayout };
 		output: BackdropMeshData;
@@ -147,10 +153,11 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 			return { output, transfer };
 		}
 		case "trees": {
-			const trees = decodeTrees(job.input.buffer);
-			const instances = buildTreeInstances(trees);
+			const { buffer, kinds } = job.input;
+			const trees = decodeTrees(buffer);
+			const instances = buildTreeInstances(trees, kinds);
 			return {
-				output: { trees, instances },
+				output: { trees, kinds, instances },
 				transfer: instances ? [instances.feet.buffer, instances.shapes.buffer] : [],
 			};
 		}

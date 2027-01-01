@@ -1,6 +1,8 @@
+import type { TreeKind, TreeKinds } from "../data/manifest.ts";
 import { TREE_TYPES, type TreeChunk } from "../data/trees.ts";
 import { scatter, smoothScatter } from "./scatter.ts";
 import { treeShape } from "./tree-instances.ts";
+import { kindOf, lookOf, typeOf } from "./tree-kinds.ts";
 
 /**
  * Shapes of tree: a grown beech or oak, an ash, a plantation conifer, a small or
@@ -42,18 +44,32 @@ const SPREAD = { narrow: 0.29, open: 0.5 } as const;
 /**
  * Chooses a form from a tree's record: its height and crown radius in metres,
  * and its position in `TREE_TYPES`. `chance`, 0 to 1, settles what the record
- * leaves open, which is what each tree of a mixed wood is. This is the only
- * place where forms are chosen: a genus, once one is known, should be used here
- * before any of the rest.
+ * leaves open, which is what each tree of a mixed wood is. `kind` is what more
+ * the world says of it, if anything: a genus that has a form comes before all
+ * else, and a habit before the type. This is the only place where forms are chosen.
  */
-export function treeForm(height: number, crown: number, type: number, chance: number): TreeForm {
-	const name = TREE_TYPES[type];
+export function treeForm(
+	height: number,
+	crown: number,
+	type: number,
+	chance: number,
+	kind?: TreeKind,
+): TreeForm {
+	const own = lookOf(kind)?.form;
+	if (own === "broad") return grown(height, crown);
+	if (own) return own;
+	const name = TREE_TYPES[typeOf(kind, type)];
 	if (name === "conifer" || (name === "mixed" && chance < 0.45)) return "conifer";
 	const spread = crown > 0 ? crown / height : 0.35;
 	if (spread < SPREAD.narrow + (chance - 0.5) * 0.06) return "tall";
 	// What is low is a bush, or a thicket of them, unless it is too wide for that and not very low.
 	if (height < THORN.height && (crown <= THORN.radius || height < THORN.tiny)) return "thorn";
-	return height < GROWN || spread > SPREAD.open ? "open" : "broad";
+	return grown(height, crown);
+}
+
+/** A beech or oak, or a small or open-grown tree. */
+function grown(height: number, crown: number): TreeForm {
+	return height < GROWN || crown / height > SPREAD.open ? "open" : "broad";
 }
 
 /** Trees of a chunk, ready for the detailed renderer. Columns have four values for each tree. */
@@ -72,16 +88,22 @@ export interface TreeLayout {
 }
 
 export interface TreeLayoutInput {
-	trees: Pick<TreeChunk, "count" | "east" | "north" | "ground" | "height" | "crown" | "type">;
+	trees: Pick<
+		TreeChunk,
+		"count" | "east" | "north" | "ground" | "height" | "crown" | "type" | "kind"
+	>;
+	/** What the codes in `kind` mean, if the world says. */
+	kinds?: TreeKinds | undefined;
 	/** The chunk's south-west corner in centimetres on the grid of chunks. */
 	east: number;
 	north: number;
 }
 
 type Colour = readonly [red: number, green: number, blue: number];
+export type Leaves = readonly [deep: Colour, bright: Colour];
 
 /** Young leaves in linear light: each tree is somewhere between two colours. */
-const LEAVES: Readonly<Record<TreeForm, readonly [Colour, Colour]>> = {
+const LEAVES: Readonly<Record<TreeForm, Leaves>> = {
 	broad: [
 		[0.09, 0.185, 0.034],
 		[0.168, 0.245, 0.052],
@@ -142,7 +164,12 @@ function trunkOf(form: TreeForm, height: number, crown: number): number {
  * Works out how each tree of a chunk looks, from its record and a hash of its
  * position, so that it is the same tree on every visit. Meant to run in a worker.
  */
-export function buildTreeLayout({ trees, east, north }: TreeLayoutInput): TreeLayout | undefined {
+export function buildTreeLayout({
+	trees,
+	kinds,
+	east,
+	north,
+}: TreeLayoutInput): TreeLayout | undefined {
 	const { count } = trees;
 	if (count === 0) return undefined;
 	const feet = new Float32Array(count * 4);
@@ -154,8 +181,11 @@ export function buildTreeLayout({ trees, east, north }: TreeLayoutInput): TreeLa
 		const [x, y] = [east + trees.east[k]!, north + trees.north[k]!];
 		const random = (salt: number) => scatter(x, y, 200 + salt);
 		const height = trees.height[k]! / 100;
-		const { crownRadius } = treeShape(height, trees.crown[k]! / 100, trees.type[k]!);
-		const form = treeForm(height, trees.crown[k]! / 100, trees.type[k]!, random(0));
+		const kind = kindOf(kinds, trees.kind[k]!);
+		const look = lookOf(kind);
+		const type = trees.type[k]!;
+		const { crownRadius } = treeShape(height, trees.crown[k]! / 100, typeOf(kind, type));
+		const form = treeForm(height, trees.crown[k]! / 100, type, random(0), kind);
 		const models = modelsOf(form);
 		const model = models.first + Math.floor(random(1) * models.count);
 		const foot = [trees.east[k]! / 100, trees.ground[k]! / 100, -trees.north[k]! / 100] as const;
@@ -163,8 +193,11 @@ export function buildTreeLayout({ trees, east, north }: TreeLayoutInput): TreeLa
 		// Kept from the ends, where rounding could make it another model.
 		const own = 0.001 + 0.998 * random(2);
 		const trunk = trunkOf(form, height, crownRadius);
-		shapes.set([crownRadius, trunk, crownBase(form, height, random(3)), model + own], k * 4);
-		const [deep, bright] = LEAVES[form];
+		const base = look?.base
+			? height * look.base * (0.85 + 0.3 * random(3))
+			: crownBase(form, height, random(3));
+		shapes.set([crownRadius, trunk, base, model + own], k * 4);
+		const [deep, bright] = look?.leaves ?? LEAVES[form];
 		// Neighbours are often one kind, and come into leaf together.
 		const together = smoothScatter(x / 6000, y / 6000, 210);
 		const tint = Math.min(1, Math.max(0, together * 0.5 + random(4) * 0.75 - 0.12));
@@ -173,7 +206,7 @@ export function buildTreeLayout({ trees, east, north }: TreeLayoutInput): TreeLa
 			const value = (deep[n]! + (bright[n]! - deep[n]!) * tint) * light;
 			looks[k * 4 + n] = Math.round(Math.sqrt(value) * 255);
 		}
-		if (form === "thorn") {
+		if (form === "thorn" && (!look || look.blossom)) {
 			const metres = FLOWERING * 100;
 			const place = smoothScatter(x / metres, y / metres, 211);
 			looks[k * 4 + 3] = Math.round(blossomOf(crownRadius, place, random(6)) * 255);

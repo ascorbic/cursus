@@ -177,6 +177,19 @@ describe("a version 1 world", () => {
 		expect(await loadTreeChunk(past, 29, 6, { fetch })).toBeUndefined();
 	});
 
+	it("says what kind of tree each one in a wood is, and nothing of the others", async () => {
+		const trees = (await loadTreeChunk(present, 29, 7, { fetch }))!;
+		const { kinds } = manifestOf(present).trees;
+		const beech = { habit: "deciduous", genus: "beech", genusConfidence: "conjectural" };
+		for (let k = 0; k < trees.count; k++) {
+			const kind = kinds![trees.kind[k]!];
+			if (TREE_TYPES[trees.type[k]!] === "broadleaved") expect(kind).toMatchObject(beech);
+			else expect(trees.kind[k]).toBe(0);
+		}
+		expect([...trees.kind].filter((kind) => kind > 0)).toHaveLength(2);
+		expect(manifestOf(past).trees.kinds).toBeUndefined();
+	});
+
 	it("has a lintel above the ground, on uprights that stand on it", async () => {
 		const { blocks } = (await chunksOf(present)).get("29,7")!;
 		const lintel = blocks.find(({ id }) => id === LINTEL)!;
@@ -261,6 +274,9 @@ describe("a world in the old form", () => {
 		const trees = (await loadTreeChunk(old, 29, 7, { fetch }))!;
 		const grid = new ChunkGrid(manifest.trees);
 		expect(trees.count).toBeGreaterThan(80);
+		// It is from before there were kinds, so all that it says of a tree is its type.
+		expect(manifest.trees.kinds).toBeUndefined();
+		expect(new Set(trees.kind)).toEqual(new Set([0]));
 		for (let k = 0; k < trees.count; k++) {
 			const i = Math.round(old.grid.toI(grid.toEasting(29, trees.east[k]!)));
 			const j = Math.round(old.grid.toJ(grid.toNorthing(7, trees.north[k]!)));
@@ -299,6 +315,12 @@ describe("bad data", () => {
 		expect(changed(() => {})).not.toThrow();
 		expect(changed((m) => Object.assign(m, { version: 2 }))).toThrow(ManifestError);
 		expect(changed((m) => Object.assign(m.trees, { recordBytes: 20 }))).toThrow(/recordBytes/);
+		const tree = { habit: "evergreen", habitConfidence: "inferred" };
+		expect(changed((m) => Object.assign(m.trees, { kinds: { 7: tree } }))).not.toThrow();
+		expect(changed((m) => Object.assign(m.trees, { kinds: { 0: tree } }))).toThrow(/code/);
+		expect(
+			changed((m) => Object.assign(m.trees, { kinds: { 7: { ...tree, habit: "x" } } })),
+		).toThrow(/habit/);
 		expect(changed((m) => Object.assign(m.classes, { apron: 2 }))).toThrow(/apron/);
 		expect(changed((m) => (m.classes.table["0"] = { name: "x", priority: 1 }))).toThrow(/code/);
 		expect(changed((m) => (m.vectors.chunks["99,0"] = "a".repeat(16)))).toThrow(/99,0/);

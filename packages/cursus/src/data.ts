@@ -21,6 +21,8 @@ export {
 	ManifestError,
 	parseManifest,
 	parseTileKey,
+	type TreeKind,
+	type TreeKinds,
 	type WorldManifest,
 	type WorldManifestV0,
 	type WorldManifestV1,

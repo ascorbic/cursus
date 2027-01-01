@@ -69,9 +69,9 @@ export class FeatureStreamer {
 			layer: manifest.trees,
 			radius: options.treeRadius ?? 2500,
 			memoryBudget: options.treeBudget ?? 24 * 2 ** 20,
-			decode: (buffer) => jobs.run("trees", { buffer }, [buffer]),
+			decode: (buffer) => jobs.run("trees", { buffer, kinds: manifest.trees.kinds }, [buffer]),
 			// The records by column, and the copy of them that is drawn.
-			size: ({ trees }) => trees.count * (15 + 32),
+			size: ({ trees }) => trees.count * (16 + 32),
 		});
 		this.index = new FeatureIndex(this.vectors.grid);
 		this.decks = new DeckIndex(this.vectors.grid, world.grid);

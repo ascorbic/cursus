@@ -229,9 +229,10 @@ export class TreeRenderer {
 			if (this.#layouts.has(chunk)) continue;
 			const entry: { layout?: TreeLayout | undefined } = {};
 			this.#layouts.set(chunk, entry);
-			const { count, east, north, ground, height, crown, type } = chunk.data!.trees;
+			const { count, east, north, ground, height, crown, type, kind } = chunk.data!.trees;
 			const input = {
-				trees: { count, east, north, ground, height, crown, type },
+				trees: { count, east, north, ground, height, crown, type, kind },
+				kinds: chunk.data!.kinds,
 				east: Math.round(chunk.x * chunkSize * 100),
 				north: Math.round(chunk.y * chunkSize * 100),
 			};

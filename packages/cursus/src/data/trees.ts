@@ -24,6 +24,8 @@ export class TreeChunk {
 	readonly crown: Uint16Array;
 	/** Position in `TREE_TYPES`. */
 	readonly type: Uint8Array;
+	/** Code in the `kinds` of the manifest's `trees`, or 0 if nothing more is known. */
+	readonly kind: Uint8Array;
 
 	constructor(count: number) {
 		this.count = count;
@@ -33,6 +35,7 @@ export class TreeChunk {
 		this.height = new Uint16Array(count);
 		this.crown = new Uint16Array(count);
 		this.type = new Uint8Array(count);
+		this.kind = new Uint8Array(count);
 	}
 }
 
@@ -56,6 +59,7 @@ export function decodeTrees(buffer: ArrayBuffer): TreeChunk {
 		const type = view.getUint8(at + 14);
 		if (type >= TREE_TYPES.length) throw new ChunkDecodeError(`Unknown type of tree: ${type}`);
 		trees.type[k] = type;
+		trees.kind[k] = view.getUint8(at + 15);
 	}
 	return trees;
 }

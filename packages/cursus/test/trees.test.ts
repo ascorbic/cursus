@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { TreeChunk } from "../src/data.ts";
+import { decodeTrees, TreeChunk, type TreeKinds } from "../src/data.ts";
 import { DETAIL_TIERS } from "../src/rendering/detail-tiers.ts";
 import { InlineJobRunner } from "../src/streaming.ts";
 import { buildCanopy, CANOPY, LITTER, underCanopy } from "../src/streaming/canopy.ts";
@@ -12,6 +12,7 @@ import {
 	treeForm,
 	type TreeLayout,
 } from "../src/streaming/tree-forms.ts";
+import { buildTreeInstances } from "../src/streaming/tree-instances.ts";
 import {
 	CARD_FADE,
 	FOLIAGE,
@@ -25,6 +26,7 @@ import {
 	SPRAYS,
 	spraySize,
 } from "../src/streaming/tree-levels.ts";
+import { GENUS_LOOKS } from "../src/streaming/tree-kinds.ts";
 import { buildTreeModel, trianglesWithin } from "../src/streaming/tree-models.ts";
 import { TreeSelection } from "../src/streaming/tree-selection.ts";
 import { scatter } from "../src/streaming/scatter.ts";
@@ -237,6 +239,123 @@ describe("foliageOf", () => {
 			expect(trianglesWithin(model, MESH_SHARES[1])).toBeLessThan(2400);
 			expect(trianglesWithin(model, MESH_SHARES[2])).toBeLessThan(1000);
 		}
+	});
+});
+
+describe("kinds of tree", () => {
+	const sure = { habitConfidence: "inferred", genusConfidence: "conjectural" };
+	const named = Object.keys(GENUS_LOOKS);
+	const EVERGREEN = 1;
+	const DECIDUOUS = 2;
+	const UNHEARD_OF = 3;
+	const kinds: TreeKinds = {
+		[EVERGREEN]: { habit: "evergreen", habitConfidence: "inferred" },
+		[DECIDUOUS]: { habit: "deciduous", habitConfidence: "inferred" },
+		[UNHEARD_OF]: { ...sure, habit: "evergreen", genus: "monkey_puzzle" },
+		...Object.fromEntries(
+			named.map((genus, k) => [10 + k, { ...sure, habit: "deciduous" as const, genus }]),
+		),
+	};
+	const code = (genus: string) => 10 + named.indexOf(genus);
+
+	/** The form and looks of one tree of 18 m with a wide crown, unless it is given another size. */
+	function draw(kind: number, type: number, table: TreeKinds | null = kinds, size = [18, 7]) {
+		const trees = chunkOf([[10, 20, ...size, type]]);
+		trees.kind[0] = kind;
+		const { shapes, looks } = buildTreeLayout({
+			trees,
+			kinds: table ?? undefined,
+			east: 0,
+			north: 0,
+		})!;
+		const form = TREE_MODELS[Math.floor(shapes[3]!)];
+		return { form, base: shapes[2]!, looks: [...looks], shapes: [...shapes] };
+	}
+
+	it("gives a tree the form of its genus, whatever the inventory calls its wood", () => {
+		for (const type of [UNKNOWN, BROADLEAVED, CONIFER, MIXED]) {
+			for (const [genus, form] of [
+				["beech", "broad"],
+				["oak", "broad"],
+				["ash", "tall"],
+				["maple", "tall"],
+				["larch", "conifer"],
+				["pine", "conifer"],
+				["spruce", "conifer"],
+				["hawthorn", "thorn"],
+				["blackthorn", "thorn"],
+			] as const) {
+				expect(draw(code(genus), type).form).toBe(form);
+			}
+		}
+	});
+
+	it("tells genera of one form apart", () => {
+		const light = (genus: string) => {
+			const [red, green, blue] = draw(code(genus), CONIFER).looks;
+			return red! + green! + blue!;
+		};
+		expect(light("larch")).toBeGreaterThan(light("pine") * 1.4);
+		expect(light("beech")).toBeGreaterThan(light("oak"));
+		expect(draw(code("pine"), CONIFER).base).toBeGreaterThan(
+			draw(code("spruce"), CONIFER).base * 3,
+		);
+	});
+
+	it("goes by the habit where there is no genus that it knows", () => {
+		for (const kind of [EVERGREEN, UNHEARD_OF]) {
+			expect(draw(kind, BROADLEAVED)).toEqual(draw(0, CONIFER));
+		}
+		expect(draw(DECIDUOUS, CONIFER)).toEqual(draw(0, BROADLEAVED));
+	});
+
+	it("draws a tree as before if nothing more is said of it", () => {
+		for (const type of [UNKNOWN, BROADLEAVED, CONIFER, MIXED]) {
+			const before = draw(0, type, null);
+			expect(draw(0, type)).toEqual(before);
+			// Neither a world without a table, nor one without this code, says anything.
+			expect(draw(code("pine"), type, null)).toEqual(before);
+			expect(draw(200, type)).toEqual(before);
+		}
+	});
+
+	it("gives blossom to hawthorn and blackthorn, and to no other genus", () => {
+		const places = Array.from({ length: 200 }, (_, k) => [(k % 20) * 20, k * 2, 4, 2, UNKNOWN]);
+		const white = (genus: string) => {
+			const trees = chunkOf(places);
+			trees.kind.fill(code(genus));
+			const { looks } = buildTreeLayout({ trees, kinds, east: 0, north: 0 })!;
+			return places.filter((_, k) => looks[k * 4 + 3]! > 0).length;
+		};
+		for (const genus of named) {
+			if (genus === "hawthorn" || genus === "blackthorn") {
+				expect(white(genus)).toBeGreaterThan(0);
+			} else {
+				expect(white(genus)).toBe(0);
+			}
+		}
+	});
+
+	it("draws the plain trees of low detail in the same way", () => {
+		const trees = chunkOf([
+			[0, 0, 15, 4, CONIFER],
+			[9, 9, 15, 4, BROADLEAVED],
+			[18, 9, 15, 4, CONIFER],
+		]);
+		trees.kind.set([code("beech"), code("larch"), 0]);
+		const conifers = ({ shapes }: { shapes: Float32Array }) =>
+			[0, 1, 2].map((k) => shapes[k * 4 + 3]! >= 1);
+		expect(conifers(buildTreeInstances(trees, kinds)!)).toEqual([false, true, true]);
+		expect(conifers(buildTreeInstances(trees)!)).toEqual([true, false, true]);
+	});
+
+	it("reads the last byte of a record, and only as a kind", () => {
+		const record = new Uint8Array(32);
+		record[14] = BROADLEAVED;
+		record[15] = 250;
+		const trees = decodeTrees(record.buffer);
+		expect([...trees.kind]).toEqual([250, 0]);
+		expect([...trees.type]).toEqual([BROADLEAVED, UNKNOWN]);
 	});
 });
 

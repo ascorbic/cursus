@@ -1,10 +1,18 @@
 """What kind of tree each one in a wood is: whether it keeps its leaves, and its genus.
 
 Three observations speak of this, and often disagree. The forest inventory says what type a wood
-is, but is out of date for many. The species map gives a species for each 10 m pixel, and calls
-many evergreen woods larch. How much greenness a wood loses in winter does not name a tree, but is
-the better judge of whether it loses its leaves. Trees outside woods have no source, and get
-nothing.
+is, but is out of date for many. The species map gives a species for each 10 m pixel. How much
+greenness a wood loses in winter does not name a tree, but is the best judge of whether it loses its
+leaves, other than where ivy keeps a broadleaved wood green. Trees outside woods have no source, and
+get nothing.
+
+Where the species map says larch it is taken to say nothing. In all five of the places that were
+looked at on the ground where that was its main call, there was none: two were evergreen and three
+were bare broadleaves. Two of those lose their greenness in winter, as a larch would, so that is no
+reason to believe it either.
+
+Each tree is judged by the pixels that it stands in, and not with the rest of its wood, so a wood
+can have both evergreen and deciduous trees. A mixture finer than a pixel cannot be seen.
 """
 
 from collections.abc import Collection, Mapping, Sequence
@@ -52,7 +60,8 @@ class Rule:
 
 RULE = Rule()
 
-# The genera of the map's species. The two that are "other" have none.
+# The genera of the map's species. The two that are "other" have none, and nor do larches, which
+# are not believed.
 GENUS_OF: Mapping[str, str | None] = {
     "alder": "alder",
     "ash": "ash",
@@ -63,14 +72,14 @@ GENUS_OF: Mapping[str, str | None] = {
     "common alder": "alder",
     "corsican pine": "pine",
     "douglas fir": "douglas_fir",
-    "european larch": "larch",
+    "european larch": None,
     "grand fir": "fir",
     "hazel": "hazel",
     "holly": "holly",
     "hornbeam": "hornbeam",
-    "hybrid larch": "larch",
+    "hybrid larch": None,
     "hybrid poplar": "poplar",
-    "japanese larch": "larch",
+    "japanese larch": None,
     "lawson cypress": "cypress",
     "lodgepole pine": "pine",
     "monterey pine": "pine",
@@ -124,7 +133,9 @@ HABITS = (EVERGREEN, DECIDUOUS)
 GREEN, BARE = 0, 1
 NONE = -1
 _HABIT = np.array([*(HABITS.index(habit) for habit in GENERA.values()), NONE])
-LARCH, BEECH, PINE = (NAMES.index(name) for name in ("larch", "beech", "pine"))
+BEECH, PINE = (NAMES.index(name) for name in ("beech", "pine"))
+LARCHES = ("european larch", "hybrid larch", "japanese larch")
+OTHERS = {"other broadleaf": BARE, "other conifer": GREEN}
 
 
 def _by_species(values: Mapping[str, int]) -> Indices:
@@ -139,15 +150,18 @@ _GENUS_OF = _by_species(
 )
 _HABIT_OF = _by_species(
     {
-        name: HABITS.index(GENERA[genus]) if genus else BARE if name == "other broadleaf" else GREEN
+        name: HABITS.index(GENERA[genus]) if genus else OTHERS.get(name, NONE)
         for name, genus in GENUS_OF.items()
     }
 )
 
+_LARCH = np.isin(np.arange(256), [SPECIES.index(name) for name in LARCHES])
+
 # What settled a tree's kind, by the step of the rule. The first that fits wins.
 DECIDED = ("nothing", "map tag", "stays green", "beech", "loses leaves", "map and inventory")
-# Sources that say another habit than the one a tree was given, as bits.
-OVERRULED = {"inventory": 1, "species map": 2}
+# As bits: sources that say another habit than the one a tree was given, and whether the species
+# map said larch, which was set aside.
+OVERRULED = {"inventory": 1, "species map": 2, "larch": 4}
 
 
 @dataclass(frozen=True)
@@ -195,9 +209,7 @@ def decide(evidence: Evidence, rule: Rule) -> Found:
         # A genus counts towards a wood's commonest where greenness does not speak against it.
         fits = np.where(habit == BARE, ~stays, ~loses)
     leading = {
-        side: _commonest(
-            evidence.wood, genus, inside & fits & (habit == side) & (genus != LARCH), rule.most
-        )
+        side: _commonest(evidence.wood, genus, inside & fits & (habit == side), rule.most)
         for side in (GREEN, BARE)
     }
 
@@ -227,19 +239,16 @@ def decide(evidence: Evidence, rule: Rule) -> Found:
     beech = (genus == BEECH) & (evidence.confidence >= rule.sure) & (leading[BARE] == BEECH)
     settle("beech", inside & loses & beech, BARE, genus, BOTH_INFERRED)
 
-    # Larch is believed only here, and not in a wood that the inventory calls broadleaved.
-    believed = (habit == BARE) & ((genus != LARCH) | ~broadleaved)
-    deciduous = np.where(believed, genus, leading[BARE])
+    deciduous = np.where(habit == BARE, genus, leading[BARE])
     settle("loses leaves", inside & loses, BARE, deciduous, LEAF_INFERRED)
 
     # Greenness is no help, so go by the other two. Where they disagree, a wood that is called
     # broadleaved is, and the species map is the better of the two on one that is called conifer.
-    side = np.where(genus == LARCH, NONE, habit)
-    side = np.where(broadleaved, BARE, np.where(side == NONE, np.where(conifer, GREEN, NONE), side))
+    side = np.where((habit == NONE) & conifer, GREEN, habit)
+    side = np.where(broadleaved, BARE, side)
     lead = np.where(leading[BARE] != NONE, BARE, np.where(leading[GREEN] != NONE, GREEN, NONE))
     side = np.where(side == NONE, lead, side)
-    broadleaf = np.where((habit == BARE) & (genus != LARCH), genus, leading[BARE])
-    chosen = np.where(side == BARE, broadleaf, evergreen)
+    chosen = np.where(side == BARE, deciduous, evergreen)
     settle("map and inventory", inside, side, chosen, CONJECTURAL)
 
     kind = _CODES[given, named, sure]
@@ -249,6 +258,7 @@ def decide(evidence: Evidence, rule: Rule) -> Found:
     settled = decided != 0
     for source, says in (("inventory", inventory), ("species map", habit)):
         overruled[settled & (says != NONE) & (says != given)] |= OVERRULED[source]
+    overruled[settled & _LARCH[species]] |= OVERRULED["larch"]
     return Found(kind, decided, overruled)
 
 
@@ -371,9 +381,8 @@ def summary(found: Found, evidence: Evidence) -> dict[str, Json]:
         ):
             label = f"{name} {confidence}".strip()
             into[label] = into.get(label, 0) + count
-    larch = (_GENUS_OF[evidence.species] == LARCH) & (found.decided != 0)
+    larch = found.overruled & OVERRULED["larch"] != 0
     deciduous = np.array([kind is not None and kind.habit == DECIDUOUS for kind in kinds])
-    still = np.array([kind is not None and kind.genus == "larch" for kind in kinds])
     conifer = evidence.inventory == TREE_TYPES.index("conifer")
     return {
         "habits": habits,
@@ -393,7 +402,7 @@ def summary(found: Found, evidence: Evidence) -> dict[str, Json]:
         },
         "mapped_larches": {
             "in_woods": int(larch.sum()),
-            "larch": int((larch & still[found.kind]).sum()),
             "evergreen": int((larch & ~deciduous[found.kind]).sum()),
+            "deciduous": int((larch & deciduous[found.kind]).sum()),
         },
     }

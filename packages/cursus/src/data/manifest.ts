@@ -87,6 +87,20 @@ export interface ChunkedLayer {
 	chunks: Record<string, string>;
 }
 
+/** What is known of a tree in a wood, and how sure it is. See "Kinds of tree" in docs/formats/world.md. */
+export interface TreeKind {
+	/** Whether it keeps its leaves in winter. */
+	habit: "evergreen" | "deciduous";
+	/** `surveyed`, `mapped`, `inferred` or `conjectural`. */
+	habitConfidence: string;
+	/** An English name, such as `beech`. There may be more of them in time. */
+	genus?: string;
+	genusConfidence?: string;
+}
+
+/** Kinds of tree by their code in `TreeChunk.kind`, where 0 is none. */
+export type TreeKinds = Readonly<Record<number, TreeKind>>;
+
 /** Version 1: terrain with ground classes, features and trees. See docs/formats/world.md. */
 export interface WorldManifestV1 extends BaseManifest {
 	version: 1;
@@ -104,7 +118,7 @@ export interface WorldManifestV1 extends BaseManifest {
 		tiles: Record<string, Record<string, string>>;
 	};
 	vectors: ChunkedLayer & { encoding: "json" };
-	trees: ChunkedLayer & { encoding: "binary-le"; recordBytes: 16 };
+	trees: ChunkedLayer & { encoding: "binary-le"; recordBytes: 16; kinds?: TreeKinds };
 	/** The table of retired feature IDs. */
 	redirects: { blobSuffix: string; hash: string };
 }
@@ -326,6 +340,31 @@ function chunkedLayer(json: Json, name: string, { width, height }: Extent): Chun
 	};
 }
 
+function treeKinds(layer: Json): TreeKinds {
+	const entries = object(layer, "kinds");
+	const kinds: Record<number, TreeKind> = {};
+	for (const code of Object.keys(entries)) {
+		const value = Number(code);
+		if (String(value) !== code || !Number.isInteger(value) || value < 1 || value > 255) {
+			throw new ManifestError(`Invalid code of a kind of tree: ${JSON.stringify(code)}`);
+		}
+		const entry = object(entries, code);
+		const { habit } = entry;
+		if (habit !== "evergreen" && habit !== "deciduous") {
+			throw new ManifestError(`Unsupported manifest field "habit": ${JSON.stringify(habit)}`);
+		}
+		kinds[value] = {
+			habit,
+			habitConfidence: string(entry, "habitConfidence"),
+			...(entry.genus !== undefined && {
+				genus: string(entry, "genus"),
+				genusConfidence: string(entry, "genusConfidence"),
+			}),
+		};
+	}
+	return kinds;
+}
+
 /**
  * Validates parsed manifest JSON. Throws a `ManifestError` for a format or
  * version this client does not know, and for values it cannot interpret.
@@ -406,6 +445,7 @@ export function parseManifest(json: unknown): WorldManifest {
 			...trees,
 			encoding: exactly(object(json, "trees"), "encoding", "binary-le"),
 			recordBytes: 16,
+			...(object(json, "trees").kinds !== undefined && { kinds: treeKinds(object(json, "trees")) }),
 		},
 		redirects: {
 			blobSuffix: string(redirects, "blobSuffix"),
