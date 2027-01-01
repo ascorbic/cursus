@@ -83,8 +83,9 @@ interface Size {
 	width: number;
 	eaves: number;
 	ridge: number;
-	/** Rise of its roof for each metre. */
+	/** Rise of its roof for each metre, and whether that was measured. */
 	pitch: number;
+	measured: boolean;
 }
 
 function sizeOf(building: BuildingRecord, parts: readonly RoofPart[]): Size {
@@ -111,6 +112,7 @@ function sizeOf(building: BuildingRecord, parts: readonly RoofPart[]): Size {
 		eaves: main.eaves / 100,
 		ridge: topOf(building) / 100,
 		pitch: run > 0 ? (main.ridge - main.eaves) / run : 0,
+		measured: building.roofs[0]?.source !== "inferred",
 	};
 }
 
@@ -121,13 +123,12 @@ export function storeysUnder(eaves: number): number {
 }
 
 function kindOf({ name }: BuildingRecord, size: Size): HouseKind {
-	const { area, width, eaves, pitch } = size;
+	const { area, width, eaves, pitch, measured } = size;
 	if (name && /church|chapel|hall/i.test(name)) return "hall";
 	if (area < 36 || (area < 60 && eaves < 3.2)) return "outbuilding";
 	// Barns, hangars and stores are wide for how steep they are. No house is.
-	if (area > 220 && width > 11 && pitch < 0.45 && eaves > 2.6 && !(pitch === 0 && area < 400)) {
-		return "shed";
-	}
+	const wide = measured && area > 220 && width > 11 && pitch < 0.45 && eaves > 2.6;
+	if (wide && (pitch > 0 || area > 400)) return "shed";
 	return area > 260 ? "block" : "house";
 }
 

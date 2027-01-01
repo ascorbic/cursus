@@ -179,11 +179,11 @@ export function createHouseMaterial(
 			.ElseIf(is(WALL.metal), () => {
 				const sheet = among(tint, "#55634f", "#7c8674", "#a3a8a5", "#4b5a52", "#b3ad98")
 					.mul(light.mul(0.3).add(1))
-					.mul(sin(ribs).mul(0.1).mul(ribbed).add(1));
+					.mul(sin(ribs).mul(0.07).mul(ribbed).add(1));
 				const sill = smoothstep(blur, blur.negate(), v.sub(1.1));
 				face.assign(mix(sheet, PLINTH.mul(light.mul(0.5).add(1)), sill));
 				slope.assign(vec2(cos(ribs).mul(ribbed).mul(sill.oneMinus()), 0));
-				bump.assign(0.4);
+				bump.assign(0.16);
 			})
 			.ElseIf(isRoof, () => {
 				const tiles = select(
@@ -214,10 +214,10 @@ export function createHouseMaterial(
 							among(tint, "#8f9594", "#6c7568", "#a09f97", "#59665a", "#8a7c70")
 								.mul(light.mul(0.5).add(1))
 								.mul(stain.mul(0.5).add(1))
-								.mul(sin(ribs).mul(0.12).mul(ribbed).add(1)),
+								.mul(sin(ribs).mul(0.07).mul(ribbed).add(1)),
 						);
 						slope.assign(vec2(cos(ribs).mul(ribbed), 0));
-						bump.assign(0.45);
+						bump.assign(0.16);
 					})
 					.ElseIf(is(COVER.felt), () => {
 						face.assign(

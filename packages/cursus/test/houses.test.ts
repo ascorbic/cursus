@@ -245,6 +245,12 @@ describe("dressBuildings", () => {
 		expect(kinds).toEqual(new Set([OPENING.none, OPENING.shed]));
 	});
 
+	it("does not take a guess at a roof for a sign of a shed", () => {
+		const wide = roof({ eaves: 500, ridge: 750, source: "inferred" });
+		const guessed = building(box(0, 0, 4000, 2000), [wide]);
+		expect(dressBuildings([guessed])[0]!.dress.kind).toBe("block");
+	});
+
 	it("uses what somebody saw in place of the rule, and ignores what it does not know", () => {
 		for (let n = 0; n < 20; n++) {
 			const seen = building(HOUSE, [roof()], { id: `f_${n}`, wall: "render", cover: "thatch" });
