@@ -543,6 +543,7 @@ def trees(*positions: tuple[float, float]) -> TreeColumns:
         "height": np.full(count, 12.0),
         "crown": np.zeros(count),
         "type": np.full(count, 2, dtype=np.uint8),
+        "kind": np.full(count, 15, dtype=np.uint8),
     }
 
 
@@ -553,7 +554,7 @@ def test_trees_are_packed_as_specified() -> None:
     assert vectors.tree_chunks(found).keys() == {Chunk(29, 7)}
     content = pack_trees(Chunk(29, 7), found)
     raw = brotli.decompress(content)
-    assert raw[:16] == bytes(8) + (10123).to_bytes(2, "little") + bytes([0xB0, 4, 0, 0, 2, 0])
+    assert raw[:16] == bytes(8) + (10123).to_bytes(2, "little") + bytes([0xB0, 4, 0, 0, 2, 15])
     assert len(raw) == 48
     records = unpack_trees(content)
     assert [(int(each["east"]), int(each["north"])) for each in records] == [
