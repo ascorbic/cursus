@@ -24,11 +24,13 @@ import {
 	type GroundSurfaceInput,
 	type GroundSurfaces,
 } from "./ground-surfaces.ts";
+import { buildTraitPicture, type TraitPictureInput } from "./ground-traits.ts";
 import { buildHouseMesh, type HouseMeshData } from "./house-mesh.ts";
 import { buildHouseTextures } from "./house-textures.ts";
 import { buildSoftStones, type SoftStoneData } from "./soft-stones.ts";
 import { buildSolidMesh, type SolidMeshData } from "./solid-mesh.ts";
 import { buildContact, type ContactInput } from "./stone-contact.ts";
+import { swardSheet } from "./sward.ts";
 import { buildTerrainMesh, type TerrainMeshData, type TerrainMeshInput } from "./terrain-mesh.ts";
 import { buildTreeLayout, type TreeLayout, type TreeLayoutInput } from "./tree-forms.ts";
 import { buildTreeInstances, type TreeInstances } from "./tree-instances.ts";
@@ -77,6 +79,8 @@ export interface TerrainJobs {
 	"barrier-detail": { input: BarrierDetailInput; output: BarrierDetail | undefined };
 	contact: { input: ContactInput; output: Uint8Array<ArrayBuffer> };
 	"detail-textures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
+	traits: { input: TraitPictureInput; output: Uint8Array<ArrayBuffer> };
+	"sward-sheet": { input: undefined; output: Uint8Array<ArrayBuffer> };
 	"tree-kit": { input: TreeKitInput; output: TreeKit };
 	"tree-layout": { input: TreeLayoutInput; output: TreeLayout | undefined };
 }
@@ -177,6 +181,15 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		}
 		case "detail-textures": {
 			const output = buildDetailTextures(job.input.size);
+			return { output, transfer: [output.buffer] };
+		}
+		case "traits": {
+			const output = buildTraitPicture(job.input);
+			return { output, transfer: [output.buffer] };
+		}
+		case "sward-sheet": {
+			// A copy, as the worker goes on using its own.
+			const output = swardSheet().slice();
 			return { output, transfer: [output.buffer] };
 		}
 		case "tree-kit": {

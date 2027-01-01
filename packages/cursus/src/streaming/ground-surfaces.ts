@@ -2,15 +2,20 @@ import { buildCanopy, buildWoods } from "./canopy.ts";
 import { buildSurfaces, type Setting, type SurfaceInput } from "./ground-cover.ts";
 import { buildRoadField, FAR } from "./road-field.ts";
 import { buildLines, packStrokes, STROKE_PICTURE } from "./road-lines.ts";
+import { type Monuments, mownAt, NUMBERS, VERGE_REACH } from "./sward.ts";
 import { joinRoads, type RoadInput } from "./roads.ts";
 
-export interface GroundSurfaceInput extends Omit<SurfaceInput, "roads" | "canopy"> {
+export interface GroundSurfaceInput extends Omit<SurfaceInput, "roads" | "canopy" | "verge"> {
 	/** Metres between samples. */
 	spacing: number;
 	/** Roads on and around the square, from its south-west sample, if the world has any features. */
 	ways?: RoadInput | undefined;
 	/** For each class code, what it is, as one of `SORT`, or 0. */
 	sorts: Uint8Array<ArrayBuffer>;
+	/** For each class code, 1 if it has a verge beside a road. */
+	verged: Uint8Array<ArrayBuffer>;
+	/** Stones within `MOWN` of the square, in metres from its south-west sample. */
+	monuments: Monuments;
 }
 
 /** What the ground near the viewer is made of, for its material and for what grows on it. */
@@ -27,7 +32,7 @@ export const SORT = { sealed: 1, builtUp: 2, woodland: 3 } as const;
 
 /** Works out everything about a square of ground that is drawn close up. Meant to run in a worker. */
 export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
-	const { codes, size, spacing, ways, sorts, crowns } = input;
+	const { codes, size, spacing, ways, sorts, crowns, verged, monuments } = input;
 	const closed = crowns?.length ? buildCanopy(crowns, size) : undefined;
 	const woods = closed
 		? buildWoods(closed, size, spacing, (k) => sorts[codes[k]!] === SORT.woodland)
@@ -56,8 +61,28 @@ export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
 	for (let k = 0; k < woods.length; k++) {
 		woods[k]! *= Math.min(1, Math.max(0, (roads.edge[k]! - 2) / 4));
 	}
+	const verge = new Float32Array(size * size);
+	for (let k = 0; k < verge.length; k++) {
+		const edge = roads.edge[k]!;
+		if (edge < -2 || edge > VERGE_REACH + 1) continue;
+		const [x, y] = [k % size, Math.floor(k / size)];
+		// The class of the road itself can come this far.
+		const has = [
+			[0, 0],
+			[3, 0],
+			[-3, 0],
+			[0, 3],
+			[0, -3],
+		].some(([a, b]) => {
+			const [u, v] = [x + a!, y + b!];
+			return u >= 0 && v >= 0 && u < size && v < size && verged[codes[v * size + u]!] === 1;
+		});
+		if (!has) continue;
+		const mown = mownAt(monuments, x * spacing, y * spacing);
+		verge[k] = (1 - NUMBERS.ramp(VERGE_REACH - 1, VERGE_REACH + 1, edge)) * (1 - mown);
+	}
 	return {
-		pictures: buildSurfaces({ ...input, roads, canopy }),
+		pictures: buildSurfaces({ ...input, roads, canopy, verge }),
 		strokes,
 		setting: { edge: roads.edge, woods },
 	};

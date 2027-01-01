@@ -2,15 +2,48 @@ import { forClass } from "../data/classes.ts";
 import type { GroundClass } from "../data/manifest.ts";
 import type { TileLayout } from "../data/tile.ts";
 import { buildCanopy, buildWoods, type Crowns, underCanopy } from "./canopy.ts";
-import { type CoverRule, type CoverTable, MOST_PLANTS, type Plant, PLANTS } from "./cover-rules.ts";
+import {
+	type CoverRule,
+	type CoverTable,
+	MOST_CLUMPS,
+	MOST_PLANTS,
+	type Plant,
+	PLANTS,
+} from "./cover-rules.ts";
 import { buildGroundColours, type GroundPalette } from "./ground-colours.ts";
+import { traitsAt } from "./ground-traits.ts";
 import type { GroundWindow } from "./ground-window.ts";
+import { type OpenRange, openRangeAt } from "./open-range.ts";
 import { FAR, type RoadField } from "./road-field.ts";
 import { contactShade, type StoneFoot } from "./stone-contact.ts";
 import { scatter, smoothScatter } from "./scatter.ts";
+import {
+	acrossRows,
+	DRILLED,
+	fromTramline,
+	inDrift,
+	lushness,
+	NUMBERS,
+	type Monuments,
+	mownAt,
+	type Pattern,
+	scrapedShare,
+	swardAt,
+	swardColour,
+	type Traits,
+	TRAMLINES,
+	VERGE_REACH,
+} from "./sward.ts";
 
 /** Lattice samples along the side of a patch of plants. Tiles hold a whole number of them. */
 export const PATCH = 16;
+/** The same for a patch of clumps, which are fewer and seen from further off. */
+export const CLUMP_PATCH = 64;
+/**
+ * What a patch has: the grass and the flowers among it, or what stands out of
+ * that, such as tussocks, seed heads, anthills and bushes.
+ */
+export type CoverLayer = "grass" | "clumps";
 /** Samples that are read around a patch: how far a road makes the grass beside it a verge. */
 export const PATCH_MARGIN = 4;
 /** Entries in `CoverData.counts`. */
@@ -19,6 +52,12 @@ export const COUNT_STEPS = 64;
 export interface CoverInput {
 	/** The patch's samples, with `PATCH_MARGIN` more on each side. */
 	window: GroundWindow;
+	/** Default "grass". */
+	layer?: CoverLayer;
+	/** Where chalk grassland is open range, around the patch at least. Without it, none is. */
+	range?: OpenRange | undefined;
+	/** Stones within `MOWN` of the patch. */
+	monuments?: Monuments;
 	layout: Pick<TileLayout, "scale" | "offset" | "noData">;
 	/** Metres between samples. */
 	spacing: number;
@@ -43,10 +82,12 @@ export interface Setting {
 }
 
 /** Metres from the edge of a road by its own line within which the classes of the ground can be off. */
-const EDGE_OFF = 1.6;
+const EDGE_OFF = 2.6;
 /** Metres from the edge of a road to where grass grows as thickly, and as high, as it does further off. */
 const VERGE_FILLS = 0.6;
-const VERGE_RISES = 1.3;
+const VERGE_RISES = 2.2;
+/** Metres from a way, by its class, within which there are no clumps, as they go by the classes alone. */
+const CLUMPS_OFF = 2.5;
 
 /** Share of the light that is lost where a stone meets the ground. The ground's material loses as much. */
 export const CONTACT_SHADE = 0.8;
@@ -71,8 +112,6 @@ export interface CoverData {
 
 /** Candidates along a metre. */
 const PER_METRE = Math.sqrt(MOST_PLANTS);
-/** Which way crops are drilled, as a whole-number direction so that it is exact: about 23 degrees. */
-const DRILLED = { east: 5 / 13, north: 12 / 13 };
 
 /**
  * How far away a plant can be seen, as a share of how far any can, for a random
@@ -80,6 +119,12 @@ const DRILLED = { east: 5 / 13, north: 12 / 13 };
  */
 export function reachOf(rank: number): number {
 	return 1 - rank ** (1 / 2.2);
+}
+
+/** The same for clumps, of which more are there far off, and nearly all of the largest. */
+function clumpReach(rank: number, plant: Plant): number {
+	const large = plant === "bush" || plant === "anthill";
+	return large ? 1 - 0.5 * rank : 1 - rank ** (1 / 1.3);
 }
 
 /** Share of its reach at which a plant starts to shrink. */
@@ -122,6 +167,9 @@ interface Sown {
 export function buildGroundCover(input: CoverInput): CoverData | undefined {
 	const { window, layout, spacing, table, palette, density, stones = [], setting } = input;
 	const { samples, size } = window;
+	const { layer = "grass", range, monuments = [] } = input;
+	/** Samples along the side of this patch. */
+	const patch = size - 1 - 2 * PATCH_MARGIN;
 	const at = (a: number, b: number) => (b + PATCH_MARGIN) * size + a + PATCH_MARGIN;
 	/** What there would be without roads, where their own lines say where their edges are. */
 	const codes = setting
@@ -129,23 +177,27 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 		: window.codes;
 	const ruleAt = (k: number): CoverRule | undefined => table.rules[codes[k]!];
 	let any = false;
-	for (let b = 0; b <= PATCH && !any; b++) {
-		for (let a = 0; a <= PATCH && !any; a++) any = ruleAt(at(a, b)) !== undefined;
+	for (let b = 0; b <= patch && !any; b++) {
+		for (let a = 0; a <= patch && !any; a++) any = ruleAt(at(a, b)) !== undefined;
 	}
 	if (!any) return undefined;
 
 	// The same colours as the terrain's, blended between classes in the same way.
 	const picture = buildGroundColours(
 		{ codes, palette, i: window.i + PATCH_MARGIN, j: window.j + PATCH_MARGIN, step: 1 },
-		{ intervals: PATCH, apron: PATCH_MARGIN },
+		{ intervals: patch, apron: PATCH_MARGIN },
 	);
 
 	/** Share of the ground around a sample that is bare, by the weights that colours blend with. */
 	const bare = new Float32Array(size * size);
-	/** Distance in samples to the nearest way, up to beyond the margin. */
+	/** Distance in samples to the nearest way, and to the nearest that is sealed, up to beyond the margin. */
 	const wayDistance = new Float32Array(size * size).fill(PATCH_MARGIN + 1);
-	for (let b = -1; b <= PATCH + 1; b++) {
-		for (let a = -1; a <= PATCH + 1; a++) {
+	const sealedDistance = new Float32Array(size * size).fill(PATCH_MARGIN + 1);
+	let ways = false;
+	for (const code of window.codes) ways ||= table.way[code]!;
+	// A bush can lean a little way out of the patch.
+	for (let b = -2; b <= patch + 2; b++) {
+		for (let a = -2; a <= patch + 2; a++) {
 			const k = at(a, b);
 			for (let db = -1; db <= 1; db++) {
 				for (let da = -1; da <= 1; da++) {
@@ -153,14 +205,17 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 					bare[k]! += ((2 - Math.abs(da)) * (2 - Math.abs(db))) / 16;
 				}
 			}
-			if (!table.hasVerge[codes[k]!]) continue;
+			if (!ways) continue;
 			for (let db = -PATCH_MARGIN; db <= PATCH_MARGIN; db++) {
 				for (let da = -PATCH_MARGIN; da <= PATCH_MARGIN; da++) {
 					const [x, y] = [a + da, b + db];
-					const out = PATCH + PATCH_MARGIN;
+					const out = patch + PATCH_MARGIN;
 					if (Math.min(x, y) < -PATCH_MARGIN || Math.max(x, y) > out) continue;
-					if (!table.way[window.codes[at(x, y)]!]) continue;
-					wayDistance[k] = Math.min(wayDistance[k]!, Math.hypot(da, db));
+					const code = window.codes[at(x, y)]!;
+					if (!table.way[code]) continue;
+					const distance = Math.hypot(da, db);
+					wayDistance[k] = Math.min(wayDistance[k]!, distance);
+					if (table.sealed[code]) sealedDistance[k] = Math.min(sealedDistance[k]!, distance);
 				}
 			}
 		}
@@ -189,6 +244,31 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 		return offset + value * scale;
 	};
 
+	const steepness = (k: number) => {
+		const [x, y] = [slopeAt(input, k, 1), slopeAt(input, k, size)];
+		return Math.min(1, Math.max(0, (1 - 1 / Math.hypot(x, y, 1)) * 5));
+	};
+	const known: (Traits<number> | undefined)[] = [];
+	const mown = (k: number) =>
+		monuments.length === 0
+			? 0
+			: mownAt(
+					monuments,
+					(window.i + (k % size)) * spacing,
+					(window.j + Math.floor(k / size)) * spacing,
+				);
+	/** What a sample's ground is like, as the picture that the ground is coloured by has it. */
+	const traitsOf = (k: number): Traits<number> => {
+		const [x, y] = [window.i + (k % size), window.j + Math.floor(k / size)];
+		return (known[k] ??= traitsAt(
+			table.traits,
+			codes[k]!,
+			openRangeAt(range, x, y),
+			sealedDistance[k]! * spacing <= VERGE_REACH,
+			mown(k),
+		));
+	};
+
 	const sown: Sown[] = [];
 	/** Lattice position of the patch's corner. */
 	const west = window.i + PATCH_MARGIN;
@@ -196,30 +276,40 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 	const add = (
 		x: number,
 		y: number,
-		rule: Pick<CoverRule, "height">,
+		height: readonly [low: number, high: number],
 		plant: Plant,
+		look: { traits: Traits<number>; pattern: Pattern<number>; steep: number },
 		dry: number,
 		reach: number,
 		cellX: number,
 		cellY: number,
 		salt: number,
 		size: number,
+		/** Metres above the ground that it stands, on something else. */
+		rise = 0,
 	) => {
 		const ground = surface(x, y);
 		if (ground === undefined) return;
 		const shade = contactShade(stones, x * spacing, y * spacing);
 		// A stone is on top of it.
 		if (shade === 1) return;
-		const [low, high] = rule.height;
-		const colour = [0, 1, 2, 3].map((channel) => between(picture, x, y, 4, channel) / 255);
-		for (let n = 0; n < 3; n++) colour[n] = linear(colour[n]!);
+		const [low, high] = height;
+		const plain = [0, 1, 2].map((channel) => linear(between(picture, x, y, 4, channel) / 255));
+		const colour: number[] = swardColour(
+			NUMBERS,
+			plain as [number, number, number],
+			look.traits,
+			look.pattern,
+			look.steep,
+		);
+		colour.push(between(picture, x, y, 4, 3) / 255);
 		const inside = setting ? between(setting.woods, x, y) : 1;
 		if (canopy) underCanopy(colour, between(canopy, x, y), inside);
 		// Of the light that leaves let through, a stone beside it takes its share, as on the ground.
 		for (let n = 0; n < 3; n++) colour[n]! *= 1 - shade * CONTACT_SHADE;
 		sown.push({
 			x: x * spacing,
-			y: ground,
+			y: ground + rise,
 			z: -y * spacing,
 			height: (low + (high - low) * scatter(cellX, cellY, salt + 1)) * size,
 			plant,
@@ -233,7 +323,7 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 		});
 	};
 
-	/** The rule for a place, its sample chosen a little at random so that edges between crops are ragged. */
+	/** What grows at a place, its sample chosen a little at random so that edges between crops are ragged. */
 	const growing = (x: number, y: number, cellX: number, cellY: number) => {
 		const k = at(
 			Math.round(x + (scatter(cellX, cellY, 90) - 0.5) * 0.7),
@@ -251,16 +341,44 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 		if (edge < 0.04) return undefined;
 		// What is sown stops short of a tree, and the grass beneath is never cut or grazed.
 		const wild = table.sown[codes[k]!]! && shade * (1 - inside) > 0.25;
-		const verge = wayDistance[k]! <= PATCH_MARGIN || wild;
+		const traits = traitsOf(k);
+		const kept = scatter(cellX, cellY, 93) < mown(k);
+		const verge =
+			wild ||
+			(!kept && table.hasVerge[codes[k]!]! && wayDistance[k]! <= PATCH_MARGIN) ||
+			(!kept && table.traits.verged[codes[k]!]! > 0 && sealedDistance[k]! * spacing <= VERGE_REACH);
+		const isOpen =
+			!kept &&
+			table.traits.down[codes[k]!]! > 0 &&
+			scatter(cellX, cellY, 92) <
+				openRangeAt(range, window.i + (k % size), window.j + Math.floor(k / size));
+		const pattern = swardAt((west + x) * spacing, (south + y) * spacing);
+		const steep = steepness(k);
+		const scraped = scrapedShare(NUMBERS, traits, pattern.scraped, steep);
 		return {
-			rule: verge ? table.verge : rule,
-			open: open * Math.sqrt(0.06 + 0.94 * smooth(edge / VERGE_FILLS)),
+			rule: verge ? table.verge : isOpen ? table.openRange : rule,
+			open: open * Math.sqrt(0.06 + 0.94 * smooth(edge / VERGE_FILLS)) * (1 - scraped),
 			low: 0.3 + 0.7 * smooth(edge / VERGE_RISES),
+			kept,
+			fromWay: wayDistance[k]! * spacing,
+			/** How far what is tall grows here, and not what is short. */
+			tall: NUMBERS.ramp(
+				0.1,
+				0.72,
+				pattern.tall * (verge ? 1 : traits.rough) + (verge ? 0.3 : 0.3 * lushness(NUMBERS, traits)),
+			),
+			look: { traits, pattern, steep },
 		};
 	};
+	const inTramline = (x: number, y: number) =>
+		fromTramline(acrossRows((west + x) * spacing, (south + y) * spacing)) < TRAMLINES.width / 2;
+	if (layer === "clumps") {
+		sowClumps();
+		return sown.length === 0 ? undefined : pack(sown, input);
+	}
 
-	const cells = Math.round(PATCH * spacing * PER_METRE);
-	const cell = PATCH / cells;
+	const cells = Math.round(patch * spacing * PER_METRE);
+	const cell = patch / cells;
 	const cellWest = Math.round(west / cell);
 	const cellSouth = Math.round(south / cell);
 	for (let b = 0; b < cells; b++) {
@@ -272,29 +390,33 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 			let y = (b + scatter(cellX, cellY, 3)) * cell;
 			const found = growing(x, y, cellX, cellY);
 			if (!found) continue;
-			const { rule, open, low } = found;
+			const { rule, open, low, look } = found;
+			if (rule.tramlines && inTramline(x, y)) continue;
+			const growth = rule.tall && scatter(cellX, cellY, 8) < found.tall ? rule.tall : rule;
 			// Thinner towards a worn edge, and then shorter.
-			if (scatter(cellX, cellY, 4) * MOST_PLANTS >= rule.density * open * open) continue;
+			if (scatter(cellX, cellY, 4) * MOST_PLANTS >= growth.density * open * open) continue;
 			if (rule.rows !== undefined) {
 				const row = rule.rows / spacing;
 				const across = (west + x) * DRILLED.north - (south + y) * DRILLED.east;
 				const shift = (Math.round(across / row) + (scatter(cellX, cellY, 5) - 0.5) * 0.16) * row;
-				x = Math.min(PATCH, Math.max(0, x + (shift - across) * DRILLED.north));
-				y = Math.min(PATCH, Math.max(0, y - (shift - across) * DRILLED.east));
+				x = Math.min(patch, Math.max(0, x + (shift - across) * DRILLED.north));
+				y = Math.min(patch, Math.max(0, y - (shift - across) * DRILLED.east));
 				if (!ruleAt(at(Math.round(x), Math.round(y)))) continue;
 			}
-			const plant = rule.plants[Math.floor(scatter(cellX, cellY, 6) * rule.plants.length)]!;
-			// Long and short in patches, as grazing leaves it.
-			const tall = 0.75 + 0.5 * smoothScatter((west + x) / 2.3, (south + y) / 2.3, 7);
+			const plant = growth.plants[Math.floor(scatter(cellX, cellY, 6) * growth.plants.length)]!;
+			// Longest where the pattern has the tallest grass, and shorter towards its edge.
+			const tall = 0.78 + 0.34 * look.pattern.tall;
+			const dry = rule.dry * (0.4 + 0.9 * look.pattern.dry);
 			// The reach is by rank among the plants that there would be at full density.
 			const reach = reachOf(rank);
-			add(x, y, rule, plant, rule.dry, reach, cellX, cellY, 10, tall * low * (0.45 + 0.55 * open));
+			const size = tall * low * (0.45 + 0.55 * open);
+			add(x, y, growth.height, plant, look, dry, reach, cellX, cellY, 10, size);
 		}
 	}
 
 	// Flowers, on a coarser layout of their own for each sort.
-	const flowers = Math.round(PATCH * spacing * FLOWERS_PER_METRE);
-	const bed = PATCH / flowers;
+	const flowers = Math.round(patch * spacing * FLOWERS_PER_METRE);
+	const bed = patch / flowers;
 	const bedWest = Math.round(west / bed);
 	const bedSouth = Math.round(south / bed);
 	for (let b = 0; b < flowers; b++) {
@@ -306,25 +428,114 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 			const y = (b + scatter(cellX, cellY, 32)) * bed;
 			const found = growing(x, y, cellX, cellY);
 			if (!found) continue;
-			const { rule, open, low } = found;
+			const { rule, open, low, look } = found;
 			let chance = scatter(cellX, cellY, 33) * FLOWERS_PER_METRE ** 2;
 			for (const flower of rule.flowers) {
-				const salt = 40 + PLANTS.indexOf(flower.plant);
-				const scale = flower.clump / spacing;
-				const clump = smoothScatter((west + x) / scale, (south + y) / scale, salt);
-				// Noise of this sort is rarely near its ends, so the share is only about right.
-				const inside = Math.min(1, Math.max(0, (clump - (0.85 - 0.7 * flower.share)) * 6));
-				const here = flower.density * inside * open * open;
+				const here =
+					flower.density *
+					inDrift(NUMBERS, look.pattern.drift, flower.plant) *
+					// Plants seed themselves around each other, so there are knots of them in a drift.
+					2 *
+					NUMBERS.ramp(0.35, 0.75, smoothScatter((west + x) / 2.1, (south + y) / 2.1, 34)) *
+					open *
+					open;
 				chance -= here;
 				if (chance >= 0) continue;
 				const reach = 0.25 + 0.75 * reachOf(rank);
-				add(x, y, flower, flower.plant, 0.2, reach, cellX, cellY, 50, low);
+				add(x, y, flower.height, flower.plant, look, 0.2, reach, cellX, cellY, 50, low);
 				break;
 			}
 		}
 	}
 	if (sown.length === 0) return undefined;
 	return pack(sown, input);
+
+	/** They go by the classes alone, as roads' own lines are only known close to the viewer. */
+	function sowClumps(): void {
+		const cells = Math.round(patch * spacing * Math.sqrt(MOST_CLUMPS));
+		const cell = patch / cells;
+		const [cellWest, cellSouth] = [Math.round(west / cell), Math.round(south / cell)];
+		for (let b = 0; b < cells; b++) {
+			for (let a = 0; a < cells; a++) {
+				const [cellX, cellY] = [cellWest + a, cellSouth + b];
+				const rank = scatter(cellX, cellY, 60);
+				if (rank >= density) continue;
+				const x = (a + scatter(cellX, cellY, 61)) * cell;
+				const y = (b + scatter(cellX, cellY, 62)) * cell;
+				const found = growing(x, y, cellX, cellY);
+				if (!found || found.kept || found.fromWay < CLUMPS_OFF) continue;
+				const { rule, open, tall, look } = found;
+				if (rule.tramlines && inTramline(x, y)) continue;
+				let chance = scatter(cellX, cellY, 63) * MOST_CLUMPS;
+				for (const { plant, density: most, height, where, cluster = 1 } of rule.clumps) {
+					const share = where === "tall" ? tall : where === "short" ? (1 - tall) ** 2 : 1;
+					chance -= most * share * open * open;
+					if (chance >= 0) continue;
+					const reach = clumpReach(rank, plant);
+					if (plant === "anthill") {
+						const tall = (height[0] + (height[1] - height[0]) * scatter(cellX, cellY, 111)) * 0.92;
+						for (let n = 0; n < ANTHILL_TURF; n++) {
+							// Evenly over the mound, as seeds are in the head of a sunflower.
+							const out = Math.sqrt((n + 0.5) / ANTHILL_TURF);
+							const [dx, dy] = around(scatter(cellX, cellY, 120 + n) * 8);
+							const far = (out * tall) / spacing / Math.sqrt(dx * dx + dy * dy);
+							const up = tall * (1 - out ** 3);
+							const [atX, atY] = [x + dx * far, y + dy * far];
+							const grass = (["tuftOpen", "turfOpen"] as const)[n % 2]!;
+							const near = reach * 0.13;
+							add(
+								atX,
+								atY,
+								[0.08, 0.18],
+								grass,
+								look,
+								rule.dry,
+								near,
+								cellX,
+								cellY,
+								140 + n * 5,
+								1,
+								up,
+							);
+						}
+					}
+					const spread = (height[1] * 0.55) / spacing;
+					for (let n = 0; n < cluster; n++) {
+						const turn = scatter(cellX, cellY, 70 + n) * 8;
+						const out = n === 0 ? 0 : spread * (0.5 + 0.5 * scatter(cellX, cellY, 80 + n));
+						// Near enough to a circle, without a function that machines differ on.
+						const [dx, dy] = around(turn);
+						const [atX, atY] = [x + dx * out, y + dy * out];
+						if (n > 0 && !growing(atX, atY, cellX, cellY)) continue;
+						const size = n === 0 ? 1 : 0.5 + 0.35 * scatter(cellX, cellY, 100 + n);
+						// One bush goes out of sight together.
+						add(atX, atY, height, plant, look, rule.dry, reach, cellX, cellY, 110 + n * 5, size);
+					}
+					break;
+				}
+			}
+		}
+	}
+}
+
+/** A way out from a middle, for a number from 0 to 8 that goes once around a square. */
+function around(turn: number): readonly [x: number, y: number] {
+	const along = (turn % 2) - 1;
+	return (
+		[
+			[along, -1],
+			[1, along],
+			[-along, 1],
+			[-1, -along],
+		] as const
+	)[Math.floor(turn / 2) % 4]!;
+}
+
+/** Slope of the ground at a sample of the window along one of its axes, as a rise over a run. */
+function slopeAt({ window, layout, spacing }: CoverInput, k: number, delta: number): number {
+	const [before, after] = [window.samples[k - delta]!, window.samples[k + delta]!];
+	if (before === layout.noData || after === layout.noData) return 0;
+	return ((after - before) * layout.scale) / (2 * spacing);
 }
 
 function smooth(value: number): number {
@@ -348,7 +559,7 @@ function besideRoads(
 		const [x, y] = [k % size, Math.floor(k / size)];
 		let nearest = Infinity;
 		// On the road itself, only the samples beside it matter.
-		const look = edge[k]! > -EDGE_OFF - 1 ? 3 : 0;
+		const look = edge[k]! > -EDGE_OFF - 1 ? 4 : 0;
 		for (let b = Math.max(0, y - look); b <= Math.min(size - 1, y + look); b++) {
 			for (let a = Math.max(0, x - look); a <= Math.min(size - 1, x + look); a++) {
 				const code = codes[b * size + a]!;
@@ -361,11 +572,13 @@ function besideRoads(
 	return found;
 }
 
+/** Plants of turf on an anthill, which are only there close to the viewer. */
+const ANTHILL_TURF = 28;
 /** Candidates along a metre for flowers. */
 const FLOWERS_PER_METRE = 4;
 
-function pack(sown: Sown[], { window, layout, spacing }: CoverInput): CoverData {
-	const { samples, size } = window;
+function pack(sown: Sown[], input: CoverInput): CoverData {
+	const { size } = input.window;
 	// Sorting keeps the order of those that are the same, so the result does not vary.
 	sown.sort((a, b) => b.reach - a.reach);
 	const count = sown.length;
@@ -376,11 +589,6 @@ function pack(sown: Sown[], { window, layout, spacing }: CoverInput): CoverData 
 	const counts = new Uint32Array(COUNT_STEPS + 1);
 	let low = Infinity;
 	let high = -Infinity;
-	const slope = (k: number, delta: number) => {
-		const [before, after] = [samples[k - delta]!, samples[k + delta]!];
-		if (before === layout.noData || after === layout.noData) return 0;
-		return ((after - before) * layout.scale) / (2 * spacing);
-	};
 	for (const [n, plant] of sown.entries()) {
 		feet.set([plant.x, plant.y, plant.z, plant.height], n * 4);
 		for (let channel = 0; channel < 3; channel++) {
@@ -398,8 +606,8 @@ function pack(sown: Sown[], { window, layout, spacing }: CoverInput): CoverData 
 			],
 			n * 4,
 		);
-		const x = -slope(plant.sample, 1);
-		const z = slope(plant.sample, size);
+		const x = -slopeAt(input, plant.sample, 1);
+		const z = slopeAt(input, plant.sample, size);
 		const length = Math.hypot(x, z, 1);
 		slopes.set(
 			[(x / length) * 127, (z / length) * 127, plant.first * 127, plant.second * 127].map(
@@ -478,6 +686,8 @@ export interface SurfaceInput {
 	shares: Float32Array<ArrayBuffer>;
 	/** Where sealed roads are by their own lines, which then say where their edges are. */
 	roads?: RoadField | undefined;
+	/** How far each sample is a verge beside a road, 0 to 1. */
+	verge?: Float32Array | undefined;
 	/** From `buildCanopy` and `buildWoods`, if they have been made already. */
 	canopy?: { closed: Float32Array; woods: Float32Array } | undefined;
 }
@@ -495,7 +705,7 @@ export const EDGE_SPAN = 2;
 /** Samples each way along a road that its edge is smoothed over. */
 const EDGE_LOOK = 6;
 /** Pictures that `buildSurfaces` makes. */
-export const SURFACE_PICTURES = 3;
+export const SURFACE_PICTURES = 4;
 
 /**
  * Turns a square of classes into `SURFACE_PICTURES` pictures, one after the
@@ -506,7 +716,7 @@ export const SURFACE_PICTURES = 3;
  * and how far inside a wood it is in alpha; and for tarmac, the share that is
  * in good repair, in red, and which way the road runs, in green and blue, as the
  * cosine and sine of twice its angle about a middle of 128, with the share that
- * is chalky soil in alpha. Meant to run in a worker.
+ * is chalky soil in alpha; and how far it is a verge, in red. Meant to run in a worker.
  */
 export function buildSurfaces({
 	codes,
@@ -515,6 +725,7 @@ export function buildSurfaces({
 	crowns,
 	roads,
 	canopy: made,
+	verge,
 }: SurfaceInput): Uint8Array<ArrayBuffer> {
 	const pictures = new Uint8Array(size * size * 4 * SURFACE_PICTURES);
 	const canopy = made?.closed ?? (crowns?.length ? buildCanopy(crowns, size) : undefined);
@@ -570,6 +781,7 @@ export function buildSurfaces({
 			const road = size * size * 8 + k;
 			pictures[road] = Math.round(sum[GOOD]! * 255);
 			pictures[road + 3] = Math.round(sum[CHALKY]! * 255);
+			if (verge) pictures[size * size * 12 + k] = Math.round(verge[sample]! * 255);
 			pictures[road + 1] = 128 + (turn === undefined ? 0 : Math.round(Math.cos(turn * 2) * 127));
 			pictures[road + 2] = 128 + (turn === undefined ? 0 : Math.round(Math.sin(turn * 2) * 127));
 		}

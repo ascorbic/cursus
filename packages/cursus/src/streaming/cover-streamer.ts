@@ -5,7 +5,9 @@ import type { ChunkLayer } from "./chunk-layer.ts";
 import { type CoverTable, coverTable } from "./cover-rules.ts";
 import {
 	buildGroundCover,
+	CLUMP_PATCH,
 	type CoverData,
+	type CoverLayer,
 	PATCH,
 	PATCH_MARGIN,
 	type Setting,
@@ -13,7 +15,9 @@ import {
 import type { GroundPalette } from "./ground-colours.ts";
 import { readGroundWindow } from "./ground-window.ts";
 import type { JobRunner } from "./job-runner.ts";
+import { cutOpenRange, type OpenRange } from "./open-range.ts";
 import type { TreeChunkData } from "./jobs.ts";
+import type { Monuments } from "./sward.ts";
 import type { StoneFoot } from "./stone-contact.ts";
 import type { TileStreamer } from "./tile-streamer.ts";
 
@@ -34,6 +38,15 @@ export interface CoverStreamerOptions {
 	streamer: TileStreamer;
 	jobs: JobRunner;
 	palette: GroundPalette;
+	/** What there is in each patch. Default "grass". */
+	layer?: CoverLayer;
+	/**
+	 * Where chalk grassland is open range, or `undefined` if that is not known yet,
+	 * in which case patches wait. Without this, none is.
+	 */
+	openRange?: () => OpenRange | undefined;
+	/** Stones within `MOWN` of a square of ground, given as for `stonesAround`, or `undefined` if that is not known yet. */
+	monumentsAround?: (easting: number, northing: number, size: number) => Monuments | undefined;
 	/** Metres from the viewer to the furthest plant. */
 	reach: number;
 	/** Share of the plants to have, 0 to 1. */
@@ -62,6 +75,8 @@ const BEHIND = 30;
 /** Keeps the patches of plants around a viewer built, nearest first. */
 export class CoverStreamer {
 	readonly reach: number;
+	/** Lattice samples along the side of a patch. */
+	readonly patch: number;
 	readonly #options: CoverStreamerOptions;
 	readonly #table: CoverTable;
 	readonly #patches = new Map<string, CoverPatch>();
@@ -73,6 +88,7 @@ export class CoverStreamer {
 	constructor(options: CoverStreamerOptions) {
 		this.#options = options;
 		this.reach = options.reach;
+		this.patch = options.layer === "clumps" ? CLUMP_PATCH : PATCH;
 		this.#table = coverTable(fullManifest(options.streamer.world)?.classes.table ?? {});
 	}
 
@@ -97,7 +113,7 @@ export class CoverStreamer {
 		const { grid } = this.#options.streamer;
 		const i = grid.toI(easting);
 		const j = grid.toJ(northing);
-		const metres = PATCH * grid.spacing;
+		const metres = this.patch * grid.spacing;
 		const ahead = above > this.reach ? 0 : this.reach + AHEAD;
 		for (const patch of this.#patches.values()) {
 			patch.distance = this.#distance(patch, i, j);
@@ -107,7 +123,7 @@ export class CoverStreamer {
 			}
 		}
 		const span = Math.ceil(ahead / metres);
-		const [x0, y0] = [Math.floor(i / PATCH), Math.floor(j / PATCH)];
+		const [x0, y0] = [Math.floor(i / this.patch), Math.floor(j / this.patch)];
 		this.#waiting.length = 0;
 		for (let y = y0 - span; y <= y0 + span; y++) {
 			for (let x = x0 - span; x <= x0 + span; x++) {
@@ -116,8 +132,8 @@ export class CoverStreamer {
 				if (!patch) {
 					patch = {
 						key,
-						i: x * PATCH,
-						j: y * PATCH,
+						i: x * this.patch,
+						j: y * this.patch,
 						data: undefined,
 						state: "waiting",
 						distance: 0,
@@ -133,20 +149,34 @@ export class CoverStreamer {
 		const { concurrency = 2, streamer } = this.#options;
 		for (let k = 0; k < this.#waiting.length && this.#building < concurrency;) {
 			const patch = this.#waiting[k]!;
-			const size = PATCH + 1 + 2 * PATCH_MARGIN;
+			const size = this.patch + 1 + 2 * PATCH_MARGIN;
 			const from = [patch.i - PATCH_MARGIN, patch.j - PATCH_MARGIN] as const;
 			const window = readGroundWindow(streamer, ...from, size, patch.distance / 256);
 			const corner = [grid.toEasting(patch.i), grid.toNorthing(patch.j)] as const;
-			const { stonesAround = () => [], settingAround = () => null } = this.#options;
+			const {
+				stonesAround = () => [],
+				settingAround = () => null,
+				monumentsAround = () => [],
+				openRange,
+			} = this.#options;
 			const setting = settingAround(...from, size);
+			const range = openRange?.();
+			const monuments = monumentsAround(...corner, metres);
 			const stones = stonesAround(...corner, metres);
 			const crowns = window && stones && this.#crowns(patch);
-			if (!window || !stones || !crowns || setting === undefined) {
+			if (
+				!window ||
+				!stones ||
+				!monuments ||
+				!crowns ||
+				setting === undefined ||
+				(openRange && !range)
+			) {
 				k++;
 				continue;
 			}
 			this.#waiting.splice(k, 1);
-			void this.#build(patch, window, stones, crowns, setting ?? undefined);
+			void this.#build(patch, window, stones, crowns, setting ?? undefined, range, monuments);
 		}
 	}
 
@@ -161,13 +191,13 @@ export class CoverStreamer {
 		const { streamer, trees } = this.#options;
 		const { grid } = streamer;
 		if (!trees) return new Float32Array();
-		return readCrowns(trees, grid.toEasting(i), grid.toNorthing(j), PATCH, grid.spacing);
+		return readCrowns(trees, grid.toEasting(i), grid.toNorthing(j), this.patch, grid.spacing);
 	}
 
 	#distance({ i, j }: CoverPatch, atI: number, atJ: number): number {
 		const { spacing } = this.#options.streamer.grid;
-		const east = Math.max(i - atI, atI - i - PATCH, 0);
-		const north = Math.max(j - atJ, atJ - j - PATCH, 0);
+		const east = Math.max(i - atI, atI - i - this.patch, 0);
+		const north = Math.max(j - atJ, atJ - j - this.patch, 0);
 		return Math.hypot(east, north) * spacing;
 	}
 
@@ -177,14 +207,19 @@ export class CoverStreamer {
 		stones: StoneFoot[],
 		crowns: Crowns,
 		setting: Setting | undefined,
+		range: OpenRange | undefined,
+		monuments: Monuments,
 	): Promise<void> {
-		const { streamer, jobs, palette, density } = this.#options;
+		const { streamer, jobs, palette, density, layer = "grass" } = this.#options;
 		const { spacing } = streamer.grid;
 		patch.state = "building";
 		this.#building++;
 		try {
 			const data = await jobs.run("cover", {
 				window,
+				layer,
+				monuments,
+				range: range && cutOpenRange(range, window.i, window.j, window.size),
 				layout: tileLayout(streamer.grid),
 				spacing,
 				table: this.#table,

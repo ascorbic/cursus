@@ -1,9 +1,9 @@
 import { type TerrainGrid, tileId } from "../data/grid.ts";
 import type { TileEntry, TileStreamer } from "./tile-streamer.ts";
 
-/** A square of level 0 samples, which can lie across several tiles. */
+/** A square of samples of one level, which can lie across several tiles. */
 export interface GroundWindow {
-	/** Lattice position of its south-west sample, and samples along a side. */
+	/** Position of its south-west sample, in its own level's samples, and samples along a side. */
 	i: number;
 	j: number;
 	size: number;
@@ -13,7 +13,7 @@ export interface GroundWindow {
 }
 
 /**
- * Copies a square of samples out of the level 0 tiles, or asks for the tiles
+ * Copies a square of samples out of the tiles of a level, or asks for the tiles
  * and gives `undefined` if any that is published has yet to load. What is made
  * from a window therefore never depends on which tile came first.
  */
@@ -23,6 +23,7 @@ export function readGroundWindow(
 	j: number,
 	size: number,
 	priority: number,
+	level = 0,
 ): GroundWindow | undefined {
 	const { grid } = streamer;
 	const n = grid.intervals;
@@ -31,7 +32,7 @@ export function readGroundWindow(
 	for (let y = Math.floor(j / n); y <= Math.floor((j + size - 1) / n); y++) {
 		for (let x = Math.floor(i / n); x <= Math.floor((i + size - 1) / n); x++) {
 			if (x < 0 || y < 0) continue;
-			const entry = streamer.entry(0, x, y);
+			const entry = streamer.entry(level, x, y);
 			if (!entry) continue;
 			entries.set(tileId(0, x, y), entry);
 			if (!streamer.want(entry, priority)) ready = false;

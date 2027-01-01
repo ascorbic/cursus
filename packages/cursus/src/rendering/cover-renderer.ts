@@ -37,12 +37,13 @@ import {
 } from "three/tsl";
 import type { CoverPatch, CoverStreamer } from "../streaming/cover-streamer.ts";
 import { FrameBudget } from "../streaming/frame-budget.ts";
-import { type CoverData, countWithin, FADE_START, PATCH } from "../streaming/ground-cover.ts";
+import { type CoverData, countWithin, FADE_START } from "../streaming/ground-cover.ts";
+import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { groundShade } from "./material.ts";
-import { CORNER_PIXELS, createPlantModels, KITES } from "./plant-models.ts";
+import { CORNER_PIXELS, createPlantModels, KITES, SOLID } from "./plant-models.ts";
 import { releaseValues } from "./release.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
-import { gustAt } from "./wind.ts";
+import { gustAt, gustFront } from "./wind.ts";
 
 export interface CoverStats {
 	/** Patches in GPU memory, and those drawn this frame if they are in view. */
@@ -88,10 +89,10 @@ export class CoverRenderer {
 		waiting: 0,
 	};
 
-	constructor(cover: CoverStreamer, terrain: TerrainRenderer) {
+	constructor(cover: CoverStreamer, terrain: TerrainRenderer, surfaces: DetailSurfaces) {
 		this.#cover = cover;
 		this.#terrain = terrain;
-		this.#material = createCoverMaterial(this.#models, this.#origin, cover.reach);
+		this.#material = createCoverMaterial(this.#models, this.#origin, cover.reach, surfaces);
 		// The place of a corner is looked up by its number.
 		const corners = new Float32Array(KITES * 4 * 3);
 		const index: number[] = [];
@@ -148,7 +149,8 @@ export class CoverRenderer {
 			mesh.visible = geometry.instanceCount > 0 || this.#fresh.includes(mesh);
 			// Out of sight, it will fade in with distance, so it need not grow as well.
 			userData.grown = mesh.visible ? Math.min(1, userData.grown + seconds / GROW) : 1;
-			position.set(patch.i - originEast, 0, originNorth - patch.j);
+			const { spacing } = this.#terrain;
+			position.set(patch.i * spacing - originEast, 0, originNorth - patch.j * spacing);
 			if (!mesh.visible) continue;
 			stats.shown++;
 			stats.submitted += geometry.instanceCount;
@@ -172,9 +174,10 @@ export class CoverRenderer {
 		geometry.setAttribute("coverSlope", new InstancedBufferAttribute(data.slopes, 4, true));
 		geometry.instanceCount = data.count;
 		const middle = (data.low + data.high) / 2;
+		const half = (this.#cover.patch * this.#terrain.spacing) / 2;
 		geometry.boundingSphere = new Sphere(
-			new Vector3(PATCH / 2, middle, -PATCH / 2),
-			Math.hypot(PATCH / 2, PATCH / 2, data.high - middle) + 0.5,
+			new Vector3(half, middle, -half),
+			Math.hypot(half, half, data.high - middle) + 1.5,
 		);
 		const mesh = new Mesh(geometry as BufferGeometry, this.#material) as unknown as PatchMesh;
 		const bytes = bytesOf(data);
@@ -221,6 +224,7 @@ function createCoverMaterial(
 	models: DataTexture,
 	origin: Node<"vec2">,
 	reach: number,
+	surfaces: DetailSurfaces,
 ): MeshLambertNodeMaterial {
 	const foot = attribute<"vec4">("coverFoot", "vec4");
 	const ground = attribute<"vec4">("coverGround", "vec4");
@@ -252,17 +256,22 @@ function createCoverMaterial(
 			at.x.mul(sin(turn)).add(at.z.mul(cos(turn))),
 		);
 	// There are fewer plants further away, so their leaves are wider, to cover as much.
+	const solid = tint.w.greaterThan(0.5).and(tint.w.lessThan((1 + SOLID) / 2));
 	const width = select(
-		tint.w.greaterThan(0.5),
-		distance.mul(0.07).add(1),
-		distance.mul(0.02).add(1),
+		solid,
+		float(1),
+		select(tint.w.greaterThan(0.5), distance.mul(0.07).add(1), distance.mul(0.02).add(1)),
 	);
 	const shape = turned(spine.xyz.add(side.xyz.mul(width))).mul(size);
 	const place = vec2(root.x.add(origin.x), origin.y.sub(root.z));
 	const gust = gustAt(root, origin, slope.w.mul(1.5));
-	const sway = spine.y.mul(spine.y).mul(size).mul(gust.mul(0.09).add(0.05));
+	const front = gustFront(root, origin);
+	// Tall grass gives way to a gust, and short turf hardly moves.
+	const gives = smoothstep(0.15, 0.6, size).mul(front);
+	const loose = select(solid, float(0), spine.y.mul(size));
+	const sway = spine.y.mul(loose).mul(gust.mul(0.09).add(0.05).add(gives.mul(0.3)));
 	// Each leans a way of its own.
-	const lean = spine.y.mul(size).mul(0.35);
+	const lean = loose.mul(0.35);
 	const up = sqrt(float(1).sub(slope.xy.dot(slope.xy)).max(0.05));
 	const x = shape.x.add(sway).add(lean.mul(slope.z.sub(0.5)));
 	const z = shape.z.add(sway.mul(0.5)).add(lean.mul(slope.w.sub(0.5)));
@@ -281,12 +290,25 @@ function createCoverMaterial(
 		varying(normal.add(select(spine.y.greaterThan(0.01), faces, vec3(0)))),
 	).normalize();
 
-	const earth = groundShade(ground.xyz.mul(ground.xyz), ground.w, place, normal.y, true);
+	const earth = groundShade(
+		ground.xyz.mul(ground.xyz),
+		ground.w,
+		place,
+		normal.y,
+		surfaces.groundNoise(place),
+	);
 	// Dark at the foot, where little light reaches, and light at the tip.
-	const shade = mix(mix(float(0.45), float(1.6), spine.w.clamp()), float(1), away);
+	const standing = mix(float(0.45), float(1.6), spine.w.clamp());
+	const mound = mix(float(0.55), float(0.9), spine.w.clamp());
+	const shade = mix(select(solid, mound, standing), float(1), away);
 	const dry = kind.w.mul(slope.z).mul(spine.w).mul(away.oneMinus());
 	const fresh = mix(vec3(0.9, 1.06, 0.8), vec3(1.5, 1.22, 0.85), dry.mul(1.4).clamp());
-	const leaf = earth.mul(shade).mul(mix(fresh, vec3(1), away));
+	// Bent over, leaves show their pale backs to the sky.
+	const turnedOver = gives.mul(spine.w.clamp()).mul(0.28).add(1);
+	const leaf = earth
+		.mul(shade)
+		.mul(mix(fresh, vec3(1), away))
+		.mul(turnedOver);
 	const flower = tint.xyz.mul(mix(float(0.75), float(1.05), spine.w.clamp()));
 	material.colorNode = varying(select(tint.w.greaterThan(0.5), leaf, flower));
 	return material;

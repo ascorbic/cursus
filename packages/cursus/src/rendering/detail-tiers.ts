@@ -6,10 +6,25 @@ export interface DetailTier {
 	reach: number;
 	/** Share of the plants to have, 0 to 1. */
 	density: number;
+	/** What stands out of the grass, such as tussocks and bushes, which is seen from further off. */
+	clumps: {
+		/** Metres to the furthest. */
+		reach: number;
+		/** Share of them to have, 0 to 1. */
+		density: number;
+	};
 	/** Pixels along a side of each layer of the close-up texture. */
 	textureSize: number;
+	/** The most samples that the GPU takes of it where the ground is seen at a slant. */
+	anisotropy: number;
 	/** Metres to which the ground has close-up texture. */
 	surfaceRange: number;
+	pattern: {
+		/** Metres over which the pattern of the ground fades into the plain colour of its class. */
+		fade: readonly [from: number, to: number];
+		/** Whether the ground has streaks of grass beyond its close-up texture. */
+		streaks: boolean;
+	};
 	stones: StoneRanges;
 	houses: {
 		/** Pixels along a side of each layer of the texture of walls and roofs. */
@@ -41,9 +56,12 @@ export type DetailLevel = "off" | "low" | "high";
 export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTier>> = {
 	low: {
 		reach: 20,
-		density: 0.4,
+		density: 0.36,
+		clumps: { reach: 90, density: 0.3 },
 		textureSize: 256,
+		anisotropy: 2,
 		surfaceRange: 40,
+		pattern: { fade: [140, 230], streaks: false },
 		stones: { fine: -Infinity, coarse: 120 },
 		houses: { textureSize: 256, bumps: false },
 		trees: { full: 11, most: 0.4, reach: 90, count: 400 },
@@ -52,8 +70,11 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 	high: {
 		reach: 45,
 		density: 1,
+		clumps: { reach: 200, density: 1 },
 		textureSize: 512,
+		anisotropy: 8,
 		surfaceRange: 80,
+		pattern: { fade: [300, 480], streaks: true },
 		stones: { fine: 25, coarse: 300 },
 		houses: { textureSize: 512, bumps: true },
 		trees: { full: 19, most: 1, reach: 200, count: 1800 },

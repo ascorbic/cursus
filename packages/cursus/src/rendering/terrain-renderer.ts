@@ -199,6 +199,11 @@ export class TerrainRenderer {
 		return this.#lastError;
 	}
 
+	/** Metres between lattice samples. */
+	get spacing(): number {
+		return this.#grid.spacing;
+	}
+
 	/** Lattice position of the scene's origin, in metres east and north of the lattice's. */
 	get originEast(): number {
 		return this.#originI * this.#grid.spacing;

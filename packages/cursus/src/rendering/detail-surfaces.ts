@@ -37,6 +37,7 @@ import {
 	uniform,
 	vec2,
 	vec3,
+	vec4,
 } from "three/tsl";
 import { DETAIL_LAYERS, DETAIL_SIZE, NOISE_LAYER } from "../streaming/detail-textures.ts";
 import { CANOPY, LITTER } from "../streaming/canopy.ts";
@@ -48,7 +49,24 @@ import {
 } from "../streaming/ground-cover.ts";
 import { LEVELS, STROKE_KINDS, STROKE_PICTURE } from "../streaming/road-lines.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
+import {
+	acrossRows,
+	BROAD_OFFSET,
+	DRILLED,
+	lushness,
+	patternOf,
+	scrapedShare,
+	SHEET,
+	SWARD_COLOURS,
+	SWARD_WRAP,
+	swardColour,
+	TRAMLINES,
+	VERGE_TRAITS,
+} from "../streaming/sward.ts";
 import { GROUND_COLOURS } from "./palette.ts";
+import type { DetailTier } from "./detail-tiers.ts";
+import type { GroundNoise } from "./material.ts";
+import { NODES } from "./sward-nodes.ts";
 
 /** Samples along a side of the square of ground around the viewer that has close-up texture. */
 export const WINDOW = 256;
@@ -58,6 +76,23 @@ const WRAP = 1088;
 
 /** Pixels along a side of the picture of where stones darken the ground, and metres between them. */
 export const CONTACT = { size: 512, spacing: 0.25 } as const;
+
+/**
+ * The picture of what sort of ground there is around the viewer, by which it is
+ * coloured beyond the plants: pixels along a side, and the level of the classes
+ * that it is made from, which is a sample to a pixel.
+ */
+export const TRAIT_PICTURE = { size: 512, level: 1 } as const;
+/** Metres to which there are streaks of grass on the ground, and across the sheet that they are read from. */
+const STREAKS = { near: 120, far: 300, size: 32, much: 0.34 } as const;
+
+/**
+ * The broad noise that shades the ground, from the sheet at its two sizes. Both
+ * are in it, as the repeat of the fine one alone could be seen from high up.
+ */
+function noiseOf(fine: Node<"vec4">, broad: Node<"vec4">): GroundNoise {
+	return { broad: fine.x.sub(0.5), gold: fine.y.add(broad.y).sub(1).mul(0.7) };
+}
 
 /** Mean of the texture's channels that are about a middle value. */
 const MIDDLE = 128 / 255;
@@ -141,6 +176,18 @@ export class DetailSurfaces {
 	readonly #contact: DataTexture;
 	/** What is painted on roads, as `packStrokes` has it. */
 	readonly #strokes: DataTexture;
+	/** From `swardSheet`, and from `buildTraitPicture`. */
+	readonly #sheet: DataTexture;
+	readonly #traits: DataTexture;
+	readonly #patterned = uniform(0);
+	/** Lattice position of the scene's origin within a repeat of the pattern, and metres across the rows of crops. */
+	readonly #swardAt = uniform(new Vector2());
+	readonly #rows = uniform(0);
+	/** Lattice position of the scene's origin from the corner of the picture of traits. */
+	readonly #traitCorner = uniform(new Vector2());
+	readonly #traitsAt = new Vector2();
+	#sheeted = false;
+	#described = false;
 	readonly #strength = uniform(0);
 	/** Lattice position of the scene's origin from the corner of the contact picture. */
 	readonly #contactCorner = uniform(new Vector2());
@@ -149,12 +196,20 @@ export class DetailSurfaces {
 	readonly #wrapped = uniform(new Vector2());
 	readonly #corner = uniform(new Vector2());
 	readonly #range: number;
+	readonly #pattern: DetailTier["pattern"];
 	readonly #spacing: number;
 	readonly #windowAt = new Vector2();
 	#painted = false;
 	#placed = false;
 
-	constructor(options: { textureSize: number; range: number; spacing: number }) {
+	constructor(options: {
+		textureSize: number;
+		anisotropy: number;
+		range: number;
+		spacing: number;
+		pattern: DetailTier["pattern"];
+	}) {
+		this.#pattern = options.pattern;
 		const { textureSize: size, range, spacing } = options;
 		this.#range = range;
 		this.#spacing = spacing;
@@ -166,7 +221,7 @@ export class DetailSurfaces {
 		this.#textures.magFilter = LinearFilter;
 		this.#textures.minFilter = LinearMipmapLinearFilter;
 		this.#textures.generateMipmaps = true;
-		this.#textures.anisotropy = 8;
+		this.#textures.anisotropy = options.anisotropy;
 		this.#window = new DataArrayTexture(
 			new Uint8Array(WINDOW * WINDOW * 4 * SURFACE_PICTURES),
 			WINDOW,
@@ -182,14 +237,25 @@ export class DetailSurfaces {
 		this.#strokes = new DataTexture(none, width, height, RGBAFormat, FloatType);
 		this.#strokes.magFilter = this.#strokes.minFilter = NearestFilter;
 		this.#strokes.needsUpdate = true;
+		const { size: along } = SHEET;
+		this.#sheet = new DataTexture(new Uint8Array(along * along * 4).fill(128), along, along);
+		this.#sheet.wrapS = this.#sheet.wrapT = RepeatWrapping;
+		this.#sheet.magFilter = LinearFilter;
+		this.#sheet.minFilter = LinearMipmapLinearFilter;
+		this.#sheet.generateMipmaps = true;
+		const { size: wide } = TRAIT_PICTURE;
+		this.#traits = new DataTexture(new Uint8Array(wide * wide * 4), wide, wide);
+		this.#traits.magFilter = this.#traits.minFilter = LinearFilter;
 		this.#textures.needsUpdate = this.#window.needsUpdate = this.#contact.needsUpdate = true;
+		this.#sheet.needsUpdate = this.#traits.needsUpdate = true;
 	}
 
 	get bytes(): number {
 		const { width, height, depth } = this.#textures.image;
 		const strokes = STROKE_PICTURE.width * STROKE_PICTURE.height * 16;
 		const windows = WINDOW * WINDOW * 4 * SURFACE_PICTURES + CONTACT.size ** 2 + strokes;
-		return Math.ceil((width * height * depth * 4 * 4) / 3) + windows;
+		const pattern = (SHEET.size ** 2 * 16) / 3 + TRAIT_PICTURE.size ** 2 * 4;
+		return Math.ceil((width * height * depth * 4 * 4) / 3 + pattern) + windows;
 	}
 
 	/** Gives it what `buildDetailTextures` made. */
@@ -217,6 +283,21 @@ export class DetailSurfaces {
 		this.#placed = true;
 	}
 
+	/** Gives it what `swardSheet` makes. */
+	setSheet(pixels: Uint8Array<ArrayBuffer>): void {
+		this.#sheet.image.data = pixels;
+		this.#sheet.needsUpdate = true;
+		this.#sheeted = true;
+	}
+
+	/** Gives it what `buildTraitPicture` made, and where its south-west sample is in metres on the lattice. */
+	setTraits(pixels: Uint8Array<ArrayBuffer>, east: number, north: number): void {
+		this.#traits.image.data = pixels;
+		this.#traits.needsUpdate = true;
+		this.#traitsAt.set(east, north);
+		this.#described = true;
+	}
+
 	/** Gives it what `buildContact` made, and where its south-west corner is in metres on the lattice. */
 	setContact(pixels: Uint8Array<ArrayBuffer>, east: number, north: number): void {
 		this.#contact.image.data = pixels;
@@ -229,6 +310,12 @@ export class DetailSurfaces {
 		this.#wrapped.value.set(east % WRAP, north % WRAP);
 		this.#corner.value.set(east - this.#windowAt.x, north - this.#windowAt.y);
 		this.#contactCorner.value.set(east - this.#contactAt.x, north - this.#contactAt.y);
+		this.#swardAt.value.set(east % SWARD_WRAP, north % SWARD_WRAP);
+		this.#rows.value = acrossRows(east, north) % TRAMLINES.apart;
+		this.#traitCorner.value.set(east - this.#traitsAt.x, north - this.#traitsAt.y);
+		if (this.#sheeted && this.#described) {
+			this.#patterned.value = Math.min(1, this.#patterned.value + seconds / 0.8);
+		}
 		if (this.#painted && this.#placed) {
 			this.#strength.value = Math.min(1, this.#strength.value + seconds / 0.8);
 		}
@@ -239,6 +326,104 @@ export class DetailSurfaces {
 		this.#window.dispose();
 		this.#contact.dispose();
 		this.#strokes.dispose();
+		this.#sheet.dispose();
+		this.#traits.dispose();
+	}
+
+	/** The broad noise that shades the ground, from the sheet, for plants: `place` is in metres on the lattice. */
+	groundNoise(place: Node<"vec2">): GroundNoise {
+		const read = (size: number, u = 0, v = 0) =>
+			texture(this.#sheet, place.div(size).add(vec2(u, v))).level(
+				int(0),
+			) as unknown as Node<"vec4">;
+		return noiseOf(read(SHEET.fine), read(SHEET.broad, BROAD_OFFSET.u, BROAD_OFFSET.v));
+	}
+
+	/**
+	 * The pattern that plants are placed by, at the pixel being drawn, and what it
+	 * does to the ground. `others` is the share of the ground that is a road or a
+	 * track, where there is none of it, and `verge` is how far it is right beside a
+	 * road, where the classes can still have the road itself.
+	 */
+	#sward(normal: Node<"vec3">, others: Node<"float">, verge: Node<"float">) {
+		const { size, level } = TRAIT_PICTURE;
+		const across = size * this.#spacing * 2 ** level;
+		const scene = vec2(positionWorld.x, positionWorld.z.negate()).toVar();
+		const at = scene
+			.add(this.#traitCorner)
+			.div(across)
+			.add(0.5 / size)
+			.toVar();
+		const edge = abs(at.sub(0.5)).toVar();
+		const distance = positionView.length().toVar();
+		const much = smoothstep(this.#pattern.fade[1], this.#pattern.fade[0], distance)
+			.mul(smoothstep(0.5, 0.46, edge.x.max(edge.y)))
+			.mul(this.#patterned)
+			.mul(others.oneMinus())
+			.toVar();
+		// Every sample that depends on how far apart pixels are is taken before any branch.
+		const place = scene.add(this.#swardAt).toVar();
+		const read = (size: number, u = 0, v = 0) =>
+			(texture(this.#sheet, place.div(size).add(vec2(u, v))) as unknown as Node<"vec4">).toVar();
+		const channels = (from: Node<"vec4">) => [from.x, from.y, from.z, from.w] as const;
+		const fine = read(SHEET.fine);
+		const broad = read(SHEET.broad, BROAD_OFFSET.u, BROAD_OFFSET.v);
+		const streak = this.#pattern.streaks ? read(STREAKS.size).x.sub(0.5) : float(0);
+		// Across the rows from the nearest pair of bare lines, and the share of a pixel that they fill.
+		const rows = this.#rows.add(scene.x.mul(DRILLED.north)).sub(scene.y.mul(DRILLED.east)).toVar();
+		const pixel = abs(dFdx(rows))
+			.add(abs(dFdy(rows)))
+			.toVar();
+		const found = (texture(this.#traits, at).level(int(0)) as unknown as Node<"vec4">).toVar();
+
+		const isThere = much.greaterThan(0);
+		const steep = normal.y.oneMinus().mul(5).clamp().toVar();
+		const scraped = float(0).toVar();
+		const lush = float(0).toVar();
+		const whole = vec4(0).toVar();
+		const pattern = { tall: whole.x, dry: whole.y, drift: whole.z, scraped: whole.w };
+		const traits = { rough: found.x, chalky: found.y, flowers: found.z, crop: found.w };
+		If(isThere, () => {
+			const { rough, chalky, flowers, crop } = VERGE_TRAITS;
+			found.assign(mix(found, vec4(rough, chalky, flowers, crop), verge));
+			const made = patternOf(NODES, channels(fine), channels(broad));
+			whole.assign(vec4(made.tall, made.dry, made.drift, made.scraped));
+			scraped.assign(scrapedShare(NODES, traits, pattern.scraped, steep).mul(much));
+			lush.assign(lushness(NODES, traits).mul(much));
+		});
+		return {
+			scraped,
+			lush,
+			noise: noiseOf(fine, broad),
+			colour(ground: Node<"vec3">): Node<"vec3"> {
+				const colour = ground.toVar();
+				If(isThere, () => {
+					const { apart, pair, width, edge: soft } = TRAMLINES;
+					const from = abs(rows.sub(rows.div(apart).add(0.5).floor().mul(apart)));
+					const blur = pixel.mul(0.5).add(soft).toVar();
+					const line = smoothstep(
+						blur.add(width / 2),
+						blur
+							.negate()
+							.add(width / 2)
+							.max(0),
+						abs(from.sub(pair / 2)),
+					)
+						.mul(float(width).div(pixel.max(width)))
+						.mul(smoothstep(0.6, 1, traits.crop));
+					const streaks = streak
+						.mul(traits.rough.mul(0.7).add(0.3).mul(traits.crop.mul(0.5).oneMinus()))
+						.mul(smoothstep(STREAKS.far, STREAKS.near, distance))
+						.mul(STREAKS.much)
+						.add(1);
+					const plain = [colour.x, colour.y, colour.z] as const;
+					const made = vec3(...swardColour(NODES, plain, traits, pattern, steep)).mul(streaks);
+					const lined = mix(made, vec3(...SWARD_COLOURS.tramline), line.mul(0.8));
+					colour.assign(mix(colour, lined, much));
+				});
+				return colour;
+			},
+		};
 	}
 
 	#sample(at: Node<"vec2">, layer: Node<"int">): Node<"vec4"> {
@@ -436,12 +621,17 @@ export class DetailSurfaces {
 	/**
 	 * The ground at the pixel being drawn. `base` gives its colour as it is from
 	 * far away, for an offset in metres that makes the edges between classes ragged,
-	 * and has to put the colour that it reads there through `separate`. What is above
+	 * and has to put the colour that it reads there through `separate`. It is given the
+	 * noise to shade the ground with, where there is any. What is above
 	 * the ground gives `own`, the first and last of what `buildSurfaces` makes for
 	 * it: the square around the viewer has those of the ground beneath.
 	 */
 	ground(
-		base: (offset: Node<"vec2">, separate: (blended: Node<"vec3">) => Node<"vec3">) => Node<"vec3">,
+		base: (
+			offset: Node<"vec2">,
+			separate: (blended: Node<"vec3">) => Node<"vec3">,
+			noise?: GroundNoise,
+		) => Node<"vec3">,
 		normal: Node<"vec3">,
 		own?: { shares: Node<"vec4">; sorts: Node<"vec4"> },
 	): Surface {
@@ -476,6 +666,19 @@ export class DetailSurfaces {
 			const shares = (own?.shares ?? this.#windowAtLayer(at, 0)).toVar();
 
 			const wayShare = shares.y.add(shares.z).toVar();
+			const inWindow = smoothstep(0.5, 0.42, edge.x.max(edge.y)).mul(this.#strength).toVar();
+			const verge = this.#windowAtLayer(square, 3).x.mul(inWindow).toVar();
+			const sward = own ? undefined : this.#sward(normal, wayShare.mul(inWindow), verge);
+			/** Of the soil here, and where turf is scraped away, how much has the chalk showing. */
+			const sorts = (own?.sorts ?? this.#windowAtLayer(at, 2)).toVar();
+			if (sward) {
+				const bare = sward.scraped.mul(shares.x).mul(2).toVar();
+				// What is sown stops at a verge.
+				const turned = shares.w.sub(sorts.w).max(0).mul(sward.lush).toVar();
+				shares.x.addAssign(turned);
+				shares.w.addAssign(bare.sub(turned));
+				sorts.w.addAssign(bare);
+			}
 			const wild = shares.x.add(shares.w).toVar();
 			// First whether it is a way at all, or beside one there would be a strip that is nothing in
 			// particular, where what grows is in several parts.
@@ -484,7 +687,6 @@ export class DetailSurfaces {
 			const isChalk = onWay.and(shares.z.lessThan(shares.y)).toVar();
 			const isSoil = onWay.not().and(shares.w.greaterThanEqual(shares.x)).toVar();
 			/** Of the tarmac here, how much is in good repair. The two grades meet at a joint. */
-			const sorts = (own?.sorts ?? this.#windowAtLayer(at, 2)).toVar();
 			const repair = sorts.x.div(shares.z.max(0.01)).toVar();
 			const good = smoothstep(0.42, 0.58, repair).toVar();
 			/** Of the soil here, how much has the chalk showing. */
@@ -534,10 +736,14 @@ export class DetailSurfaces {
 			const ways = WAY_CHALK.mul(shares.y)
 				.add(mix(WORN_TARMAC, TARMAC, repair.clamp()).mul(shares.z))
 				.div(shares.y.add(shares.z).max(0.01));
-			const shown = base(ragged, (blended) =>
-				blended.sub(ways.mul(spread)).div(spread.oneMinus()).max(blended.mul(0.5)),
+			const shown = base(
+				ragged,
+				(blended) => {
+					const ground = blended.sub(ways.mul(spread)).div(spread.oneMinus()).max(blended.mul(0.5));
+					return sward ? sward.colour(ground) : ground;
+				},
+				sward?.noise,
 			).toVar();
-			const inWindow = smoothstep(0.5, 0.42, edge.x.max(edge.y)).mul(this.#strength).toVar();
 			const closed = around.y.mul(inWindow).toVar();
 			/** How far inside a wood it is. */
 			const woods = around.w.toVar();
@@ -561,108 +767,115 @@ export class DetailSurfaces {
 			const flinty = smoothstep(-0.12, 0.1, noise.w.add(noise.x.mul(0.3)))
 				.mul(0.85)
 				.add(0.15);
-			If(isChalk, () => {
-				// Two ruts, worn smooth, where wheels go either side of the middle.
-				const middle = (offset: Node<"vec2">) =>
-					own
-						? float(TRACK_REACH * this.#spacing)
-						: this.#windowAtLayer(square.add(offset.div(WINDOW)), 1).x.mul(
-								TRACK_REACH * this.#spacing,
-							);
-				const out = middle(vec2(0, 0)).sub(0.85).toVar();
-				const rut = smoothstep(0.38, 0.1, abs(out.add(ragged.x.mul(0.3)))).toVar();
-				const slope = vec2(
-					middle(vec2(0.5, 0)).sub(middle(vec2(-0.5, 0))),
-					middle(vec2(0, 0.5)).sub(middle(vec2(0, -0.5))),
-				).div(this.#spacing);
-				rutted.assign(
-					slope
-						.mul(smoothstep(0.45, 0, abs(out)))
-						.mul(out)
-						.mul(-1.1)
-						.mul(amount),
-				);
-				const worn = mix(CHALK, DAMP_CHALK, rut.mul(0.62).add(ragged.y.mul(0.5)).clamp());
-				const chalk = mix(
-					worn.mul(light.mul(0.6).add(1)),
-					FLINT.mul(light.mul(0.9).add(1)),
-					mark.mul(rut.mul(0.6).oneMinus()).mul(flinty),
-				);
-				// Grass creeps in from the sides, other than where wheels go.
-				// It starts in the hollows between the rubble, so the grain of the chalk breaks it up.
-				const creeping = smoothstep(
-					0,
-					0.12,
-					shares.y.oneMinus().mul(1.1).add(noise.y.mul(0.5)).sub(light.mul(1.1)).sub(0.38),
-				).mul(rut.oneMinus());
-				close.assign(
-					mix(picture, mix(chalk, picture.mul(light.mul(0.8).add(0.95)), creeping.mul(0.8)), isWay),
-				);
-			})
-				.ElseIf(isTarmac, () => {
-					// Earth and grit gather at the sides, more where a road is not looked after.
-					const sides = mix(0.9, 0.45, good);
-					const dusty = smoothstep(sides.negate(), 0, offRoad.add(noise.w.mul(0.5)))
-						.mul(smoothstep(-0.3, 0.3, light.add(noise.y)).mul(0.5).add(0.5))
-						.mul(mix(0.6, 0.5, good));
-					// Wheels polish two tracks in each lane, and what drips falls between them.
-					const wheels = smoothstep(0.17, 0.03, abs(around.x.sub(0.285)))
-						.add(smoothstep(0.17, 0.03, abs(around.x.sub(0.7))))
-						.mul(noise.z.mul(0.8).add(0.9));
-					// Which way a road runs is not known above the ground, so it has none there.
-					const often = own ? float(0) : mix(MENDS.worn, MENDS.good, good);
-					const mend = this.#mend(place, square, often);
-					const inside = mend.inside.toVar();
-					// Cracks only in places, and none in what has been laid since.
-					const cracked = mark
-						.mul(mix(smoothstep(-0.15, 0.2, noise.w), 0.7, good))
-						.mul(inside.oneMinus());
-					const tone = noise.w
-						.mul(mix(0.3, 0.22, good))
-						.add(noise.z.mul(mix(0.16, 0.1, good)))
-						.add(own ? float(0) : wheels.mul(0.17).sub(0.08))
-						.add(inside.mul(mend.tone.mul(0.24).sub(0.36)));
-					const road = mix(tarmacs, mix(GRIT, ROADSIDE, noise.y.add(0.5).clamp()), dusty)
-						.mul(light.mul(mix(0.6, 0.45, good)).add(1))
-						.mul(tone.add(1))
-						.mul(cracked.mul(0.6).oneMinus())
-						.mul(mend.seam.mul(0.35).oneMinus())
-						.toVar();
-					const tarmac = vec3(road).toVar();
-					if (!own) {
-						// What is tarmac but not for vehicles is a pavement, with a kerb along it.
-						const paved = smoothstep(0.3, 0.6, offRoad.sub(beside)).toVar();
-						const gutter = smoothstep(-0.16, 0, offRoad).mul(paved);
-						const middle = KERB_WIDTH / 2;
-						const kerb = smoothstep(0.02, -0.02, abs(offRoad.sub(middle)).sub(middle)).mul(paved);
-						const walked = PAVEMENT.mul(light.mul(0.35).add(1)).mul(noise.w.mul(0.14).add(1));
-						const slabs = smoothstep(-0.02, 0.02, offRoad.sub(KERB_WIDTH)).mul(paved);
-						tarmac.assign(mix(road.mul(gutter.mul(0.25).oneMinus()), walked, slabs));
-						tarmac.assign(mix(tarmac, KERB.mul(light.mul(0.3).add(1)), kerb));
-					}
-					bump.assign(mix(0.28, 0.25, good));
-					close.assign(mix(picture, tarmac, isWay));
-				})
-				.ElseIf(isSoil, () => {
-					const soil = mix(picture.mul(light.mul(0.7).add(0.97)), CHALK_BIT, mark.mul(0.18));
-					// Broken chalk and flints trodden into a pale ground, with more earth in some places.
-					const earth = smoothstep(-0.1, 0.5, noise.w.add(noise.x.mul(0.6)));
-					const trodden = mix(
-						mix(WORN_GROUND.mul(1.12), EARTH, earth.mul(0.45)).mul(light.mul(0.7).add(1)),
+			// Further off there is nothing of it to see.
+			If(amount.greaterThan(0), () => {
+				If(isChalk, () => {
+					// Two ruts, worn smooth, where wheels go either side of the middle.
+					const middle = (offset: Node<"vec2">) =>
+						own
+							? float(TRACK_REACH * this.#spacing)
+							: this.#windowAtLayer(square.add(offset.div(WINDOW)), 1).x.mul(
+									TRACK_REACH * this.#spacing,
+								);
+					const out = middle(vec2(0, 0)).sub(0.85).toVar();
+					const rut = smoothstep(0.38, 0.1, abs(out.add(ragged.x.mul(0.3)))).toVar();
+					const slope = vec2(
+						middle(vec2(0.5, 0)).sub(middle(vec2(-0.5, 0))),
+						middle(vec2(0, 0.5)).sub(middle(vec2(0, -0.5))),
+					).div(this.#spacing);
+					rutted.assign(
+						slope
+							.mul(smoothstep(0.45, 0, abs(out)))
+							.mul(out)
+							.mul(-1.1)
+							.mul(amount),
+					);
+					const worn = mix(CHALK, DAMP_CHALK, rut.mul(0.62).add(ragged.y.mul(0.5)).clamp());
+					const chalk = mix(
+						worn.mul(light.mul(0.6).add(1)),
 						FLINT.mul(light.mul(0.9).add(1)),
-						mark.mul(0.7).mul(flinty),
+						mark.mul(rut.mul(0.6).oneMinus()).mul(flinty),
 					);
-					bump.assign(mix(0.42, 0.34, chalky));
-					close.assign(mix(soil, mix(picture, trodden, 0.85), smoothstep(0.4, 0.6, chalky)));
-				})
-				.Else(() => {
-					bump.assign(0.13);
+					// Grass creeps in from the sides, other than where wheels go.
+					// It starts in the hollows between the rubble, so the grain of the chalk breaks it up.
+					const creeping = smoothstep(
+						0,
+						0.12,
+						shares.y.oneMinus().mul(1.1).add(noise.y.mul(0.5)).sub(light.mul(1.1)).sub(0.38),
+					).mul(rut.oneMinus());
 					close.assign(
-						picture
-							.mul(light.mul(0.6).add(0.88))
-							.mul(mix(vec3(1), vec3(1.2, 1.06, 0.78), mark.mul(0.6))),
+						mix(
+							picture,
+							mix(chalk, picture.mul(light.mul(0.8).add(0.95)), creeping.mul(0.8)),
+							isWay,
+						),
 					);
-				});
+				})
+					.ElseIf(isTarmac, () => {
+						// Earth and grit gather at the sides, more where a road is not looked after.
+						const sides = mix(0.9, 0.45, good);
+						const dusty = smoothstep(sides.negate(), 0, offRoad.add(noise.w.mul(0.5)))
+							.mul(smoothstep(-0.3, 0.3, light.add(noise.y)).mul(0.5).add(0.5))
+							.mul(mix(0.6, 0.5, good));
+						// Wheels polish two tracks in each lane, and what drips falls between them.
+						const wheels = smoothstep(0.17, 0.03, abs(around.x.sub(0.285)))
+							.add(smoothstep(0.17, 0.03, abs(around.x.sub(0.7))))
+							.mul(noise.z.mul(0.8).add(0.9));
+						// Which way a road runs is not known above the ground, so it has none there.
+						const often = own ? float(0) : mix(MENDS.worn, MENDS.good, good);
+						const mend = this.#mend(place, square, often);
+						const inside = mend.inside.toVar();
+						// Cracks only in places, and none in what has been laid since.
+						const cracked = mark
+							.mul(mix(smoothstep(-0.15, 0.2, noise.w), 0.7, good))
+							.mul(inside.oneMinus());
+						const tone = noise.w
+							.mul(mix(0.3, 0.22, good))
+							.add(noise.z.mul(mix(0.16, 0.1, good)))
+							.add(own ? float(0) : wheels.mul(0.17).sub(0.08))
+							.add(inside.mul(mend.tone.mul(0.24).sub(0.36)));
+						const road = mix(tarmacs, mix(GRIT, ROADSIDE, noise.y.add(0.5).clamp()), dusty)
+							.mul(light.mul(mix(0.6, 0.45, good)).add(1))
+							.mul(tone.add(1))
+							.mul(cracked.mul(0.6).oneMinus())
+							.mul(mend.seam.mul(0.35).oneMinus())
+							.toVar();
+						const tarmac = vec3(road).toVar();
+						if (!own) {
+							// What is tarmac but not for vehicles is a pavement, with a kerb along it.
+							const paved = smoothstep(0.3, 0.6, offRoad.sub(beside)).toVar();
+							const gutter = smoothstep(-0.16, 0, offRoad).mul(paved);
+							const middle = KERB_WIDTH / 2;
+							const kerb = smoothstep(0.02, -0.02, abs(offRoad.sub(middle)).sub(middle)).mul(paved);
+							const walked = PAVEMENT.mul(light.mul(0.35).add(1)).mul(noise.w.mul(0.14).add(1));
+							const slabs = smoothstep(-0.02, 0.02, offRoad.sub(KERB_WIDTH)).mul(paved);
+							tarmac.assign(mix(road.mul(gutter.mul(0.25).oneMinus()), walked, slabs));
+							tarmac.assign(mix(tarmac, KERB.mul(light.mul(0.3).add(1)), kerb));
+						}
+						bump.assign(mix(0.28, 0.25, good));
+						close.assign(mix(picture, tarmac, isWay));
+					})
+					.ElseIf(isSoil, () => {
+						const soil = mix(picture.mul(light.mul(0.7).add(0.97)), CHALK_BIT, mark.mul(0.18));
+						// Broken chalk and flints trodden into a pale ground, with more earth in some places.
+						const earth = smoothstep(-0.1, 0.5, noise.w.add(noise.x.mul(0.6)));
+						const trodden = mix(
+							mix(WORN_GROUND.mul(1.12), EARTH, earth.mul(0.45)).mul(light.mul(0.7).add(1)),
+							FLINT.mul(light.mul(0.9).add(1)),
+							mark.mul(0.7).mul(flinty),
+						);
+						bump.assign(mix(0.42, 0.34, chalky));
+						close.assign(mix(soil, mix(picture, trodden, 0.85), smoothstep(0.4, 0.6, chalky)));
+					})
+					.Else(() => {
+						bump.assign(0.13);
+						close.assign(
+							picture
+								.mul(light.mul(0.6).add(0.88))
+								.mul(mix(vec3(1), vec3(1.2, 1.06, 0.78), mark.mul(0.6))),
+						);
+					});
+			});
 			const across = leaning.mul(bump).mul(amount).add(rutted);
 			lean.assign(vec3(across.x, 0, across.y.negate()));
 			// Beneath trees, as `underCanopy` has it, and further away than there is any texture.

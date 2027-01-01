@@ -74,27 +74,39 @@ export function smoothPicture(picture: Texture): void {
 	picture.anisotropy = 8;
 }
 
+/** Two sizes of broad noise about 0, as `broadlyMottled` and the patches of gold are. */
+export interface GroundNoise {
+	broad: Node<"float">;
+	gold: Node<"float">;
+}
+
 /**
  * Colour of ground that has classes: paler where steep, and mottled, as much as
  * its class varies. `up` is the upward part of its normal. With `patchy`, it also
  * shifts from green to gold in patches, as turf does; this is part of close-up
- * detail but reaches far, so that there is no line where it ends.
+ * detail but reaches far, so that there is no line where it ends. Noise that is
+ * there already can be given for that, in place of `true`.
  */
 export function groundShade(
 	ground: Node<"vec3">,
 	varies: Node<"float">,
 	place: Node<"vec2">,
 	up: Node<"float">,
-	patchy: boolean,
+	patchy: boolean | GroundNoise,
 ): Node<"vec3"> {
 	const steep = up.oneMinus().mul(5).clamp();
 	const colour = mix(ground, vec3(0.45, 0.44, 0.26), steep.mul(varies).mul(0.7));
 	const much = varies.mul(0.75).add(0.25);
 	if (!patchy) return colour.mul(mottled(place).mul(much).add(1));
 	// Close up, texture and plants do what the fine mottling is for.
-	const broad = broadlyMottled(place).toVar();
+	const noise = patchy === true ? undefined : patchy;
+	const middle = positionView.length().div(900).oneMinus().clamp();
+	const broad = (noise ? noise.broad.mul(middle) : broadlyMottled(place)).toVar();
 	const reach = positionView.length().div(1500).oneMinus().clamp();
-	const gold = mx_noise_float(place.mul(0.031)).mul(reach).add(broad.mul(0.6)).mul(varies);
+	const gold = (noise?.gold ?? mx_noise_float(place.mul(0.031)))
+		.mul(reach)
+		.add(broad.mul(0.6))
+		.mul(varies);
 	return colour.mul(broad.mul(0.18).mul(much).add(1)).mul(vec3(0.17, 0.05, -0.1).mul(gold).add(1));
 }
 
@@ -182,9 +194,9 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 	function setDetail(detail: DetailSurfaces | undefined): void {
 		material.needsUpdate = true;
 		if (detail && groundApron !== undefined) {
-			const surface = detail.ground((offset, separate) => {
+			const surface = detail.ground((offset, separate, noise) => {
 				const ground = picture(offset).toVar();
-				return groundShade(separate(ground.rgb), ground.a, place(), normal.y, true);
+				return groundShade(separate(ground.rgb), ground.a, place(), normal.y, noise ?? true);
 			}, normal);
 			material.normalNode = transformNormalToView(surface.normal);
 			material.colorNode = surface.colour;

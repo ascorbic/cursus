@@ -6,6 +6,8 @@ import { scatter } from "../streaming/scatter.ts";
 export const KITES = 12;
 /** Pixels for each corner in the texture: see `createPlantModels`. */
 export const CORNER_PIXELS = 3;
+/** What marks the kites of a solid: see `createPlantModels`. */
+export const SOLID = 0.75;
 
 type Vector = readonly [x: number, y: number, z: number];
 
@@ -18,18 +20,30 @@ interface Kite {
 	side: Vector;
 	/** Colour in CSS, or undefined for the colour of the grass. */
 	colour?: string;
+	/** Part of something solid, which has the grass's colour but is no blade of it. */
+	solid?: boolean;
 }
 
 const STALK = "#7d9a4a";
+/** Seed heads of grasses, and the stems beneath them. */
+const SEEDS = ["#cfc096", "#c2b083", "#d9cda6"] as const;
+const SEED_STEM = "#a5a266";
+/** Flowers of cow parsley. */
+const WHITE = ["#f1f0e4", "#e6e8d6"] as const;
+/** Leaves that are not grass. */
+const HERB = ["#4e7532", "#5b8439", "#456a2e"] as const;
+/** Bramble and young hawthorn. */
+const BUSH = ["#465f2b", "#567335", "#3b5226", "#64803c"] as const;
 
 /** Plants are one unit high. */
 function grass(
 	seed: number,
 	shape: { spread: number; lean: number; width: number; droop: number },
+	count = KITES,
 ): Kite[] {
-	return Array.from({ length: KITES }, (_, k) => {
+	return Array.from({ length: count }, (_, k) => {
 		const random = (n: number) => scatter(k, n, seed);
-		const turn = ((k + random(0) * 0.8) / KITES) * 2 * Math.PI;
+		const turn = ((k + random(0) * 0.8) / count) * 2 * Math.PI;
 		const [east, south] = [Math.cos(turn), Math.sin(turn)];
 		const out = shape.spread * Math.sqrt(random(1));
 		const tall = 0.55 + 0.45 * random(2);
@@ -107,12 +121,128 @@ function rosette(count: number, length: number, width: number): Kite[] {
 	return petals([0, 0.02, 0], count, length, width, 0.25, ["#6f8f45", "#64833f"]);
 }
 
+/** Stems in seed: a thin stem and a pale head on each, leaning and nodding. */
+function seedHeads(count: number, seed: number, spread: number): Kite[] {
+	return Array.from({ length: count }, (_, k) => {
+		const random = (n: number) => scatter(k, n, seed);
+		const turn = ((k + random(0)) / count) * 2 * Math.PI;
+		const [east, south] = [Math.cos(turn), Math.sin(turn)];
+		const tall = 0.78 + 0.22 * random(1);
+		const out = spread * (0.35 + random(2));
+		const neck: Vector = [east * out * 0.65, tall * 0.68, south * out * 0.65];
+		const tip: Vector = [east * out * 1.15, tall, south * out * 1.15];
+		const head = stalk(neck, tip, 0.0095, SEEDS[k % SEEDS.length]!);
+		return [stalk([0, 0, 0], neck, 0.0045, SEED_STEM), head];
+	}).flat();
+}
+
+/** Flat heads of tiny white flowers on rays from a branching stem. */
+function umbels(): Kite[] {
+	const heads: readonly Vector[] = [
+		[0.02, 0.97, 0.02],
+		[0.2, 0.84, 0.08],
+		[-0.15, 0.8, 0.13],
+	];
+	return [
+		stalk([0, 0, 0], heads[0]!, 0.01),
+		stalk([0.01, 0.45, 0], heads[1]!, 0.007),
+		stalk([0.01, 0.38, 0], heads[2]!, 0.007),
+		// Small heads apart from each other, as the rays hold them.
+		...heads.flatMap((at, n) =>
+			Array.from({ length: n === 0 ? 3 : 2 }, (_, k): Kite => {
+				const turn = k * 2.4 + n;
+				const [east, south] = [Math.cos(turn), Math.sin(turn)];
+				const from = (out: number, up: number): Vector => [
+					at[0] + east * out,
+					at[1] + up,
+					at[2] + south * out,
+				];
+				return {
+					base: from(-0.008, -0.012),
+					middle: from(0.032, 0.012),
+					tip: from(0.07, 0.006),
+					side: [-south * 0.03, 0, east * 0.03],
+					colour: WHITE[k % 2]!,
+				};
+			}),
+		),
+		...[0.3, 0.5].map((y, k): Kite => {
+			const way = k === 0 ? 1 : -1;
+			return {
+				base: [0, y * 0.5, 0],
+				middle: [0.15 * way, y * 0.9, 0.08],
+				tip: [0.28 * way, y * 0.8, 0.14],
+				side: [-0.05, 0, 0.09],
+				colour: HERB[k]!,
+			};
+		}),
+	];
+}
+
+/** Broad leaves held out around a few stems. */
+function herb(): Kite[] {
+	return Array.from({ length: KITES }, (_, k) => {
+		const random = (n: number) => scatter(k, n, 15);
+		const turn = k * 2.4;
+		const [east, south] = [Math.cos(turn), Math.sin(turn)];
+		const up = 0.25 + 0.7 * (k / KITES);
+		const out = 0.5 - 0.25 * (k / KITES) + random(1) * 0.12;
+		return {
+			base: [east * 0.06, up * 0.8, south * 0.06],
+			middle: [east * out * 0.55, up + 0.05, south * out * 0.55],
+			tip: [east * out, up - 0.08, south * out],
+			side: [-south * 0.09, 0, east * 0.09],
+			colour: HERB[k % HERB.length]!,
+		};
+	});
+}
+
+/** Sprays of leaves over a low dome. Several of these make a bush. */
+function bush(): Kite[] {
+	return Array.from({ length: KITES }, (_, k) => {
+		const random = (n: number) => scatter(k, n, 16);
+		const turn = k * 2.4 + random(0);
+		const up = 0.12 + 0.8 * ((k + 0.5) / KITES);
+		const out = 0.55 * Math.sqrt(1 - (up - 0.1) ** 2);
+		const at = (share: number, rise: number): Vector => [
+			Math.cos(turn) * out * share,
+			up + rise,
+			Math.sin(turn) * out * share,
+		];
+		const face = turn + Math.PI / 2 + (random(1) - 0.5);
+		return {
+			base: at(0.35, -0.14),
+			middle: at(0.85, 0.02),
+			tip: at(1.2, 0.08 + random(2) * 0.08),
+			side: [Math.cos(face) * 0.2, 0.08 * (random(3) - 0.5), Math.sin(face) * 0.2],
+			colour: BUSH[k % BUSH.length]!,
+		};
+	});
+}
+
+/** A mound of yellow meadow ants, grown over with the turf around it. */
+function anthill(): Kite[] {
+	return Array.from({ length: KITES }, (_, k) => {
+		const turn = (k / KITES) * 2 * Math.PI;
+		const rough = 0.92 + 0.16 * scatter(k, 1, 17);
+		const at = (out: number, y: number): Vector => [Math.cos(turn) * out, y, Math.sin(turn) * out];
+		return {
+			// Well into the ground, where each is still narrow.
+			base: at(1.5 * rough, -1.1),
+			middle: at(0.9 * rough, 0.55),
+			tip: at(-0.25, 1),
+			side: [-Math.sin(turn) * 0.42, 0, Math.cos(turn) * 0.42],
+			solid: true,
+		};
+	});
+}
+
 const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 	turf: () => grass(1, { spread: 1.7, lean: 0.7, width: 0.038, droop: 0.3 }),
 	turfOpen: () => grass(2, { spread: 2, lean: 1, width: 0.034, droop: 0.5 }),
 	tuft: () => grass(3, { spread: 0.45, lean: 0.4, width: 0.02, droop: 0.2 }),
 	tuftOpen: () => grass(4, { spread: 0.3, lean: 0.75, width: 0.015, droop: 0.45 }),
-	cereal: () => grass(5, { spread: 0.16, lean: 0.4, width: 0.022, droop: 0.35 }),
+	cereal: () => grass(5, { spread: 0.16, lean: 0.4, width: 0.015, droop: 0.35 }),
 	rape: () => [
 		stalk([0, 0, 0], [0.02, 0.95, 0.02], 0.007),
 		stalk([0, 0.45, 0], [0.12, 0.88, 0.07], 0.005),
@@ -187,7 +317,29 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 			["#8f3f8c", "#a552a0", "#7a3480"],
 		),
 	],
+	sward: () => grass(11, { spread: 0.3, lean: 0.42, width: 0.0095, droop: 0.28 }),
+	tussock: () => grass(12, { spread: 0.16, lean: 1, width: 0.012, droop: 0.62 }),
+	seeding: () => [
+		...grass(13, { spread: 0.18, lean: 0.5, width: 0.01, droop: 0.45 }, 4).map(lower),
+		...seedHeads(4, 14, 0.24),
+	],
+	umbel: umbels,
+	oxeye: () => [
+		stalk([0, 0, 0], [0.03, 0.96, 0.01], 0.008),
+		...petals([0.03, 0.96, 0.01], 7, 0.075, 0.026, 0.1, ["#f7f5ef", "#efeee6"]),
+		...petals([0.03, 0.972, 0.01], 3, 0.03, 0.026, 0, ["#eebc22"]),
+		...rosette(1, 0.18, 0.04),
+	],
+	herb,
+	bush,
+	anthill,
 };
+
+/** Leaves that are only half as high as the stems among them. */
+function lower(kite: Kite): Kite {
+	const down = ([x, y, z]: Vector): Vector => [x, y * 0.6, z];
+	return { ...kite, base: down(kite.base), middle: down(kite.middle), tip: down(kite.tip) };
+}
 
 function lift(kite: Kite, by: number): Kite {
 	const up = ([x, y, z]: Vector): Vector => [x, y + by, z];
@@ -198,7 +350,8 @@ function lift(kite: Kite, by: number): Kite {
  * All the plants as a texture, a row for each of `PLANTS`. Each corner of each
  * kite, in the order of base, two sides and tip, has three pixels: the place on
  * the kite's spine and how far up the plant it is; the way out to its side; and
- * its colour in linear light, with 1 after it if it is to be the grass's.
+ * its colour in linear light, with 1 after it if it is to be the grass's, or
+ * `SOLID` if it is to be that but is not a blade.
  */
 export function createPlantModels(): DataTexture {
 	const width = KITES * 4 * CORNER_PIXELS;
@@ -217,7 +370,9 @@ export function createPlantModels(): DataTexture {
 					at + 4,
 				);
 				pixels.set(
-					kite.colour === undefined ? [1, 1, 1, 1] : [colour.r, colour.g, colour.b, 0],
+					kite.colour === undefined
+						? [1, 1, 1, kite.solid ? SOLID : 1]
+						: [colour.r, colour.g, colour.b, 0],
 					at + 8,
 				);
 			}

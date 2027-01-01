@@ -2,17 +2,20 @@ import { Group, type PerspectiveCamera } from "three/webgpu";
 import { fullManifest } from "../data/chunks.ts";
 import { readCrowns } from "../streaming/canopy.ts";
 import { CoverStreamer } from "../streaming/cover-streamer.ts";
+import { traitTable, type TraitTable } from "../streaming/ground-traits.ts";
+import { type OpenRange, cutOpenRange, readOpenRange } from "../streaming/open-range.ts";
 import { type Setting, surfaceTable } from "../streaming/ground-cover.ts";
 import { SORT } from "../streaming/ground-surfaces.ts";
 import { RoadWays } from "../streaming/road-ways.ts";
-import { stonesAround } from "../streaming/stone-contact.ts";
+import { monumentsAround, stonesAround } from "../streaming/stone-contact.ts";
+import { type Monuments, MOWN } from "../streaming/sward.ts";
 import { readGroundWindow } from "../streaming/ground-window.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
 import type { TileStreamer } from "../streaming/tile-streamer.ts";
 import type { BarrierStats } from "./barrier-renderer.ts";
 import { CoverRenderer, type CoverStats } from "./cover-renderer.ts";
 import { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./detail-tiers.ts";
-import { CONTACT, DetailSurfaces, WINDOW } from "./detail-surfaces.ts";
+import { CONTACT, DetailSurfaces, TRAIT_PICTURE, WINDOW } from "./detail-surfaces.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
 import { HouseRenderer } from "./house-renderer.ts";
 import { StoneRenderer } from "./stone-renderer.ts";
@@ -44,10 +47,22 @@ export interface CloseDetailStats extends CoverStats {
 /** Samples that the square of ground with close-up texture moves by. */
 const MOVE = 32;
 
-/** Everything that is made for one level of detail. */
-interface Made {
+/** The same for the larger square whose pattern is coloured, in samples of its own level. */
+const TRAITS_MOVE = 32;
+/** Metres above the ground beyond which that pattern is too far away to see. */
+const TRAITS_HIGH = 500;
+
+/** A layer of plants around the viewer. */
+interface Plants {
 	cover: CoverStreamer;
 	plants: CoverRenderer;
+}
+
+/** Everything that is made for one level of detail. */
+interface Made {
+	/** Grass and flowers, and then what stands out of them. */
+	layers: readonly Plants[];
+	traits: { table: TraitTable; at: { i: number; j: number } | undefined; busy: boolean };
 	surfaces: DetailSurfaces;
 	/** Where the square of ground with close-up texture is, and which chunks its roads are from. */
 	window: { i: number; j: number; changes: number } | undefined;
@@ -76,6 +91,8 @@ export class CloseDetail {
 	#made: Made | undefined;
 	/** Kept from one level to another, as only how much is drawn differs. */
 	#trees: TreeRenderer | undefined;
+	/** The same for the whole world, so it is only worked out once. */
+	#openRange: OpenRange | undefined;
 	#lastError: unknown;
 
 	constructor(options: CloseDetailOptions) {
@@ -93,9 +110,15 @@ export class CloseDetail {
 		if (!made) return undefined;
 		const stones = made.stones?.stats ?? { triangles: 0, bytes: 0 };
 		const houses = made.houses?.stats ?? { triangles: 0, bytes: 0, textureBytes: 0 };
+		const cover: CoverStats = { ...made.layers[0]!.plants.stats };
+		for (const { plants } of made.layers.slice(1)) {
+			for (const [name, value] of Object.entries(plants.stats)) {
+				cover[name as keyof CoverStats] += value as number;
+			}
+		}
 		return {
-			...made.plants.stats,
-			gpuBytes: made.plants.stats.gpuBytes + stones.bytes + houses.bytes,
+			...cover,
+			gpuBytes: cover.gpuBytes + stones.bytes + houses.bytes,
 			textureBytes: made.surfaces.bytes + houses.textureBytes,
 			stoneTriangles: stones.triangles,
 			houseTriangles: houses.triangles,
@@ -113,7 +136,8 @@ export class CloseDetail {
 			made.busy ||
 			made.shading ||
 			(made.houses?.busy ?? false) ||
-			made.plants.stats.waiting > 0 ||
+			made.traits.busy ||
+			made.layers.some(({ plants }) => plants.stats.waiting > 0) ||
 			(this.#trees?.waiting ?? 0) > 0 ||
 			(this.#options.features?.barriers.stats.waiting ?? 0) > 0
 		);
@@ -121,7 +145,7 @@ export class CloseDetail {
 
 	get lastError(): unknown {
 		return (
-			this.#made?.cover.lastError ??
+			this.#made?.layers.map(({ cover }) => cover.lastError).find((error) => error !== undefined) ??
 			this.#made?.stones?.lastError ??
 			this.#made?.houses?.lastError ??
 			this.#trees?.lastError ??
@@ -153,10 +177,14 @@ export class CloseDetail {
 		const { streamer, terrain } = this.#options;
 		// High up, only coarse tiles are in memory. Without them it would seem to be at ground level.
 		const ground = streamer.surfaceAt(eye.easting, eye.northing);
-		made.cover.update(eye.easting, eye.northing, ground === undefined ? 0 : eye.height - ground);
-		made.plants.update(eye, seconds);
+		const above = ground === undefined ? 0 : eye.height - ground;
+		for (const { cover, plants } of made.layers) {
+			cover.update(eye.easting, eye.northing, above);
+			plants.update(eye, seconds);
+		}
 		made.stones?.update(eye);
 		made.houses?.update(eye);
+		if (above < TRAITS_HIGH) this.#describe(made, eye);
 		this.#follow(made, eye);
 		this.#shade(made, eye);
 		made.surfaces.update(terrain.originEast, terrain.originNorth, seconds);
@@ -194,30 +222,52 @@ export class CloseDetail {
 		const { streamer, jobs, terrain, features } = this.#options;
 		const palette = groundPalette(fullManifest(streamer.world)!.classes.table);
 		const roads = features && new RoadWays(features.features);
-		const cover: CoverStreamer = new CoverStreamer({
+		const common = {
 			streamer,
 			jobs,
 			palette,
-			reach,
-			density,
+			openRange: () => this.#openRange,
 			trees: features?.features.trees,
 			...(features && {
-				stonesAround: (easting, northing, size) =>
+				stonesAround: (easting: number, northing: number, size: number) =>
 					stonesAround(features.features.vectors, easting, northing, size),
+				monumentsAround: (easting: number, northing: number, size: number) =>
+					this.#monuments(easting, northing, size),
+			}),
+		};
+		const grass: CoverStreamer = new CoverStreamer({
+			...common,
+			reach,
+			density,
+			...(features && {
 				settingAround: (i, j, size) => made.setting && cutSetting(made.setting, i, j, size),
 			}),
 		});
-		const plants = new CoverRenderer(cover, terrain);
+		const clumps = new CoverStreamer({ ...common, ...tier.clumps, layer: "clumps" });
 		const { spacing } = streamer.grid;
-		const surfaces = new DetailSurfaces({ textureSize, range: surfaceRange, spacing });
-		this.object.add(plants.object);
+		const surfaces = new DetailSurfaces({
+			textureSize,
+			range: surfaceRange,
+			anisotropy: tier.anisotropy,
+			spacing,
+			pattern: tier.pattern,
+		});
+		const layers = [grass, clumps].map((cover) => ({
+			cover,
+			plants: new CoverRenderer(cover, terrain, surfaces),
+		}));
+		for (const { plants } of layers) this.object.add(plants.object);
 		const stones = features && new StoneRenderer({ features, terrain, jobs, surfaces, ranges });
 		if (stones) this.object.add(stones.object);
 		const houses = features && new HouseRenderer({ features, terrain, jobs, tier: tier.houses });
 		if (houses) this.object.add(houses.object);
 		const made: Made = {
-			cover,
-			plants,
+			layers,
+			traits: {
+				table: traitTable(fullManifest(streamer.world)!.classes.table),
+				at: undefined,
+				busy: false,
+			},
 			surfaces,
 			window: undefined,
 			setting: undefined,
@@ -236,7 +286,57 @@ export class CloseDetail {
 				(error: unknown) => (this.#lastError = error),
 			)
 			.finally(() => (made.textured = true));
+		jobs.run("sward-sheet", undefined).then(
+			(pixels) => this.#made === made && surfaces.setSheet(pixels),
+			(error: unknown) => (this.#lastError = error),
+		);
 		return made;
+	}
+
+	/** Stones near enough to a square of ground that the turf there is mown, if it is known yet. */
+	#monuments(easting: number, northing: number, size: number): Monuments | undefined {
+		const { features, streamer } = this.#options;
+		if (!features) return [];
+		const { vectors } = features.features;
+		return monumentsAround(vectors, easting, northing, size, MOWN[1], streamer.grid);
+	}
+
+	/** Keeps the picture of what sort of ground there is around the viewer. */
+	#describe(made: Made, { easting, northing }: { easting: number; northing: number }): void {
+		const { streamer, jobs } = this.#options;
+		const { grid } = streamer;
+		const { traits } = made;
+		const range = (this.#openRange ??= readOpenRange(streamer));
+		if (!range || traits.busy) return;
+		const { size, level } = TRAIT_PICTURE;
+		const step = grid.step(level);
+		const snap = (at: number) => Math.round((at / step - size / 2) / TRAITS_MOVE) * TRAITS_MOVE;
+		const at = { i: snap(grid.toI(easting)), j: snap(grid.toJ(northing)) };
+		if (traits.at?.i === at.i && traits.at.j === at.j) return;
+		const window = readGroundWindow(streamer, at.i, at.j, size, 0.6, level);
+		const metres = step * grid.spacing;
+		const corner = [grid.toEasting(at.i * step), grid.toNorthing(at.j * step)] as const;
+		const monuments = this.#monuments(...corner, size * metres);
+		if (!window || !monuments) return;
+		traits.busy = true;
+		jobs
+			.run("traits", {
+				...{ ...at, size, step, table: traits.table, codes: window.codes },
+				spacing: grid.spacing,
+				monuments,
+				range: cutOpenRange(range, at.i * step, at.j * step, size * step),
+			})
+			.then(
+				(pixels) => {
+					if (this.#made !== made) return;
+					made.surfaces.setTraits(pixels, at.i * metres, at.j * metres);
+				},
+				(error: unknown) => (this.#lastError = error),
+			)
+			.finally(() => {
+				traits.at = at;
+				traits.busy = false;
+			});
 	}
 
 	/** Keeps the square of ground with close-up texture around the viewer. */
@@ -256,7 +356,8 @@ export class CloseDetail {
 			? readCrowns(trees, west, south, WINDOW, grid.spacing)
 			: new Float32Array();
 		const ways = made.roads?.around(west, south, (WINDOW - 1) * grid.spacing);
-		if (!window || !crowns || (made.roads && !ways)) return;
+		const monuments = this.#monuments(west, south, (WINDOW - 1) * grid.spacing);
+		if (!window || !crowns || !monuments || (made.roads && !ways)) return;
 		const { table } = fullManifest(streamer.world)!.classes;
 		const shares = surfaceTable(table);
 		const sorts = new Uint8Array(256);
@@ -275,6 +376,8 @@ export class CloseDetail {
 				sorts,
 				crowns,
 				ways,
+				verged: made.traits.table.verged,
+				monuments: monuments.map(([x, y]) => [x - i * grid.spacing, y - j * grid.spacing]),
 			})
 			.then(
 				({ pictures, strokes, setting }) => {
@@ -330,13 +433,15 @@ export class CloseDetail {
 		const made = this.#made;
 		if (!made) return;
 		this.#made = undefined;
-		this.object.remove(made.plants.object);
+		for (const { cover, plants } of made.layers) {
+			this.object.remove(plants.object);
+			plants.dispose();
+			cover.dispose();
+		}
 		if (made.stones) this.object.remove(made.stones.object);
 		if (made.houses) this.object.remove(made.houses.object);
 		made.stones?.dispose();
 		made.houses?.dispose();
-		made.plants.dispose();
-		made.cover.dispose();
 		made.surfaces.dispose();
 	}
 }

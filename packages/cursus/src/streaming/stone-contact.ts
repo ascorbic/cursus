@@ -54,6 +54,39 @@ export function stonesAround(
 	return [...found.values()];
 }
 
+/**
+ * Where there are stones on a square of ground or within some metres of it, in
+ * metres on the lattice, or `undefined` if it is not known yet. Of those that are
+ * close together there is only one.
+ */
+export function monumentsAround(
+	vectors: ChunkLayer<VectorChunkData>,
+	easting: number,
+	northing: number,
+	size: number,
+	within: number,
+	lattice: { toI(easting: number): number; toJ(northing: number): number; spacing: number },
+): [east: number, north: number][] | undefined {
+	const { grid } = vectors;
+	const first = grid.chunkAt(easting - within, northing - within);
+	const last = grid.chunkAt(easting + size + within, northing + size + within);
+	const found = new Map<string, [number, number]>();
+	for (let y = first.y; y <= last.y; y++) {
+		for (let x = first.x; x <= last.x; x++) {
+			if (!vectors.settledAt(grid.toEasting(x, 1), grid.toNorthing(y, 1))) return undefined;
+			for (const { bounds } of vectors.chunk(x, y)?.data?.records.blocks ?? []) {
+				// The same place for a stone that is cut by the edge of a chunk, near enough.
+				const east =
+					Math.round((lattice.toI(grid.toEasting(x, bounds[0])) * lattice.spacing) / 10) * 10;
+				const north =
+					Math.round((lattice.toJ(grid.toNorthing(y, bounds[1])) * lattice.spacing) / 10) * 10;
+				found.set(`${east},${north}`, [east, north]);
+			}
+		}
+	}
+	return [...found.values()];
+}
+
 /** How much of the light is kept from the ground at a place, from 0 to 1: all of it under a stone. */
 export function contactShade(stones: readonly StoneFoot[], x: number, y: number): number {
 	let lit = 1;
