@@ -219,6 +219,8 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
         found |= {
             "surface": tags.get("surface"),
             "grade": int(grade[1]) if grade else None,
+            "smoothness": tags.get("smoothness"),
+            "value": f"highway={tags['highway']}",
             "access": tags.get("access"),
             "one_way": {"yes": "forward", "true": "forward", "1": "forward", "-1": "backward"}.get(
                 tags.get("oneway", "")

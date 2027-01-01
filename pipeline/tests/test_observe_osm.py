@@ -74,7 +74,7 @@ def test_positions_and_nodes(observed: dict[tuple[Tile, str], list[Observation]]
         # The source gives seven decimal places of a degree.
         assert node.easting == pytest.approx(synthetic.CORNER[0] + x, abs=0.02)
         assert node.northing == pytest.approx(synthetic.CORNER[1] + y, abs=0.02)
-    assert track.attrs == {"name": "Invented Track", "grade": 3}
+    assert track.attrs == {"name": "Invented Track", "grade": 3, "value": "highway=track"}
     assert (track.observed_from, track.observed_basis) == (None, "unknown")
 
 

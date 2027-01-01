@@ -31,6 +31,7 @@ from cursus_pipeline.classes import (
     vote,
 )  # fmt: skip
 from cursus_pipeline.heights import INTERVALS, TileId, source_start
+from cursus_pipeline.observe_osm import attributes, roles
 from cursus_pipeline.rasters import Mosaic, tile_box, write_raster
 from cursus_pipeline.solids import HEIGHTS, measure
 from cursus_pipeline.tables import (
@@ -55,11 +56,18 @@ def test_class_table_only_grows() -> None:
     published = [
         "building", "tarmac", "chalk_track", "path", "water", "woodland", "chalk_grassland",
         "arable", "grassland", "scrub", "bare_ground", "built_up", "winter_cereal",
-        "spring_cereal", "oilseed_rape", "temporary_grass", "rough_grassland",
+        "spring_cereal", "oilseed_rape", "temporary_grass", "rough_grassland", "worn_tarmac",
     ]  # fmt: skip
     assert [each.name for each in TABLE][: len(published)] == published
     assert [each.code for each in TABLE] == list(range(1, len(TABLE) + 1))
     assert len(set(PRIORITY.values())) == len(PRIORITY)
+    # A client that has not heard of a sort of some class is told the class.
+    assert next(each.record for each in TABLE if each.name == "worn_tarmac") == {
+        "name": "tarmac",
+        "variant": "worn_tarmac",
+        "priority": 105,
+    }
+    assert all(each.sort_of in {None, *published} for each in TABLE)
 
 
 def by_hand(codes: NDArray[np.uint8], west: int, south: int, level: int, i: int, j: int) -> int:
@@ -189,14 +197,14 @@ def observation(class_: str, geometry: shapely.Geometry, **attrs: str) -> Observ
         ("way.road.service", {"surface": "compacted"}, Laid.CHALK),
         ("way.road.service", {"grade": 2}, Laid.CHALK),
         ("way.track", {}, Laid.CHALK),
-        ("way.track", {"grade": 1}, Laid.TARMAC),
+        ("way.track", {"grade": 1}, Laid.WORN),
         ("way.track", {"grade": 1, "surface": "gravel"}, Laid.CHALK),
         ("way.track", {"grade": 3}, Laid.CHALK),
         ("way.track", {"grade": 4}, Laid.WHEELS),
         ("way.track", {"grade": 4, "surface": "dirt"}, Laid.WHEELS),
         ("way.track", {"grade": 4, "surface": "grass"}, Laid.GRASS),
         ("way.track", {"grade": 5}, Laid.GRASS),
-        ("way.track", {"grade": 5, "surface": "asphalt"}, Laid.TARMAC),
+        ("way.track", {"grade": 5, "surface": "asphalt"}, Laid.WORN),
         ("way.path", {}, Laid.PATH),
         ("way.path", {"surface": "gravel"}, Laid.CHALK),
         ("way.path", {"surface": "woodchips"}, Laid.PATH),
@@ -205,6 +213,57 @@ def observation(class_: str, geometry: shapely.Geometry, **attrs: str) -> Observ
 def test_the_surface_of_a_way(class_: str, attrs: Attributes, expected: Laid) -> None:
     line = shapely.LineString([(X, Y), (X + 10, Y)])
     assert laid(version(class_, line, attrs)) is expected
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"highway": "primary"}, "tarmac"),
+        ({"highway": "trunk", "access": "no"}, "tarmac"),
+        ({"highway": "tertiary"}, "tarmac"),
+        ({"highway": "unclassified"}, "tarmac"),
+        ({"highway": "unclassified", "access": "permissive"}, "tarmac"),
+        ({"highway": "unclassified", "access": "private"}, "worn_tarmac"),
+        ({"highway": "tertiary", "access": "military", "surface": "asphalt"}, "worn_tarmac"),
+        ({"highway": "residential"}, "tarmac"),
+        ({"highway": "residential", "access": "private"}, "tarmac"),
+        ({"highway": "living_street"}, "tarmac"),
+        ({"highway": "service"}, "worn_tarmac"),
+        ({"highway": "service", "surface": "asphalt"}, "worn_tarmac"),
+        ({"highway": "service", "surface": "concrete", "access": "private"}, "worn_tarmac"),
+        ({"highway": "service", "service": "parking_aisle"}, "worn_tarmac"),
+        ({"highway": "service", "smoothness": "good"}, "tarmac"),
+        ({"highway": "track", "tracktype": "grade1"}, "worn_tarmac"),
+        ({"highway": "track", "surface": "asphalt"}, "worn_tarmac"),
+        ({"highway": "footway", "surface": "asphalt"}, "worn_tarmac"),
+        ({"highway": "residential", "smoothness": "bad"}, "worn_tarmac"),
+        ({"highway": "unclassified", "smoothness": "intermediate"}, "tarmac"),
+        # How smooth it is does not make a sealed way of a loose one.
+        ({"highway": "residential", "surface": "gravel", "smoothness": "good"}, "chalk_track"),
+        ({"highway": "track", "smoothness": "bad"}, "chalk_track"),
+    ],
+)
+def test_the_grade_of_tarmac(tags: dict[str, str], expected: str) -> None:
+    """From the map's own tags, through the attributes that features keep."""
+    [(_, class_)] = roles(tags)
+    line = shapely.LineString([(X, Y), (X + 10, Y)])
+    assert laid(version(class_, line, attributes("way", tags))).value == expected
+
+
+@pytest.mark.parametrize("order", [("f_a", "f_b"), ("f_b", "f_a")])
+def test_the_better_road_wins_at_a_junction(order: tuple[str, str]) -> None:
+    street = version("way.road.minor", shapely.LineString([(X + 10, Y + 50.5), (X + 90, Y + 50.5)]),
+                     feature=order[0])  # fmt: skip
+    yard, track = (
+        version(class_, shapely.LineString([(X + x, Y + 10), (X + x, Y + 90)]), feature=name)
+        for class_, x, name in (
+            ("way.road.service", 50.5, order[1]), ("way.track", 52.5, "f_0"),
+        )
+    )  # fmt: skip
+    codes = painted("arable", yard, street, track)
+    assert (codes[48:53, 20:80] == CODES["tarmac"]).all()
+    assert (codes[20:40, 49:52] == CODES["worn_tarmac"]).all()
+    assert (codes[20:40, 53] == CODES["chalk_track"]).all()
 
 
 def painted(under: str, *ways: Version) -> NDArray[np.uint8]:

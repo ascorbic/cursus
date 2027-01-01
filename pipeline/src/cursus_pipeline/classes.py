@@ -50,6 +50,15 @@ class GroundClass:
     name: str
     # Which class wins where two cover as much of a coarse sample: the higher.
     priority: int
+    # The older class that this is a sort of. A client that has not heard of it goes by that.
+    sort_of: str | None = None
+
+    @property
+    def record(self) -> dict[str, Json]:
+        """What the manifest says of it."""
+        if self.sort_of is None:
+            return {"name": self.name, "priority": self.priority}
+        return {"name": self.sort_of, "variant": self.name, "priority": self.priority}
 
 
 TABLE = (
@@ -74,6 +83,8 @@ TABLE = (
     GroundClass(16, "temporary_grass", 45),
     # Grass that is not improved, which the source does not call chalk grassland.
     GroundClass(17, "rough_grassland", 35),
+    # Cracked and patched, where `tarmac` is in good repair.
+    GroundClass(18, "worn_tarmac", 105, sort_of="tarmac"),
 )
 CODES = {each.name: each.code for each in TABLE}
 NO_DATA = 0
@@ -118,6 +129,13 @@ LOOSE = frozenset(
      "rock", "sand", "unpaved"}
 )  # fmt: skip
 GRASS = frozenset({"grass"})
+# How smooth a sealed way is, where the map says so. What is `intermediate` could be either.
+SMOOTH = frozenset({"excellent", "good"})
+ROUGH = frozenset({"bad", "very_bad", "horrible", "very_horrible", "impassable"})
+# Roads that are streets, whoever owns them.
+STREETS = frozenset({"highway=living_street", "highway=residential"})
+# A minor road that the public cannot use is a military, farm or works road.
+CLOSED = frozenset({"agricultural", "forestry", "military", "no", "permit", "private"})
 # The classes that grass ways leave as they are, and that they turn others into.
 GRASSY = ("chalk_grassland", "grassland", "rough_grassland", "temporary_grass")
 
@@ -130,7 +148,12 @@ class Laid(Enum):
     WHEELS = "wheels"
     PATH = "path"
     CHALK = "chalk_track"
+    WORN = "worn_tarmac"
     TARMAC = "tarmac"
+
+    @property
+    def is_sealed(self) -> bool:
+        return self in (Laid.WORN, Laid.TARMAC)
 
 
 @dataclass(frozen=True)
@@ -166,7 +189,7 @@ def laid(way: Version | Observation) -> Laid:
     """
     surface, grade = way.attrs.get("surface"), way.attrs.get("grade")
     if surface in SEALED:
-        return Laid.TARMAC
+        return sealed(way)
     if surface in GRASS or grade == 5:
         return Laid.GRASS
     if grade == 4:
@@ -174,8 +197,23 @@ def laid(way: Version | Observation) -> Laid:
     if surface in LOOSE or grade in (2, 3):
         return Laid.CHALK
     if grade == 1 or way.class_.startswith("way.road."):
-        return Laid.TARMAC
+        return sealed(way)
     return Laid.PATH if way.class_ == "way.path" else Laid.CHALK
+
+
+def sealed(way: Version | Observation) -> Laid:
+    """How good the surface of a sealed way is, from its smoothness, then from who looks after it.
+
+    Main roads, streets and public lanes are in good repair. Service roads, tracks, paths and
+    minor roads that are closed to the public are worn.
+    """
+    smoothness = way.attrs.get("smoothness")
+    if smoothness in SMOOTH or smoothness in ROUGH:
+        return Laid.TARMAC if smoothness in SMOOTH else Laid.WORN
+    if way.class_ == "way.road.major" or way.attrs.get("value") in STREETS:
+        return Laid.TARMAC
+    public = way.class_ == "way.road.minor" and way.attrs.get("access") not in CLOSED
+    return Laid.TARMAC if public else Laid.WORN
 
 
 def lies_on_ground(way: Version) -> bool:
@@ -219,7 +257,7 @@ def paint_ways(
             *([] if wheels.is_empty else [(wheels, CODES["chalk_track"])]),
             *(
                 (shape, CODES[kind.value])
-                for kind in (Laid.PATH, Laid.CHALK, Laid.TARMAC)
+                for kind in (Laid.PATH, Laid.CHALK, Laid.WORN, Laid.TARMAC)
                 for shape in found[kind]
             ),
         ],
@@ -486,7 +524,7 @@ def track_widths(
     `ways` has those around the neighbouring tiles too, because the bare ground beside a track may
     belong to another way.
     """
-    loose = [way for way in ways if lies_on_ground(way) and laid(way) is not Laid.TARMAC]
+    loose = [way for way in ways if lies_on_ground(way) and not laid(way).is_sealed]
     tree = shapely.STRtree([way.geometry for way in loose])
     found = {}
     for way in loose:
@@ -565,7 +603,7 @@ def weigh_evidence(
     tracks = [
         way.geometry
         for way in near
-        if way.class_ != "way.path" and lies_on_ground(way) and laid(way) is not Laid.TARMAC
+        if way.class_ != "way.path" and lies_on_ground(way) and not laid(way).is_sealed
     ]
     with Mosaic(measured) as terrain:
         bare, worn_shares = worn.worn_ground(tile, shares, tracks, terrain, options)

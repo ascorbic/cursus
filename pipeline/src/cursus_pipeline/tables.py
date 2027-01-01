@@ -87,6 +87,7 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "reference": str,
     "surface": str,
     "grade": int,
+    "smoothness": str,
     "levels": (int, float),
     "height": (int, float),
     "min_height": (int, float),

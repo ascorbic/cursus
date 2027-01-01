@@ -14,7 +14,7 @@ from numpy.typing import NDArray
 
 from cursus_pipeline import classes, osgb, sentinel2, tables, way_profiles, worn
 from cursus_pipeline import tiles as tile_grid
-from cursus_pipeline.classes import PAINTING, Laid, Painting, laid, water_shapes
+from cursus_pipeline.classes import PAINTING, Painting, laid, water_shapes
 from cursus_pipeline.osgb import to_utm30
 from cursus_pipeline.sentinel2 import BANDS, NIR, NO_DATA, NORTH, PIXEL, RED, START, WEST
 from cursus_pipeline.tables import Observation
@@ -129,7 +129,7 @@ def hidden_by(rows: Sequence[Observation], painting: Painting) -> Iterator[shape
         built = row.tags.get("landuse") in YARDS or row.tags.get("military") == "barracks"
         if row.role == "building" or (row.role == "landuse" and built):
             yield row.geometry
-        elif row.role == "way" and not row.attrs.get("tunnel") and laid(row) is Laid.TARMAC:
+        elif row.role == "way" and not row.attrs.get("tunnel") and laid(row).is_sealed:
             yield row.geometry.buffer(PROFILES.widths[row.class_] / 2)
     yield from water_shapes(rows, painting)
 

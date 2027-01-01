@@ -734,10 +734,7 @@ def world_manifest(
             "noData": classes.NO_DATA,
             "rowOrder": "south-to-north",
             "blobSuffix": classes.SUFFIX,
-            "table": {
-                str(each.code): {"name": each.name, "priority": each.priority}
-                for each in classes.TABLE
-            },
+            "table": {str(each.code): each.record for each in classes.TABLE},
             "tiles": levels,
         },
         "vectors": {
