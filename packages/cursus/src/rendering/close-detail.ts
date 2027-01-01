@@ -182,7 +182,7 @@ export class CloseDetail {
 			this.#trees = undefined;
 			return;
 		}
-		features.barriers.setTier(DETAIL_TIERS[this.#level].barriers);
+		features.barriers.setTier(DETAIL_TIERS[this.#level].barriers, jobs);
 		const tier = DETAIL_TIERS[this.#level].trees;
 		if (this.#trees) return this.#trees.setTier(tier);
 		this.#trees = new TreeRenderer({ trees: features.features.trees, jobs, terrain, tier });

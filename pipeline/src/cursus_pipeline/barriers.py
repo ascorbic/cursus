@@ -43,6 +43,15 @@ class Openings:
     gate: float = 3.6
     narrow: float = 1.2
     footgates: tuple[str, ...] = ("barrier=kissing_gate", "barrier=stile")
+    # No part of a barrier stands nearer to a road than this. Lidar shows the branches
+    # that hang over it too, and the map can be out by a metre or two. So it is moved away, but no
+    # further than `moved`, and then made narrower, but no narrower than `least`. What is still on
+    # the road is left out.
+    verge: float = 0.3
+    moved: float = 2.0
+    least: float = 0.8
+    # The body of an overgrown hedge, without its longest branches.
+    widest: float = 4.0
     # Anything shorter between two gaps is a post.
     shortest: float = 1.0
     # The longest stretch without a vertex, so that it follows the ground.
@@ -57,6 +66,10 @@ class Openings:
     widths: Mapping[str, float] = field(
         default_factory=lambda: {"barrier.hedge": 1.6, "barrier.fence": 0.1, "barrier.wall": 0.4}
     )
+
+    def reach(self, widths: Mapping[str, float]) -> float:
+        """How far from a barrier a way can matter to it."""
+        return max(widths.values()) / 2 + self.verge + self.widest / 2
 
 
 OPENINGS = Openings()
@@ -88,6 +101,49 @@ def openings(
     return found
 
 
+def beside_roads(
+    points: NDArray[np.float64],
+    halves: NDArray[np.float64],
+    ways: Sequence[Version],
+    widths: Mapping[str, float],
+    options: Openings,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Move the points of a barrier off the ways that it stands beside, given half its width at
+    each, and make it narrower where that is not enough. Half the width is 0 where it is on one."""
+    points, halves = points.copy(), halves.copy()
+    least = np.minimum(halves, options.least / 2)
+    for way in ways:
+        # Tracks are drawn too roughly to say what is beside them.
+        if not way.class_.startswith("way.road.") or any(
+            way.attrs.get(each) for each in ("bridge", "tunnel", "layer")
+        ):
+            continue
+        places = shapely.points(points)
+        along = shapely.line_locate_point(way.geometry, places)
+        nearest = shapely.get_coordinates(shapely.line_interpolate_point(way.geometry, along))
+        away = points - nearest
+        distance = np.hypot(*away.T)
+        edge = widths[way.class_] / 2 + options.verge
+        short = np.clip(edge + halves - distance, 0, options.moved)
+        # What is past the end of a way is in front of it and not beside it.
+        beside = (along > 0) & (along < way.geometry.length) & (distance > 0.05)
+        step = np.where(beside, short / np.maximum(distance, 0.05), 0)
+        points += away * step[:, None]
+        room = np.hypot(*(points - nearest).T) - edge
+        halves = np.where(beside, np.minimum(halves, room), halves)
+    return points, np.where(halves < least - 1e-6, 0, halves)
+
+
+def _runs(kept: NDArray[np.bool_]) -> list[slice]:
+    """Where there is a run of at least two."""
+    edges = np.flatnonzero(np.diff(np.concatenate([[False], kept, [False]]).astype(int)))
+    return [
+        slice(start, end)
+        for start, end in zip(edges[::2], edges[1::2], strict=True)
+        if end - start > 1
+    ]
+
+
 def _heading(line: shapely.LineString, point: shapely.Point) -> float:
     """The direction of a line where it passes a point, in radians."""
     along = line.project(point)
@@ -114,10 +170,10 @@ def _samples(mosaic: Mosaic, points: NDArray[np.float64]) -> NDArray[np.float64]
     return found
 
 
-def hedge_heights(
+def hedge_sizes(
     line: shapely.LineString, canopy: Mosaic, options: Openings
-) -> tuple[NDArray[np.float64], float] | None:
-    """The height of a hedge at each vertex, and its width, if lidar shows it."""
+) -> tuple[NDArray[np.float64], NDArray[np.float64]] | None:
+    """The height and the width of a hedge at each vertex, if lidar shows it."""
     box = Box.around(line.bounds, 8)
     samples = np.nan_to_num(canopy.read(box), nan=0.0)
     corner = np.array([AREA_EAST[0] + 0.5 + box.west, AREA_NORTH[0] + 0.5 + box.south])
@@ -130,8 +186,8 @@ def hedge_heights(
         return None
     places = [line.project(shapely.Point(each)) for each in line.coords]
     heights = np.interp(places, along[there], strip.height[there])
-    width = float(np.median(strip.width[there]))
-    return np.clip(heights, FINDER.low, FINDER.high), float(np.clip(width, 1.0, FINDER.widest))
+    wide = np.interp(places, along[there], strip.width[there])
+    return np.clip(heights, FINDER.low, FINDER.high), np.clip(wide, 1.0, options.widest)
 
 
 def raised(
@@ -154,20 +210,17 @@ def raised(
         key=lambda each: line.project(each.interpolate(0.5, normalized=True)),
     )
     attrs, form, material = version.attrs, version.attrs.get("form"), version.attrs.get("material")
-    for part, stretch in enumerate(stretches):
+    part = 0
+    for stretch in stretches:
         stretch = shapely.segmentize(stretch, options.spacing)
         points = shapely.get_coordinates(stretch)
-        grounds = _samples(ground, points)
-        if not np.isfinite(grounds).all():
-            continue
-        width = attrs.get("width")
         found = None
         if (height := attrs.get("height")) is not None and version.basis == "asserted":
             source = "authored"
         elif (
             canopy is not None
             and version.class_ == "barrier.hedge"
-            and (found := hedge_heights(stretch, canopy, options))
+            and (found := hedge_sizes(stretch, canopy, options))
         ):
             source = "measured"
         elif height is not None:
@@ -175,26 +228,39 @@ def raised(
         else:
             height = options.high_forms.get(str(form), options.heights[version.class_])
             source = "inferred"
-        heights = found[0] if found else np.full(len(points), float(height or 0))
-        if width is None or found:
-            width = found[1] if found else options.widths[version.class_]
-        yield Barrier(
-            feature=version.feature,
-            part=part,
-            class_=version.class_,
-            name=None if attrs.get("name") is None else str(attrs["name"]),
-            state=version.state,
-            version=version.version,
-            confidence=version.confidence,
-            form=None if form is None else str(form),
-            material=None if material is None else str(material),
-            width=float(width),
-            height_source=source,
-            grounds=tuple(grounds.tolist()),
-            heights=tuple(heights.tolist()),
-            geometry=stretch,
-            owner_tile=version.owner_tile,
+        width = attrs.get("width") or options.widths[version.class_]
+        heights, wide = found or (
+            np.full(len(points), float(height or 0)),
+            np.full(len(points), float(width)),
         )
+        # Whoever drew it by hand put it where it is meant to be.
+        if version.basis != "asserted":
+            points, halves = beside_roads(points, wide / 2, ways, widths, options)
+            wide = halves * 2
+        grounds = _samples(ground, points)
+        kept = np.logical_and(np.isfinite(grounds), wide > 0)
+        for run in _runs(kept):
+            line = shapely.LineString(points[run])
+            if line.length < options.shortest:
+                continue
+            yield Barrier(
+                feature=version.feature,
+                part=part,
+                class_=version.class_,
+                name=None if attrs.get("name") is None else str(attrs["name"]),
+                state=version.state,
+                version=version.version,
+                confidence=version.confidence,
+                form=None if form is None else str(form),
+                material=None if material is None else str(material),
+                height_source=source,
+                grounds=tuple(grounds[run].tolist()),
+                heights=tuple(heights[run].tolist()),
+                widths=tuple(wide[run].tolist()),
+                geometry=line,
+                owner_tile=version.owner_tile,
+            )
+            part += 1
 
 
 def barriers_key(reconstruction: str, tile: Tile) -> str:
@@ -238,7 +304,7 @@ def barriers_task(
                 stretches = list(
                     raised(
                         version,
-                        _near(crossing, version.geometry, 0),
+                        _near(crossing, version.geometry, options.reach(widths)),
                         _near(gates, version.geometry, options.near),
                         ground,
                         measured if above else None,

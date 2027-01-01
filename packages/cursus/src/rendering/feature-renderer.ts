@@ -12,7 +12,6 @@ import {
 import type { ChunkLayer, LayerChunk } from "../streaming/chunk-layer.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { FrameBudget } from "../streaming/frame-budget.ts";
-import type { JobRunner } from "../streaming/job-runner.ts";
 import type { TreeChunkData, VectorChunkData } from "../streaming/jobs.ts";
 import type { SolidMeshData } from "../streaming/solid-mesh.ts";
 import type { TreeInstances } from "../streaming/tree-instances.ts";
@@ -31,8 +30,6 @@ export interface FeatureRendererOptions {
 	features: FeatureStreamer;
 	/** Gives the scene its origin. Update it first in every frame. */
 	terrain: TerrainRenderer;
-	/** For leaves on hedges and for fences, which are only near the viewer. Without it there are none. */
-	jobs?: JobRunner;
 	/** Data sent to the GPU per frame, in bytes. Default 512 KiB. A larger chunk has a frame to itself. */
 	uploadBudget?: number;
 }

@@ -60,7 +60,7 @@ describe("CloseDetail", () => {
 			streamer.beginFrame();
 			features.update(eye.easting, eye.northing);
 			terrain.update(camera, { ...eye, viewportHeight: 800, seconds: 0.1, immediate: true });
-			standing.update();
+			standing.update(eye);
 			detail.update(eye, 0.1, camera);
 			streamer.endFrame();
 			await tick();
@@ -87,13 +87,33 @@ describe("CloseDetail", () => {
 					expect(stats).toBeUndefined();
 					continue;
 				}
-				const { trees, ...numbers } = stats!;
-				for (const [name, value] of Object.entries({ ...numbers, ...trees })) {
+				const { trees, barriers, ...numbers } = stats!;
+				const every = { ...barriers, ...numbers, ...trees };
+				for (const [name, value] of Object.entries(every)) {
 					expect(Number.isFinite(value), `${name} on ${level}`).toBe(true);
 				}
 				expect(numbers).toHaveProperty("stoneTriangles");
 			}
 		}
+	}, 30_000);
+
+	it("has leaves on hedges and posts in fences near the viewer, and lets go of them", async () => {
+		const close = { ...eye };
+		Object.assign(eye, { easting: 415_060, northing: 142_250, height: 110 });
+		detail.setLevel("high");
+		await run(60);
+		const { sprays, pieces, hullTriangles, gpuBytes } = detail.stats!.barriers!;
+		expect(sprays).toBeGreaterThan(1000);
+		expect(pieces).toBeGreaterThan(20);
+		expect(hullTriangles).toBeGreaterThan(100);
+		detail.setLevel("off");
+		await run(2);
+		expect(standing.barriers.stats).toMatchObject({ patches: 0, sprays: 0, pieces: 0, waiting: 0 });
+		expect(standing.barriers.stats.gpuBytes).toBeLessThan(gpuBytes / 2);
+		expect(standing.barriers.stats.chunks).toBeGreaterThan(0);
+		Object.assign(eye, close);
+		detail.setLevel("low");
+		await run(20);
 	}, 30_000);
 
 	it("keeps the types of what it has sent to the GPU, which a new material needs", async () => {

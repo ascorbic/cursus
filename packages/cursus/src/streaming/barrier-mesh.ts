@@ -48,6 +48,8 @@ const SECTION: readonly (readonly [out: number, up: number])[] = [
 ];
 /** The corners of it that the far mesh has. */
 const FAR_SECTION = [0, 2, 5, 7] as const;
+/** The body of a hedge is this much smaller than the surface that its leaves are on. */
+const INSIDE = 0.95;
 /** How much the outline wanders in and out, as a share. */
 const LUMPS = 0.3;
 
@@ -81,6 +83,8 @@ interface Section {
 	ground: number;
 	z: number;
 	height: number;
+	/** Half its width. */
+	half: number;
 	/** To its right, on the level, as x and z. */
 	right: readonly [number, number];
 	/** Metres from its start. */
@@ -88,7 +92,7 @@ interface Section {
 }
 
 /** Points at even steps along a barrier, and at both of its ends. */
-export function sectionsOf({ line, heights }: BarrierRecord, step: number): Section[] {
+export function sectionsOf({ line, heights, widths }: BarrierRecord, step: number): Section[] {
 	const lengths = [0];
 	for (let k = 1; k < line.length; k++) {
 		const [a, b] = [line[k - 1]!, line[k]!];
@@ -110,6 +114,7 @@ export function sectionsOf({ line, heights }: BarrierRecord, step: number): Sect
 			ground: mixed(a[2], b[2]),
 			z: -mixed(a[1], b[1]),
 			height: mixed(heights[k - 1]!, heights[k]!),
+			half: mixed(widths[k - 1]!, widths[k]!) / 2,
 			right: [0, 0],
 			along,
 		});
@@ -181,19 +186,28 @@ class Mesh {
 	}
 }
 
-/** Where a point of a hedge's outline is, as x, y and z. */
-function onHedge(
-	{ x, ground, z, height, right }: Section,
-	half: number,
+/** Where a point of an outline is, as x, y and z. */
+function onOutline(
+	{ x, ground, z, height, half, right }: Section,
 	out: number,
 	up: number,
 ): [number, number, number] {
 	return [x + right[0] * out * half, ground + up * height, z + right[1] * out * half];
 }
 
+/** A point of a hedge's outline once it has its lumps, `around` from 0 at one foot to 1 at the other. */
+function lumpy({ x, z }: Section, around: number): readonly [out: number, up: number] {
+	const at = around * (SECTION.length - 1);
+	const k = Math.min(SECTION.length - 2, Math.floor(at));
+	const [a, b] = [SECTION[k]!, SECTION[k + 1]!];
+	const lump = (salt: number) =>
+		(smoothScatter(x / 1.9 + around * 4.3, z / 1.9 - around * 3.1, 320 + salt) - 0.5) * 2 * LUMPS;
+	const [out, up] = [0, 1].map((n) => a[n]! + (b[n]! - a[n]!) * (at - k)) as [number, number];
+	return [out * (1 + lump(0)), up * (1 + lump(1) * 0.6)];
+}
+
 function addHedge(mesh: Mesh, hedge: BarrierRecord): void {
 	const sections = sectionsOf(hedge, STEP);
-	const half = hedge.width / 200;
 	const corners = SECTION.length;
 	const first = mesh.positions.length / 3;
 	for (const [n, section] of sections.entries()) {
@@ -201,15 +215,11 @@ function addHedge(mesh: Mesh, hedge: BarrierRecord): void {
 		// Rounded off at its ends.
 		const end = n === 0 || n === sections.length - 1 ? 0.55 : 1;
 		for (const [k, [out, up]] of SECTION.entries()) {
-			const lump = (salt: number) =>
-				(smoothScatter(section.x / 2.1 + k * 9, section.z / 2.1, 320 + salt) - 0.5) * 2 * LUMPS;
-			const at = onHedge(
+			const [wide, high] = lumpy(section, k / (corners - 1));
+			const at = onOutline(
 				section,
-				half,
-				out * (1 + lump(0)) * end,
-				up === 0
-					? -FOOTING / Math.max(section.height, 0.5)
-					: up * (1 + lump(1) * 0.6) * (0.4 + end * 0.6),
+				wide * end * INSIDE,
+				up === 0 ? -FOOTING / Math.max(section.height, 0.5) : high * (0.4 + end * 0.6) * INSIDE,
 			);
 			// Out from a point in the middle of it, which makes the whole round.
 			const normal = [section.right[0] * out, (up - 0.35) * 1.1, section.right[1] * out] as const;
@@ -247,7 +257,6 @@ function addWall(mesh: Mesh, wall: BarrierRecord): void {
 	const boards = wall.class === "barrier.fence";
 	const surface = boards ? BARRIER_SURFACE.boards : BARRIER_SURFACE.wall;
 	const colour = MATERIALS[wall.material ?? ""] ?? (boards ? MATERIALS.wood! : PLAIN_WALL);
-	const half = Math.max(wall.width / 200, 0.03);
 	const sections = sectionsOf(wall, 4);
 	const last = sections.length - 1;
 	let before: number[] | undefined;
@@ -255,7 +264,7 @@ function addWall(mesh: Mesh, wall: BarrierRecord): void {
 		const [rx, rz] = section.right;
 		const bottom = -FOOTING / Math.max(section.height, 0.1);
 		const point = (out: number, up: number, normal: readonly [number, number, number]) =>
-			mesh.add(onHedge(section, half, out, up), normal, surface, colour);
+			mesh.add(onOutline(section, out, up), normal, surface, colour);
 		const here = [
 			point(-1, bottom, [-rx, 0, -rz]),
 			point(-1, 1, [-rx, 0, -rz]),
@@ -454,52 +463,60 @@ export function buildBarrierDetail({
 	return { leaves: laidOut(leaves, 1), pieces: laidOut(pieces, 3) };
 }
 
+/** Metres around the outline of a hedge 1 m high and with half a width of 1 m, up to each corner. */
+const AROUND = SECTION.reduce<number[]>((sums, corner, k) => {
+	const before = SECTION[k - 1] ?? corner;
+	const length = Math.hypot(corner[0] - before[0], corner[1] - before[1]);
+	return [...sums, (sums.at(-1) ?? 0) + length];
+}, []);
+
+/** How far around an outline something is, as `lumpy` has it, for an even share of its length. */
+function evenly(share: number): number {
+	const wanted = share * AROUND.at(-1)!;
+	let k = 1;
+	while (k < AROUND.length - 1 && AROUND[k]! < wanted) k++;
+	return (k - 1 + (wanted - AROUND[k - 1]!) / (AROUND[k]! - AROUND[k - 1]!)) / (AROUND.length - 1);
+}
+
 function spray(
 	hedge: BarrierRecord,
 	inside: (x: number, z: number) => boolean,
 	to: Instance[],
 ): void {
-	const half = hedge.width / 200;
 	const sections = sectionsOf(hedge, 0.5);
 	for (let n = 1; n < sections.length; n++) {
 		const [from, next] = [sections[n - 1]!, sections[n]!];
 		if (!inside(from.x, from.z)) continue;
-		const around = 2 * from.height + 2 * half;
-		const count = (next.along - from.along) * around * SPRAYS;
+		const count = (next.along - from.along) * 2 * (from.height + from.half) * SPRAYS;
 		const seed = [Math.round(from.x * 100), Math.round(from.z * 100)] as const;
 		const random = (k: number, salt: number) => scatter(seed[0] + k * 7919, seed[1], 330 + salt);
 		const { leaf, blossom } = hedgeLook(from.x, from.z);
 		for (let k = 0; k < Math.floor(count + random(0, 9)); k++) {
-			// A place around the outside, from one foot over the top to the other.
-			const place = random(k, 0) * around;
-			const side = place < from.height ? -1 : place > from.height + 2 * half ? 1 : 0;
-			const up = side < 0 ? place : side > 0 ? around - place : from.height;
-			const out = side === 0 ? place - from.height - half : side * half;
-			const share = up / from.height;
-			// Narrower at the foot, and with rounded shoulders.
-			const narrow = side === 0 ? 0.9 : 0.78 + 0.25 * Math.min(1, share * 2.5) - 0.2 * share ** 6;
 			const t = random(k, 1);
-			const at = [0, 1].map((axis) => {
-				const start = axis === 0 ? from.x : from.z;
-				const end = axis === 0 ? next.x : next.z;
-				return start + (end - start) * t + from.right[axis]! * out * narrow;
-			}) as [number, number];
-			// Long shoots stand up out of the top here and there.
-			const shoot = side === 0 && random(k, 10) < 0.14 ? 0.3 * random(k, 11) : 0;
-			const swell = (random(k, 2) - 0.35) * 0.22 + shoot;
+			const between = (a: number, b: number) => a + (b - a) * t;
+			const section: Section = {
+				...from,
+				x: between(from.x, next.x),
+				ground: between(from.ground, next.ground),
+				z: between(from.z, next.z),
+			};
+			const [out, up] = lumpy(section, evenly(random(k, 0)));
+			const at = onOutline(section, out, up);
+			const top = Math.min(1, Math.max(0, (up - 0.75) * 5));
 			const normal = [
-				from.right[0] * (side || (out / half) * 0.4) + (random(k, 3) - 0.5) * 0.7,
-				side === 0 ? 1 : 0.35 + 0.5 * share + (random(k, 4) - 0.5) * 0.5,
-				from.right[1] * (side || (out / half) * 0.4) + (random(k, 5) - 0.5) * 0.7,
+				from.right[0] * out * (1 - top * 0.6) + (random(k, 3) - 0.5) * 0.7,
+				0.25 + 0.75 * top + (random(k, 4) - 0.5) * 0.5,
+				from.right[1] * out * (1 - top * 0.6) + (random(k, 5) - 0.5) * 0.7,
 			];
 			const length = Math.hypot(...normal);
-			const light = (0.55 + 0.5 * Math.min(1, share * 1.25)) * (0.85 + 0.3 * random(k, 6));
+			// Long shoots stand up out of the top here and there.
+			const shoot = top > 0.5 && random(k, 10) < 0.14 ? 0.3 * random(k, 11) : 0;
+			const swell = random(k, 2) * 0.16 - 0.03 + shoot;
+			const light = (0.55 + 0.5 * Math.min(1, up * 1.25)) * (0.85 + 0.3 * random(k, 6));
 			to.push({
 				rank: random(k, 7),
 				first: [
-					at[0] + (normal[0]! / length) * swell,
-					from.ground + (next.ground - from.ground) * t + up + (normal[1]! / length) * swell,
-					at[1] + (normal[2]! / length) * swell,
+					...at.map((each, axis) => each + (normal[axis]! / length) * swell),
 					SPRAY * (0.75 + 0.5 * random(k, 8)),
 				],
 				second: [...normal.map((each) => each / length), 0.001 + 0.998 * random(k, 9)],

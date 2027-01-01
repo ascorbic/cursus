@@ -330,7 +330,12 @@ def _highway(value: object) -> str | None:
 def barrier_records(barrier: Barrier) -> Iterator[tuple[Chunk, Record]]:
     """The pieces that the edges of chunks cut a barrier into, in order, without their `part`."""
     points = np.column_stack(
-        [shapely.get_coordinates(barrier.geometry), barrier.grounds, barrier.heights]
+        [
+            shapely.get_coordinates(barrier.geometry),
+            barrier.grounds,
+            barrier.heights,
+            barrier.widths,
+        ]
     )
     for chunk, line in cut_points(points):
         yield (
@@ -345,10 +350,10 @@ def barrier_records(barrier: Barrier) -> Iterator[tuple[Chunk, Record]]:
                 "bounds": _bounds(chunk, shapely.LineString(line[:, :2])),
                 "line": [
                     [*chunk.place(east, north), centimetres(ground)]
-                    for east, north, ground, _ in line.tolist()
+                    for east, north, ground, _, _ in line.tolist()
                 ],
                 "heights": [centimetres(height) for height in line[:, 3].tolist()],
-                "width": centimetres(barrier.width),
+                "widths": [centimetres(width) for width in line[:, 4].tolist()],
                 "heightSource": barrier.height_source,
                 "form": barrier.form,
                 "material": barrier.material,

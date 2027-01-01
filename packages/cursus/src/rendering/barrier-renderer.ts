@@ -86,7 +86,7 @@ export class BarrierRenderer {
 	readonly object = new Group();
 	readonly #features: FeatureStreamer;
 	readonly #terrain: TerrainRenderer;
-	readonly #jobs: JobRunner | undefined;
+	#jobs: JobRunner | undefined;
 	readonly #origin = uniform(new Vector2());
 	readonly #reach = uniform(0);
 	readonly #hullMaterial: MeshLambertNodeMaterial;
@@ -113,15 +113,9 @@ export class BarrierRenderer {
 		waiting: 0,
 	};
 
-	constructor(options: {
-		features: FeatureStreamer;
-		terrain: TerrainRenderer;
-		/** For what is near the viewer. Without it there is none. */
-		jobs?: JobRunner | undefined;
-	}) {
+	constructor(options: { features: FeatureStreamer; terrain: TerrainRenderer }) {
 		this.#features = options.features;
 		this.#terrain = options.terrain;
-		this.#jobs = options.jobs;
 		const uniforms = { origin: this.#origin, reach: this.#reach };
 		this.#hullMaterial = createBarrierMaterial(uniforms);
 		this.#pieceMaterial = createPieceMaterial(uniforms);
@@ -136,9 +130,12 @@ export class BarrierRenderer {
 		return this.#lastError;
 	}
 
-	/** Changes how much is drawn near the viewer, or stops it without a tier. */
-	setTier(tier: DetailTier["barriers"] | undefined): void {
+	/** Changes how much is drawn near the viewer, or stops it without a tier. See `CloseDetail`. */
+	setTier(tier: undefined): void;
+	setTier(tier: DetailTier["barriers"], jobs: JobRunner): void;
+	setTier(tier: DetailTier["barriers"] | undefined, jobs?: JobRunner): void {
 		this.#tier = tier;
+		this.#jobs = jobs;
 		if (!tier) for (const key of this.#patches.keys()) this.#dropPatch(key);
 	}
 

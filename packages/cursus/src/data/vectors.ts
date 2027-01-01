@@ -182,7 +182,8 @@ export interface BarrierRecord extends BaseRecord {
 	line: [east: number, north: number, ground: number][];
 	/** How high it is above the ground at each vertex. */
 	heights: number[];
-	width: number;
+	/** How wide it is at each vertex. */
+	widths: number[];
 	/** What `heights` rest on. `confidence` is in its being there at all: hedges seen only in lidar are `inferred`. */
 	heightSource: HeightSource;
 	/** How a fence is made, such as `wire`, `mesh`, `rails`, `bars` or `boards`, or null if it is not known. */
@@ -215,7 +216,7 @@ const FIELDS = {
 	ways: ["line", "nodes", "width", "oneWay", "bridge", "tunnel", "layer"],
 } as const satisfies Record<(typeof KINDS)[number], readonly string[]>;
 const DECK_FIELDS = ["outline", "origin", "columns", "thickness", "carries", "under"];
-const BARRIER_FIELDS = ["line", "heights", "width", "heightSource"];
+const BARRIER_FIELDS = ["line", "heights", "widths", "heightSource"];
 /** Lists that a deck has an entry in for each of its samples. */
 const DECK_SAMPLES = ["heights", "open", "classes"] as const;
 const COMMON = ["id", "part", "class", "name", "state", "version", "confidence", "bounds"];
@@ -276,8 +277,9 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	checkRecords(chunk, "barriers", BARRIER_FIELDS);
 	const decoded = chunk as unknown as VectorChunk;
 	for (const barrier of decoded.barriers) {
-		if (barrier.heights.length !== barrier.line.length || barrier.line.length < 2) {
-			throw new ChunkDecodeError(`The barrier ${barrier.id} has not a height for each vertex`);
+		const { line, heights, widths } = barrier;
+		if (heights.length !== line.length || widths.length !== line.length || line.length < 2) {
+			throw new ChunkDecodeError(`The barrier ${barrier.id} does not have a size at each vertex`);
 		}
 		barrier.form ??= null;
 		barrier.material ??= null;

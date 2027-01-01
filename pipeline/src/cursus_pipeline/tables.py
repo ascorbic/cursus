@@ -376,12 +376,12 @@ class Barrier:
     # One of FENCE_FORMS and one of BARRIER_MATERIALS, where they are known.
     form: str | None
     material: str | None
-    width: float
     # `measured` in lidar, `mapped` by the source, `authored`, or `inferred` from what it is.
     height_source: str
-    # For each vertex of its line, the ground and its height above that.
+    # For each vertex of its line: the ground, its height above that, and how wide it is.
     grounds: tuple[float, ...]
     heights: tuple[float, ...]
+    widths: tuple[float, ...]
     geometry: BaseGeometry
     owner_tile: str
 
@@ -558,9 +558,9 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
     },
     Barrier: {
         "part": pa.int32(),
-        "width": pa.float64(),
         "grounds": pa.list_(pa.float64()),
         "heights": pa.list_(pa.float64()),
+        "widths": pa.list_(pa.float64()),
     },
     Solid: {
         "part": pa.int32(),

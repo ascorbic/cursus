@@ -257,14 +257,15 @@ export class CollisionFeatures {
 			const north = (northing - grid.toNorthing(y, 0)) * 100;
 			for (const barrier of data!.records.barriers) {
 				if (!STOPPING.includes(barrier.class)) continue;
-				const more = reach * 100 + barrier.width / 2;
+				const more = reach * 100 + Math.max(...barrier.widths) / 2;
 				const [west, south, right, top] = barrier.bounds;
 				if (east < west - more || east > right + more) continue;
 				if (north < south - more || north > top + more) continue;
 				for (let k = 1; k < barrier.line.length; k++) {
 					const [from, to] = [barrier.line[k - 1]!, barrier.line[k]!];
 					const middle = segmentDistance(east, north, from[0], from[1], to[0], to[1]);
-					const distance = Math.max(0, middle - barrier.width / 2) / 100;
+					const width = Math.max(barrier.widths[k - 1]!, barrier.widths[k]!);
+					const distance = Math.max(0, middle - width / 2) / 100;
 					if (distance > reach) continue;
 					yield {
 						key: `barrier/${barrier.id}/${barrier.part}/${k}`,
@@ -332,7 +333,7 @@ function describeStretch(barrier: BarrierRecord, k: number, easting: number, nor
 		description: RAPIER.ColliderDesc.cuboid(
 			length / 200,
 			(high - low) / 200,
-			barrier.width / 200,
+			Math.max(barrier.widths[k - 1]!, barrier.widths[k]!) / 200,
 		).setRotation({ x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) }),
 		easting: easting + (from[0] + to[0]) / 200,
 		northing: northing + (from[1] + to[1]) / 200,

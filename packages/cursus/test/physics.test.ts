@@ -590,6 +590,32 @@ describe("buildings and trees", () => {
 		expect(walker.obstacles!.count).toBeGreaterThan(10);
 	});
 
+	// The hedge is along northing 142,278, from easting 414,950 to 415,072, with a gateway from
+	// 415,015 to 415,021. The fence is along easting 415,098.
+
+	it("stops the player at a hedge, and lets them through its gateway", async () => {
+		const { walker, walk } = await walkIn("present", 414_975, 142_272);
+		walk(0, 1, 4);
+		// It is 2 m wide, give or take what lidar makes of it.
+		expect(walker.position.northing).toBeGreaterThan(142_275);
+		expect(walker.position.northing).toBeLessThan(142_277.2);
+		const gateway = await walkIn("present", 415_018, 142_272);
+		gateway.walk(0, 1, 4);
+		expect(gateway.walker.position.northing).toBeGreaterThan(142_282);
+	});
+
+	it("lets the player over a fence", async () => {
+		const { walker, walk } = await walkIn("present", 415_094, 142_150);
+		walk(1, 0, 4);
+		expect(walker.position.easting).toBeGreaterThan(415_102);
+	});
+
+	it("has no hedge in a past that does not admit modern lidar", async () => {
+		const { walker, walk } = await walkIn("past", 414_975, 142_272);
+		walk(0, 1, 4);
+		expect(walker.position.northing).toBeGreaterThan(142_282);
+	});
+
 	it("never shuts the player in something that loads around them", async () => {
 		const { walker, features, frame, walk } = await walkIn("present", 414_862, 142_204);
 		// Walk in while there is nothing there, and then let it load.

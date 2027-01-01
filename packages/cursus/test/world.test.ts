@@ -275,6 +275,67 @@ describe("a version 1 world", () => {
  * names were whole hashes. Worlds like it are still published, so it is never
  * baked again.
  */
+describe("barriers", () => {
+	it("are hedges found in lidar, and fences and walls as they are mapped", async () => {
+		const chunks = await chunksOf(await load("present"));
+		const found = [...chunks.values()].flatMap(({ barriers }) => barriers);
+		const of = (name: string) => found.filter((each) => each.class === `barrier.${name}`);
+		expect(new Set(of("hedge").map((each) => each.confidence))).toEqual(new Set(["inferred"]));
+		expect(new Set(of("hedge").map((each) => each.heightSource))).toEqual(new Set(["measured"]));
+		for (const { heights, widths } of of("hedge")) {
+			expect(Math.min(...heights)).toBeGreaterThan(170);
+			expect(Math.max(...heights)).toBeLessThan(230);
+			expect(Math.max(...widths)).toBeLessThan(350);
+		}
+		expect(
+			of("fence").every(({ form, confidence }) => form === "rails" && confidence === "mapped"),
+		).toBe(true);
+		expect(of("wall")).toMatchObject([{ material: "brick", heightSource: "mapped" }]);
+		expect(new Set(of("wall")[0]!.heights)).toEqual(new Set([140]));
+		for (const { line } of found) {
+			for (let k = 1; k < line.length; k++) {
+				const [a, b] = [line[k - 1]!, line[k]!];
+				expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeLessThanOrEqual(402);
+			}
+		}
+	});
+
+	it("are open where the track goes through and at the gate, and meet at the edge of a chunk", async () => {
+		const world = await load("present");
+		const grid = new ChunkGrid(manifestOf(world).vectors);
+		const fence = [...(await chunksOf(world))].flatMap(([key, { barriers }]) =>
+			barriers
+				.filter((each) => each.class === "barrier.fence")
+				.map(({ part, line }) => {
+					const { y } = parseTileKey(key)!;
+					const ends = [line[0]!, line.at(-1)!].map(([, north]) => grid.toNorthing(y, north));
+					return { part, from: Math.min(...ends), to: Math.max(...ends) };
+				}),
+		);
+		fence.sort((a, b) => a.from - b.from);
+		expect(fence).toHaveLength(4);
+		const gaps = fence.slice(1).map(({ from }, k) => from - fence[k]!.to);
+		// The gate, the edge of the chunks and the track.
+		expect(gaps[0]).toBeCloseTo(3.6, 1);
+		expect(gaps[1]).toBeCloseTo(0, 6);
+		expect(gaps[2]).toBeGreaterThan(3.9);
+		expect(new Set(fence.map(({ part }) => part)).size).toBe(4);
+	});
+
+	it("are in no world from before there were any, nor in one that has none", async () => {
+		const past = await chunksOf(await load("past"));
+		expect([...past.values()].every(({ barriers }) => barriers.length === 0)).toBe(true);
+		const empty = { blocks: [], buildings: [], sites: [], ways: [] };
+		const bytes = (chunk: unknown) => new TextEncoder().encode(JSON.stringify(chunk)).buffer;
+		expect(decodeVectors(bytes(empty)).barriers).toEqual([]);
+		const [one] = [...(await chunksOf(await load("present"))).values()].flatMap(
+			({ barriers }) => barriers,
+		);
+		const broken = { ...one!, heights: one!.heights.slice(1) };
+		expect(() => decodeVectors(bytes({ ...empty, barriers: [broken] }))).toThrow(ChunkDecodeError);
+	});
+});
+
 describe("a world in the old form", () => {
 	it("can still be read, in every layer", async () => {
 		const fetch = serve("old-form-world");

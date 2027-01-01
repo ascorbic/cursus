@@ -190,7 +190,7 @@ TREES: dict[Point, float] = {
 
 # A hedge that only the surface model shows, over the edge of the tiles: from west to east, with a
 # gateway, and how high it is. It is 2 m wide.
-HEDGE, HEDGE_HEIGHT = ((150, 228), (245, 228)), 1.9
+HEDGE, HEDGE_HEIGHT = ((150, 228), (272, 228)), 1.9
 GATEWAY = (215, 221)
 
 # A modern ditch over the edge of the tiles, which a terrain edit fills in.
