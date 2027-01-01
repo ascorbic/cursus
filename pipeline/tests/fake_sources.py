@@ -7,7 +7,7 @@ import json
 import re
 import struct
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -21,7 +21,7 @@ from numpy.typing import NDArray
 from rasterio.windows import Window
 from species_file import species_file, wood
 
-from cursus_pipeline import species_map
+from cursus_pipeline import historic_england, species_map
 from cursus_pipeline.sentinel2 import Part
 from cursus_pipeline.tiles import parse_tile
 
@@ -134,6 +134,28 @@ def beeches(species: int = 2) -> bytes:
     return b"".join(species_file(wood(block, species, 70)))
 
 
+def heritage() -> dict[str, list[dict[str, Any]]]:
+    """Invented features for each of Historic England's layers, by the layer's address."""
+    square = [[412_000, 142_000], [412_030, 142_000], [412_030, 142_030], [412_000, 142_000]]
+    found = {}
+    for layer in historic_england.LAYERS:
+        point = layer is historic_england.LISTED
+        geometry = (
+            {"type": "MultiPoint", "coordinates": [[412_010, 142_010]]}
+            if point
+            else {"type": "Polygon", "coordinates": [square]}
+        )
+        properties = {
+            **dict.fromkeys(layer.schema.properties, "Invented"),
+            layer.schema.classes: "Invented",
+        }
+        found[f"/{layer.service}/FeatureServer/{layer.number}"] = [
+            {"type": "Feature", "id": number, "geometry": geometry, "properties": properties}
+            for number in range(1, 1 if layer.product == "battlefields" else 4)
+        ]
+    return found
+
+
 class FakeSources:
     """Every service behind one transport.
 
@@ -146,6 +168,7 @@ class FakeSources:
             name: load(name)
             for name in (*WFS.values(), "forest-inventory", "forest-inventory-layer")
         }
+        self.heritage = heritage()
         self.openstreetmap = load("openstreetmap")
         # What Overpass says of its slots. These requests are only counted.
         self.slots = "Rate limit: 2\n2 slots available now.\n"
@@ -197,6 +220,8 @@ class FakeSources:
                 return httpx.Response(302, headers={"location": "https://blob.test/map?sig=secret"})
             case "environment.data.gov.uk":
                 return self._answer(self.wfs(request.url))
+            case "services-eu1.arcgis.com":
+                return self._answer(self._historic_england(request.url))
             case "services2.arcgis.com":
                 return self._answer(self._arcgis(request.url))
             case "overpass-api.de":
@@ -259,10 +284,28 @@ class FakeSources:
             }
         )
 
+    def _historic_england(self, url: httpx.URL) -> dict[str, Any]:
+        address = url.path.partition("/rest/services")[2]
+        layer = next(
+            each
+            for each in historic_england.LAYERS
+            if address.startswith(f"/{each.service}/FeatureServer/{each.number}")
+        )
+        if not address.endswith("/query"):
+            return {"name": layer.title}
+        body = {
+            "type": "FeatureCollection",
+            "crs": {"type": "name", "properties": {"name": "EPSG:27700"}},
+            "features": self.heritage[address.removesuffix("/query")],
+        }
+        return self._page(url, body)
+
     def _arcgis(self, url: httpx.URL) -> dict[str, Any]:
         if not url.path.endswith("/query"):
             return copy.deepcopy(dict(self.bodies["forest-inventory-layer"]))
-        body = self.bodies["forest-inventory"]
+        return self._page(url, self.bodies["forest-inventory"])
+
+    def _page(self, url: httpx.URL, body: Mapping[str, Any]) -> dict[str, Any]:
         if url.params.get("returnCountOnly") == "true":
             return {"count": len(body["features"])}
         start = int(url.params["resultOffset"])

@@ -25,7 +25,9 @@ from cursus_pipeline import (
     greenness,
     hedges,
     heights,
+    historic_england,
     identity,
+    observe_heritage,
     registration,
     sentinel2,
     slabs,
@@ -44,6 +46,7 @@ from cursus_pipeline.heights import TileId
 from cursus_pipeline.identity import IdentityError, Known, Ledger, read_ledger
 from cursus_pipeline.observe_cover import COVER_LAYERS, mirrored_pages
 from cursus_pipeline.observe_cover import observe_task as cover_task
+from cursus_pipeline.observe_heritage import MONUMENTS
 from cursus_pipeline.observe_osm import LAYER, absence, mirrored, observe_task, table_key
 from cursus_pipeline.osm_elements import elements_task
 from cursus_pipeline.publish import BLOB, CLASS_BLOB, JSON_BLOB, TREE_BLOB, Release, lay_out
@@ -126,6 +129,8 @@ class World:
         self._results: dict[str, Result] = {}
         # Pages of each layer of cover, by tile.
         self._cover_pages: dict[str, dict[Tile, list[str]]] = {}
+        # Pages of each of Historic England's layers, which are for the whole area.
+        self._heritage_pages: dict[str, list[str]] = {}
         # The pinned snapshot of images for each layer, and what each tile needs of it.
         self._mirrored_images: dict[str, tuple[str, dict[Tile, dict[str, str]]]] = {}
 
@@ -247,6 +252,27 @@ class World:
             self._run(f"observe {hedges.LAYER} {tile.os_name}", task)
             found[tile] = hedges.observations_key(self.snapshot, tile)
         return found
+
+    def observe_heritage(self, name: str) -> dict[Tile, str]:
+        """Observe one of Historic England's layers, wherever OpenStreetMap is mirrored. Gives the
+        keys of the tables of what touches each tile."""
+        layer, pin = observe_heritage.LAYERS[name], self._pin(name)
+        if name not in self._heritage_pages:
+            self._heritage_pages[name] = observe_heritage.mirrored(self.store, layer, pin)
+        if not (pages := self._heritage_pages[name]):
+            raise WorldError(
+                f"{name} as of {pin}, which sources.json pins, is not mirrored: there is nothing "
+                f"in {layer.source.place(pin)} (see `cursus ingest {historic_england.TASK_NAME}`)"
+            )
+        for tile in self.mapped:
+            task = observe_heritage.observe_task(layer, pin, tile, pages)
+            self._run(f"observe {name} {tile.os_name}", task)
+        return {tile: table_key(name, pin, tile, "touches") for tile in self.mapped}
+
+    def _scheduled(self) -> dict[Tile, str]:
+        """Tables of scheduled monuments, whose ground no way may shape, if the plan admits them."""
+        admitted = MONUMENTS in self.plan.observations
+        return self.observe_heritage(MONUMENTS) if admitted else {}
 
     def _images(self, layer: str) -> tuple[str, dict[Tile, dict[str, str]]]:
         """The snapshot of satellite images that is pinned for a layer, and what each tile needs of
@@ -427,7 +453,7 @@ class World:
         for each in sorted(around):
             self.decks(each)
             owners |= set(self._owners(each))
-        task = slabs.slabs_task(self.plan.name, tile, around, owners)
+        task = slabs.slabs_task(self.plan.name, tile, around, owners, monuments=self._scheduled())
         self._run(f"slabs {tile.os_name}", task)
         return self._table(decks.slabs_key(self.plan.name, tile), Slab)
 
@@ -435,7 +461,9 @@ class World:
         """Finished terrain."""
         self.slabs(tile)
         owners = self._owners(tile)
-        self._run(f"ground {tile.os_name}", ground_task(self.plan.name, tile, owners))
+        scheduled = self._scheduled().get(tile)
+        task = ground_task(self.plan.name, tile, owners, monuments=scheduled)
+        self._run(f"ground {tile.os_name}", task)
 
     def solids(self, tile: Tile) -> None:
         self.features()

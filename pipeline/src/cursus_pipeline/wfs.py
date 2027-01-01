@@ -184,7 +184,7 @@ def _read(dataset: Dataset, layer: str, tile: Tile, start: int, path: Path) -> P
             "returned": returned,
             "matched": matched,
             "more": end < matched,
-            **check_features(body, tile, schema),
+            **check_features(body, tile.os_name, tile.bounds, schema),
             "edition_basis": dataset.edition_basis,
             "licence": OGL,
         },

@@ -33,6 +33,7 @@ DIRECTORY = REPOSITORY_ROOT / "authored"
 LAYERS = (
     "osm",
     "hedges",
+    "monuments",
     "habitat",
     "landcover",
     "crops",
@@ -40,6 +41,8 @@ LAYERS = (
     "bareness",
     "species",
     "greenness",
+    "listed",
+    "aerial",
 )
 
 # How a reconstruction treats dates that are not exactly known.

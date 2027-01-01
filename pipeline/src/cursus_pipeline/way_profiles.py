@@ -21,7 +21,16 @@ from cursus_pipeline import heights, rasters, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.decks import Fill, Joined, decks_key, fills, slabs_key
 from cursus_pipeline.rasters import Box, Mosaic, write_raster
-from cursus_pipeline.tables import Centreline, Deck, GraphEdge, Slab, Station, Version, polygons
+from cursus_pipeline.tables import (
+    Centreline,
+    Deck,
+    GraphEdge,
+    Observation,
+    Slab,
+    Station,
+    Version,
+    polygons,
+)
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, coverage_key, ground_key
 from cursus_pipeline.terrain_edits import shaped_key
@@ -621,19 +630,30 @@ def box_of(slab: Slab) -> Box:
     return Box(slab.west, slab.south, slab.columns, len(slab.heights) // slab.columns)
 
 
-def site_polygons(sites: Iterable[Version]) -> list[shapely.Polygon]:
-    """Every polygon of some sites, each site once."""
-    chosen = {site.feature: site for site in sites}
-    return [shape for name in sorted(chosen) for shape in polygons(chosen[name].geometry)]
+def site_polygons(
+    sites: Iterable[Version], scheduled: Iterable[Observation] = ()
+) -> list[shapely.Polygon]:
+    """Every polygon of some sites, and those of scheduled monuments that no site has, each once."""
+    chosen = {site.feature: site.geometry for site in sites}
+    monuments = {each.obs_id: each.geometry for each in scheduled}
+    shapes = [*(chosen[name] for name in sorted(chosen)),
+              *(monuments[name] for name in sorted(monuments))]  # fmt: skip
+    return list(dict.fromkeys(polygon for shape in shapes for polygon in polygons(shape)))
 
 
 def ground_task(
-    reconstruction: str, tile: Tile, owners: Collection[Tile], options: Profiles = PROFILES
+    reconstruction: str,
+    tile: Tile,
+    owners: Collection[Tile],
+    options: Profiles = PROFILES,
+    monuments: str | None = None,
 ) -> Task:
-    """Finish the terrain of a tile. `owners` are the tiles whose ways come near it."""
+    """Finish the terrain of a tile. `owners` are the tiles whose ways come near it. `monuments` is
+    the table of the scheduled monuments that touch it, if the reconstruction admits them."""
     edited = Reconstruction(reconstruction, edited=True)
     ground, covered = ground_key(edited, tile), coverage_key(edited, tile)
     names = {each: f"ways_{each.ea_name.lower()}" for each in sorted(owners)}
+    scheduled = {"monuments": monuments} if monuments else {}
 
     def run(context: TaskContext) -> dict[str, Json]:
         lines = [
@@ -644,7 +664,10 @@ def ground_task(
             if tables.touches(line.geometry, tile)
         ]
         lines.sort(key=lambda each: (each.way, each.part))
-        sites = site_polygons(tables.read(context.input("sites"), Version))
+        sites = site_polygons(
+            tables.read(context.input("sites"), Version),
+            tables.read_all(map(context.input, scheduled), Observation),
+        )
         closed = fills(tables.read(context.input("decks"), Deck))
         slabs = tables.read(context.input("slabs"), Slab)
         found = Smoothed()
@@ -674,6 +697,7 @@ def ground_task(
             "decks": decks_key(reconstruction, tile),
             "slabs": slabs_key(reconstruction, tile),
             "sites": feature_key(reconstruction, "site", tile, "touches"),
+            **scheduled,
             **{name: centreline_key(reconstruction, each) for each, name in names.items()},
         },
         outputs=[ground, covered],

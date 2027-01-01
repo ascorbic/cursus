@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fake_sources import FakeSources
 
-from cursus_pipeline import cli, forest_inventory
+from cursus_pipeline import arcgis, cli
 from cursus_pipeline.store import LocalStore
 
 STORED = "source/fc/national_forest_inventory_england/2025-20260909/SU14SW"
@@ -115,4 +115,4 @@ def test_unexpected_answer_is_refused(
 
 def test_page_size_is_what_the_service_allows(sources: FakeSources) -> None:
     layer = sources.bodies["forest-inventory-layer"]
-    assert layer["maxRecordCount"] >= forest_inventory.PAGE_SIZE
+    assert layer["maxRecordCount"] >= arcgis.PAGE_SIZE

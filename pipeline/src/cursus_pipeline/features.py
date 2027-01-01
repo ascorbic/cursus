@@ -7,7 +7,7 @@ than it was asked for is still read to the end.
 
 import math
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -17,7 +17,6 @@ from cursus_pipeline.errors import IngestError
 from cursus_pipeline.fetching import ServiceError, read_json
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tasks import Ingest, Json, Result, run_ingest
-from cursus_pipeline.tiles import Tile
 
 MAX_PAGE_BYTES = 50_000_000
 MAX_PAGES = 200
@@ -114,8 +113,13 @@ def read_collection(path: Path) -> dict[str, Any]:
     return body
 
 
-def check_features(body: Mapping[str, Any], tile: Tile, schema: Schema) -> dict[str, Json]:
-    """Check every feature of a collection, and describe them for the record."""
+def check_features(
+    body: Mapping[str, Any], place: str, edges: tuple[int, int, int, int], schema: Schema
+) -> dict[str, Json]:
+    """Check every feature of a collection, and describe them for the record.
+
+    `place` is what the query was for, and `edges` are the west, south, east and north of it.
+    """
     features = body["features"]
     try:
         # The Environment Agency's service gives no coordinate system when there are no features.
@@ -125,7 +129,7 @@ def check_features(body: Mapping[str, Any], tile: Tile, schema: Schema) -> dict[
                 raise ServiceError(f"the coordinate system is {crs}, not EPSG:27700")
         ids = set()
         classes: Counter[str] = Counter()
-        west, south, east, north = tile.bounds
+        west, south, east, north = edges
         box = (
             west - BOX_TOLERANCE,
             south - BOX_TOLERANCE,
@@ -150,7 +154,7 @@ def check_features(body: Mapping[str, Any], tile: Tile, schema: Schema) -> dict[
             classes[str(properties[schema.classes])] += 1
             bounds = _bounds(feature["geometry"])
             if not _overlap(bounds, box):
-                raise ServiceError(f"{identifier} is at {bounds}, outside {tile.os_name}")
+                raise ServiceError(f"{identifier} is at {bounds}, outside {place}")
             extent = _union(extent, bounds)
     except (KeyError, TypeError, ValueError) as error:
         raise ServiceError(
@@ -172,12 +176,16 @@ type Bounds = tuple[float, float, float, float]
 
 def _bounds(geometry: Mapping[str, Any]) -> Bounds:
     kind, coordinates = geometry["type"], geometry["coordinates"]
-    if kind not in {"Polygon", "MultiPolygon"}:
-        raise ValueError(f"unexpected geometry {kind}")
-    polygons = [coordinates] if kind == "Polygon" else coordinates
-    points: Iterator[list[float]] = (
-        point for polygon in polygons for ring in polygon for point in ring
-    )
+    points: Iterable[list[float]]
+    match kind:
+        case "Polygon":
+            points = (point for ring in coordinates for point in ring)
+        case "MultiPolygon":
+            points = (point for polygon in coordinates for ring in polygon for point in ring)
+        case "MultiPoint":
+            points = coordinates
+        case _:
+            raise ValueError(f"unexpected geometry {kind}")
     xs, ys = zip(*((point[0], point[1]) for point in points), strict=True)
     bounds = (min(xs), min(ys), max(xs), max(ys))
     if not all(math.isfinite(edge) for edge in bounds):

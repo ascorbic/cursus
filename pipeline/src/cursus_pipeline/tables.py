@@ -25,7 +25,19 @@ from cursus_pipeline.tiles import TILE_SIZE, Tile
 type Attributes = dict[str, str | int | float | bool | None]
 type BoundKind = Literal["known", "approximate", "unknown", "open"]
 
-ROLES = ("way", "building", "wood", "site", "barrier", "water", "landuse", "cover", "crop")
+ROLES = (
+    "way",
+    "building",
+    "wood",
+    "site",
+    "barrier",
+    "water",
+    "landuse",
+    "cover",
+    "crop",
+    "listing",
+    "trace",
+)
 # The roles that have persistent identity. Each is a kind of feature.
 KINDS = ("barrier", "building", "site", "way", "wood")
 CONFIDENCES = ("surveyed", "mapped", "inferred", "conjectural")
@@ -39,6 +51,16 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
     "barrier": ("barrier.fence", "barrier.gate", "barrier.hedge", "barrier.wall"),
     "water": ("water.area", "water.line"),
     "landuse": ("landuse",),
+    "listing": ("listing",),
+    "trace": (
+        "trace.bank",
+        "trace.ditch",
+        "trace.extent",
+        "trace.other",
+        "trace.ridge_and_furrow",
+        "trace.slope",
+        "trace.structure",
+    ),
     "cover": (
         "cover.arable",
         "cover.bare_ground",
@@ -119,6 +141,11 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "value": str,
     "reliability": str,
     "probability": (int, float),
+    "list_entry": str,
+    "listed_name": str,
+    "listed_grade": str,
+    "site_type": str,
+    "period": str,
 }
 
 # What a stone can be made of.

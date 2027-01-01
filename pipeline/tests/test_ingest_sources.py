@@ -3,9 +3,11 @@ import argparse
 import pytest
 from fake_sources import FakeSources
 
-from cursus_pipeline import cli, ea_lidar
+from cursus_pipeline import cli, ea_lidar, historic_england
 from cursus_pipeline.ingest_sources import SOURCES
 from cursus_pipeline.store import LocalStore
+
+HERITAGE = {f"he/{layer.product}" for layer in historic_england.LAYERS}
 
 
 def products(local: LocalStore) -> set[str]:
@@ -40,6 +42,7 @@ def test_all(sources: FakeSources, local: LocalStore, lidar: list[argparse.Names
         "fc/national_forest_inventory_england",
         "fr/tree_species_map_england",
         "fr/trees_outside_woodland",
+        *HERITAGE,
         "ne/living_england",
         "ne/priority_habitats_inventory",
         "os/openmap_local",
@@ -70,6 +73,7 @@ def test_one_failure_does_not_stop_the_rest(
     assert products(local) == {
         "copernicus/sentinel2_quarterly_mosaics",
         "fc/national_forest_inventory_england",
+        *HERITAGE,
         "os/openmap_local",
         "os/terrain50",
         "osm/geofabrik",

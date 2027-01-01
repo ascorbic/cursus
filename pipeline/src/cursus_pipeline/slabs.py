@@ -21,7 +21,7 @@ from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.classes import CODES, NO_DATA, ON_DECK, Laid, laid
 from cursus_pipeline.decks import FINDING, Fill, decks_key, fills, grouped, slabs_key
 from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.tables import Centreline, Deck, Slab, Version, owner_of
+from cursus_pipeline.tables import Centreline, Deck, Observation, Slab, Version, owner_of
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain_edits import shaped_key
 from cursus_pipeline.tiles import Tile
@@ -203,12 +203,19 @@ def slabs_task(
     owners: Collection[Tile],
     profiles: Profiles = PROFILES,
     options: Slabs = SLABS,
+    monuments: Mapping[Tile, str] | None = None,
 ) -> Task:
     """Finish the surfaces of the decks that touch a tile.
 
     `around` are the tiles that those are on, and `owners` are those whose ways come near them.
+    `monuments` has the tables of the scheduled monuments that touch tiles, for those with one.
     """
     named = {each: each.ea_name.lower() for each in sorted({tile, *around})}
+    scheduled = {
+        f"monuments_{name}": monuments[each]
+        for each, name in named.items()
+        if monuments and each in monuments
+    }
     lined = {each: f"lines_{each.ea_name.lower()}" for each in sorted(owners)}
 
     def read[Row](context: TaskContext, what: str, row: type[Row]) -> list[Row]:
@@ -227,7 +234,10 @@ def slabs_task(
                     shaped,
                     fills(read(context, "decks", Deck)),
                     lines,
-                    site_polygons(read(context, "sites", Version)),
+                    site_polygons(
+                        read(context, "sites", Version),
+                        tables.read_all(map(context.input, scheduled), Observation),
+                    ),
                     profiles,
                 )
                 found = [
@@ -267,6 +277,7 @@ def slabs_task(
                 )
             },
             **{name: centreline_key(reconstruction, each) for each, name in lined.items()},
+            **scheduled,
         },
         outputs=[slabs_key(reconstruction, tile)],
         run=run,

@@ -13,6 +13,7 @@ from cursus_pipeline import (
     fetching,
     forest_inventory,
     geofabrik,
+    historic_england,
     os_openmap,
     os_terrain50,
     overpass,
@@ -105,6 +106,18 @@ def _species_jobs(_: Tile) -> Iterable[Job]:
     yield Job(species_map.TASK_NAME, run)
 
 
+def _heritage_jobs(_: Tile) -> Iterable[Job]:
+    def run(layer: historic_england.Layer, session: Session) -> list[Result]:
+        date = historic_england.choose_date(session.store, refresh=session.refresh)
+        return historic_england.ingest(
+            layer, date, session.fetcher, session.store, verify=session.verify
+        )
+
+    # The same for every tile.
+    for layer in historic_england.LAYERS:
+        yield Job(f"{historic_england.TASK_NAME} {layer.product}", partial(run, layer))
+
+
 def _openstreetmap_jobs(_: Tile) -> Iterable[Job]:
     def run(session: Session) -> list[Result]:
         fetcher, store = session.fetcher, session.store
@@ -166,6 +179,12 @@ SOURCES = {
         "tiles",
         _species_jobs,
     ),
+    historic_england.TASK_NAME: Source(
+        "Historic England's scheduled monuments, listed buildings, parks, battlefields, World "
+        "Heritage Sites and aerial archaeology mapping: about 50 MB for the whole area, "
+        "whatever the tiles",
+        _heritage_jobs,
+    ),
     geofabrik.TASK_NAME: Source(
         "OpenStreetMap for the whole area, from the extract of England of one day: about 1.7 GB, "
         "whatever the tiles (Open Database Licence)",
@@ -181,7 +200,12 @@ SOURCES = {
 
 
 # Fetched whole, so there is no need to say which tiles.
-WHOLE = (geofabrik.TASK_NAME, os_terrain50.TASK_NAME, species_map.TASK_NAME)
+WHOLE = (
+    geofabrik.TASK_NAME,
+    historic_england.TASK_NAME,
+    os_terrain50.TASK_NAME,
+    species_map.TASK_NAME,
+)
 
 
 def register(
@@ -216,8 +240,8 @@ def register(
         summary = source.summary.split(":")[0]
         parser = add(name, summary, f"Mirror {source.summary}.")
         parser.set_defaults(command=_ingest, sources=[name], refresh=False, date=None)
-        if name == overpass.TASK_NAME:
-            _add_refresh(parser, "take a new snapshot today, even if a tile has an older one")
+        if name in (overpass.TASK_NAME, historic_england.TASK_NAME):
+            _add_refresh(parser, "take a new snapshot today, even if there is an older one")
         if name == geofabrik.TASK_NAME:
             _add_extract_options(parser)
 
