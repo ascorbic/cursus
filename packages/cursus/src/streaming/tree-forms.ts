@@ -1,6 +1,7 @@
 import type { TreeKind, TreeKinds } from "../data/manifest.ts";
 import { TREE_TYPES, type TreeChunk } from "../data/trees.ts";
 import { scatter, smoothScatter } from "./scatter.ts";
+import { BARK_NAMES, BARKS, barkOf, ivyOf } from "./tree-barks.ts";
 import { treeShape } from "./tree-instances.ts";
 import { kindOf, lookOf, typeOf } from "./tree-kinds.ts";
 
@@ -84,6 +85,11 @@ export interface TreeLayout {
 	shapes: Float32Array<ArrayBuffer>;
 	/** Square roots of the red, green and blue of its leaves, and how much it is in blossom. */
 	looks: Uint8Array<ArrayBuffer>;
+	/**
+	 * Its bark, as a place in `BARK_NAMES`; how far up it its ivy goes, as a share of
+	 * 255, or 0 for none; how green its damp side is; and how light its bark is.
+	 */
+	woods: Uint8Array<ArrayBuffer>;
 	sphere: [x: number, y: number, z: number, radius: number];
 }
 
@@ -175,6 +181,7 @@ export function buildTreeLayout({
 	const feet = new Float32Array(count * 4);
 	const shapes = new Float32Array(count * 4);
 	const looks = new Uint8Array(count * 4);
+	const woods = new Uint8Array(count * 4);
 	const low = [Infinity, Infinity, Infinity];
 	const high = [-Infinity, -Infinity, -Infinity];
 	for (let k = 0; k < count; k++) {
@@ -206,6 +213,10 @@ export function buildTreeLayout({
 			const value = (deep[n]! + (bright[n]! - deep[n]!) * tint) * light;
 			looks[k * 4 + n] = Math.round(Math.sqrt(value) * 255);
 		}
+		const bark = barkOf(form, kind);
+		const ivy = ivyOf(bark, height, x, y, kind !== undefined);
+		const algae = BARKS[bark].algae * (0.25 + 0.75 * random(7));
+		woods.set([BARK_NAMES.indexOf(bark), ...[ivy, algae, random(8)].map((n) => n * 255)], k * 4);
 		if (form === "thorn" && (!look || look.blossom)) {
 			const metres = FLOWERING * 100;
 			const place = smoothScatter(x / metres, y / metres, 211);
@@ -220,5 +231,5 @@ export function buildTreeLayout({
 	}
 	const [x, y, z] = low.map((value, axis) => (value + high[axis]!) / 2) as [number, number, number];
 	const radius = Math.hypot(high[0]! - x, high[1]! - y, high[2]! - z);
-	return { count, feet, shapes, looks, sphere: [x, y, z, radius] };
+	return { count, feet, shapes, looks, woods, sphere: [x, y, z, radius] };
 }

@@ -1,16 +1,19 @@
 import { scatter } from "./scatter.ts";
+import { BARK_PATTERNS, type BarkPattern } from "./tree-barks.ts";
 import { MODEL_COUNT, modelsOf, TREE_MODELS, type TreeForm } from "./tree-forms.ts";
 import { FOLIAGE, sprayGrowth, spraySize } from "./tree-levels.ts";
 import {
 	BARK_LAYER,
 	buildTreeModel,
+	IVY_LAYER,
+	IVY_SPRAY_LAYER,
 	LEAF_PICTURES,
 	type LeafPicture,
 	type TreeModel,
 } from "./tree-models.ts";
 
 /** Layers of the leaf texture. */
-export const LEAF_LAYERS = LEAF_PICTURES.length + 1;
+export const LEAF_LAYERS = IVY_LAYER + 1;
 /** Angles above the horizon that the cards have pictures from, in degrees, bottom row first. */
 export const CARD_ANGLES = [0, 25, 50, 80] as const;
 /** Half the width of a card, and how far it goes above the top, in crown radii, and below the foot in heights. */
@@ -176,25 +179,195 @@ function drawSpray(form: LeafPicture, picture: Picture): void {
 	}
 }
 
-/** Streaks along the trunk, which repeat after the texture's size both ways. */
-function drawBark(size: number, pixels: Uint8Array): void {
-	const noise = (x: number, y: number, across: number, up: number, salt: number) => {
-		const [u, v] = [(x / size) * across, (y / size) * up];
-		const [a, b] = [Math.floor(u), Math.floor(v)];
-		const ease = (t: number) => t * t * (3 - 2 * t);
-		const value = (i: number, j: number) => scatter(i % across, j % up, salt);
-		const low = value(a, b) + (value(a + 1, b) - value(a, b)) * ease(u - a);
-		const high = value(a, b + 1) + (value(a + 1, b + 1) - value(a, b + 1)) * ease(u - a);
-		return low + (high - low) * ease(v - b);
-	};
+/** Smooth noise from 0 to 1 over a square from 0 to 1, which repeats after it, with cells that are not square. */
+function tiled(u: number, v: number, across: number, up: number, salt: number): number {
+	const [x, y] = [u * across, v * up];
+	const [a, b] = [Math.floor(x), Math.floor(y)];
+	const ease = (t: number) => t * t * (3 - 2 * t);
+	const value = (i: number, j: number) =>
+		scatter(((i % across) + across) % across, ((j % up) + up) % up, salt);
+	const [s, t] = [ease(x - a), ease(y - b)];
+	const low = value(a, b) + (value(a + 1, b) - value(a, b)) * s;
+	const high = value(a, b + 1) + (value(a + 1, b + 1) - value(a, b + 1)) * s;
+	return low + (high - low) * t;
+}
+
+/** Distances to the nearest and the next nearest of some scattered points, and a number that is the nearest's own. */
+function cells(u: number, v: number, across: number, up: number, salt: number) {
+	const [x, y] = [u * across, v * up];
+	const [a, b] = [Math.floor(x), Math.floor(y)];
+	let [first, second, own] = [9, 9, 0];
+	for (let j = b - 1; j <= b + 1; j++) {
+		for (let i = a - 1; i <= a + 1; i++) {
+			const [m, n] = [((i % across) + across) % across, ((j % up) + up) % up];
+			const dx = i + 0.15 + 0.7 * scatter(m, n, salt) - x;
+			const dy = j + 0.15 + 0.7 * scatter(m, n, salt + 1) - y;
+			const distance = Math.hypot(dx, dy);
+			if (distance < first) {
+				[first, second, own] = [distance, first, scatter(m, n, salt + 2)];
+			} else if (distance < second) second = distance;
+		}
+	}
+	return { first, second, own };
+}
+
+/**
+ * How far out the bark is at a place, about 0 to 1, which is also how light it is:
+ * the furrows are dark. `v` is up the trunk.
+ */
+const HEIGHTS: Readonly<Record<BarkPattern, (u: number, v: number) => number>> = {
+	// Fine wrinkles around it, soft patches, and a few small scars.
+	smooth(u, v) {
+		const patch = tiled(u, v, 5, 4, 460) * 0.6 + tiled(u, v, 11, 9, 461) * 0.4;
+		const wrinkle = tiled(u, v + tiled(u, v, 4, 3, 462) * 0.04, 6, 64, 463);
+		const scar = cells(
+			u + tiled(u, v, 3, 3, 468) * 0.25,
+			v + tiled(u, v, 4, 3, 469) * 0.3,
+			5,
+			6,
+			464,
+		);
+		const mark = scar.own > 0.84 ? Math.max(0, 1 - scar.first / 0.22) : 0;
+		return (
+			0.52 +
+			patch * 0.22 +
+			(wrinkle - 0.5) * 0.16 * tiled(u, v, 5, 7, 459) +
+			tiled(u, v, 70, 70, 467) * 0.1 -
+			mark * 0.4
+		);
+	},
+	// Long ridges that part and meet again around furrows.
+	ridged(u, v) {
+		const bent = u + (tiled(u, v, 4, 5, 470) - 0.5) * 0.16 + (tiled(u, v, 9, 14, 471) - 0.5) * 0.05;
+		const net = Math.abs(tiled(bent, v, 9, 3, 472) * 2 - 1);
+		const finer = Math.abs(tiled(bent, v, 19, 7, 473) * 2 - 1);
+		const ridge = Math.min(1, net * 2.1) * 0.62 + Math.min(1, finer * 2) * 0.25;
+		// Each ridge is cracked across.
+		const crack = tiled(u, v, 14, 44, 474) > 0.76 ? 0.1 : 0;
+		return ridge + tiled(u, v, 60, 34, 475) * 0.18 - crack;
+	},
+	// Flakes that are taller than they are wide and torn at their edges. Each has come loose at
+	// some of its edge only, or they would look like the shell of a tortoise.
+	plated(u, v) {
+		const bend = (across: number, up: number, salt: number) => tiled(u, v, across, up, salt) - 0.5;
+		const x = u + bend(5, 4, 480) * 0.16 + bend(13, 11, 481) * 0.08 + bend(34, 28, 482) * 0.03;
+		const y = v + bend(4, 5, 483) * 0.16 + bend(12, 13, 484) * 0.08;
+		const { first, second, own } = cells(x, y, 9, 4, 485);
+		const loose = Math.min(1, Math.max(0, tiled(u, v, 7, 8, 488) * 2.6 - 0.9));
+		const edge = Math.max(0, 1 - (second - first) * 7) * loose;
+		const fissure = Math.min(1, Math.abs(tiled(x, y, 16, 5, 489) * 2 - 1) * 4);
+		const grain = tiled(u, v, 64, 40, 492) * 0.6 + tiled(u, v, 30, 18, 493) * 0.4;
+		return 0.34 + own * 0.16 + grain * 0.24 + fissure * 0.13 - edge * 0.26;
+	},
+};
+
+/** How strongly light falls across each pattern's furrows. */
+const RELIEF: Readonly<Record<BarkPattern, number>> = { smooth: 0.35, ridged: 1, plated: 0.8 };
+
+/**
+ * Draws a pattern of bark that repeats both ways. Red is light, a half on average;
+ * green and blue are how steep it is across and up, about a half; and alpha is
+ * smooth noise, for patches of colour that are larger than the pattern.
+ */
+function drawBark(pattern: BarkPattern, size: number, pixels: Uint8Array): void {
+	const height = HEIGHTS[pattern];
+	const heights = new Float32Array(size * size);
+	let sum = 0;
 	for (let y = 0; y < size; y++) {
 		for (let x = 0; x < size; x++) {
-			const streak = noise(x, y, 24, 5, 450) * 0.55 + noise(x, y, 48, 16, 451) * 0.25;
-			const patch = noise(x, y, 4, 4, 452) * 0.35;
+			const value = height((x + 0.5) / size, (y + 0.5) / size);
+			heights[y * size + x] = value;
+			sum += value;
+		}
+	}
+	const mean = sum / size ** 2;
+	const at = (x: number, y: number) => heights[((y + size) % size) * size + ((x + size) % size)]!;
+	const byte = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255);
+	// The same slope in the same tile, whatever the size of the texture.
+	const steep = (RELIEF[pattern] * size) / 256;
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const [u, v] = [(x + 0.5) / size, (y + 0.5) / size];
+			const patch = tiled(u, v, 3, 3, 490) * 0.6 + tiled(u, v, 8, 8, 491) * 0.4;
 			pixels.set(
-				[Math.round((0.12 + streak * 0.6 + patch) * 235), 0, 255, 255],
+				[
+					byte(0.5 * (at(x, y) / mean)),
+					byte(0.5 + (at(x + 1, y) - at(x - 1, y)) * steep),
+					byte(0.5 + (at(x, y + 1) - at(x, y - 1)) * steep),
+					byte(patch),
+				],
 				(y * size + x) * 4,
 			);
+		}
+	}
+}
+
+/** One leaf of ivy, with its lobes, hanging from its stalk. `turn` is the way that it points. */
+function ivyLeaf(
+	picture: Picture,
+	x: number,
+	y: number,
+	turn: number,
+	length: number,
+	light: number,
+) {
+	for (const [lobe, share] of [
+		[-1.05, 0.62],
+		[1.05, 0.62],
+		[0, 1],
+	] as const) {
+		picture.leaf(x, y, turn + lobe, length * share, length * 0.55, light);
+	}
+}
+
+/** Shoots of ivy that stand out from a trunk: a ragged round of leaves. */
+function drawIvySpray(picture: Picture): void {
+	for (let k = 0; k < 64; k++) {
+		const angle = k * 2.399963;
+		const lobes = 0.8 + 0.2 * Math.sin(angle * 3 + 2);
+		const out = 0.38 * Math.sqrt(scatter(k, 0, 500)) * lobes;
+		const turn = -Math.PI / 2 + (scatter(k, 1, 500) - 0.5) * 2.2;
+		const light = 0.26 + 0.34 * (k / 64) + (scatter(k, 2, 500) - 0.5) * 0.2;
+		const length = 0.085 + 0.05 * scatter(k, 3, 500);
+		ivyLeaf(
+			picture,
+			0.5 + Math.cos(angle) * out,
+			0.52 + Math.sin(angle) * out,
+			turn,
+			length,
+			light,
+		);
+	}
+}
+
+/** Ivy that covers a trunk, leaf over leaf, and repeats both ways. Red is light. */
+function drawIvy(size: number, pixels: Uint8Array): void {
+	// Drawn on a larger sheet, of which the edges are then laid over the opposite sides.
+	const wide = Math.round(size * 1.25);
+	const sheet = new Uint8Array(wide * wide * 4);
+	const picture = new Picture(wide, sheet);
+	for (let k = 0; k < pixels.length; k += 4) pixels.set([26, 0, 0, 255], k);
+	const layers = 3;
+	const side = 11;
+	for (let layer = 0; layer < layers; layer++) {
+		sheet.fill(0);
+		for (let n = 0; n < side * side; n++) {
+			const r = (salt: number) => scatter(n, layer, 510 + salt);
+			const x = ((n % side) + r(0)) / side;
+			const y = (Math.floor(n / side) + r(1)) / side;
+			const turn = -Math.PI / 2 + (r(2) - 0.5) * 1.6;
+			const light = 0.24 + 0.16 * layer + (r(3) - 0.5) * 0.22;
+			const length = 0.07 + 0.035 * r(4);
+			ivyLeaf(picture, 0.1 + x * 0.8, 0.1 + y * 0.8, turn, length * 0.8, light);
+		}
+		const from = Math.round(size * 0.125);
+		for (let y = 0; y < wide; y++) {
+			for (let x = 0; x < wide; x++) {
+				const at = (y * wide + x) * 4;
+				if (sheet[at + 3] === 0) continue;
+				const to = (((y - from + size) % size) * size + ((x - from + size) % size)) * 4;
+				pixels[to] = sheet[at]!;
+			}
 		}
 	}
 }
@@ -206,7 +379,11 @@ export function buildLeafTextures(size: number): Uint8Array<ArrayBuffer> {
 	for (const [layer, form] of LEAF_PICTURES.entries()) {
 		drawSpray(form, new Picture(size, pixels.subarray(layer * bytes, (layer + 1) * bytes)));
 	}
-	drawBark(size, pixels.subarray(BARK_LAYER * bytes));
+	const layer = (n: number) => pixels.subarray(n * bytes, (n + 1) * bytes);
+	drawIvySpray(new Picture(size, layer(IVY_SPRAY_LAYER)));
+	for (const [n, pattern] of BARK_PATTERNS.entries())
+		drawBark(pattern, size, layer(BARK_LAYER + n));
+	drawIvy(size, layer(IVY_LAYER));
 	return pixels;
 }
 
@@ -367,7 +544,8 @@ function drawModel(
 		seen[k * 3 + 1] = ((y * cos - z * sin - low) / (high - low)) * side;
 		seen[k * 3 + 2] = y * sin + z * cos;
 	}
-	for (let t = 0; t < index.length; t += 3) {
+	const [{ start, count: near }] = model.meshes as [TreeModel["meshes"][number]];
+	for (let t = start; t < start + near; t += 3) {
 		const [a, b, c] = [index[t]!, index[t + 1]!, index[t + 2]!];
 		const [ax, ay] = [seen[a * 3]!, seen[a * 3 + 1]!];
 		const [bx, by] = [seen[b * 3]!, seen[b * 3 + 1]!];
@@ -375,7 +553,8 @@ function drawModel(
 		const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
 		if (Math.abs(area) < 1e-6) continue;
 		const layer = uvs[a * 4 + 2]!;
-		const wood = layer === BARK_LAYER ? 1 : 0;
+		if (layer === IVY_SPRAY_LAYER) continue;
+		const wood = layer === BARK_LAYER;
 		const [x0, x1] = [Math.min(ax, bx, cx), Math.max(ax, bx, cx)];
 		const [y0, y1] = [Math.min(ay, by, cy), Math.max(ay, by, cy)];
 		for (let y = Math.max(0, Math.ceil(y0 - 0.5)); y <= Math.min(side - 1, y1 - 0.5); y++) {
@@ -395,9 +574,10 @@ function drawModel(
 				const s = wrap(between(uvs, 4, 0) * 0.9999);
 				const r = wrap(between(uvs, 4, 1) * 0.9999);
 				const texel = ((layer * leafSize + r) * leafSize + s) * 4;
-				if (leaves[texel + 3]! < 128) continue;
+				if (!wood && leaves[texel + 3]! < 128) continue;
 				depth[k] = near;
-				const light = between(normals, 4, 3) * (leaves[texel]! / 255);
+				// Its bark is as light as any is on average.
+				const light = between(normals, 4, 3) * (wood ? 0.5 : leaves[texel]! / 255);
 				const [nx, ny, nz] = [0, 1, 2].map((n) => between(normals, 4, n)) as [
 					number,
 					number,
@@ -406,8 +586,8 @@ function drawModel(
 				drawn.set(
 					[
 						light,
-						leaves[texel + 1]! / 255,
-						Math.max(wood, leaves[texel + 2]! / 255),
+						wood ? 0 : leaves[texel + 1]! / 255,
+						wood ? 1 : leaves[texel + 2]! / 255,
 						nx,
 						ny * cos - nz * sin,
 						ny * sin + nz * cos,

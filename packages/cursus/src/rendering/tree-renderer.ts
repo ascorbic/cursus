@@ -26,7 +26,6 @@ import type { JobRunner } from "../streaming/job-runner.ts";
 import type { TreeChunkData } from "../streaming/jobs.ts";
 import type { TreeLayout } from "../streaming/tree-forms.ts";
 import { MESH_SHARES, SPRAYS } from "../streaming/tree-levels.ts";
-import { trianglesWithin } from "../streaming/tree-models.ts";
 import { type PlacedTrees, type TreeBatch, TreeSelection } from "../streaming/tree-selection.ts";
 import { LEAF_LAYERS, type TreeKit } from "../streaming/tree-textures.ts";
 import type { DetailTier } from "./detail-tiers.ts";
@@ -59,12 +58,14 @@ interface Cards {
 interface BatchMesh {
 	readonly mesh: Mesh<InstancedBufferGeometry, MeshLambertNodeMaterial>;
 	readonly batch: TreeBatch;
+	/** Where its part of the index starts. */
+	readonly start: number;
 	readonly triangles: number;
 	/** Instances that there is room for on the GPU. */
 	room: number;
 }
 
-const NAMES = ["treeFoot", "treeShape", "treeLook"] as const;
+const NAMES = ["treeFoot", "treeShape", "treeLook", "treeWood"] as const;
 const SHARED = ["position", "treeCorner", "treeNormal", "treePlace"] as const;
 
 /**
@@ -281,12 +282,11 @@ export class TreeRenderer {
 			for (const { array } of attributes) bytes += array.byteLength;
 			bytes += model.index.byteLength;
 			const index = new BufferAttribute(model.index, 1);
-			return MESH_SHARES.map((share, level): BatchMesh => {
+			return model.meshes.map(({ start, count }, level): BatchMesh => {
 				const geometry = new InstancedBufferGeometry();
 				for (const [k, name] of SHARED.entries()) geometry.setAttribute(name, attributes[k]!);
 				geometry.setIndex(index);
-				const triangles = trianglesWithin(model, share);
-				geometry.setDrawRange(0, triangles * 3);
+				geometry.setDrawRange(start, count);
 				const drawn = new Mesh(geometry as BufferGeometry, mesh) as unknown as BatchMesh["mesh"];
 				// Trees out of view are left out one by one.
 				drawn.frustumCulled = false;
@@ -295,7 +295,7 @@ export class TreeRenderer {
 				drawn.renderOrder = 1e6 + 2 + level;
 				this.object.add(drawn);
 				const batch = this.#selection.batches[n * MESH_SHARES.length + level]!;
-				return { mesh: drawn, batch, triangles, room: 0 };
+				return { mesh: drawn, batch, start, triangles: count / 3, room: 0 };
 			});
 		});
 		this.#made = { batches, leaves, pictures, mesh, card, bytes };
@@ -339,7 +339,7 @@ export class TreeRenderer {
 			mesh.visible = batch.count > 0;
 			mesh.position.set(offset.x, 0, offset.z);
 			if (drawn.room < batch.feet.length / 4) this.#makeRoom(drawn);
-			stats.gpuBytes += drawn.room * 36;
+			stats.gpuBytes += drawn.room * 40;
 			if (batch.count === 0) continue;
 			mesh.geometry.instanceCount = batch.count;
 			for (const name of NAMES) {
@@ -361,10 +361,10 @@ export class TreeRenderer {
 		const geometry = new InstancedBufferGeometry();
 		for (const name of SHARED) geometry.setAttribute(name, old.getAttribute(name));
 		geometry.setIndex(old.index);
-		geometry.setDrawRange(0, drawn.triangles * 3);
-		const arrays = [batch.feet, batch.shapes, batch.looks];
+		geometry.setDrawRange(drawn.start, drawn.triangles * 3);
+		const arrays = [batch.feet, batch.shapes, batch.looks, batch.woods];
 		for (const [n, name] of NAMES.entries()) {
-			const attribute = new InstancedBufferAttribute(arrays[n]!, 4, n === 2);
+			const attribute = new InstancedBufferAttribute(arrays[n]!, 4, n >= 2);
 			attribute.setUsage(DynamicDrawUsage);
 			geometry.setAttribute(name, attribute);
 		}
@@ -384,6 +384,7 @@ export class TreeRenderer {
 		geometry.setAttribute("treeFoot", new InstancedBufferAttribute(layout.feet, 4));
 		geometry.setAttribute("treeShape", new InstancedBufferAttribute(layout.shapes, 4));
 		geometry.setAttribute("treeLook", new InstancedBufferAttribute(layout.looks, 4, true));
+		geometry.setAttribute("treeWood", new InstancedBufferAttribute(layout.woods, 4, true));
 		geometry.instanceCount = layout.count;
 		const [x, y, z, radius] = layout.sphere;
 		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
@@ -407,6 +408,6 @@ export class TreeRenderer {
 	}
 }
 
-function bytesOf({ feet, shapes, looks }: TreeLayout): number {
-	return feet.byteLength + shapes.byteLength + looks.byteLength;
+function bytesOf({ feet, shapes, looks, woods }: TreeLayout): number {
+	return feet.byteLength + shapes.byteLength + looks.byteLength + woods.byteLength;
 }

@@ -8,6 +8,7 @@ import {
 	MeshLambertNodeMaterial,
 	type Node,
 	DoubleSide,
+	Vector4,
 } from "three/webgpu";
 import {
 	abs,
@@ -22,6 +23,7 @@ import {
 	float,
 	Fn,
 	fract,
+	If,
 	int,
 	mix,
 	modelWorldMatrix,
@@ -34,6 +36,7 @@ import {
 	texture,
 	time,
 	transformNormalToView,
+	uniformArray,
 	varying,
 	vec2,
 	vec3,
@@ -53,7 +56,8 @@ import {
 	LEVEL_CONSTANTS,
 	SPRAYS,
 } from "../streaming/tree-levels.ts";
-import { BARK_LAYER } from "../streaming/tree-models.ts";
+import { BARK_NAMES, BARK_PATTERNS, BARKS } from "../streaming/tree-barks.ts";
+import { BARK_LAYER, IVY_LAYER, IVY_SPRAY_LAYER } from "../streaming/tree-models.ts";
 import { CARD, CARD_ANGLES } from "../streaming/tree-textures.ts";
 import { gustAt } from "./wind.ts";
 
@@ -73,13 +77,26 @@ function colour(css: string) {
 	return vec3(r, g, b);
 }
 
-const BARK: Readonly<Record<TreeForm, Node<"vec3">>> = {
-	broad: colour("#6f6e62"),
-	tall: colour("#655e4f"),
-	conifer: colour("#664d3b"),
-	open: colour("#625a4b"),
-	thorn: colour("#51473b"),
-};
+/** Bark of each of `BARK_NAMES`: colour at the foot and metres across its texture, and colour higher up and its pattern. */
+const BARK_LOW = uniformArray<"vec4">(
+	BARK_NAMES.map((name) => new Vector4(...BARKS[name].low, BARKS[name].size)),
+	"vec4",
+);
+const BARK_HIGH = uniformArray<"vec4">(
+	BARK_NAMES.map((name) => {
+		const { high, pattern } = BARKS[name];
+		return new Vector4(...high, BARK_PATTERNS.indexOf(pattern));
+	}),
+	"vec4",
+);
+/** Ivy is dark and a little glossy, and algae are a dull yellow green. */
+const IVY = vec3(0.024, 0.039, 0.0135);
+const ALGAE = vec3(0.085, 0.115, 0.035);
+/** Half the width of a spray of ivy, and how far ivy makes a trunk thicker, in metres. */
+const IVY_SPRAY = 0.3;
+const IVY_DEPTH = 0.045;
+/** Share of a tree's height over which its ivy thins out. */
+const IVY_EDGE = 0.07;
 /** Hawthorn in flower is cream, and in the shade it takes up the green of the leaves around it. */
 const BLOSSOM = colour("#f1eeda");
 const BLOSSOM_SHADE = colour("#9fb17a");
@@ -87,6 +104,9 @@ const BLOSSOM_SHADE = colour("#9fb17a");
 const foot = attribute<"vec4">("treeFoot", "vec4");
 const shape = attribute<"vec4">("treeShape", "vec4");
 const look = attribute<"vec4">("treeLook", "vec4");
+const wood = attribute<"vec4">("treeWood", "vec4");
+const barkLow = BARK_LOW.element(int(wood.x.mul(255).add(0.5))) as unknown as Node<"vec4">;
+const barkHigh = BARK_HIGH.element(int(wood.x.mul(255).add(0.5))) as unknown as Node<"vec4">;
 const model = shape.w.floor();
 /** Random numbers from 0 to 1, which are the tree's own. */
 const own = shape.w.fract();
@@ -115,6 +135,13 @@ function flowering(at: Node<"vec3">, amount: Node<"float">): Node<"float"> {
 	const here = waves.add(at.y.sub(0.5).mul(0.2)).clamp();
 	const needed = mix(float(1.1), float(0.05), amount);
 	return smoothstep(needed.sub(0.16), needed.add(0.16), here);
+}
+
+/** The colour of a tree's bark at a share of its height. */
+function barkAt(rise: Node<"float">): Node<"vec3"> {
+	return mix(barkLow.xyz, barkHigh.xyz, smoothstep(0.12, 0.6, rise)).mul(
+		wood.w.mul(0.36).add(0.82),
+	);
 }
 
 /** Different at each pixel, and even over any few that are next to each other. */
@@ -150,6 +177,39 @@ function glow(colour: Node<"vec3">): Node<"vec3"> {
 	return colour.mul(vec3(0.2, 0.23, 0.2));
 }
 
+/** How thick ivy is at a share of a tree's height, 0 to 1, if it goes up to `top`, or is 0 and there is none. */
+function ivied(top: Node<"float">, rise: Node<"float">, ragged: Node<"float">): Node<"float"> {
+	const left = smoothstep(-IVY_EDGE, IVY_EDGE * 0.3, top.sub(rise).add(ragged));
+	return select(top.greaterThan(0.01), left, float(0));
+}
+
+/**
+ * The normal of bark with its ridges and furrows, from what its texture says of
+ * their slopes, and that of anything else as it is.
+ */
+function relief(
+	round: Node<"vec3">,
+	isBark: Node<"bool">,
+	at: Node<"vec2">,
+	seen: Node<"vec4">,
+): Node<"vec3"> {
+	return Fn(() => {
+		const normal = round.normalize().toVar();
+		const [right, down] = [dFdx(positionView).toVar(), dFdy(positionView).toVar()];
+		const [across, along] = [dFdx(at).toVar(), dFdy(at).toVar()];
+		If(isBark, () => {
+			// The ways in which the texture's two sides run, as they are seen here.
+			const [a, b] = [cross(down, normal), cross(normal, right)];
+			const u = a.mul(across.x).add(b.mul(along.x)).toVar();
+			const v = a.mul(across.y).add(b.mul(along.y)).toVar();
+			const scale = u.dot(u).max(v.dot(v)).max(1e-20).inverseSqrt();
+			const slope = seen.yz.sub(0.5).mul(-2.6).mul(scale);
+			normal.assign(normal.add(u.mul(slope.x)).add(v.mul(slope.y)).normalize());
+		});
+		return normal;
+	})();
+}
+
 function createMaterial(): MeshLambertNodeMaterial {
 	const material = new MeshLambertNodeMaterial({ side: DoubleSide });
 	// Soft edges to leaves, from the samples that there are at every pixel anyway.
@@ -174,7 +234,8 @@ export function createTreeMeshMaterial(
 	const centre = positionGeometry;
 	const height = foot.w;
 	const radius = shape.x;
-	const wood = place.z.greaterThan(BARK_LAYER - 0.5);
+	const isWood = place.z.greaterThan(BARK_LAYER - 0.5);
+	const isIvy = place.z.sub(IVY_SPRAY_LAYER).abs().lessThan(0.5);
 
 	const root = modelWorldMatrix.mul(vec4(foot.xyz, 1)).xyz;
 	const distance = root.distance(cameraPosition);
@@ -255,14 +316,25 @@ export function createTreeMeshMaterial(
 	);
 	// Leaves in the viewer's face would hide everything.
 	const near = modelWorldMatrix.mul(vec4(middle, 1)).xyz.distance(cameraPosition);
-	const clear = select(wood, float(1), smoothstep(0.5, 2, near));
+	const clear = select(isWood, float(1), smoothstep(0.5, 2, near));
+	const outward = turned(facing.xyz);
+	// A trunk is as thick as its leaves of ivy, and sprays of those stand on it where it has any.
+	const climbed = ivied(wood.y, up, float(0));
+	const sleeve = outward.mul(
+		select(isWood, climbed.mul(IVY_DEPTH).mul(place.w.min(1)), shape.y.mul(place.w)),
+	);
 	const offset = turned(corner.xyz)
-		.mul(select(wood, shape.y, spray))
+		.mul(select(isWood, shape.y, select(isIvy, climbed.mul(IVY_SPRAY), spray)))
+		.add(select(isWood.or(isIvy), sleeve, vec3(0)))
 		.mul(size)
 		.mul(clear);
 	// Each spray also shakes by itself, faster in a gust.
 	const shake = centre.x.mul(31).add(centre.y.mul(57)).add(centre.z.mul(43)).add(third.mul(20));
-	const flutter = place.w.mul(spray).mul(size).mul(clear).mul(gust.mul(0.022).add(0.034));
+	const flutter = select(isWood, 0, select(isIvy, 0.3, place.w))
+		.mul(spray)
+		.mul(size)
+		.mul(clear)
+		.mul(gust.mul(0.022).add(0.034));
 	const shaken = vec3(
 		sin(time.mul(3.7).add(shake)),
 		sin(time.mul(4.9).add(shake.mul(1.7))).mul(0.8),
@@ -271,29 +343,84 @@ export function createTreeMeshMaterial(
 
 	const material = createMaterial();
 	material.positionNode = middle.add(offset).add(shaken);
-	material.normalNode = transformNormalToView(varying(turned(facing.xyz))).normalize();
 
-	const light = varying(facing.w);
-	const leaf = varying(look.xyz.mul(look.xyz));
-	const blossom = varying(flowering(centre, look.w));
-	const bark = varying(byForm(BARK));
-	const mesh = varying(meshShare(distance, reach));
-	const away = varying(distance);
-	const at = varying(place.xyz);
-	const seen = texture(leaves, at.xy).depth(int(at.z.add(0.5))) as unknown as Node<"vec4">;
+	// Together, as there can be only so many values from a corner to a pixel.
+	const leaf = varying(vec4(select(isIvy, IVY, look.xyz.mul(look.xyz)), flowering(centre, look.w)));
+	const bark = varying(vec4(barkAt(up), facing.w));
+	// The damp side is away from the sun.
+	const damp = outward
+		.dot(vec3(-0.5, 0.1, -0.86))
+		.mul(0.5)
+		.add(0.5);
+	const grown = varying(
+		vec4(
+			meshShare(distance, reach),
+			distance,
+			damp.mul(wood.z),
+			select(wood.y.greaterThan(0.01), wood.y.sub(up), -1),
+		),
+	);
+	const barkSize = barkLow.w;
+	// A whole number of times around, or it would not meet itself, except on what is too thin to show it.
+	const times = shape.y
+		.mul(place.w)
+		.mul(2 * Math.PI)
+		.div(barkSize);
+	const fitted = select(times.greaterThan(0.75), times.add(0.5).floor(), times);
+	const at = varying(
+		select(
+			isWood,
+			vec3(
+				place.x.mul(fitted).add(second),
+				place.y.mul(scale).div(barkSize).add(third),
+				barkHigh.w.add(BARK_LAYER),
+			),
+			place.xyz,
+		),
+	);
+	const isBark = at.z.greaterThan(BARK_LAYER - 0.5);
+	const seen = texture(leaves, at.xy)
+		.depth(int(at.z.add(0.5)))
+		.toVar() as unknown as Node<"vec4">;
+	const steps = [dFdx(at.xy).toVar(), dFdy(at.xy).toVar()] as const;
+	/** Another look at the textures, at a scale of its own: a pixel's neighbours may not do the same. */
+	const lookAgain = (layer: Node<"int">, scale: number) =>
+		texture(leaves, at.xy.mul(scale))
+			.depth(layer)
+			.grad(steps[0].mul(scale), steps[1].mul(scale)) as unknown as Node<"vec4">;
 	material.colorNode = Fn(() => {
-		Discard(pixelNoise.greaterThanEqual(mesh));
-		return treeColour(seen.xyz, leaf, blossom, bark).mul(light);
+		Discard(pixelNoise.greaterThanEqual(grown.x));
+		const colour = treeColour(seen.xyz, leaf.xyz, leaf.w, bark.xyz).toVar();
+		If(isBark, () => {
+			// Patches that are larger than the texture, so that it is not seen to repeat.
+			const patch = lookAgain(int(at.z.add(0.5)), 0.37).w.toVar();
+			// And finer grain, for when it is so near that the texture would be a blur.
+			const grain = lookAgain(int(at.z.add(0.5)), 4.3)
+				.x.add(0.5)
+				.toVar();
+			const tone = bark.xyz.mul(seen.x.mul(2)).mul(grain).mul(patch.mul(0.7).add(0.65));
+			const green = smoothstep(0.42, 0.72, patch.mul(0.5).add(grown.z.mul(0.6)));
+			colour.assign(mix(tone, ALGAE.mul(seen.x.mul(2)), green.mul(0.6)));
+			// It thins out upwards, and where it is thin there is bark between the leaves.
+			const ivy = smoothstep(-IVY_EDGE, IVY_EDGE, grown.w.add(patch.sub(0.55).mul(0.4)));
+			If(ivy.greaterThan(0.01), () => {
+				const leafy = lookAgain(int(IVY_LAYER), 1.3).x;
+				const bare = ivy.mul(0.56).oneMinus();
+				const covered = smoothstep(bare.sub(0.04), bare.add(0.04), leafy.add(0.42));
+				colour.assign(mix(colour, IVY.mul(leafy.mul(2.2)).mul(patch.mul(0.9).add(0.55)), covered));
+			});
+		});
+		return colour.mul(bark.w);
 	})();
 	// A spray seen from its edge would be a streak of stretched leaves.
 	const flat = cross(dFdx(positionView), dFdy(positionView)).normalize();
 	const turnedAway = abs(flat.dot(positionView.normalize()));
-	material.opacityNode = seen.w.mul(
-		select(at.z.greaterThan(BARK_LAYER - 0.5), float(1), smoothstep(0.18, 0.5, turnedAway)),
-	);
+	material.opacityNode = select(isBark, 1, seen.w.mul(smoothstep(0.18, 0.5, turnedAway)));
+	const round = varying(transformNormalToView(outward));
+	material.normalNode = relief(round, isBark, at.xy, seen);
 	material.emissiveNode = glow(material.colorNode as Node<"vec3">);
 	// Averaged from further away, gaps between leaves would otherwise eat the leaves.
-	material.alphaTestNode = mix(float(0.4), float(0.2), away.div(70).clamp());
+	material.alphaTestNode = mix(float(0.4), float(0.2), grown.y.div(70).clamp());
 	return material;
 }
 
@@ -340,9 +467,6 @@ export function createTreeCardMaterial(
 	);
 
 	const flip = select(second.greaterThan(0.5), float(1), float(-1));
-	const column = varying(model);
-	const across = varying(corner.x.mul(flip).mul(0.5).add(0.5));
-	const share = varying(mesh);
 	// Each tree changes from one picture to the next at angles of its own, and pixel by pixel.
 	const degrees = angle.mul(180 / Math.PI);
 	const picture = CARD_ANGLES.slice(1).reduce<Node<"float">>(
@@ -355,15 +479,21 @@ export function createTreeCardMaterial(
 			),
 		float(0),
 	);
-	const wanted = varying(picture);
-	const bark = varying(byForm(BARK));
 	// Together, as there can be only so many values from a corner to a pixel.
+	const which = varying(vec4(corner.x.mul(flip).mul(0.5).add(0.5), model, mesh, picture));
+	const [across, column, share, wanted] = [which.x, which.y, which.z, which.w];
 	const tint = varying(vec4(look.xyz.mul(look.xyz), look.w));
+	const bark = varying(vec4(barkAt(float(0.2)), wood.y));
 	// The height that a pixel is at, and how much of the picture's height is the tree's.
-	const rise = varying(along.div(height.mul(cosine)));
-	const base = varying(mix(float(MODEL_BASE), shape.z.div(height), cosine.mul(cosine)));
-	const whole = varying(height.mul(cosine).div(high.sub(low)));
-	const foots = varying(low.negate().div(high.sub(low)));
+	const span = varying(
+		vec4(
+			along.div(height.mul(cosine)),
+			mix(float(MODEL_BASE), shape.z.div(height), cosine.mul(cosine)),
+			height.mul(cosine).div(high.sub(low)),
+			low.negate().div(high.sub(low)),
+		),
+	);
+	const [rise, base, whole, foots] = [span.x, span.y, span.z, span.w];
 
 	const local = Fn(() => {
 		// The model's crown starts at one height, and each tree's at its own.
@@ -394,7 +524,9 @@ export function createTreeCardMaterial(
 	material.colorNode = Fn(() => {
 		Discard(pixelNoise.lessThan(share));
 		const at = vec3(across.sub(0.5).mul(2 * CARD.wide), rise.clamp(), 0);
-		return treeColour(seen.xyz, tint.xyz, flowering(at, tint.w), bark);
+		const climbed = ivied(bark.w, rise, pixelNoise.sub(0.5).mul(0.05));
+		const covered = mix(bark.xyz, IVY, climbed);
+		return treeColour(seen.xyz, tint.xyz, flowering(at, tint.w), covered);
 	})();
 	material.opacityNode = seen.w;
 	material.emissiveNode = glow(material.colorNode as Node<"vec3">);

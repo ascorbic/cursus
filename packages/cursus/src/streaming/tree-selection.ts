@@ -13,9 +13,10 @@ export class TreeBatch {
 	feet = new Float32Array(0);
 	shapes = new Float32Array(0);
 	looks = new Uint8Array(0);
+	woods = new Uint8Array(0);
 	count = 0;
 
-	add({ feet, shapes, looks }: TreeLayout, k: number, x: number, z: number): void {
+	add({ feet, shapes, looks, woods }: TreeLayout, k: number, x: number, z: number): void {
 		const at = this.count * 4;
 		if (at === this.feet.length) this.#grow();
 		const from = k * 4;
@@ -26,19 +27,22 @@ export class TreeBatch {
 		for (let n = 0; n < 4; n++) {
 			this.shapes[at + n] = shapes[from + n]!;
 			this.looks[at + n] = looks[from + n]!;
+			this.woods[at + n] = woods[from + n]!;
 		}
 		this.count++;
 	}
 
 	#grow(): void {
 		const length = Math.max(64, this.feet.length * 2);
-		const { feet, shapes, looks } = this;
+		const { feet, shapes, looks, woods } = this;
 		this.feet = new Float32Array(length);
 		this.shapes = new Float32Array(length);
 		this.looks = new Uint8Array(length);
+		this.woods = new Uint8Array(length);
 		this.feet.set(feet);
 		this.shapes.set(shapes);
 		this.looks.set(looks);
+		this.woods.set(woods);
 	}
 }
 

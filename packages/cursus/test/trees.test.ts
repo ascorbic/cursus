@@ -27,7 +27,16 @@ import {
 	spraySize,
 } from "../src/streaming/tree-levels.ts";
 import { GENUS_LOOKS } from "../src/streaming/tree-kinds.ts";
-import { buildTreeModel, trianglesWithin } from "../src/streaming/tree-models.ts";
+import { BARK_NAMES, BARKS, barkOf, ivyOf } from "../src/streaming/tree-barks.ts";
+import {
+	BARK_LAYER,
+	buildTreeModel,
+	growTree,
+	IVY_LAYER,
+	IVY_SPRAY_LAYER,
+	tipsOf,
+} from "../src/streaming/tree-models.ts";
+import { buildLeafTextures, LEAF_LAYERS } from "../src/streaming/tree-textures.ts";
 import { TreeSelection } from "../src/streaming/tree-selection.ts";
 import { scatter } from "../src/streaming/scatter.ts";
 
@@ -235,9 +244,10 @@ describe("foliageOf", () => {
 		for (const form of new Set(TREE_MODELS)) {
 			const model = buildTreeModel(form, 0, SPRAYS);
 			expect(model.centres.length / 3).toBeLessThan(2 ** 16);
-			expect(model.index.length / 3).toBeLessThan(5000);
-			expect(trianglesWithin(model, MESH_SHARES[1])).toBeLessThan(2400);
-			expect(trianglesWithin(model, MESH_SHARES[2])).toBeLessThan(1000);
+			const [near, middle, far] = model.meshes.map(({ count }) => count / 3);
+			expect(near).toBeLessThan(5500);
+			expect(middle).toBeLessThan(2400);
+			expect(far).toBeLessThan(900);
 		}
 	});
 });
@@ -499,13 +509,62 @@ describe("models", () => {
 		}
 	});
 
-	it("are in order of rank, so that a part of one is a simpler tree", () => {
-		const model = buildTreeModel("broad", 0, SPRAYS);
-		expect(model.ranks.toSorted()).toEqual(model.ranks);
-		const counts = MESH_SHARES.map((share) => trianglesWithin(model, share));
-		expect(counts[0]).toBe(model.index.length / 3);
-		expect(counts[1]).toBeLessThan(counts[0]! * 0.65);
-		expect(counts[2]).toBeLessThan(counts[1]!);
+	it("leave out of the meshes for further away only what does not show there", () => {
+		for (const form of TREE_FORMS) {
+			const { meshes, index, corners, uvs } = buildTreeModel(form, 0, SPRAYS);
+			expect(meshes).toHaveLength(MESH_SHARES.length);
+			for (const [n, { start, count }] of meshes.entries()) {
+				const sprays = new Set<number>();
+				for (const corner of index.subarray(start, start + count)) {
+					expect(corners[corner * 4 + 3]).toBeLessThanOrEqual(MESH_SHARES[n]!);
+					if (uvs[corner * 4 + 2]! < IVY_SPRAY_LAYER) sprays.add(corner >> 2);
+				}
+				expect(sprays.size).toBeGreaterThanOrEqual(Math.floor(MESH_SHARES[n]! * SPRAYS));
+			}
+			expect(meshes[1]!.count).toBeLessThan(meshes[0]!.count * 0.65);
+			expect(meshes[2]!.count).toBeLessThan(meshes[1]!.count);
+		}
+	});
+
+	it("have round trunks that spread at the foot, and boughs that narrow all the way", () => {
+		for (const form of TREE_FORMS) {
+			const { boughs } = growTree(form, 0, SPRAYS);
+			const trunk = boughs[0]!;
+			expect(trunk.sides).toBeGreaterThanOrEqual(12);
+			expect(trunk.radii[0]).toBeGreaterThan(trunk.radii[3]! * 1.3);
+			for (const { path, radii, light, sides, coarse, parent } of boughs) {
+				expect(radii).toHaveLength(path.length);
+				expect(light).toHaveLength(path.length);
+				expect(sides % coarse).toBe(0);
+				expect(sides).toBeGreaterThanOrEqual(radii[0]! > 0.3 ? 8 : 3);
+				for (let n = 1; n < radii.length; n++) {
+					expect(radii[n]).toBeLessThanOrEqual(radii[n - 1]!);
+				}
+				if (parent !== undefined) expect(radii[0]).toBeLessThanOrEqual(boughs[parent]!.radii[0]!);
+			}
+		}
+	});
+
+	it("have leaves at the end of every bough, branch and twig", () => {
+		for (const form of TREE_FORMS) {
+			for (const variant of [0, 1]) {
+				const { boughs, sprays } = growTree(form, variant, SPRAYS);
+				// Each main bough of a broadleaved tree divides.
+				if (form !== "conifer") {
+					const parents = new Set(boughs.map(({ parent }) => parent));
+					for (const [k, { sides }] of boughs.entries())
+						if (sides > 3) expect(parents).toContain(k);
+				}
+				// A conifer's sprays are longer than the gaps between its whorls.
+				const near = form === "conifer" ? 0.36 : 0.12;
+				for (const tip of tipsOf(boughs).filter(([, y]) => y > 0)) {
+					const nearest = Math.min(
+						...sprays.map(({ at }) => Math.hypot(at[0] - tip[0], at[1] - tip[1], at[2] - tip[2])),
+					);
+					expect(nearest).toBeLessThan(near);
+				}
+			}
+		}
 	});
 
 	it("come with cards that have something in every picture and nothing at the sides", async () => {
@@ -526,6 +585,75 @@ describe("models", () => {
 			}
 		}
 		expect(CARD_FADE).toBeLessThan(1);
+	});
+});
+
+describe("bark", () => {
+	const sure = { habit: "deciduous", habitConfidence: "inferred", genusConfidence: "conjectural" };
+
+	it("is that of the genus, and otherwise of the form", () => {
+		expect(barkOf("broad", { ...sure, genus: "beech" })).toBe("beech");
+		expect(barkOf("broad", { ...sure, genus: "oak" })).toBe("oak");
+		expect(barkOf("conifer", { ...sure, genus: "pine" })).toBe("pine");
+		expect(barkOf("open", { ...sure, genus: "hawthorn" })).toBe("thorn");
+		expect(barkOf("tall", { ...sure, genus: "monkey_puzzle" })).toBe(barkOf("tall"));
+		expect(barkOf("tall", { ...sure, genus: "constructor" })).toBe(barkOf("tall"));
+		for (const form of TREE_FORMS) expect(BARK_NAMES).toContain(barkOf(form));
+		// Every genus that has leaves of its own has a bark that suits its form.
+		for (const [genus, { form }] of Object.entries(GENUS_LOOKS)) {
+			const own = barkOf("broad", { ...sure, genus });
+			if (form === "conifer") expect(["pine", "spruce", "larch"]).toContain(own);
+			if (form === "thorn") expect(own).toBe("thorn");
+		}
+	});
+
+	it("reaches the renderer with each tree's layout, the same on every visit", () => {
+		const trees = chunkOf([[10, 20, 18, 7, UNKNOWN]]);
+		trees.kind[0] = 1;
+		const layout = (genus: string) =>
+			buildTreeLayout({ trees, kinds: { 1: { ...sure, genus } }, east: 0, north: 0 })!;
+		expect(BARK_NAMES[layout("beech").woods[0]!]).toBe("beech");
+		expect(BARK_NAMES[layout("pine").woods[0]!]).toBe("pine");
+		expect(layout("oak").woods).toEqual(layout("oak").woods);
+	});
+
+	it("has ivy on some trees and not others, seldom on beeches, and never on thorns or small trees", () => {
+		const share = (name: (typeof BARK_NAMES)[number], height = 14, inWood = false) => {
+			let count = 0;
+			for (let k = 0; k < 2000; k++) {
+				const top = ivyOf(name, height, (k % 50) * 900, Math.floor(k / 50) * 900, inWood);
+				expect(top).toBeLessThan(0.56);
+				if (top > 0) count++;
+			}
+			return count / 2000;
+		};
+		expect(share("sycamore")).toBeGreaterThan(0.5);
+		expect(share("sycamore")).toBeLessThan(0.8);
+		expect(share("sycamore", 14, true)).toBeLessThan(share("sycamore"));
+		expect(share("beech")).toBeLessThan(share("sycamore") * 0.6);
+		expect(share("thorn")).toBe(0);
+		expect(share("sycamore", 5)).toBe(0);
+	});
+
+	it("is drawn as light as any other on average, and meets itself at its edges", () => {
+		const size = 64;
+		const pixels = buildLeafTextures(size);
+		expect(pixels).toHaveLength(size * size * 4 * LEAF_LAYERS);
+		for (let layer = BARK_LAYER; layer < IVY_LAYER; layer++) {
+			const red = (x: number, y: number) => pixels[((layer * size + y) * size + x) * 4]!;
+			let [sum, step, seam] = [0, 0, 0];
+			for (let y = 0; y < size; y++) {
+				for (let x = 0; x < size; x++) sum += red(x, y);
+				for (let x = 1; x < size; x++) step += Math.abs(red(x, y) - red(x - 1, y)) / (size - 1);
+				seam += Math.abs(red(0, y) - red(size - 1, y));
+			}
+			expect(sum / size ** 2 / 255).toBeCloseTo(0.5, 1);
+			expect(seam).toBeLessThan(step * 2);
+		}
+		for (const { size: metres, low, high } of Object.values(BARKS)) {
+			expect(metres).toBeGreaterThan(0.2);
+			for (const value of [...low, ...high]) expect(value).toBeLessThan(0.5);
+		}
 	});
 });
 

@@ -141,7 +141,6 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 				model.normals,
 				model.uvs,
 				model.index,
-				model.ranks,
 			]);
 			const transfer = [...arrays, leaves, cards.looks, cards.normals].map(({ buffer }) => buffer);
 			return { output, transfer };
@@ -149,7 +148,7 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		case "tree-layout": {
 			const output = buildTreeLayout(job.input);
 			const transfer = output
-				? [output.feet.buffer, output.shapes.buffer, output.looks.buffer]
+				? [output.feet, output.shapes, output.looks, output.woods].map(({ buffer }) => buffer)
 				: [];
 			return { output, transfer };
 		}
