@@ -51,7 +51,9 @@ This gives a vertical step of `5` mm (`0.005` m) and a range up to `327.67` m. T
 The exact rules, so that two implementations produce the same bytes:
 
 - Decoding is `height = offset + value * scale`. In version `0`, `offset` is `0` and `scale` is `0.005`.
-- Encoding rounds to the nearest integer, with ties going to the even integer.
+- Encoding divides the height by `scale` in 64-bit floating point and rounds to the nearest integer, with ties going to the even integer.
+- Numbers in the manifest are written in their shortest form that reads back exactly, such as `0.005` and `385000.5`.
+- The pointer file follows the manifest's serialisation rules.
 - A negative height cannot be encoded and is an error at bake time, like one that is too high.
 - Hashes are SHA-256, written as `64` lowercase hexadecimal characters.
 - A blob's hash is taken over the compressed bytes of the file. Identical tiles are only shared if the compression is reproducible, so the pipeline fixes its Brotli settings and pins the library version.
@@ -178,3 +180,5 @@ To be settled before the format is frozen in phase 3:
 - whether `256` intervals is the right tile size for streaming
 - how the manifest's tile index scales to the whole area (about `23,000` tiles) and whether it should be split
 - how missing source data inside a tile should be filled
+- whether to transform the samples before compression: raw heights compress only about 2.1 times for a full tile, and on a sample of 42 tiles storing the differences along each row reached about 3 times
+- whether a height a fraction of a millimetre below zero should round to zero instead of being an error

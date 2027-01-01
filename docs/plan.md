@@ -300,7 +300,9 @@ The measures are ground class accuracy, feature displacement, false detections, 
 
 The order is chosen to test the expensive-to-change decisions early. A small game is playable in phase 2, before anything is frozen; bare terrain covers the whole area-of-interest box in phase 3; detail layers are developed on the first tile and the validation patches, then rolled out across the core.
 
-### Phase 0: foundations
+### Phase 0: foundations (complete)
+
+Completed on 1 January 2027. The first tile's four lidar products are in the private bucket, validated, and every other source is mirrored for the first tile.
 
 - **Goal:** Verified sources, storage and pipeline scaffolding.
 - **Tasks:** Close the items listed as not yet verified in the [source register](sources.md); mirror the first tile's lidar products into the `source` layer; review the first draft of the core zone boundary; create the private data bucket; create the pipeline skeleton with a locked Python environment and the hash-keyed task runner; settle the open decisions marked phase 0.

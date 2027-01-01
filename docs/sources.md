@@ -42,7 +42,7 @@ The per-survey products: DTM (digital terrain model, bare earth), first-return D
 
 - **Licence:** OGL. Attribution: "© Environment Agency copyright and/or database right 2022. All rights reserved."
 - **Format:** 1 m GeoTIFF in 5 km tiles. Heights are in metres above Ordnance Datum Newlyn. Vertical accuracy is stated as ±15 cm RMSE for the surveys that feed the composite.
-- **Coverage (tested):** every product exists for all 45 tiles. This was checked per tile; gaps inside tiles were not checked.
+- **Coverage (tested):** every product exists for all 45 tiles. This was checked per tile. Inside the first tile, the terrain model has no missing pixels and the first-return surface model is missing 0.11%; other tiles have not been checked.
 - **Survey dates (tested, from the index):**
   - West: 25 February 2018.
   - North and centre: 10 December 2018 to 9 January 2019, with one block flown 25–29 April 2019, which may have some leaf on.
@@ -248,7 +248,7 @@ For later period settings. Out of copyright does not mean free of terms: many sc
 
 ## Not yet verified
 
-- Gaps inside lidar tiles.
+- Gaps inside lidar tiles other than the first.
 - OpenStreetMap completeness away from the first tile, especially the three squares that look short of buildings.
 - Whether any track is missing from both sources.
 - Sentinel-2 pixels.
