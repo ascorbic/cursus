@@ -1,13 +1,13 @@
 # @ascorbic/cursus
 
-Streaming world client for [Cursus](https://github.com/ascorbic/cursus), an open-data model of Salisbury Plain. It streams, draws and collides with the [published terrain format](../../docs/formats/terrain.md). The data entry point also reads the other layers of the [published world format](../../docs/formats/world.md): ground classes, features and trees. See the [plan](../../docs/plan.md) for what is still to come.
+Streaming world client for [Cursus](https://github.com/ascorbic/cursus), an open-data model of Salisbury Plain. It streams, draws and collides with the [published terrain format](../../docs/formats/terrain.md) and the other layers of the [published world format](../../docs/formats/world.md): ground classes, buildings, stones and trees. See the [plan](../../docs/plan.md) for what is still to come.
 
 | Entry point                  | Contents                                                                                                         | Needs     |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------- |
 | `@ascorbic/cursus/data`      | Loading manifests (versions 0 and 1), tiles and chunks, lattice arithmetic, height queries. Also the main entry. | Nothing   |
-| `@ascorbic/cursus/streaming` | Requesting, decoding and evicting tiles                                                                          | A browser |
-| `@ascorbic/cursus/rendering` | Terrain with levels of detail                                                                                    | three.js  |
-| `@ascorbic/cursus/physics`   | A player who walks on the ground                                                                                 | Rapier    |
+| `@ascorbic/cursus/streaming` | Requesting, decoding and evicting tiles and chunks; finding what is pointed at                                   | A browser |
+| `@ascorbic/cursus/rendering` | Terrain with levels of detail, buildings, stones and trees                                                       | three.js  |
+| `@ascorbic/cursus/physics`   | A player who walks on the ground, around what stands on it                                                       | Rapier    |
 | `@ascorbic/cursus/worker`    | The web worker started by `WorkerJobRunner`                                                                      | A browser |
 
 ```ts
@@ -31,9 +31,33 @@ streamer.endFrame();
 renderer.render(scene, camera);
 ```
 
+A world of version 1 has features and trees as well. Terrain is coloured by ground class without being asked; the rest needs a `FeatureStreamer`:
+
+```ts
+import { FeatureRenderer } from "@ascorbic/cursus/rendering";
+import { FeatureStreamer, hasFeatures, pickFeature } from "@ascorbic/cursus/streaming";
+
+if (hasFeatures(world)) {
+	const features = new FeatureStreamer({ world, jobs });
+	const standing = new FeatureRenderer({ features, terrain });
+	scene.add(standing.object);
+	// Also give `features` to `Walker.create`, to collide with them.
+
+	// In every frame, before the walker's update and after the terrain's:
+	features.update(easting, northing);
+	standing.update();
+
+	// What is along a line of sight, which is a position and a direction:
+	const groundAt = (e: number, n: number) => streamer.surfaceAt(e, n);
+	const found = pickFeature(features, ray, { groundAt })?.feature;
+}
+```
+
+`features.index` has every feature that is loaded, by ID. It holds each one once, though a building is in every chunk that it touches, and `wayLines` joins up a way that was cut at the edges of chunks.
+
 [demos/viewer](../../demos/viewer) is a complete example.
 
-To read the layers that only version 1 worlds have:
+To read those layers without streaming them:
 
 ```ts
 import { ChunkGrid, loadVectorChunk } from "@ascorbic/cursus/data";
@@ -68,7 +92,9 @@ The viewer uses the built package, so run `pnpm build` again after changing it. 
 CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
 ```
 
-The page's query string can set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a different `world` URL, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `fog` (density per metre near the ground, or 0; it thins with height) and `pixelratio` (the highest allowed; the default is 1.5).
+The page's query string chooses the world with `game`, `style` and `reconstruction`; the default is `viewer`, `plain` and `present`, which is bare terrain. `?game=patch` has every layer, and a short list of places to visit. Progress is kept in the browser's storage, for each game and reconstruction, by feature ID. If a feature on the list has since been retired, the list says what became of it.
+
+The query string can also set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a whole `world` URL instead of those names, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `fog` (density per metre near the ground, or 0; it thins with height) and `pixelratio` (the highest allowed; the default is 1.5).
 
 On a touchscreen, the left thumb moves a stick that appears where it lands in the lower left: push to walk, and past the outer ring to run, or to fly four times faster. Dragging anywhere else turns the view. Buttons in the lower right jump, fly and walk on by itself, and set the speed of the last two. On small screens the readout is one line, with the position and the median, 95th percentile and worst frame times since the last reset; tap it for the rest.
 
