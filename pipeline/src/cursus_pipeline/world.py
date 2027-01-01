@@ -160,6 +160,8 @@ class World:
         names = {tile.ea_name for tile in mapped}
         for tile in mapped:
             label = f"observe osm {tile.os_name}" + ("" if pinned else f" as of {snapshot}")
+            if label in self._results:
+                continue
             result = self._run(label, observe_task(snapshot, tile, mapped))
             for owner, found in result.record["details"]["elsewhere"].items():
                 if owner not in names:
@@ -361,12 +363,12 @@ class World:
             self._tell(f"not compared: {tile.os_name}, which only one of the snapshots has")
         # A tile's own response is complete only for what touches the tile itself, so whatever
         # touches just its margin could be missing from one of them for no reason.
-        old = [
-            row
-            for tile in both
-            for row in self._observations(before, [tile], "touches")
-            if tables.touches(row.geometry, tile, 0)
-        ]
+        old = self._observations(before, earlier, "touches")
+        sure = {
+            row.founding
+            for row in old
+            if any(tables.touches(row.geometry, tile, 0) for tile in both)
+        }
         ledger, versions = read_ledger(self.authored.ledger), self.authored.versions()
         rows = self._observations(before, earlier, "observations")
         mapped = {tile.ea_name for tile in earlier}
@@ -376,7 +378,7 @@ class World:
             chosen, _ = choose(plan, admitted, versions, self.authored.overrides(), ledger, mapped)
             shown[plan.name] = {each.feature: each.version for each in chosen}
         new = self._observations(after, later, "touches")
-        return compare(old, new, ledger, versions, shown, {tile.ea_name for tile in later})
+        return compare(old, sure, new, ledger, versions, shown, {tile.ea_name for tile in later})
 
     def check(self) -> None:
         """Raise if anything has to be decided before this world is published."""

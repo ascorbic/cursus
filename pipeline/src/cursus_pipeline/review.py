@@ -98,6 +98,7 @@ class Review:
 
 def compare(
     old: Collection[Observation],
+    sure: Collection[str],
     new: Collection[Observation],
     ledger: Ledger,
     versions: Iterable[AuthoredVersion],
@@ -106,16 +107,18 @@ def compare(
 ) -> Review:
     """Compare two snapshots.
 
+    `sure` are the old observations that would be in the new snapshot if they were still there.
     `shown` has, for each reconstruction, the version that it selects of each feature, with the old
     snapshot. `tiles` are the source tiles that the new one has.
     """
-    return _Comparison(old, new, ledger, versions, shown, tiles).review()
+    return _Comparison(old, sure, new, ledger, versions, shown, tiles).review()
 
 
 class _Comparison:
     def __init__(
         self,
         old: Collection[Observation],
+        sure: Collection[str],
         new: Collection[Observation],
         ledger: Ledger,
         versions: Iterable[AuthoredVersion],
@@ -124,6 +127,7 @@ class _Comparison:
     ) -> None:
         self.old = {each.founding: each for each in old if each.role in KINDS}
         self.new = {each.founding: each for each in new if each.role in KINDS}
+        self.sure = sure
         self.ledger = ledger
         self.versions = list(versions)
         self.authored = {each.feature for each in self.versions}
@@ -135,6 +139,8 @@ class _Comparison:
     def review(self) -> Review:
         review = Review()
         for founding, before in sorted(self.old.items()):
+            if founding not in self.sure:
+                continue
             entry = self.ledger.claimant(founding)
             if entry is None:
                 review.unrecorded += 1
