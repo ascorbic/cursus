@@ -48,10 +48,10 @@ export interface TerrainMaterial {
  * from whole-number offsets, so that vertices shared by two tiles come out
  * bit for bit the same and no pixels show between tiles.
  *
- * With `groundColours`, each mesh needs a `ground` texture of what
- * `buildGroundColours` makes. Otherwise all the ground is plain grassland.
+ * With `groundApron`, each mesh needs a `ground` texture of what
+ * `buildGroundColours` makes, with that many pixels around the edge. Otherwise all the ground is plain grassland.
  */
-export function createTerrainMaterial(intervals: number, groundColours = false): TerrainMaterial {
+export function createTerrainMaterial(intervals: number, groundApron?: number): TerrainMaterial {
 	const data = (object: unknown) => (object as Mesh).userData as TerrainMeshUserData;
 	const placement = uniform(new Vector4()).onObjectUpdate((frame, self) => {
 		self.value.copy(data(frame.object).placement);
@@ -98,12 +98,21 @@ export function createTerrainMaterial(intervals: number, groundColours = false):
 	);
 
 	// Pixels are centred on samples, and stay where they are as the vertices blend between levels.
+	const apron = groundApron ?? 0;
+	const across = intervals + 1 + 2 * apron;
+	const at = varying(sample.add(apron + 0.5).div(across));
 	const placeholder = new DataTexture(new Uint8Array(4), 1, 1);
 	placeholder.colorSpace = SRGBColorSpace;
-	const ground = texture(placeholder, varying(sample.add(0.5).div(intervals + 1)));
-	ground.onObjectUpdate((frame) => {
-		ground.value = data(frame.object).ground ?? placeholder;
-	});
+	// The mean of four places half a pixel away rounds off the corners that are left in an edge
+	// when the GPU blends between pixels, which would show as steps close to the viewer.
+	const blend = [-0.5, 0.5].flatMap((x) =>
+		[-0.5, 0.5].map((y) => {
+			const ground = texture(placeholder, at.add(vec2(x, y).div(across)));
+			return ground.onObjectUpdate((frame) => {
+				ground.value = data(frame.object).ground ?? placeholder;
+			});
+		}),
+	);
 
 	// Plain chalk grassland: greener in hollows and on the flat, paler where
 	// steep, with faint mottling near the viewer to give a sense of movement.
@@ -115,7 +124,8 @@ export function createTerrainMaterial(intervals: number, groundColours = false):
 		const fine = mx_noise_float(place.mul(1.7)).mul(near);
 		const broad = mx_noise_float(place.mul(0.06)).mul(middle);
 		const steep = normalWorld.y.oneMinus().mul(5).clamp();
-		if (groundColours) {
+		if (groundApron !== undefined) {
+			const ground = blend[0]!.add(blend[1]!).add(blend[2]!).add(blend[3]!).div(4);
 			// The same, but only as much as each class of ground varies.
 			const varies = ground.a;
 			const colour = mix(ground.rgb, vec3(0.45, 0.44, 0.26), steep.mul(varies).mul(0.7));

@@ -49,10 +49,11 @@ for (let k = 0; k <= 4096; k++) {
 }
 
 /**
- * Turns a tile's ground classes into a picture with a pixel for each of its
- * `intervals + 1` squared samples, in sRGB with the variation in the alpha
- * channel. Each pixel is a weighted mean of the nine samples around it (by 4, 2
- * and 1), so that an edge between classes is spread over about three samples.
+ * Turns a tile's ground classes into a picture with a pixel for each sample in
+ * its file, apron included, in sRGB with the variation in the alpha channel.
+ * Each pixel is a weighted mean of the nine samples around it (by 4, 2 and 1),
+ * so that an edge between classes is spread over about three samples. Pixels of
+ * the apron lack some of the nine, and are only there to be blended with.
  * Meant to run in a worker.
  */
 export function buildGroundColours(
@@ -60,8 +61,8 @@ export function buildGroundColours(
 	{ intervals, apron }: Pick<TileLayout, "intervals" | "apron">,
 ): Uint8Array<ArrayBuffer> {
 	const stride = intervals + 1 + 2 * apron;
-	const row = intervals + 1;
-	const picture = new Uint8Array(row * row * 4);
+	const picture = new Uint8Array(stride * stride * 4);
+	const end = intervals + apron;
 	const colour = new Float64Array(4);
 
 	/** Adds the colour of sample `(a, b)` to `colour`. */
@@ -76,14 +77,17 @@ export function buildGroundColours(
 		colour[3]! += palette[from + 3]! * weight;
 	};
 
-	for (let b = 0; b <= intervals; b++) {
-		for (let a = 0; a <= intervals; a++) {
+	const clamp = (index: number) => Math.min(end, Math.max(-apron, index));
+	for (let b = -apron; b <= end; b++) {
+		for (let a = -apron; a <= end; a++) {
 			colour.fill(0);
 			const k = (b + apron) * stride + a + apron;
 			const code = codes[k];
 			let same = true;
-			for (let db = -stride; db <= stride && same; db += stride) {
-				same = codes[k + db - 1] === code && codes[k + db] === code && codes[k + db + 1] === code;
+			for (let db = -1; db <= 1 && same; db++) {
+				for (let da = -1; da <= 1 && same; da++) {
+					same = codes[(clamp(b + db) + apron) * stride + clamp(a + da) + apron] === code;
+				}
 			}
 			if (same) {
 				// Patches are far larger than a sample, so the mean would come out the same.
@@ -91,11 +95,11 @@ export function buildGroundColours(
 			} else {
 				for (let db = -1; db <= 1; db++) {
 					for (let da = -1; da <= 1; da++) {
-						add(a + da, b + db, ((2 - Math.abs(da)) * (2 - Math.abs(db))) / 16);
+						add(clamp(a + da), clamp(b + db), ((2 - Math.abs(da)) * (2 - Math.abs(db))) / 16);
 					}
 				}
 			}
-			const pixel = (b * row + a) * 4;
+			const pixel = k * 4;
 			for (let channel = 0; channel < 3; channel++) {
 				picture[pixel + channel] = SRGB[Math.round(Math.min(1, colour[channel]!) * 4096)]!;
 			}

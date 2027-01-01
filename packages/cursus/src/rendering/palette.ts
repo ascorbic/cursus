@@ -14,14 +14,14 @@ export interface GroundColour {
 /** Spring on chalk downland: a colour for each ground class, by name. */
 export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	// Old turf on chalk is paler and yellower than grass that is sown and fed.
-	chalk_grassland: { colour: "#93a064", varies: 1 },
-	grassland: { colour: "#64903f", varies: 1 },
-	arable: { colour: "#7fa348", varies: 0.6, patches: "#8d7355" },
+	chalk_grassland: { colour: "#9ba56f", varies: 1 },
+	grassland: { colour: "#6e8e4c", varies: 1 },
+	arable: { colour: "#86a355", varies: 0.6, patches: "#8d7355" },
 	scrub: { colour: "#5f7440", varies: 0.9 },
 	woodland: { colour: "#48592f", varies: 0.8 },
 	chalk_track: { colour: "#ebe6d6", varies: 0.3 },
-	path: { colour: "#b7ab83", varies: 0.5 },
-	tarmac: { colour: "#6d6e70", varies: 0.15 },
+	path: { colour: "#b3a67f", varies: 0.5 },
+	tarmac: { colour: "#75736e", varies: 0.15 },
 	bare_ground: { colour: "#a58e6a", varies: 0.6 },
 	built_up: { colour: "#8f9678", varies: 0.5 },
 	building: { colour: "#98938a", varies: 0.1 },

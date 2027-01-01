@@ -36,7 +36,7 @@ export interface TerrainMeshData {
 	index: Uint32Array<ArrayBuffer> | undefined;
 	/** Furthest that the parent level's surface is from this tile's, in metres. */
 	error: number;
-	/** A pixel of colour per vertex; see `buildGroundColours`. */
+	/** A pixel of colour per sample in the tile's file; see `buildGroundColours`. */
 	ground: Uint8Array<ArrayBuffer> | undefined;
 }
 

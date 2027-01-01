@@ -78,7 +78,7 @@ export class Explorer {
 		if (!this.#list) await this.restart();
 	}
 
-	/** Chooses a new list and forgets what was visited. */
+	/** Chooses the list afresh, and forgets what was visited. */
 	async restart(): Promise<void> {
 		const place = startingPlace(this.#world);
 		if (!place) return;

@@ -163,7 +163,7 @@ export class TerrainRenderer {
 
 		const classes = fullManifest(streamer.world)?.classes;
 		this.#palette = classes && groundPalette(classes.table);
-		this.#material = createTerrainMaterial(intervals, classes !== undefined);
+		this.#material = createTerrainMaterial(intervals, classes && this.#grid.apron);
 		const row = intervals + 1;
 		const positions = new Float32Array(row * row * 3);
 		for (let vertex = 0; vertex < row * row; vertex++) {
@@ -400,7 +400,7 @@ export class TerrainRenderer {
 	}
 
 	#createPicture(pixels: Uint8Array<ArrayBuffer>): DataTexture {
-		const size = this.#grid.intervals + 1;
+		const size = this.#grid.stride;
 		const picture = new DataTexture(pixels, size, size);
 		picture.colorSpace = SRGBColorSpace;
 		picture.magFilter = LinearFilter;

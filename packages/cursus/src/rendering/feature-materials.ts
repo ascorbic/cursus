@@ -22,11 +22,11 @@ function colour(css: string) {
 	return vec3(r, g, b);
 }
 
-const WALL = colour("#d8ccb8");
-const STONE = colour("#a3a29b");
+const WALL = colour("#aba08d");
+const STONE = colour("#98978f");
 const TRUNK = colour("#6b5b49");
-const LEAVES = colour("#55803a");
-const YELLOWER_LEAVES = colour("#7c9a48");
+const LEAVES = colour("#587c40");
+const YELLOWER_LEAVES = colour("#78934c");
 const NEEDLES = colour("#35573c");
 
 /** Material for the meshes that `buildSolidMesh` lays out. */
