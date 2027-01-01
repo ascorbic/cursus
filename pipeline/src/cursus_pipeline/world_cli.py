@@ -85,6 +85,13 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
     add("observe", "osm", "OpenStreetMap features and their roles", once(World.observe_osm), runner)
     add(
         "observe",
+        "cover",
+        "habitats, land cover, crops and types of wood",
+        once(World.observe_covers),
+        runner,
+    )
+    add(
+        "observe",
         "canopy",
         "canopy height model, from two lidar surfaces",
         each_tile(World.observe_canopy),

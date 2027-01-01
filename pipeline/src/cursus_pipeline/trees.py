@@ -46,9 +46,11 @@ class Detection:
     crown_reach: int = 8
     # Fewer samples than this above that share, out of the 9 around the top, is a pole or a wire.
     solid: int = 4
-    # A top whose surroundings, 5 samples each way, are this near to a plane is a flat roof that
-    # the map does not have. This is the root of the mean square of what is left.
+    # A top is a roof that the map does not have if the samples around it are this near to a plane,
+    # by the root of the mean square of what is left. The first is for the 25 samples around it, and
+    # the second for the 9, which finds the corners of flat roofs too.
     roughness: float = 0.5
+    level: float = 0.1
     # No tree stands this near a building or a standing stone.
     clearance: float = 2.0
 
@@ -104,7 +106,7 @@ def roughness(around: Samples) -> NDArray[np.float64]:
     plane = np.column_stack([np.ones(rows * columns), y, x])
     left = np.eye(rows * columns) - plane @ np.linalg.pinv(plane)
     metres: NDArray[np.float64] = np.sqrt(
-        ((around.reshape(count, -1).astype(np.float64) @ left) ** 2).mean(axis=1)
+        ((around.reshape(count, rows * columns).astype(np.float64) @ left) ** 2).mean(axis=1)
     )
     return metres
 
@@ -166,6 +168,7 @@ def detect(
         solid = share.sum(axis=(1, 2)) >= options.solid
         around = sliding_window_view(raw, (5, 5))[rows + margin - 2, columns + margin - 2]
         solid &= roughness(around) >= options.roughness
+        solid &= roughness(near[rows, columns]) >= options.level
         rows, columns, heights = rows[solid], columns[solid], heights[solid]
         eastings, northings = box.positions()
         found.append((eastings[columns], northings[rows], heights.astype(np.float64)))
@@ -239,9 +242,8 @@ def types_at(points: Points, woods: Sequence[Observation]) -> NDArray[np.uint8]:
     kinds = np.full(len(points[0]), TREE_TYPES.index("unknown"), dtype=np.uint8)
     typed = [wood for wood in woods if wood.class_ in WOOD_TYPES]
     places = shapely.points(points[0], points[1])
-    wood_of, tree_of = shapely.STRtree(places).query(
-        [wood.geometry for wood in typed], predicate="intersects"
-    )
+    shapes = np.array([wood.geometry for wood in typed], dtype=object)
+    wood_of, tree_of = shapely.STRtree(places).query(shapes, predicate="intersects")
     for wood, tree in zip(wood_of.tolist(), tree_of.tolist(), strict=True):
         kinds[tree] = TREE_TYPES.index(WOOD_TYPES[typed[wood].class_])
     return kinds

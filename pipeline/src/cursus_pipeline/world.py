@@ -191,6 +191,12 @@ class World:
             self._run(f"observe {name} {tile.os_name}", cover_task(layer, pin, tile, pages))
         return pin
 
+    def observe_covers(self) -> None:
+        """Observe every layer of cover that the reconstruction admits."""
+        for name in self.plan.observations:
+            if name in COVER_LAYERS:
+                self.observe_cover(name)
+
     def _cover_tables(self, names: Collection[str], tile: Tile) -> dict[str, str]:
         """Keys of the `touches` tables of some layers, out of those that the plan admits."""
         return {

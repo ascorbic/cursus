@@ -254,6 +254,8 @@ def clean_crops(cells: Sequence[Observation]) -> list[tuple[shapely.Geometry, st
     A cell with fewer than two neighbours like it takes the class of at least three of its six
     neighbours, if so many agree. So does one of the classes that are mostly mistakes.
     """
+    if not cells:
+        return []
     names = [CROPS.get(cell.class_, "arable") for cell in cells]
     centres = shapely.centroid([cell.geometry for cell in cells])
     near: list[list[int]] = [[] for _ in cells]
@@ -289,7 +291,11 @@ def soften(codes: Codes, radius: int, *, fill: bool = False) -> Codes:
         window = codes[start : min(start + rasters.STRIP, rows) + 2 * reach]
         target = smooth[start : start + rasters.STRIP]
         most = np.zeros(target.shape, dtype=np.int32)
-        for code in np.unique(window):
+        present = np.unique(window)
+        if len(present) == 1:
+            target[:] = present[0]
+            continue
+        for code in present:
             if fill and code == NO_DATA:
                 continue
             weight = (window == code).astype(np.int32)

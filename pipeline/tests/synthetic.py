@@ -142,6 +142,106 @@ TREES: dict[Point, float] = {
 DITCH = (185, 170, 215, 195)
 
 
+# What covers the ground, by the layer that says so. Each feature has its outline and properties.
+
+HABITATS: list[tuple[list[Point], dict[str, Any]]] = [
+    (
+        _rectangle(150, 190, 300, 240),
+        {
+            "uid": "INVENTED_1",
+            "mainhabs": "Lowland calcareous grassland",
+            "primsource": "An Invented Survey 1996-97 (LCGRA)",
+        },
+    ),
+]
+LAND_COVER: list[tuple[list[Point], dict[str, Any]]] = [
+    (outline, {"segid": f"INVENTED_{number}", "prmry_h": kind, "relblty": reliability})
+    for number, (outline, kind, reliability) in enumerate(
+        [
+            (_rectangle(0, 120, 340, 240), "Unimproved Grassland", "Very High"),
+            (_rectangle(50, 130, 110, 180), "Built-up Areas and Gardens", "High"),
+            # The verge of a road, which is not built up.
+            (_rectangle(110, 150, 250, 160), "Built-up Areas and Gardens", "High"),
+            (_rectangle(340, 120, 400, 180), "Bare Ground", "Very Low"),
+        ]
+    )
+]
+WOODS: list[tuple[list[Point], dict[str, Any]]] = [
+    (_rectangle(28, 178, 62, 222), {"CATEGORY": "Woodland", "IFT_IOA": "Broadleaved"}),
+    (_rectangle(340, 190, 390, 230), {"CATEGORY": "Woodland", "IFT_IOA": "Felled"}),
+    (_rectangle(40, 195, 50, 200), {"CATEGORY": "Non woodland", "IFT_IOA": "Grassland"}),
+]
+
+
+def _crops() -> list[tuple[list[Point], dict[str, Any]]]:
+    """Hexagons over the south of the place: wheat in the west, then sown grass."""
+    found: list[tuple[list[Point], dict[str, Any]]] = []
+    for column in range(-1, 8):
+        for row in range(-2, 2):
+            x, y = column * 60.0, row * 69.28 + (34.64 if column % 2 else 0)
+            code = "AC66" if x < 210 else "TG01"
+            # One of the mistakes that the crop map has along the edges of fields.
+            if (column, row) == (2, 0):
+                code = "CA02"
+            corners = [(40.0, 0.0), (20.0, 34.64), (-20.0, 34.64),
+                       (-40.0, 0.0), (-20.0, -34.64), (20.0, -34.64)]  # fmt: skip
+            outline = [(x + dx, y + dy) for dx, dy in corners]
+            properties = {"cromeid": f"INVENTED_{column}_{row}", "lucode": code, "prob": 0.5}
+            found.append((outline, properties))
+    return found
+
+
+def cover_pages(tile: Tile) -> dict[str, dict[str, Any]]:
+    """What the services would send for a tile, by key. Every other layer that is asked is empty."""
+    wanted = {
+        "source/ne/priority_habitats_inventory/2026-09/Priority_Habitat_Inventory_England": (
+            HABITATS
+        ),
+        "source/rpa/crop_map_of_england/2025/Prediction": _crops(),
+        "source/fc/national_forest_inventory_england/2025-20260909": [
+            (outline, {**properties, "FID": number})
+            for number, (outline, properties) in enumerate(WOODS, 1)
+        ],
+        **{
+            f"source/ne/living_england/2022-23/Living_England_2022_2023_Zone_{zone}": (
+                LAND_COVER if zone == 12 else []
+            )
+            for zone in range(1, 14)
+        },
+    }
+    edge = WEST.bounds[2] - CORNER[0]
+    pages = {}
+    for place, rows in wanted.items():
+        features = [
+            {
+                "type": "Feature",
+                "id": f"invented.{number}",
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [[CORNER[0] + x, CORNER[1] + y] for x, y in (*outline, outline[0])]
+                    ],
+                },
+                "properties": properties,
+            }
+            for number, (outline, properties) in enumerate(rows)
+            if (
+                min(x for x, _ in outline) <= edge
+                if tile == WEST
+                else max(x for x, _ in outline) >= edge
+            )
+        ]
+        body: dict[str, Any] = {"type": "FeatureCollection", "features": features}
+        if "/fc/" not in place:
+            body |= {
+                "numberMatched": len(features),
+                "numberReturned": len(features),
+                "timeStamp": f"{SNAPSHOT}T12:00:00Z",
+            }
+        pages[f"{place}/{tile.os_name}/000000.json"] = body
+    return pages
+
+
 def responses(snapshot: str = SNAPSHOT) -> dict[Tile, dict[str, Any]]:
     """What the Overpass API would send for each tile."""
     found: dict[Tile, list[dict[str, Any]]] = {WEST: [], EAST: []}
@@ -292,6 +392,8 @@ def mirror(store: LocalStore) -> None:
     for tile in (WEST, EAST):
         put(store, dtm_key(tile), raster_zip(tile, "DTM", ground))
         put(store, dsm_key(tile), raster_zip(tile, "FZ_DSM", surface))
+        for key, body in cover_pages(tile).items():
+            put(store, key, json.dumps(body).encode())
 
 
 def authored(directory: Path, snapshot: str = SNAPSHOT) -> Authored:

@@ -1,6 +1,7 @@
 """Ground classes, trees and chunks: the rules that have to hold at every edge."""
 
 from itertools import pairwise
+from pathlib import Path
 
 import brotli
 import numpy as np
@@ -8,14 +9,43 @@ import pytest
 import shapely
 from numpy.typing import NDArray
 
-from cursus_pipeline import vectors
+from cursus_pipeline import tables, vectors
 from cursus_pipeline.authored import Applies, Cover, Trees
-from cursus_pipeline.classes import TABLE, by_priority, coverage, reach, vote
+from cursus_pipeline.classes import (
+    CODES,
+    CROPS,
+    LAND_COVER,
+    NO_DATA,
+    PAINTING,
+    TABLE,
+    WOODS,
+    Laid,
+    by_priority,
+    clean_crops,
+    coverage,
+    laid,
+    observed_cover,
+    paint_ways,
+    reach,
+    soften,
+    vote,
+)  # fmt: skip
 from cursus_pipeline.heights import INTERVALS, TileId, source_start
-from cursus_pipeline.tables import Centreline, Station, TreeColumns
+from cursus_pipeline.rasters import Mosaic, tile_box, write_raster
+from cursus_pipeline.solids import HEIGHTS, measure
+from cursus_pipeline.tables import (
+    Attributes,
+    Bound,
+    Centreline,
+    Observation,
+    Station,
+    TreeColumns,
+    Version,
+)  # fmt: skip
 from cursus_pipeline.tiles import TILE_SIZE, parse_tile
-from cursus_pipeline.trees import maxima, scatter
+from cursus_pipeline.trees import DETECTION, detect, maxima, scatter, types_at
 from cursus_pipeline.vectors import Chunk, chunk_at, chunks_of, cut, pack_trees, unpack_trees
+from cursus_pipeline.way_profiles import PROFILES
 
 PRIORITY = {0: -1, **{each.code: each.priority for each in TABLE}}
 
@@ -97,7 +127,298 @@ def test_class_coverage_is_every_tile_with_a_sample() -> None:
     assert {each.level for each in found} == set(range(9))
 
 
+# What covers the ground.
+
+TILE = parse_tile("SU14SW")
+X, Y = TILE.easting, TILE.northing
+
+
+def version(
+    class_: str, geometry: shapely.Geometry, attrs: Attributes | None = None, feature: str = "f_x"
+) -> Version:
+    return Version(
+        feature=feature,
+        version="observed",
+        revision="",
+        basis="observed",
+        valid_from=Bound("unknown"),
+        valid_to=Bound("unknown"),
+        observed_from=None,
+        observed_to=None,
+        kind=class_.split(".")[0],
+        class_=class_,
+        state="intact",
+        attrs=attrs or {},
+        nodes=(),
+        geometry=geometry,
+        evidence=(),
+        confidence="mapped",
+        patched_by=(),
+        owner_tile=TILE.ea_name,
+    )
+
+
+def observation(class_: str, geometry: shapely.Geometry, **attrs: str) -> Observation:
+    return Observation(
+        obs_id=f"x:{class_}",
+        role=class_.split(".")[0],
+        source="x",
+        source_version="1",
+        retrieved=None,
+        observed_from=None,
+        observed_to=None,
+        observed_basis="unknown",
+        class_=class_,
+        attrs=dict(attrs),
+        tags={},
+        nodes=(),
+        geometry=geometry,
+        owner_tile=TILE.ea_name,
+    )
+
+
+@pytest.mark.parametrize(
+    ("class_", "attrs", "expected"),
+    [
+        ("way.road.minor", {}, Laid.TARMAC),
+        ("way.road.service", {"surface": "compacted"}, Laid.CHALK),
+        ("way.road.service", {"grade": 2}, Laid.CHALK),
+        ("way.track", {}, Laid.CHALK),
+        ("way.track", {"grade": 1}, Laid.TARMAC),
+        ("way.track", {"grade": 1, "surface": "gravel"}, Laid.CHALK),
+        ("way.track", {"grade": 3}, Laid.CHALK),
+        ("way.track", {"grade": 4}, Laid.WHEELS),
+        ("way.track", {"grade": 4, "surface": "dirt"}, Laid.WHEELS),
+        ("way.track", {"grade": 4, "surface": "grass"}, Laid.GRASS),
+        ("way.track", {"grade": 5}, Laid.GRASS),
+        ("way.track", {"grade": 5, "surface": "asphalt"}, Laid.TARMAC),
+        ("way.path", {}, Laid.PATH),
+        ("way.path", {"surface": "gravel"}, Laid.CHALK),
+        ("way.path", {"surface": "woodchips"}, Laid.PATH),
+    ],
+)
+def test_the_surface_of_a_way(class_: str, attrs: Attributes, expected: Laid) -> None:
+    line = shapely.LineString([(X, Y), (X + 10, Y)])
+    assert laid(version(class_, line, attrs)) is expected
+
+
+def painted(under: str, *ways: Version) -> NDArray[np.uint8]:
+    codes = np.full((TILE_SIZE, TILE_SIZE), CODES[under], dtype=np.uint8)
+    return paint_ways(codes, TILE, ways, PROFILES.widths, PAINTING.grass_centre)
+
+
+def test_a_poor_track_is_two_lines_with_grass_between() -> None:
+    """In one piece where one way ends and the next begins."""
+    first, second = (
+        version("way.track", shapely.LineString([(X + a, Y + 20.5), (X + b, Y + 20.5)]),
+                {"grade": 4}, feature=f"f_{a}")
+        for a, b in ((10, 50), (50, 90))
+    )  # fmt: skip
+    chalk, grass, arable = (CODES[name] for name in ("chalk_track", "grassland", "arable"))
+    codes = painted("arable", first, second)
+    for column in range(15, 85):
+        assert codes[18:23, column].tolist() == [arable, chalk, grass, chalk, arable], column
+    assert painted("chalk_grassland", first)[20, 30] == CODES["chalk_grassland"]
+
+
+def test_grass_ways_leave_grass_and_water_alone() -> None:
+    way = version("way.path", shapely.LineString([(X + 10, Y + 20.5), (X + 50, Y + 20.5)]),
+                  {"surface": "grass"})  # fmt: skip
+    for under, expected in (
+        ("winter_cereal", "grassland"),
+        ("temporary_grass", "temporary_grass"),
+        ("water", "water"),
+    ):
+        assert painted(under, way)[20, 30] == CODES[expected]
+    bridge = version("way.road.minor", way.geometry, {"bridge": True})
+    assert painted("water", bridge)[20, 30] == CODES["water"]
+
+
+def cells(codes: dict[tuple[int, int], str]) -> list[Observation]:
+    """Cells of the crop map, by column and row."""
+    return [
+        observation(
+            class_,
+            shapely.Point(
+                X + 500 + column * 60, Y + 500 + row * 69.28 + (34.64 if column % 2 else 0)
+            ).buffer(40, quad_segs=1),
+        )
+        for (column, row), class_ in codes.items()
+    ]
+
+
+def test_odd_cells_of_the_crop_map_are_cleaned() -> None:
+    field = {(column, row): "crop.wheat.winter" for column in range(6) for row in range(6)}
+    field |= {(2, 2): "crop.maize", (4, 3): "crop.grass.permanent", (0, 5): "crop.none"}
+    lone = {(20, 0): "crop.cover", (30, 0): "crop.barley.spring"}
+    found = [name for _, name in clean_crops(cells(field | lone))]
+    assert found == ["winter_cereal"] * 35 + ["spring_cereal"]
+    # Two neighbours of a kind are enough to be believed.
+    pair = field | {(4, 2): "crop.grass.permanent", (3, 2): "crop.grass.permanent"}
+    assert sum(name == "grassland" for _, name in clean_crops(cells(pair))) == 3
+
+
+def test_softened_edges_do_not_depend_on_where_the_array_starts() -> None:
+    random = np.random.default_rng(10)
+    codes = random.integers(0, 4, size=(40, 40), dtype=np.uint8).repeat(20, 0).repeat(20, 1)
+    whole = soften(codes, 5)
+    assert whole.shape == (780, 780)
+    assert np.array_equal(soften(codes[100:600, 30:400], 5), whole[100:580, 30:380])
+
+
+def test_softening_keeps_straight_edges_and_can_fill_gaps() -> None:
+    codes = np.full((60, 60), 8, dtype=np.uint8)
+    codes[:, 30:] = 9
+    assert np.array_equal(soften(codes, 4), codes[8:-8, 8:-8])
+    codes[28:31] = NO_DATA
+    assert (soften(codes, 1)[26:29] == NO_DATA).all()
+    assert (soften(codes, 1, fill=True) != NO_DATA).all()
+
+
+def test_what_covers_what() -> None:
+    """Each layer over the one before it, at its own end of the same strip."""
+
+    def strip(start: float) -> shapely.Polygon:
+        return shapely.box(X + start, Y + 1000, X + 1500, Y + 1300)
+
+    rows = {
+        "landcover": [
+            observation("cover.arable", strip(600), reliability="Medium"),
+            observation("cover.scrub", strip(0), reliability="Low"),
+            observation("cover.built_up", strip(800), reliability="High"),
+        ],
+        "crops": [observation("crop.grass.temporary", strip(700))],
+        "habitat": [
+            observation("cover.grassland.chalk", strip(900)),
+            observation("cover.wood.broadleaved", strip(0)),
+        ],
+        "woods_nfi": [observation("cover.wood.felled", strip(1100))],
+        "osm": [observation("water.area", strip(1200))],
+    }
+    codes = observed_cover(TILE, rows, [version("wood", strip(1000))], PAINTING)
+    names = [None, *(each.name for each in TABLE)]
+    assert [names[codes[1150, column]] for column in range(550, 1300, 100)] == [
+        None, "arable", "temporary_grass", "built_up", "chalk_grassland", "woodland",
+        "rough_grassland", "water",
+    ]  # fmt: skip
+
+
+def test_rules_name_classes_that_exist() -> None:
+    for role, rules in (("crop", CROPS), ("cover", LAND_COVER), ("cover", WOODS)):
+        assert rules.keys() <= set(tables.CLASSES[role])
+        assert {name for name in rules.values() if name} <= CODES.keys()
+    # Smoothing must not look further than the `touches` tables reach.
+    assert 2 * max(PAINTING.crop_edge, PAINTING.land_cover_edge) <= tables.MARGIN
+
+
+# Buildings and stones.
+
+
+def measured(class_: str, samples: list[float], area: float, kind: str = "") -> float | None:
+    shape = shapely.box(X, Y, X + 1, Y + area)
+    attrs: Attributes = {"value": kind} if kind else {}
+    return measure(version(class_, shape, attrs), area, np.array(samples), HEIGHTS)
+
+
+def test_heights_are_measured_where_they_can_be_believed() -> None:
+    assert measured("building", [6.0] * 5 + [8.0] * 5, 70) == 8
+    # Built since the survey.
+    assert measured("building", [0.1] * 10, 70) is None
+    # A tree over part of a house, over all of it, and a tower that is not under one.
+    assert measured("building", [6.0] * 8 + [15.0] * 2, 70) == 7.5
+    assert measured("building", [14.0] * 10, 70) is None
+    assert measured("building", [14.0] * 10, 70, "building=tower") == 14
+    assert measured("building", [14.0] * 10, 500) == 14
+    # Part of a large building is often lower than the rest.
+    assert measured("building", [3.0] * 8 + [9.0] * 2, 500) == 9
+    assert measured("building", [3.0] * 10, 400, "man_made=clarifier") is None
+    assert measured("site.stone", [0.0, 6.4, 6.4], 4) == 6.4
+    assert measured("site.stone", [0.2] * 3, 4) is None
+
+
+def test_default_heights() -> None:
+    shape = shapely.box(X, Y, X + 1, Y + 1)
+    for kind, area, expected in (
+        ("building=house", 70, 7.5),
+        ("man_made=clarifier", 400, 1.0),
+        ("building=yes", 20, 3.0),
+        ("building=yes", 70, 6.0),
+    ):
+        assert HEIGHTS.default(version("building", shape, {"value": kind}), area) == expected
+    stone = version("site.stone", shape)
+    assert (HEIGHTS.default(stone, 2), HEIGHTS.default(stone, 9)) == (1.5, 0.5)
+
+
 # Trees.
+
+
+def found_in(
+    path: Path, samples: NDArray[np.float32], blocked: NDArray[np.uint8] | None = None
+) -> list[tuple[float, float, float, float]]:
+    """Trees in a tile that is bare but for some samples from its south-west corner."""
+    canopy = np.zeros((TILE_SIZE, TILE_SIZE), dtype=np.float32)
+    canopy[: samples.shape[0], : samples.shape[1]] = samples
+    whole = tile_box(TILE)
+    write_raster(path, TILE, "float32", np.nan, lambda box: canopy[box.within(whole)])
+    if blocked is None:
+        blocked = np.zeros(canopy.shape, dtype=np.uint8)
+    with Mosaic({TILE: path}) as mosaic:
+        (x, y, tall), radii = detect(TILE, mosaic, blocked, DETECTION)
+    return list(zip((x - X).tolist(), (y - Y).tolist(), tall.tolist(), radii.tolist(), strict=True))
+
+
+def cone(samples: NDArray[np.float32], x: int, y: int, height: float, radius: float) -> None:
+    rows, columns = np.indices(samples.shape)
+    away = np.hypot(rows - y, columns - x) / radius
+    np.maximum(samples, np.where(away < 1, height * (1 - 0.4 * away), 0), out=samples)
+
+
+def test_trees_are_found_with_their_crowns(tmp_path: Path) -> None:
+    """One at the edge of the tile, and one over the edge of a strip of rows."""
+    samples = np.zeros((1100, 200), dtype=np.float32)
+    cone(samples, 50, 50, 12, 5)
+    cone(samples, 1, 100, 8, 3)
+    cone(samples, 120, 903, 18, 7)
+    found = sorted(found_in(tmp_path / "canopy.tif", samples), key=lambda each: each[1])
+    assert [each[:2] for each in found] == [(50.5, 50.5), (1.5, 100.5), (120.5, 903.5)]
+    assert [each[2] for each in found] == pytest.approx([12, 8, 18])
+    for each, radius in zip(found, (5, 3, 7), strict=True):
+        assert each[3] == pytest.approx(radius, abs=1.5)
+
+
+def test_a_wide_crown_is_one_tree_and_a_row_of_crowns_is_many(tmp_path: Path) -> None:
+    samples = np.zeros((60, 120), dtype=np.float32)
+    cone(samples, 20, 20, 20, 7)
+    # A branch nearly as high as the top.
+    samples[20, 23] = 19
+    for x in range(60, 100, 8):
+        cone(samples, x, 20, 9, 4)
+    assert len(found_in(tmp_path / "canopy.tif", samples)) == 6
+
+
+def test_what_is_not_a_tree(tmp_path: Path) -> None:
+    samples = np.zeros((100, 200), dtype=np.float32)
+    # A pole, a flat roof that no map has, a mast, a shrub and a tree that is blocked.
+    samples[20, 20] = 10
+    samples[40:60, 20:50] = 9
+    cone(samples, 100, 20, 60, 6)
+    cone(samples, 100, 60, 2.5, 3)
+    cone(samples, 150, 20, 10, 4)
+    blocked = np.zeros((TILE_SIZE, TILE_SIZE), dtype=np.uint8)
+    blocked[10:30, 140:160] = 1
+    assert found_in(tmp_path / "canopy.tif", samples, blocked) == []
+
+
+def test_trees_take_the_type_of_the_wood_they_stand_in() -> None:
+    points = np.array([5.0, 15.0, 25.0, 35.0]), np.full(4, 5.0), np.full(4, 9.0)
+    woods = [
+        observation("cover.wood.conifer", shapely.box(0, 0, 10, 10)),
+        observation("cover.wood.mixed", shapely.box(10, 0, 20, 10)),
+        observation("cover.wood.young", shapely.box(20, 0, 30, 10)),
+    ]
+    assert [tables.TREE_TYPES[kind] for kind in types_at(points, woods)] == [
+        "conifer", "mixed", "unknown", "unknown",
+    ]  # fmt: skip
 
 
 def test_one_tree_from_a_flat_top_whatever_the_window() -> None:

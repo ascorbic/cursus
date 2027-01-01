@@ -11,6 +11,7 @@ task's record. Its raw value is always in the attribute `value`.
 import re
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import shapely
@@ -215,11 +216,13 @@ def observe_task(
     layer: CoverLayer, snapshot: str, tile: Tile, pages: Mapping[Tile, Sequence[str]]
 ) -> Task:
     """The task for a tile, given the pages of every tile that the snapshot has."""
+    # Where a page starts is part of its input's name, and so of the task's key.
     near = {
-        f"{each.ea_name.lower()}_{index}": key
+        f"{each.ea_name.lower()}_{places.index(key.rpartition('/')[0])}_{Path(key).stem}": key
         for each in sorted(pages)
         if max(abs(each.easting - tile.easting), abs(each.northing - tile.northing)) <= TILE_SIZE
-        for index, key in enumerate(pages[each])
+        for places in [layer.places(snapshot, each)]
+        for key in pages[each]
     }
     owned, touching = (
         table_key(layer.name, snapshot, tile, table) for table in ("observations", "touches")

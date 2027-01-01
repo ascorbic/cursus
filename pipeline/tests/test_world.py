@@ -151,7 +151,11 @@ def test_present(built: LayeredStore) -> None:
     # The footpath crosses the track without meeting it.
     assert ways[FOOTPATH, 0]["nodes"] == ["osm:node/800011", None]
     # Not the ones over the cottage and the track.
-    assert {chunk: len(found) for chunk, found in world.trees().items()} == {"29,6": 1, "29,7": 4}
+    trees = world.trees()
+    assert {chunk: len(found) for chunk, found in trees.items()} == {"29,6": 1, "29,7": 4}
+    # Two stand in the wood that the forest inventory calls broadleaved.
+    assert sorted(trees["29,7"]["type"].tolist()) == [0, 0, 1, 1]
+    assert all((found["crown"] > 0).all() for found in trees.values())
     assert world.manifest["version"] == 1
 
 
@@ -215,6 +219,38 @@ def test_classes(built: LayeredStore) -> None:
     )
     tile = found[0, i // 256, j // 256]
     assert tile[j % 256 + 1, i % 256 + 1] == classes.CODES["building"]
+
+
+def test_present_classes_come_from_the_observed_layers(built: LayeredStore) -> None:
+    def at(x: float, y: float, name: str = "present") -> str:
+        tile = WEST if x < 200 else EAST
+        codes = raster(built, classes.class_keys(name, tile)["classes"])
+        row = int(tile.bounds[3] - synthetic.CORNER[1] - y)
+        code = codes[row, int(synthetic.CORNER[0] + x - tile.bounds[0])]
+        return next(each.name for each in classes.TABLE if each.code == code)
+
+    for place, expected in {
+        (76.5, 154.5): "building",
+        (60.5, 140.5): "built_up",
+        # The same survey's strip along a road is not.
+        (130.5, 155.5): "rough_grassland",
+        # It goes over the crop map, and habitat and woods go over everything but ways.
+        (40.5, 200.5): "woodland",
+        (170.5, 220.5): "chalk_grassland",
+        (220.5, 220.5): "chalk_grassland",
+        # The cell of cover crop is filled in by the wheat around it.
+        (125.5, 15.5): "winter_cereal",
+        (30.5, 20.5): "winter_cereal",
+        (330.5, 20.5): "temporary_grass",
+        # Land cover that is not reliable is left to the reconstruction's fallback.
+        (380.5, 168.5): "grassland",
+        # A wood that has been felled.
+        (365.5, 210.5): "rough_grassland",
+        (100.5, 70.5): "chalk_track",
+        (260.5, 200.5): "tarmac",
+    }.items():
+        assert at(*place) == expected, place
+    assert at(330.5, 20.5, "past") == "chalk_grassland"
 
 
 def test_height_boundaries(built: LayeredStore) -> None:
@@ -285,6 +321,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
     assert found == {
         "observe-terrain": {"terrain", *shared},
         "observe-canopy": {"canopy", *shared},
+        "observe-cover": {"observe_cover", "tables", "tiles"},
         "observe-osm": {"observe_osm", "osgb", "tables", "tiles"},
         "reconstruct-features": {"versions", "authored", "identity", "tables", "tiles"},
         "reconstruct-graph": {"waygraph", "tables"},
@@ -436,7 +473,7 @@ def test_publish_to_a_bucket_and_check_it(
 def test_commands_for_each_stage(
     cursus: Callable[..., int], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    for layer in ("osm", "canopy"):
+    for layer in ("osm", "cover", "canopy"):
         assert cursus("observe", layer) == 0
     for layer in ("features", "graph", "shaped", "centrelines", "ground", "solids", "classes",
                   "trees"):  # fmt: skip
@@ -482,6 +519,20 @@ def test_what_is_left_out_is_said(copied: LayeredStore) -> None:
     assert "proposed: 1" in told
     # Nor can the override of the cottage apply, but that is nothing to settle.
     assert not any("conflict" in line for line in told)
+
+
+def test_cover_has_to_be_mirrored_and_pinned(copied: LayeredStore, tmp_path: Path) -> None:
+    (page,) = (
+        path for path in copied.local.path("source/rpa").rglob("*.json") if "SU14SE" in str(path)
+    )
+    page.unlink()
+    World(copied, AUTHORED, "present", Log(), tiles=[WEST]).classes(WEST)
+    with pytest.raises(WorldError, match=r"crops as of 2025, .* not mirrored for SU14SE"):
+        World(copied, AUTHORED, "present", Log(), tiles=[EAST]).classes(EAST)
+    files = synthetic.authored(tmp_path / "authored")
+    (files.root / "sources.json").write_text('{"snapshots": {"osm": "2026-12-01"}}')
+    with pytest.raises(WorldError, match="pins no snapshot of habitat"):
+        World(copied, files, "present", Log(), tiles=[WEST]).classes(WEST)
 
 
 def test_only_the_pinned_snapshot_is_read(copied: LayeredStore, tmp_path: Path) -> None:
