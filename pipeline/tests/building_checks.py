@@ -7,8 +7,8 @@ the `wall` and `cover` in the words of `tables.FABRIC`, the `form` of the roof i
 makes of it: the form, whether that is measured or inferred, and the heights of its eaves and ridge.
 
 To add one, put in what was seen, and then run this file where the solids of its tile are built,
-which fills in the roofs and says how often they are right, and `pnpm fix`. They were chosen because a photograph
-shows them, so they are all beside public roads. No photograph is kept.
+which fills in the roofs and says how often they are right, and then `pnpm fix`. They were chosen
+because a photograph shows them, so they are all beside public roads. No photograph is kept.
 """
 
 import json

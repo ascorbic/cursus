@@ -4,10 +4,12 @@
 			"feature": "f_e74d10d5413772a2",
 			"version": "observed",
 			"set": {
-				"attrs.name": "Made-up Cottage"
+				"attrs.cover": "thatch",
+				"attrs.name": "Made-up Cottage",
+				"attrs.wall": "render"
 			},
-			"digest": "eb02bb827ad9a0b4db5f05435a1165df921fd0a39c73cd7b6969c79324e47c32",
-			"note": "The source misspells it."
+			"digest": "bba7b04a6e7ae31bd66d562ad620a2472c995315fc7b225448e6b700219bcec5",
+			"note": "The source misspells it. Its walls and roof can be seen from the lane."
 		}
 	]
 }
