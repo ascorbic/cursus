@@ -313,6 +313,8 @@ Five validation patches, each one square kilometre and all in the core zone, wer
 
 Annotating samples in each patch by hand — from site visits, the author's photographs, the lidar and, for the three patches it covers, the September 2020 aerial photography — is still to do. Fixed camera positions give repeatable views for visual comparison between runs.
 
+**Each kind of feature is reviewed by someone other than its builder.** After features land, reviewers go round the published world by beat (roads; villages and buildings; open country), sampling places from the data rather than choosing good views, and list every fault they find, however small, against two standards: the real place, from street-level photographs, and a comparable browser world that sets the standard for how good it should look. Their lists go to whoever is working on that feature.
+
 **Anything visible from a public road is checked against street-level photographs.** Where work changes what a person on a road would see (a road's surface and markings, its verges, buildings and their materials, trees and hedges near it), the same places are looked at in Mapillary's photographs, before and after, and what is seen is recorded with the photograph's date. The first such checks overturned two sources about trees and showed that the invented tarmac was too new and the verges under roadside trees the wrong colour. See [the source register](sources.md#mapillary) for what may and may not be taken from the photographs.
 
 One further check covers a stretch of the core boundary, checking for seams in terrain, roads and vegetation where the core meets the fringe.
