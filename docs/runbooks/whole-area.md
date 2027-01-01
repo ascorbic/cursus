@@ -47,8 +47,10 @@ uv run cursus tiles | awk 'NR>1 {print $1}' | xargs uv run cursus ingest all --t
 ### 4. Build and publish the terrain
 
 ```sh
-uv run cursus terrain --to-bucket
+uv run cursus terrain --to-bucket --local
 ```
+
+`--local` matters. It bakes on this machine's disk and then publishes with many uploads at once. Without it, every baked tile is first copied to the bucket's private `runtime/` area one at a time, at about a second each, which takes hours for the whole area and sends every tile twice.
 
 With no `--tile`, it takes every tile whose terrain is mirrored through observe, reconstruct and bake, then publishes to `public/` in the bucket. Expect roughly 23,000 height tiles and a manifest of about 1.7 MB. The moment the pointer is written, <https://cursus.mk.gg> serves the new world.
 
