@@ -601,6 +601,9 @@ def test_what_passes_beneath_keeps_its_class_and_nothing_grows_there() -> None:
     # Out in the open on both sides the lane goes on through the grass.
     assert codes[row + 25, column + 2] == CODES["chalk_track"]
     assert codes[row + 25, column + 7] == CODES["grassland"]
+    # A road goes on beneath whichever its grade.
+    worn = np.full((5000, 5000), CODES["worn_tarmac"], dtype=np.uint8)
+    assert paint_beneath(codes, worn, TILE, slab)[row, column] == CODES["worn_tarmac"]
 
 
 # Seams.

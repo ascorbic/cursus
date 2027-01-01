@@ -27,7 +27,7 @@ import type { Deck } from "../data/deck.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { buildDeckMesh } from "../streaming/deck-mesh.ts";
 import { buildGroundColours, type GroundPalette } from "../streaming/ground-colours.ts";
-import { buildSurfaces, surfaceTable } from "../streaming/ground-cover.ts";
+import { buildSurfaces, SURFACE_PICTURES, surfaceTable } from "../streaming/ground-cover.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { groundShade } from "./material.ts";
 import { groundPalette } from "./palette.ts";
@@ -131,12 +131,13 @@ export class DeckRenderer {
 
 	#create(deck: Deck): Drawn {
 		const { top, body } = buildDeckMesh(deck);
-		const { ground, shares } = this.#paint(deck, top.samples);
+		const { ground, shares, sorts } = this.#paint(deck, top.samples);
 		const surface = new BufferGeometry();
 		surface.setAttribute("position", new BufferAttribute(top.positions, 3));
 		surface.setAttribute("normal", new BufferAttribute(top.normals, 3));
 		surface.setAttribute("deckGround", new BufferAttribute(ground, 4));
 		surface.setAttribute("deckShares", new BufferAttribute(shares, 4));
+		surface.setAttribute("deckSorts", new BufferAttribute(sorts, 4));
 		surface.setIndex(new BufferAttribute(top.index, 1));
 		const rest = new BufferGeometry();
 		rest.setAttribute("position", new BufferAttribute(body.positions, 3));
@@ -145,10 +146,15 @@ export class DeckRenderer {
 		const drawn = {
 			top: createMesh(surface, this.#topMaterial),
 			body: createMesh(rest, this.#bodyMaterial),
-			bytes: [top.positions, top.normals, ground, shares, top.index, ...Object.values(body)].reduce(
-				(total, { byteLength }) => total + byteLength,
-				0,
-			),
+			bytes: [
+				top.positions,
+				top.normals,
+				ground,
+				shares,
+				sorts,
+				top.index,
+				...Object.values(body),
+			].reduce((total, { byteLength }) => total + byteLength, 0),
 		};
 		this.object.add(drawn.top, drawn.body);
 		return drawn;
@@ -174,6 +180,9 @@ export class DeckRenderer {
 		const count = samples.length / 2;
 		const ground = new Float32Array(count * 4);
 		const shares = new Float32Array(count * 4);
+		const sorts = new Float32Array(count * 4);
+		/** The last of the pictures. */
+		const last = surfaces.subarray((SURFACE_PICTURES - 1) * size * size * 4);
 		const colour = new Color();
 		const at = (pixels: Uint8Array, a: number, b: number, n: number) =>
 			pixels[(Math.min(b, size - 1) * size + Math.min(a, size - 1)) * 4 + n]! / 255;
@@ -190,8 +199,12 @@ export class DeckRenderer {
 				[0, 1, 2, 3].map((n) => blend(surfaces, n)),
 				k * 4,
 			);
+			sorts.set(
+				[0, 1, 2, 3].map((n) => blend(last, n)),
+				k * 4,
+			);
 		}
-		return { ground, shares };
+		return { ground, shares, sorts };
 	}
 
 	#createTopMaterial(detail?: DetailSurfaces): MeshLambertNodeMaterial {
@@ -205,10 +218,11 @@ export class DeckRenderer {
 		);
 		if (detail) {
 			const shares = varying(attribute<"vec4">("deckShares", "vec4"));
+			const sorts = varying(attribute<"vec4">("deckSorts", "vec4"));
 			const surface = detail.ground(
 				(_, separate) => groundShade(separate(ground.rgb), ground.a, place, normal.y, true),
 				normal,
-				shares,
+				{ shares, sorts },
 			);
 			material.normalNode = transformNormalToView(surface.normal);
 			material.colorNode = surface.colour;

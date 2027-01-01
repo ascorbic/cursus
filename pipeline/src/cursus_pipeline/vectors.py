@@ -369,7 +369,7 @@ def deck_record(chunk: Chunk, slab: Slab, ground: Mosaic) -> Record:
 
 
 # Classes that do not go on across a deck beside its ways.
-NOT_VERGES = ("building", "tarmac", "chalk_track", "path", "water")
+NOT_VERGES = ("building", "tarmac", "worn_tarmac", "chalk_track", "path", "water")
 
 
 def pack_vectors(records: Mapping[str, list[Record]]) -> bytes:

@@ -179,7 +179,7 @@ PAINTING = Painting()
 # The one class that a way has all over a deck, for those whose marks on the ground are in parts.
 ON_DECK = {Laid.GRASS: "grassland", Laid.WHEELS: "chalk_track"}
 # The classes that go on under a deck.
-PASSES = ("tarmac", "chalk_track", "path", "water")
+PASSES = ("tarmac", "worn_tarmac", "chalk_track", "path", "water")
 
 
 def laid(way: Version | Observation) -> Laid:

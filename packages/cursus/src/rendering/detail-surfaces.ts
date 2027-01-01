@@ -272,13 +272,13 @@ export class DetailSurfaces {
 	 * The ground at the pixel being drawn. `base` gives its colour as it is from
 	 * far away, for an offset in metres that makes the edges between classes ragged,
 	 * and has to put the colour that it reads there through `separate`. What is above
-	 * the ground gives `own`, its shares of the surfaces: the square around the
-	 * viewer has those of the ground beneath.
+	 * the ground gives `own`, the first and last of what `buildSurfaces` makes for
+	 * it: the square around the viewer has those of the ground beneath.
 	 */
 	ground(
 		base: (offset: Node<"vec2">, separate: (blended: Node<"vec3">) => Node<"vec3">) => Node<"vec3">,
 		normal: Node<"vec3">,
-		own?: Node<"vec4">,
+		own?: { shares: Node<"vec4">; sorts: Node<"vec4"> },
 	): Surface {
 		const lean = property("vec3", "groundLean");
 		const colour = Fn(() => {
@@ -298,17 +298,19 @@ export class DetailSurfaces {
 				.mul(2)
 				.toVar();
 			// A good road has a clean edge.
-			const clean = smoothstep(0.1, 0.4, this.#windowAtLayer(square, 2).x).mul(0.75).toVar();
+			const clean = smoothstep(0.1, 0.4, (own?.sorts ?? this.#windowAtLayer(square, 2)).x)
+				.mul(0.75)
+				.toVar();
 			const ragged = noise.xy.mul(0.5).mul(near).mul(clean.oneMinus()).toVar();
 			const at = square.add(ragged.div(this.#spacing * WINDOW)).toVar();
-			const shares = (own ?? this.#windowAtLayer(at, 0)).toVar();
+			const shares = (own?.shares ?? this.#windowAtLayer(at, 0)).toVar();
 
 			const most = shares.x.max(shares.y).max(shares.z).max(shares.w).toVar();
 			const isChalk = shares.y.greaterThanEqual(most).toVar();
 			const isTarmac = shares.z.greaterThanEqual(most).toVar();
 			const isSoil = shares.w.greaterThanEqual(most).toVar();
 			/** Of the tarmac here, how much is in good repair. The two grades meet at a joint. */
-			const sorts = this.#windowAtLayer(at, 2).toVar();
+			const sorts = (own?.sorts ?? this.#windowAtLayer(at, 2)).toVar();
 			const repair = sorts.x.div(shares.z.max(0.01)).toVar();
 			const good = smoothstep(0.42, 0.58, repair).toVar();
 			/** Of the soil here, how much has the chalk showing. */
@@ -381,7 +383,9 @@ export class DetailSurfaces {
 				.ElseIf(isTarmac, () => {
 					// Earth and dust gather at the sides of a road that is not looked after.
 					const dusty = smoothstep(mix(0.95, 0.7, good), 0.5, shares.z).mul(mix(0.45, 0.15, good));
-					const mend = this.#mend(place, square, mix(MENDS.worn, MENDS.good, good));
+					// Which way a road runs is not known above the ground, so it has none there.
+					const often = own ? float(0) : mix(MENDS.worn, MENDS.good, good);
+					const mend = this.#mend(place, square, often);
 					const inside = mend.inside.toVar();
 					// Cracks only in places, and none in what has been laid since.
 					const cracked = mark
