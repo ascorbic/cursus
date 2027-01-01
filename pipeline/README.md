@@ -73,6 +73,7 @@ The share of missing pixels and the lowest and highest values of each raster go 
 | `os-openmap-local`       | `source/os/openmap_local/2026-10/shapefile/<square>.zip`, for the whole 100 km square                        |
 | `os-terrain-50`          | `source/os/terrain50/2026-07/ascii-grid/GB.zip`, for the whole of Great Britain                              |
 | `sentinel-2`             | `source/copernicus/sentinel2_quarterly_mosaics/<quarter>/30UWB_0_0/<band>/<part>.bin`, parts of larger files |
+| `tree-species`           | `source/fr/tree_species_map_england/2019-2022/<part>.bin`, parts of a larger file, for the whole area        |
 | `openstreetmap`          | `source/osm/geofabrik/<date>/england.osm.pbf`, with its boundary in `england.poly`                           |
 | `overpass`               | `source/osm/overpass/features-v1/<date>/<tile>.json`, in longitude and latitude                              |
 
@@ -82,6 +83,7 @@ Each object is a response exactly as it arrived. For a source that is fetched by
 - **Empty answers are kept.** All 13 zones of Living England and both regions of Trees Outside Woodland are asked about each tile. An answer of no features is stored too, which shows that the layer was asked.
 - **Releases are fixed in the code.** Where a response names its release, a different one is refused. To take a new release, add it to the code. It gets new keys, and the old objects stay.
 - **Sentinel-2 comes in parts of files**, asked for as ranges of bytes, whose squares neighbouring tiles share. `sentinel2.py` puts them back in place to read them. The requests carry a name that does not say who is asking.
+- **So does the species map**, whose rows are as wide as England. Two parts do for the whole area, and `species_map.py` puts them back.
 - **OpenStreetMap comes from one extract**, of all of England, whatever the tiles. It is 1.7 GB, and needs twice that free while it is stored. It is kept under the date in its name, never as "latest". An extract already in the store is used unless `--refresh` asks for the latest, or `--date` for that of a certain day, such as the one that is pinned. Geofabrik deletes most daily files after about a week.
 - **Every tile must be inside the extract.** It is cut along a boundary, which is mirrored with it. A tile that the boundary leaves part of uncovered, margin included, counts as not mirrored, and building it is refused. All 45 tiles are covered.
 - **County extracts are no longer read.** Some stores have `wiltshire.osm.pbf` and `hampshire.osm.pbf` under the same dates, from before. They stay, as everything under `source/` does, but no snapshot is made of them.

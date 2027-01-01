@@ -86,6 +86,16 @@ Note: the statement names the Forestry Commission although Forest Research publi
 
 > © Forestry Commission copyright. Contains Ordnance Survey data © Crown copyright and database right 2026.
 
+### Forest Research Tree Species Map England
+
+Used for the genera of trees in woods.
+
+- **Publisher:** Forestry Commission (made by Forest Research)
+- **Licence:** Open Government Licence v3.0 (OGL)
+- **Page:** <https://environment.data.gov.uk/dataset/0c7a4e86-5fb2-4e13-867b-3d24c332f257>
+
+> © Forestry Commission copyright and/or database right 2024. All rights reserved.
+
 ### OpenStreetMap
 
 Used for roads, tracks, paths, buildings and the stones of Stonehenge.
@@ -105,7 +115,7 @@ Outlines, sizes, heights and numbers of stones, and which of them are bluestones
 
 ### Copernicus Sentinel-2
 
-Widths of tracks, and ground worn bare around them. Adapted from quarterly mosaics mirrored by Taylor Geospatial Engine at [Source Cooperative](https://data.source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics/), which adds no terms of its own.
+Widths of tracks, ground worn bare around them, and which woods lose their leaves. Adapted from quarterly mosaics mirrored by Taylor Geospatial Engine at [Source Cooperative](https://data.source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics/), which adds no terms of its own.
 
 - **Licence:** Free and open, allowing adaptation and redistribution
 - **Page:** <https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice>

@@ -67,7 +67,8 @@ detail.update({ easting, northing, height }, seconds, camera);
 
 Each tree is one of five forms, stretched to fit its height and crown radius and varied by a hash of its position. `treeForm` in `streaming/tree-forms.ts` is the one place where the form is chosen:
 
-- Conifer, if its type says so, and for some of the trees of a mixed wood.
+- As its genus, if the world says what that is, as it does for many trees in woods. The genus gives the colour of its leaves too. If only the habit is known, an evergreen is a conifer and a deciduous tree is one of the others.
+- Otherwise conifer, if its type says so, and for some of the trees of a mixed wood.
 - Otherwise tall and narrow, such as ash, if its crown's radius is less than about 0.29 of its height.
 - Otherwise a thorn, if it is under 5 m high and its crown is no more than 4 m in radius, or if it is under 4 m high.
 - Otherwise a small or open-grown tree, with a low wide crown on a short trunk, if it is under 9 m high or its crown's radius is more than half its height.

@@ -8,25 +8,26 @@ The area of interest is British National Grid (EPSG:27700) eastings 385000–430
 
 ## Summary
 
-| Source                                   | Publisher                    | Licence                     | Status                                                                             |
-| ---------------------------------------- | ---------------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
-| National LIDAR Programme (per survey)    | Environment Agency           | OGL                         | Used. All 45 tiles mirrored (one broken intensity file at source).                 |
-| LIDAR Composite 1 m                      | Environment Agency           | OGL                         | Not used; mixes surveys.                                                           |
-| Vegetation Object Model                  | Environment Agency           | OGL                         | Used as a cross-check.                                                             |
-| Vertical Aerial Photography              | Environment Agency           | OGL                         | Barely covers the area.                                                            |
-| OS Terrain 50, OpenMap Local, Open Roads | Ordnance Survey              | OGL                         | Used (Terrain 50 for backdrop; OpenMap Local to fill OpenStreetMap building gaps). |
-| Living England 2022-23                   | Natural England              | OGL                         | Fallback only; measured.                                                           |
-| Priority Habitats Inventory              | Natural England              | OGL                         | Used: the chalk grassland source; measured.                                        |
-| Crop Map of England 2025                 | Rural Payments Agency        | OGL                         | Used for crop type and grass split; measured.                                      |
-| Trees Outside Woodland v2                | Forest Research              | OGL                         | Used as a cross-check, paired with the forest inventory; measured.                 |
-| National Forest Inventory England 2025   | Forestry Commission          | OGL                         | Used for woodland type; tested.                                                    |
-| OpenStreetMap                            | OpenStreetMap                | ODbL                        | Used for roads, tracks, paths and buildings; measured.                             |
-| Survey of Stonehenge, 1877               | W. M. F. Petrie (1880)       | Out of copyright            | Used for the outlines, heights and numbers of the stones.                          |
-| Books on Stonehenge, 1876 and 1895       | W. Long; E. Barclay          | Out of copyright            | Used for the heights of a few stones.                                              |
-| Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Used for the widths of tracks and for worn ground; measured. Optional ground tint. |
-| Land Cover Map 2025                      | UKCEH                        | Non-commercial, restrictive | Rejected.                                                                          |
-| Mapillary                                | Mapillary                    | CC BY-SA (images)           | Reference for facts only.                                                          |
-| Historic Ordnance Survey maps            | National Library of Scotland | Varies by layer             | Later; check each layer.                                                           |
+| Source                                   | Publisher                    | Licence                     | Status                                                                                      |
+| ---------------------------------------- | ---------------------------- | --------------------------- | ------------------------------------------------------------------------------------------- |
+| National LIDAR Programme (per survey)    | Environment Agency           | OGL                         | Used. All 45 tiles mirrored (one broken intensity file at source).                          |
+| LIDAR Composite 1 m                      | Environment Agency           | OGL                         | Not used; mixes surveys.                                                                    |
+| Vegetation Object Model                  | Environment Agency           | OGL                         | Used as a cross-check.                                                                      |
+| Vertical Aerial Photography              | Environment Agency           | OGL                         | Barely covers the area.                                                                     |
+| OS Terrain 50, OpenMap Local, Open Roads | Ordnance Survey              | OGL                         | Used (Terrain 50 for backdrop; OpenMap Local to fill OpenStreetMap building gaps).          |
+| Living England 2022-23                   | Natural England              | OGL                         | Fallback only; measured.                                                                    |
+| Priority Habitats Inventory              | Natural England              | OGL                         | Used: the chalk grassland source; measured.                                                 |
+| Crop Map of England 2025                 | Rural Payments Agency        | OGL                         | Used for crop type and grass split; measured.                                               |
+| Trees Outside Woodland v2                | Forest Research              | OGL                         | Used as a cross-check, paired with the forest inventory; measured.                          |
+| National Forest Inventory England 2025   | Forestry Commission          | OGL                         | Used for woodland type; tested.                                                             |
+| Tree Species Map England                 | Forest Research              | OGL                         | Used for the genera of trees in woods; measured.                                            |
+| OpenStreetMap                            | OpenStreetMap                | ODbL                        | Used for roads, tracks, paths and buildings; measured.                                      |
+| Survey of Stonehenge, 1877               | W. M. F. Petrie (1880)       | Out of copyright            | Used for the outlines, heights and numbers of the stones.                                   |
+| Books on Stonehenge, 1876 and 1895       | W. Long; E. Barclay          | Out of copyright            | Used for the heights of a few stones.                                                       |
+| Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Used for the widths of tracks, for worn ground and for which woods are evergreen; measured. |
+| Land Cover Map 2025                      | UKCEH                        | Non-commercial, restrictive | Rejected.                                                                                   |
+| Mapillary                                | Mapillary                    | CC BY-SA (images)           | Reference for facts only.                                                                   |
+| Historic Ordnance Survey maps            | National Library of Scotland | Varies by layer             | Later; check each layer.                                                                    |
 
 OGL is the Open Government Licence, which allows reuse and derived data with attribution. ODbL is the Open Database Licence, which adds share-alike terms. Required attribution statements for all sources are collected in [ATTRIBUTION.md](../ATTRIBUTION.md).
 
@@ -107,6 +108,21 @@ A 50 m height grid of bare ground for Great Britain, used as the backdrop beyond
   - The layer also holds clearings inside woods marked "Non woodland", so filter on the woodland category.
 - **Licence, download (tested):** OGL. Scripted bounding-box download works with no key by paging an ArcGIS feature service query at `https://services2.arcgis.com/mHXjwgl3OARRqqD4/arcgis/rest/services/National_Forest_Inventory_England_2025/FeatureServer/0/query`, using an envelope in EPSG:27700 and `resultOffset` paging, 1,000 features at a time.
 - **Pages:** <https://data-forestry.opendata.arcgis.com/datasets/4687c9a05d75479c882aa6c49cbf932b/about>, <https://www.data.gov.uk/dataset/00dff3fe-048e-48ef-b898-541709c43560/national-forest-inventory-england-2025>
+
+### Forest Research Tree Species Map England
+
+- **What it is:** one of 35 species, and a confidence in percent, for each 10 m pixel of woodland in England. It was made by machine learning from Sentinel-2 images of late spring and autumn, 2019 to 2022. Woodland is that of the 2020 National Forest Inventory.
+- **Measured:** it has a species for 55% of the trees on `SU14SW` and `SU04NW`, and 64% on `SU14NW`. It has nothing outside woods.
+- **How far to trust it:**
+  - Its publisher gives an accuracy of 89%, and calls that optimistic, because it was tested on pixels from the stands that it was trained on. Against field squares of the inventory, 83% of what it called beech was beech, but only 56% of what it called oak was oak.
+  - **Its larch is not believed.** About half of it on the first two tiles stands where woods stay green all winter. In all five places that were looked at in photographs where larch was its main call, there was none.
+  - It agrees with 89% of the inventory's broadleaved woods, but with only 57% of its conifer woods. Where they disagree, greenness in winter mostly backs the species map.
+- **Licence:** OGL, with the credit "© Forestry Commission copyright and/or database right 2024. All rights reserved.", both from the publisher's page on 1 January 2027.
+- **Download (tested):** one GeoTIFF of 287 MB. The address ending `/files/Tree%20Species%20Map%20England.tif/download` answers requests for part of it, by way of a signed address. Each row of pixels is as wide as England and is compressed on its own.
+  - **Mirrored by `cursus ingest tree-species`:** byte for byte, under `source/fr/tree_species_map_england/2019-2022/`. `start.bin` is everything before the first row, and `area.bin` is the rows that cross the area: 26 MB, in one request.
+  - Its metadata says British National Grid, but the file is in UTM zone 30N.
+  - The codes of the species are in the methodology report beside it, and not in the file.
+- **Page:** <https://environment.data.gov.uk/dataset/0c7a4e86-5fb2-4e13-867b-3d24c332f257>
 
 ## Land cover and land use
 
@@ -215,15 +231,16 @@ Cursus publishes its world data — the work-layer database, the baked runtime t
 
 ### Copernicus Sentinel-2
 
-10 m satellite imagery. It is used to find ground that is never green: how wide unsealed tracks are, and where the ground around them is worn bare (see [Worn ground and wide tracks](formats/features.md#worn-ground-and-wide-tracks)). It is not used for general ground classification, because its pixels are too coarse. An optional, heavily smoothed low-frequency ground tint from the spring mosaics is still to come.
+10 m satellite imagery. It is used to find ground that is never green: how wide unsealed tracks are, and where the ground around them is worn bare (see [Worn ground and wide tracks](formats/features.md#worn-ground-and-wide-tracks)). It also tells woods that lose their leaves from those that do not (see [Kinds of tree](formats/features.md#kinds-of-tree)). It is not used for general ground classification, because its pixels are too coarse. An optional, heavily smoothed low-frequency ground tint from the spring mosaics is still to come.
 
-- **Used:** red (`B04`) and near-infrared (`B08`) of the spring quarters (`Q2`) of 2023, 2024 and 2025, which the snapshot `2023-2025-q2` names.
+- **Used:** red (`B04`) and near-infrared (`B08`) of the spring quarters (`Q2`) of 2023, 2024 and 2025, which the snapshot `2023-2025-q2` names. Also the winters (`Q1`) and summers (`Q3`) of the same years, which `2023-2025-q1-q3` names.
 - **What it can tell (measured on `SU04NW`):** with the greenest of three springs, 59% of the pixels on tracks stand out at a level that 2% of farmland reaches. With all the quarters of 2025 alone, 36% of farmland does. Bare strips are found from about 2 m wide and patches from about 15 to 20 m across. Widths are good to 2 or 3 m.
+- **Woods:** those that lose their leaves are much less green in winter than in summer. Of 13 places where the sources disagree that were looked at in photographs, it was right in 9 and wrong in 2, both of them bare trees full of ivy. It says nothing of lone trees, hedges or belts narrower than about 30 m.
 - **What it cannot:** it does not tell chalk from gravel, concrete or tarmac.
 - **Licence:** free and open, allowing adaptation and redistribution, with the credit "Contains modified Copernicus Sentinel data 2023-2025" for what is used here.
 - **Download (Source Cooperative tested):** keyless access routes:
   - Quarterly cloud-free mosaics mirrored at Source Cooperative (<https://data.source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics/>): cloud-optimised GeoTIFFs in UTM zone 30N (Universal Transverse Mercator, a metric map projection), so they need reprojecting into British National Grid via OSTN15. Tile `30UWB_0_0` alone covers the whole area of interest (the area's easternmost UTM easting is 599,899 m, inside the tile edge at 600,060 m); `30UXB` is not needed. Windowed reads cost about 3.3 MB per 2025–2026 quarter on the first tile (22 MB for 2024 windows), and about 21 MB per quarter for the whole area at 20 m across four bands.
-  - **Mirrored by `cursus ingest sentinel-2`:** parts of the files, byte for byte, under `source/copernicus/sentinel2_quarterly_mosaics/<quarter>/30UWB_0_0/<band>/`. `start.bin` is the first 64 KiB, which says where the blocks are. `<row>-<column>.bin` has the blocks of a square of 1,024 by 1,024 pixels, end to end: one range of bytes for each row of blocks. Two tiles took 42 MB, and about 121 MB is expected for the whole area. The server answers range requests with the file's `ETag`, so a file that changes half way is noticed.
+  - **Mirrored by `cursus ingest sentinel-2`:** parts of the files, byte for byte, under `source/copernicus/sentinel2_quarterly_mosaics/<quarter>/30UWB_0_0/<band>/`. `start.bin` is the first 64 KiB, which says where the blocks are. `<row>-<column>.bin` has the blocks of a square of 1,024 by 1,024 pixels, end to end: one range of bytes for each row of blocks. Each square is about 1.5 MB, and the area needs 15 of them for each band of each quarter: about 130 MB for the springs, and 260 MB for the winters and summers. The server answers range requests with the file's `ETag`, so a file that changes half way is noticed.
   - Single dates through the Earth Search catalogue at <https://earth-search.aws.element84.com/v1/search> (pixel reads not tested).
 - **Inspected (1 January 2027):** 2024–2026 Source Cooperative quarterly mosaics over the first tile and the whole area. No mosaic seam columns were found (an apparent north–south line near easting 410000 is a straight road). Some fields show ragged compositing artefacts in 2024 and 2025 Q2–Q3, and grey-blue fields appear in Q2 2025; heavy smoothing suppresses these for a low-frequency tint. Applying the tint as a ratio to ground-class colour and rendering it in the 3D client have not been tested yet.
 - **Page:** <https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice>

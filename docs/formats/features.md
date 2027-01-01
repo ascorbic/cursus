@@ -45,6 +45,8 @@ Files use **GeoParquet** (Apache Parquet storing geometries as **well-known bina
 | `crops`     | Rural Payments Agency Crop Map of England             | Hexagonal crop-map cells.                                                              |
 | `woods_nfi` | Forestry Commission National Forest Inventory England | Woodland polygons; attributes only (never identities).                                 |
 | `bareness`  | Copernicus Sentinel-2                                 | How bare the ground is. A raster, not rows: see [Observed rasters](#observed-rasters). |
+| `species`   | Forest Research Tree Species Map England              | The species of each 10 m of woodland. Also a raster.                                   |
+| `greenness` | Copernicus Sentinel-2                                 | How much greenness each place loses in winter. Also a raster.                          |
 
 Deferred beyond phase 2: Trees Outside Woodland, and barriers (fences, hedges and walls).
 
@@ -113,13 +115,18 @@ Two rasters are observed from lidar, for each source tile:
 - **Measured terrain**, at `work/terrain/measured/tile=<tile>/year=<year>/dtm.tif`: the bare-earth digital terrain model.
 - **Canopy height model**, at `work/terrain/canopy/tile=<tile>/year=<year>/canopy.tif`: the first-return digital surface model minus the digital terrain model from the same flight, giving the height of trees, hedges and buildings above ground. Where noise puts the surface below the ground it is `0`.
 
-One is observed from satellite images, for each source tile: `work/observe/bareness/snapshot=<id>/tile=<tile>/bareness.tif`. Its values are `5` m apart, and each is the share of the `10` m around it that is bare, in percent, or `255` where that is not known. The image has pixels of `10` m, and the closer spacing only keeps what is lost by moving them onto the National Grid. It is never published.
+One is observed from satellite images of spring, for each source tile: `work/observe/bareness/snapshot=<id>/tile=<tile>/bareness.tif`. Its values are `5` m apart, and each is the share of the `10` m around it that is bare, in percent, or `255` where that is not known. The image has pixels of `10` m, and the closer spacing only keeps what is lost by moving them onto the National Grid. It is never published.
 
 - **The index.** NDVI, from the red and near-infrared bands. Ground is as green as it was in the greenest of three springs, because in any one spring many fields have only just been sown. Where any of the three has no data the share is unknown.
 - **The share.** From `0` at the index of full turf to `1` at that of bare ground, allowing for bare ground being `1.17` times as bright. Turf is the median of `21` by `21` pixels around, kept from `0.75` to `0.9`. Bare ground is `0.23`.
 - **Hidden.** The images cannot tell chalk from concrete. So the share is unknown within `8` m of sealed ways at their class width, buildings and water, and of anywhere that is mapped as barracks, residential, retail, commercial, industrial or a farmyard, whose yards are mostly sealed without the map saying so.
 
 `snapshot` names the quarters, such as `2023-2025-q2`, and `sentinel2.py` lists them. The task also reads the pinned OpenStreetMap observations, for what is hidden. `cursus observe cover` makes this layer too.
+
+Two more tell [what kinds of tree](#kinds-of-tree) are in woods. Both keep the pixels of the images, `10` m across in UTM zone 30N, because moving them onto the National Grid would blur the edges of woods. Positions are converted to look a pixel up. Each has the pixels of a tile and a margin around it, and neither is published. `cursus observe cover` makes them too.
+
+- **Species**, at `work/observe/species/snapshot=<id>/tile=<tile>/species.tif`: two bands, with the code of the species in the Tree Species Map and its confidence in percent. Where there is no woodland both are `255`. `species_map.py` has the names of the codes.
+- **Greenness**, at `work/observe/greenness/snapshot=<id>/tile=<tile>/drop.tif`: how much lower NDVI is in January to March than in July to September. Each season is the median of three years, and a pixel that is known in no more than one of them is not a number.
 
 ## Features and versions
 
@@ -630,7 +637,7 @@ These are the producers for phase 2. Every number here is provisional, and is a 
 |                      | `classes/tile=<tile>/unexplained.geojson` | What looks bare and no mapped way explains, for [review](#worn-ground-and-wide-tracks). Only with the `bareness` layer.                                                                                                                                                                                                                                                                                            |
 |                      | `classes/tile=<tile>/coverage.json`       | The runtime class tiles that it has data for.                                                                                                                                                                                                                                                                                                                                                                      |
 | Buildings and blocks | `solids/tile=<tile>/solids.parquet`       | `record` (`building` or `block`), `feature`, `part` (which polygon of the feature), `base`, `height`, `min_height`, `height_source` (`measured`, `inferred` or `authored`), `material` (null unless it is a stone whose material is known), `taper`, `lean_east`, `lean_north`, `slope_east`, `slope_north` (all `0` for a building), `class`, `name`, `state`, `version`, `confidence`, `geometry`, `owner_tile`. |
-| Trees                | `trees/tile=<tile>/trees.parquet`         | `easting`, `northing`, `ground`, `height`, `crown` (radius, `0` if unknown) and `type` (a code), in metres. Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                                                                                                                                                                                                     |
+| Trees                | `trees/tile=<tile>/trees.parquet`         | `easting`, `northing`, `ground`, `height`, `crown` (radius, `0` if unknown) and `type` (a code), in metres; `kind` (a code), `decided` and `overruled`, for which see [Kinds of tree](#kinds-of-tree). Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                                                                                                          |
 
 #### Ground classes
 
@@ -752,7 +759,31 @@ Tops are not trees if they are:
 - a pole or a wire: fewer than `4` of the `9` samples at the top are above half its height;
 - a flat roof that the map does not have: the `25` samples around the top are within `0.5` m of a plane, or the `9` within `0.1` m, as a root mean square.
 
-The type is that of the National Forest Inventory wood that the tree stands in, if the inventory calls it broadleaved, conifer or mixed, and otherwise `unknown`. There is no species yet. A building demolished since the flight, which has a pitched roof, can still read as trees.
+The type is that of the National Forest Inventory wood that the tree stands in, if the inventory calls it broadleaved, conifer or mixed, and otherwise `unknown`. It stays as the inventory has it, even where the kind of the tree says otherwise. A building demolished since the flight, which has a pitched roof, can still read as trees.
+
+##### Kinds of tree
+
+A reconstruction that admits the `species` layer also gives trees in woods a **kind**: a habit (`evergreen` or `deciduous`), a genus where there is evidence for one, and a confidence in each. Without the `greenness` layer no kind is more than conjectural. Trees outside woods get none, because nothing says what they are. The rule and its numbers are in `genera.py`.
+
+A tree is in a wood if it stands in a wood of the forest inventory that has not been felled, on a pixel that the species map covers. Its drop in greenness is taken between the four pixels around it, and only in parts of woods at least `30` m wide. The first of these that fits decides:
+
+| Step                | Evidence                                                                                                                      | Habit                                                                                                                                              | Genus                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `map tag`           | OpenStreetMap names a genus or species for the wood                                                                           | That of the genus, `mapped`                                                                                                                        | `mapped`                                                                                   |
+| `stays green`       | The drop is under `0.05`, and the inventory does not call the wood broadleaved                                                | Evergreen, `inferred`                                                                                                                              | The species map's conifer there, or else the wood's commonest, or else pine. `conjectural` |
+| `beech`             | The drop is over `0.13`, the species map says beech with a confidence of `60` or more, and beech is the commonest in the wood | Deciduous, `inferred`                                                                                                                              | Beech, `inferred`                                                                          |
+| `loses leaves`      | The drop is over `0.13`                                                                                                       | Deciduous, `inferred`                                                                                                                              | The species map's broadleaf there, or else the wood's commonest. `conjectural`             |
+| `map and inventory` | Any other tree in a wood                                                                                                      | Deciduous if the inventory says broadleaved. Otherwise as the species map says, or else the inventory, or else the rest of the wood. `conjectural` | As in the steps above, `conjectural`                                                       |
+
+- **Ivy** keeps bare broadleaved woods green, which is why one that the inventory calls broadleaved is never called evergreen for its greenness.
+- **Larch** on the species map counts as no evidence, of genus or of habit: see [the register](../sources.md#forest-research-tree-species-map-england). No tree is given it unless OpenStreetMap does.
+- **The commonest genus** is that of the trees of the wood in the same source tile whose greenness does not speak against it, if there are `15` or more.
+- **Mixed woods.** Each tree goes by the pixels that it stands in and not by its wood, so one wood can have both habits. A mixture finer than a pixel comes out as whichever there is more of.
+- **No genus** is given where the species map says only "other broadleaf", or where nothing in a wood that loses its leaves has one.
+
+`decided` is the position of the step in `DECIDED`, and `0` is a tree without a kind. `overruled` has a bit for each source that says another habit: `1` for the inventory and `2` for the species map. `4` marks larch that was set aside. The task's record counts all of these, and how many conifers of the inventory became deciduous.
+
+`pipeline/tests/fixtures/spot-checks.json` has trees that someone has looked at in photographs, in places where the sources disagree, and a test holds the rule to them. `spot_checks.py` beside it says how to add one.
 
 #### Stones
 

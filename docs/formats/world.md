@@ -78,7 +78,7 @@ Vectors and trees are stored per **chunk**. A chunk `(cx, cy)` is a level-`2` ti
 
 Coordinates inside a chunk are signed integers in centimetres relative to the chunk's south-west corner. They are rounded from the lattice origin, before the corner is taken away, so that a point on an edge is at the same place in both chunks. Ties go to the even integer. Heights, widths and bounds are whole centimetres too, and heights are above the same datum as the terrain. They can be negative or exceed `102,400` cm (`1,024` m) for geometry that extends beyond the chunk.
 
-Records are written in a canonical order so that identical input gives identical bytes: by feature ID then by part for vectors, and by north then east (then ground, height, crown and type) for trees. Empty chunks are omitted from the manifest's chunk index.
+Records are written in a canonical order so that identical input gives identical bytes: by feature ID then by part for vectors, and by north then east (then ground, height, crown, type and kind) for trees. Empty chunks are omitted from the manifest's chunk index.
 
 ## Vectors
 
@@ -200,7 +200,23 @@ Each chunk's trees are stored in one binary file (`.trees.br`) of fixed-size `16
 | `10`   | `2`          | `uint16-le` | centimetres (`0`–`65535`, up to `655.35` m)                  | Tree height.                                              |
 | `12`   | `2`          | `uint16-le` | centimetres (`0`–`65535`, up to `655.35` m)                  | Crown radius, or `0` if it is not known.                  |
 | `14`   | `1`          | `uint8`     | `0` `unknown`, `1` `broadleaved`, `2` `conifer`, `3` `mixed` | Tree type.                                                |
-| `15`   | `1`          | `uint8`     | `0`                                                          | Padding (zeroed for deterministic bytes).                 |
+| `15`   | `1`          | `uint8`     | Code in `trees.kinds`, or `0`                                | Kind of tree, or `0` if nothing more is known.            |
+
+### Kinds of tree
+
+What is known of a tree beyond its type is one code, which `trees.kinds` in the manifest explains. Each entry has:
+
+| Field             | Value                                                                      |
+| ----------------- | -------------------------------------------------------------------------- |
+| `habit`           | `evergreen` or `deciduous`.                                                |
+| `habitConfidence` | `surveyed`, `mapped`, `inferred` or `conjectural`.                         |
+| `genus`           | A common name in lower case, such as `beech`. Left out if it is not known. |
+| `genusConfidence` | As for the habit, and never more certain. Left out if there is no genus.   |
+
+- **The table only grows.** A code means the same in every world, and new ones go at the end. All of it is always there, whichever codes the world uses.
+- **Genera:** `alder` (_Alnus_), `ash` (_Fraxinus_), `beech` (_Fagus_), `birch` (_Betula_), `blackthorn` (_Prunus spinosa_), `chestnut` (_Castanea_), `cypress` (_Chamaecyparis_), `douglas_fir` (_Pseudotsuga_), `fir` (_Abies_), `hawthorn` (_Crataegus_), `hazel` (_Corylus_), `hemlock` (_Tsuga_), `holly` (_Ilex_), `hornbeam` (_Carpinus_), `larch` (_Larix_), `maple` (_Acer_, with sycamore), `oak` (_Quercus_), `pine` (_Pinus_), `poplar` (_Populus_), `red_cedar` (_Thuja_), `redwood` (_Sequoia_), `spruce` (_Picea_) and `yew` (_Taxus_). Clients must accept one that they do not know, and can draw it by its habit.
+- **The kind and the type can disagree.** The type is what the forest inventory calls the wood, and is often out of date. Go by the kind where there is one.
+- **Only trees in woods have a kind**, and only in a reconstruction that admits what tells it. Any other has no `trees.kinds`, and every tree's code is `0`. So has every world from before there were kinds, when this byte was padding. Clients that do not know of it can ignore it.
 
 ## Manifest
 
@@ -269,6 +285,15 @@ A version `1` manifest extends [version 0](terrain.md#manifest) with `classes`, 
 		"encoding": "binary-le",
 		"recordBytes": 16,
 		"blobSuffix": ".trees.br",
+		"kinds": {
+			"2": { "habit": "evergreen", "habitConfidence": "inferred" },
+			"15": {
+				"habit": "deciduous",
+				"habitConfidence": "inferred",
+				"genus": "beech",
+				"genusConfidence": "inferred"
+			}
+		},
 		"chunks": { "24,4": "<hash>" }
 	},
 	"redirects": { "blobSuffix": ".json.br", "hash": "<hash>" }
@@ -305,6 +330,7 @@ The top-level metadata, `lattice` and `heights` fields are defined in [terrain.m
 | `trees.encoding`         | `"binary-le"`      | Chunk payload encoding (little-endian fixed-size binary records).                                                                        |
 | `trees.recordBytes`      | `16`               | Size of each tree record, in bytes.                                                                                                      |
 | `trees.blobSuffix`       | `".trees.br"`      | Filename suffix appended to the blob hash.                                                                                               |
+| `trees.kinds`            | Object, optional   | Append-only mapping from the code of a [kind of tree](#kinds-of-tree) (as a string, `"1"` upwards) to what it means.                     |
 | `trees.chunks`           | Object             | Maps `"cx,cy"` to the chunk blob's hash.                                                                                                 |
 | `redirects.blobSuffix`   | `".json.br"`       | Filename suffix appended to the blob hash.                                                                                               |
 | `redirects.hash`         | String             | Hash of the world-level redirect table blob.                                                                                             |
