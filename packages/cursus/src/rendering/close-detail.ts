@@ -241,6 +241,7 @@ export class CloseDetail {
 		for (const [code, { name }] of Object.entries(table)) {
 			if (name === "tarmac") sorts[Number(code)] = SORT.sealed;
 			if (name === "built_up" || name === "building") sorts[Number(code)] = SORT.builtUp;
+			if (name === "woodland") sorts[Number(code)] = SORT.woodland;
 		}
 		made.busy = true;
 		jobs

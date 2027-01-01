@@ -54,8 +54,8 @@ export type Pavement = "yes" | "if built up" | "no";
 
 /**
  * A road has the pavements that the map gives it. Where it says nothing, only a
- * residential street in good repair can have them, and only on a side that is
- * built up.
+ * residential street in good repair can have them, or a main road where the limit
+ * is 30 miles an hour, and only on a side that is built up.
  */
 export function pavementsOf(way: RoadWay): [left: Pavement, right: Pavement] {
 	const { sidewalk } = way;
@@ -63,7 +63,10 @@ export function pavementsOf(way: RoadWay): [left: Pavement, right: Pavement] {
 		const has = (side: string) => (sidewalk === side || sidewalk === "both" ? "yes" : "no");
 		return [has("left"), has("right")];
 	}
-	return way.highway === "residential" && way.good ? ["if built up", "if built up"] : ["no", "no"];
+	const inVillage = way.class === "way.road.major" && (way.speedLimit ?? 60) <= 30;
+	return (way.highway === "residential" || inVillage) && way.good
+		? ["if built up", "if built up"]
+		: ["no", "no"];
 }
 
 /**

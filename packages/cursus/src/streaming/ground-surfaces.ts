@@ -9,7 +9,7 @@ export interface GroundSurfaceInput extends Omit<SurfaceInput, "roads" | "canopy
 	spacing: number;
 	/** Roads on and around the square, from its south-west sample, if the world has any features. */
 	ways?: RoadInput | undefined;
-	/** For each class code, 1 if it is a sealed way and 2 if it is built up. */
+	/** For each class code, what it is, as one of `SORT`, or 0. */
 	sorts: Uint8Array<ArrayBuffer>;
 }
 
@@ -23,13 +23,15 @@ export interface GroundSurfaces {
 }
 
 /** What `GroundSurfaceInput.sorts` says of a class. */
-export const SORT = { sealed: 1, builtUp: 2 } as const;
+export const SORT = { sealed: 1, builtUp: 2, woodland: 3 } as const;
 
 /** Works out everything about a square of ground that is drawn close up. Meant to run in a worker. */
 export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
 	const { codes, size, spacing, ways, sorts, crowns } = input;
 	const closed = crowns?.length ? buildCanopy(crowns, size) : undefined;
-	const woods = closed ? buildWoods(closed, size, spacing) : new Float32Array(size * size);
+	const woods = closed
+		? buildWoods(closed, size, spacing, (k) => sorts[codes[k]!] === SORT.woodland)
+		: new Float32Array(size * size);
 	const canopy = closed && { closed, woods };
 	if (!ways || ways.ways.length === 0) {
 		return {

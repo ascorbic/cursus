@@ -46,7 +46,7 @@ import {
 	SURFACE_PICTURES,
 	TRACK_REACH,
 } from "../streaming/ground-cover.ts";
-import { LEVELS, STROKE_PICTURE } from "../streaming/road-lines.ts";
+import { LEVELS, STROKE_KINDS, STROKE_PICTURE } from "../streaming/road-lines.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
 import { GROUND_COLOURS } from "./palette.ts";
 
@@ -92,7 +92,7 @@ const SHADED_GRASS = colour("#5d7d3c");
 /** Earth and grit beside a road, slabs and kerbs, and paint that has been driven over for years. */
 const ROADSIDE = colour("#7d6d55");
 const GRIT = colour("#a59c8b");
-const PAVEMENT = colour("#8f8d88");
+const PAVEMENT = colour("#9b9994");
 const KERB = colour("#b3b0a8");
 const PAINT = colour("#dedcd2");
 
@@ -106,7 +106,7 @@ const KERB_WIDTH = 0.13;
  * `WRAP`, how far each is kept from the edge of its square, which no mend is
  * longer than, and how many of those on a road have one, by its grade.
  */
-const MENDS = { spacing: 8.5, margin: 2.3, good: 0.38, worn: 0.75 } as const;
+const MENDS = { spacing: 8.5, margin: 2.3, good: 0.3, worn: 0.75 } as const;
 
 /** What a surface is like at a place close up. */
 interface Detail {
@@ -315,13 +315,13 @@ export class DetailSurfaces {
 	}
 
 	/**
-	 * How much of a pixel is paint, and how much is the joint down the middle of a
-	 * road. `place` is in metres from the window's first sample, and `right` and
+	 * How much of a pixel is paint, how much is the joint down the middle of a
+	 * road, and how much lighter or darker it is for having been mended. `place` is in metres from the window's first sample, and `right` and
 	 * `up` are how much that changes from one pixel to the next. Each stroke is
 	 * averaged over what the pixel covers, across it and along it, so that lines
 	 * fade into the road with distance and do not shimmer.
 	 */
-	#lines(place: Node<"vec2">, right: Node<"vec2">, up: Node<"vec2">, level: number): Node<"vec2"> {
+	#lines(place: Node<"vec2">, right: Node<"vec2">, up: Node<"vec2">, level: number): Node<"vec3"> {
 		const { width, cell, margin } = STROKE_PICTURE;
 		const across = Math.ceil(((WINDOW - 1) * this.#spacing) / cell);
 		const load = (n: Node<"int">) =>
@@ -329,7 +329,7 @@ export class DetailSurfaces {
 				this.#strokes,
 				ivec2(n.mod(int(width)), n.div(int(width))),
 			) as unknown as Node<"vec4">;
-		const found = vec2(0).toVar();
+		const found = vec3(0).toVar();
 		const at = place.div(cell).floor().toVar();
 		const inside = at.x
 			.greaterThanEqual(0)
@@ -354,7 +354,7 @@ export class DetailSurfaces {
 					const t = from.dot(along).toVar();
 					const sideways = (by: Node<"vec2">) => by.x.mul(along.y).sub(by.y.mul(along.x));
 					const aside = sideways(from).toVar();
-					const half = abs(look.z).toVar();
+					const half = look.z.toVar();
 					/** Metres that a pixel covers, across the stroke and along it. */
 					const wide = abs(sideways(right))
 						.add(abs(sideways(up)))
@@ -383,7 +383,7 @@ export class DetailSurfaces {
 					const over = overlap(aside, wide, half.negate(), half);
 					const within = overlap(t, long, float(0), length);
 					/** Marks that have gone by, counting parts of one. */
-					const share = look.w.div(4).floor().div(100).toVar();
+					const share = look.w.div(16).floor().div(100).toVar();
 					const passed = (by: Node<"float">) => {
 						const marks = look.x.add(by.mul(look.y)).toVar();
 						return marks.floor().mul(share).add(marks.fract().min(share));
@@ -400,11 +400,37 @@ export class DetailSurfaces {
 						.mul(marked)
 						.mul(smoothstep(2 * most, most, wide))
 						.toVar();
-					found.addAssign(select(look.z.lessThan(0), vec2(0, much), vec2(much, 0)));
+					const kind = look.w.div(4).floor().mod(4).toVar();
+					found.addAssign(
+						select(
+							kind.lessThan(STROKE_KINDS.seam - 0.5),
+							vec3(much, 0, 0),
+							// A patch has a joint around it, which closes as it gets further away.
+							select(
+								kind.lessThan(STROKE_KINDS.patch - 0.5),
+								vec3(0, much, 0),
+								vec3(
+									0,
+									smoothstep(
+										0.05,
+										0,
+										abs(abs(aside).sub(half)).min(
+											abs(t.sub(length.div(2)))
+												.sub(length.div(2))
+												.abs(),
+										),
+									)
+										.mul(much)
+										.mul(smoothstep(0.1, 0.02, wide)),
+									much.mul(look.x),
+								),
+							),
+						),
+					);
 				});
 			});
 		});
-		return found.min(1);
+		return vec3(found.xy.min(1), found.z);
 	}
 
 	/**
@@ -442,17 +468,21 @@ export class DetailSurfaces {
 			const driven = (own?.shares.z ?? around.z).toVar();
 			// A road has a clean edge, and a good one cleaner, where tracks and crops do not.
 			const clean = smoothstep(0.1, 0.4, (own?.sorts ?? this.#windowAtLayer(square, 2)).x)
-				.mul(0.2)
-				.add(smoothstep(0.1, 0.4, driven).mul(0.6))
+				.mul(0.8)
+				.max(smoothstep(0.1, 0.4, driven).mul(0.65))
 				.toVar();
 			const ragged = noise.xy.mul(0.5).mul(near).mul(clean.oneMinus()).toVar();
 			const at = square.add(ragged.div(this.#spacing * WINDOW)).toVar();
 			const shares = (own?.shares ?? this.#windowAtLayer(at, 0)).toVar();
 
-			const most = shares.x.max(shares.y).max(shares.z).max(shares.w).toVar();
-			const isChalk = shares.y.greaterThanEqual(most).toVar();
-			const isTarmac = shares.z.greaterThanEqual(most).toVar();
-			const isSoil = shares.w.greaterThanEqual(most).toVar();
+			const wayShare = shares.y.add(shares.z).toVar();
+			const wild = shares.x.add(shares.w).toVar();
+			// First whether it is a way at all, or beside one there would be a strip that is nothing in
+			// particular, where what grows is in several parts.
+			const onWay = wayShare.greaterThanEqual(wild).toVar();
+			const isTarmac = onWay.and(shares.z.greaterThanEqual(shares.y)).toVar();
+			const isChalk = onWay.and(shares.z.lessThan(shares.y)).toVar();
+			const isSoil = onWay.not().and(shares.w.greaterThanEqual(shares.x)).toVar();
 			/** Of the tarmac here, how much is in good repair. The two grades meet at a joint. */
 			const sorts = (own?.sorts ?? this.#windowAtLayer(at, 2)).toVar();
 			const repair = sorts.x.div(shares.z.max(0.01)).toVar();
@@ -466,7 +496,7 @@ export class DetailSurfaces {
 					.sub(share)
 					.mul(2 * EDGE_SPAN);
 			const beside = edgeBy(shares.z).toVar();
-			const offRoad = edgeBy(driven).add(noise.x.mul(0.06)).toVar();
+			const offRoad = edgeBy(driven).add(noise.x.mul(0.015)).toVar();
 			/** A good road is only cracked near its edges, and here and there. */
 			const sound = repair
 				.greaterThan(0.5)
@@ -489,7 +519,11 @@ export class DetailSurfaces {
 
 			// How far the surface here outweighs the others: none of it shows where two are equal,
 			// which is where the texture changes from one to the other.
-			const over = most.mul(2).sub(shares.x.add(shares.y).add(shares.z).add(shares.w)).toVar();
+			const over = select(
+				onWay,
+				abs(shares.z.sub(shares.y)).min(wayShare.sub(wild)),
+				abs(shares.x.sub(shares.w)).min(wild.sub(wayShare)),
+			).toVar();
 			const soft = mix(0.12, 0.03, clean).toVar();
 			const amount = smoothstep(soft.negate(), soft, over).mul(near).toVar();
 
@@ -509,11 +543,16 @@ export class DetailSurfaces {
 			const woods = around.w.toVar();
 			const natural = shares.y.add(shares.z).oneMinus().clamp().toVar();
 			// Beneath a row of trees there is long grass, whatever is sown beside it.
-			const picture = mix(
+			const green = mix(
 				shown,
 				SHADED_GRASS,
 				smoothstep(0.1, 0.6, closed).mul(woods.oneMinus()).mul(natural).mul(0.75),
-			).toVar();
+			);
+			// Grass is worn away to earth in places right beside where vehicles go.
+			const bare = smoothstep(0.5, 0.05, beside.add(noise.y.mul(0.45)).max(beside.mul(0.9)))
+				.mul(smoothstep(1.2, 0.6, offRoad))
+				.mul(near);
+			const picture = mix(green, ROADSIDE.mul(0.92), bare.mul(0.75)).toVar();
 
 			const close = vec3(0).toVar();
 			const bump = float(0.42).toVar();
@@ -581,7 +620,7 @@ export class DetailSurfaces {
 					const tone = noise.w
 						.mul(mix(0.3, 0.22, good))
 						.add(noise.z.mul(mix(0.16, 0.1, good)))
-						.add(own ? float(0) : wheels.mul(0.1).sub(0.05))
+						.add(own ? float(0) : wheels.mul(0.17).sub(0.08))
 						.add(inside.mul(mend.tone.mul(0.24).sub(0.36)));
 					const road = mix(tarmacs, mix(GRIT, ROADSIDE, noise.y.add(0.5).clamp()), dusty)
 						.mul(light.mul(mix(0.6, 0.45, good)).add(1))
@@ -628,22 +667,20 @@ export class DetailSurfaces {
 			lean.assign(vec3(across.x, 0, across.y.negate()));
 			// Beneath trees, as `underCanopy` has it, and further away than there is any texture.
 			const ground = mix(picture, close, amount).toVar();
-			// Grass is worn away to earth in places right beside a road.
-			const bare = smoothstep(0.55, 0.1, beside.add(noise.y.mul(0.5)))
-				.mul(smoothstep(0.02, 0.2, shares.z))
-				.mul(select(isTarmac, float(0), float(1)))
-				.mul(near);
-			ground.assign(mix(ground, ROADSIDE.mul(light.mul(0.8).add(0.85)), bare.mul(0.75)));
 			const lined = smoothstep(LINES_FADE[1], LINES_FADE[0], positionView.length())
 				.mul(inWindow)
 				.toVar();
 			If(isTarmac.and(lined.greaterThan(0)).and(driven.greaterThan(0.5)), () => {
-				const painted = this.#lines(local, right, up, own ? LEVELS.deck : LEVELS.ground).toVar();
+				// What is straight on a plan has never been quite so on a road.
+				const near = local.add(noise.xy.mul(0.012));
+				const painted = this.#lines(near, right, up, own ? LEVELS.deck : LEVELS.ground).toVar();
 				// Worn through to the chippings, more in some places than others.
-				const left = smoothstep(-0.75, 0.05, noise.w.add(noise.y.mul(0.5)).sub(light.mul(near)))
-					.mul(0.5)
-					.add(0.4);
-				ground.mulAssign(painted.y.mul(0.55).mul(lined).oneMinus());
+				const left = smoothstep(-0.5, 0.15, noise.w.add(noise.y.mul(0.8)).sub(light.mul(1.6)))
+					.mul(0.65)
+					.add(0.22);
+				const joint = smoothstep(-0.35, 0.2, noise.w.add(noise.x)).mul(0.5);
+				ground.mulAssign(painted.y.mul(joint).mul(lined).oneMinus());
+				ground.mulAssign(painted.z.mul(lined).add(1));
 				ground.assign(mix(ground, PAINT, painted.x.mul(left).mul(lined)));
 			});
 			const litter = smoothstep(CANOPY.litterFrom, CANOPY.litterTo, closed)

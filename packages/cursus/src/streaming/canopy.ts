@@ -74,9 +74,13 @@ export function buildCanopy(crowns: Crowns, size: number, margin = 0): Float32Ar
 }
 
 /** Metres around a place that leaves have to close over for it to be inside a wood. */
-const INSIDE = 9;
-/** How closed they have to be at the most open place around it: where it starts to count, and where it is all wood. */
-const CLOSED = [0.3, 0.6] as const;
+const INSIDE = 12;
+/**
+ * How closed they have to be at the most open place around it: where it starts
+ * to count, and where it is all wood. Within what is mapped as woodland, where
+ * crowns part now and then, it is the mean along the way out that counts.
+ */
+const CLOSED = { mapped: [0.15, 0.45], other: [0.1, 0.35] } as const;
 
 /**
  * How far each sample is inside a wood, from 0 to 1, given what `buildCanopy`
@@ -87,6 +91,7 @@ export function buildWoods(
 	canopy: Float32Array,
 	size: number,
 	spacing: number,
+	isWoodland: (k: number) => boolean = () => false,
 ): Float32Array<ArrayBuffer> {
 	const woods = new Float32Array(size * size);
 	const around = Array.from({ length: 12 }, (_, n) => {
@@ -96,20 +101,24 @@ export function buildWoods(
 	const last = size - 1;
 	for (let b = 0; b < size; b++) {
 		for (let a = 0; a < size; a++) {
-			// Where the crowns of a wood part there is still a wood, so one gap does not count.
+			// Where the crowns of a wood part there is still a wood, so two gaps do not count.
 			if (canopy[b * size + a]! === 0) continue;
+			const mapped = isWoodland(b * size + a);
+			const [from, to] = CLOSED[mapped ? "mapped" : "other"];
 			const closed: number[] = [];
 			for (const [x, y] of around) {
-				let most = 0;
-				for (const share of [0.7, 1]) {
+				let [least, sum] = [1, 0];
+				for (const share of [0.5, 1]) {
 					const i = Math.min(last, Math.max(0, Math.round(a + (x * INSIDE * share) / spacing)));
 					const j = Math.min(last, Math.max(0, Math.round(b + (y * INSIDE * share) / spacing)));
-					most = Math.max(most, canopy[j * size + i]!);
+					const here = canopy[j * size + i]!;
+					least = Math.min(least, here);
+					sum += here;
 				}
-				closed.push(most);
+				closed.push(mapped ? sum / 2 : least);
 			}
 			closed.sort((p, q) => p - q);
-			const t = Math.min(1, Math.max(0, (closed[1]! - CLOSED[0]) / (CLOSED[1] - CLOSED[0])));
+			const t = Math.min(1, Math.max(0, (closed[2]! - from) / (to - from)));
 			woods[b * size + a] = t * t * (3 - 2 * t);
 		}
 	}

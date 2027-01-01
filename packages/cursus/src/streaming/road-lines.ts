@@ -1,3 +1,4 @@
+import { scatter } from "./scatter.ts";
 import {
 	deckAt,
 	nearestOn,
@@ -26,9 +27,14 @@ export interface Stroke {
 	/** Share of the line that is painted. */
 	painted: number;
 	level: (typeof LEVELS)[keyof typeof LEVELS];
-	/** A joint in the tarmac, and not paint. */
-	seam?: boolean;
+	/** What it is, if not paint. */
+	kind?: "seam" | "patch";
+	/** How much lighter or darker a patch is. */
+	tone?: number;
 }
+
+/** Numbers for the kinds of stroke in what `packStrokes` makes. */
+export const STROKE_KINDS = { paint: 0, seam: 1, patch: 2 } as const;
 
 interface Pattern {
 	/** Metres from the start of one mark to the start of the next, and how much of that is painted. */
@@ -97,11 +103,13 @@ export function markingsOf(way: RoadWay): Markings {
 	const fast = limit > 40;
 	// Of the lanes, only those that there is room for.
 	const room = lanes !== null && width / lanes >= LANE_WIDTH ? lanes : 1;
-	const through = major || highway === "tertiary" || (lanes ?? 0) >= 2;
+	// Photographs show none on a smaller road, even a `tertiary` one, unless its lanes are mapped.
+	const through = major || (lanes ?? 0) >= 2;
+	// Other main roads here have only the line down the middle.
 	const isMain =
 		highway === null
 			? major && /^[AM]\d/.test(reference ?? "")
-			: /^(motorway|trunk|primary)$/.test(highway);
+			: /^(motorway|trunk)$/.test(highway);
 	return {
 		centre: oneWay === "no" && !way.roundabout && through && lanes !== 1,
 		lanes: oneWay !== "no" && major && !way.roundabout ? room - 1 : 0,
@@ -261,22 +269,8 @@ export function buildLines(input: LineInput): Stroke[] {
 		const [west, south, east, north] = road.bounds;
 		if (west > metres || south > metres || east < 0 || north < 0) continue;
 		const marks = road.ways.map(({ way }) => markingsOf(way));
-		if (road.half >= SEAMED) {
-			const good = road.ways.map(({ way }) => way.good);
-			// The two halves of a road are laid one after the other. The joint is beside the paint.
-			trace(
-				road,
-				input,
-				strokes,
-				0.14,
-				(_, __, ___, piece) =>
-					good[piece] ? { half: 0.012, often: 0, phase: 0, painted: 1, seam: true } : undefined,
-				marks,
-			);
-		}
 		const here = junctions.get(road)!;
 		giveWay(road, here, input, strokes);
-		if (!marks.some(({ centre, lanes, edges }) => centre || lanes > 0 || edges)) continue;
 		alongRoad(road, marks, here, nearby, input, strokes);
 	}
 	return strokes;
@@ -307,6 +301,21 @@ function alongRoad(
 	const beats = [CENTRE, LANE].map((patterns) =>
 		patterns.map((pattern) => rhythm(road, meetings, pattern)),
 	);
+
+	const good = road.ways.map(({ way }) => way.good);
+	if (road.half >= SEAMED) {
+		// The two halves of a road are laid one after the other. The joint is beside the paint.
+		const seam: Style = { half: 0.01, often: 0, phase: 0, painted: 1, kind: "seam" };
+		trace(
+			road,
+			input,
+			strokes,
+			0.12,
+			(at, _, __, piece) => (good[piece] && !inJunction(at) ? seam : undefined),
+			marks,
+		);
+	}
+	mendRoad(road, input, strokes);
 
 	trace(
 		road,
@@ -366,7 +375,52 @@ function alongRoad(
 	}
 }
 
-type Style = Pick<Stroke, "half" | "often" | "phase" | "painted" | "seam">;
+type Style = Pick<Stroke, "half" | "often" | "phase" | "painted" | "kind">;
+
+/** How a road of each grade is mended: metres between places where it may be, and how many of those are. */
+const PATCHES = { good: { every: 19, share: 0.45 }, worn: { every: 11, share: 0.6 } } as const;
+
+/**
+ * Lays rectangles of other tarmac along the lanes of a road, where it has been
+ * dug up or surfaced again. Each way has its own, counted from where it was
+ * drawn from, so they are in the same places however much of the road is loaded.
+ */
+function mendRoad(road: Road, { metres, decks, spacing }: LineInput, strokes: Stroke[]): void {
+	const outside = (n: 0 | 1, ...points: Point[]) =>
+		points.every((point) => point[n] < 0) || points.every((point) => point[n] > metres);
+	for (let first = 0; first < road.ways.length;) {
+		const { way, reversed } = road.ways[first]!;
+		let next = first + 1;
+		while (next < road.ways.length && road.ways[next]!.way === way) next++;
+		const [begins, ends] = [road.along[first]!, road.along[next]!];
+		first = next;
+		const seed = Number.parseInt(way.id.slice(-7), 16) || 0;
+		const { every, share } = PATCHES[way.good ? "good" : "worn"];
+		for (let n = 0; (n + 1) * every < ends - begins; n++) {
+			const random = (salt: number) => scatter(n, seed, 400 + salt);
+			if (random(0) >= share) continue;
+			const gone = (n + 0.4 * random(1)) * every;
+			const length = Math.min(0.8 + random(2) ** 2 * every, ends - begins - gone);
+			const start = reversed ? ends - gone - length : begins + gone;
+			// Some are the width of a lane, and the rest are the line of a pipe or a cable.
+			const isLane = random(3) < 0.45;
+			const half = isLane ? road.half * 0.48 : 0.2 + random(4) * 0.4;
+			const room = road.half - 2 * half - 0.5;
+			const out = isLane ? road.half * 0.5 : half + 0.25 + random(6) * Math.max(0, room);
+			const offset = (random(5) < 0.5 ? 1 : -1) * (reversed ? -out : out);
+			const spot = (at: number): Point => {
+				const { point, direction } = placeAt(road, at);
+				return [point[0] - direction[1] * offset, point[1] + direction[0] * offset];
+			};
+			const [from, to] = [spot(start), spot(start + length)];
+			if (outside(0, from, to) || outside(1, from, to)) continue;
+			if ([from, to].some((point) => deckAt(decks, point, way.id, spacing))) continue;
+			const tone = random(7) < 0.72 ? -0.1 - 0.2 * random(8) : 0.06 + 0.1 * random(8);
+			const painted = { often: 0, phase: 0, painted: 1, level: LEVELS.both };
+			strokes.push({ ...painted, from, to, half, kind: "patch", tone });
+		}
+	}
+}
 
 /** Adds strokes along a road, some metres to the left of its middle, wherever `styleAt` gives one. */
 function trace(
@@ -492,9 +546,9 @@ export const MOST_STROKES = 12;
  * Packs strokes for the ground's material, which has to find those near a pixel.
  * The first pixels have one for each cell of the square, south row first: where
  * its strokes start, and how many it has. Each stroke has two: its ends, and
- * then its phase, its marks for each metre, half its width, which is below 0 for
- * a seam, and 4 times its share of paint in hundredths plus its level. One in
- * several cells is there once for each.
+ * then its phase, or the tone of a patch, its marks for each metre, half its
+ * width, and a code. That is its level, plus 4 times its kind, plus 16 times its
+ * share of paint in hundredths. One in several cells is there once for each.
  */
 export function packStrokes(strokes: readonly Stroke[], metres: number): Float32Array<ArrayBuffer> {
 	const { width, height, cell, margin } = STROKE_PICTURE;
@@ -502,10 +556,11 @@ export function packStrokes(strokes: readonly Stroke[], metres: number): Float32
 	const across = Math.ceil(metres / cell);
 	const cells: Stroke[][] = Array.from({ length: across * across }, () => []);
 	for (const stroke of strokes) {
-		const { from, to } = stroke;
+		const { from, to, half } = stroke;
+		const beyond = margin + half;
 		const range = (axis: 0 | 1) => [
-			Math.max(0, Math.floor((Math.min(from[axis], to[axis]) - margin) / cell)),
-			Math.min(across - 1, Math.floor((Math.max(from[axis], to[axis]) + margin) / cell)),
+			Math.max(0, Math.floor((Math.min(from[axis], to[axis]) - beyond) / cell)),
+			Math.min(across - 1, Math.floor((Math.max(from[axis], to[axis]) + beyond) / cell)),
 		];
 		const [west, east] = range(0) as [number, number];
 		const [south, north] = range(1) as [number, number];
@@ -515,7 +570,7 @@ export function packStrokes(strokes: readonly Stroke[], metres: number): Float32
 			for (let x = west; x <= east; x++) {
 				// Too far to the side of the cell's middle to come within the margin of any of it.
 				const [u, v] = [(x + 0.5) * cell - from[0], (y + 0.5) * cell - from[1]];
-				const reach = (cell / 2) * (Math.abs(dx) + Math.abs(dy)) + margin;
+				const reach = (cell / 2) * (Math.abs(dx) + Math.abs(dy)) + beyond;
 				if (Math.abs(u * dy - v * dx) <= reach) cells[y * across + x]!.push(stroke);
 			}
 		}
@@ -524,11 +579,14 @@ export function packStrokes(strokes: readonly Stroke[], metres: number): Float32
 	for (const [k, here] of cells.entries()) {
 		const count = Math.min(here.length, MOST_STROKES, Math.floor((width * height - next) / 2));
 		pixels.set([next, count], k * 4);
-		for (const { from, to, phase, often, half, painted, level, seam } of here.slice(0, count)) {
+		for (const { from, to, phase, often, half, painted, level, kind, tone } of here.slice(
+			0,
+			count,
+		)) {
 			// A phase can lose its whole marks, which keeps it exact.
-			const start = phase - Math.floor(phase);
-			const code = Math.round(painted * 100) * 4 + level;
-			pixels.set([...from, ...to, start, often, seam ? -half : half, code], next * 4);
+			const start = tone ?? phase - Math.floor(phase);
+			const code = Math.round(painted * 100) * 16 + STROKE_KINDS[kind ?? "paint"] * 4 + level;
+			pixels.set([...from, ...to, start, often, half, code], next * 4);
 			next += 2;
 		}
 	}

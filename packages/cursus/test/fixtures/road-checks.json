@@ -1,0 +1,893 @@
+[
+	{
+		"easting": 414415,
+		"northing": 144210,
+		"bearing": 184,
+		"photograph": "2825299271113917",
+		"photographed": "2020-01",
+		"way": {
+			"id": "osm:way/1150671407",
+			"class": "way.road.minor",
+			"highway": "residential",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": null
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 414209,
+		"northing": 143513,
+		"bearing": 276,
+		"photograph": "291081322664128",
+		"photographed": "2018-07",
+		"way": {
+			"id": "osm:way/239938580",
+			"class": "way.road.minor",
+			"highway": "unclassified",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": false,
+			"sidewalk": "both",
+			"speedLimit": 20
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 414536,
+		"northing": 143431,
+		"bearing": 273,
+		"photograph": "484342842801189",
+		"photographed": "2018-07",
+		"way": {
+			"id": "osm:way/192783307",
+			"class": "way.road.minor",
+			"highway": "unclassified",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": false,
+			"sidewalk": null,
+			"speedLimit": 20
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 413844,
+		"northing": 143458,
+		"bearing": 225,
+		"photograph": "1192199277867421",
+		"photographed": "2018-07",
+		"way": {
+			"id": "osm:way/1469732684",
+			"class": "way.road.minor",
+			"highway": "unclassified",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": false,
+			"sidewalk": "right",
+			"speedLimit": 20
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": null
+		},
+		"note": "A centre line near a junction, though the map says that there are no markings."
+	},
+	{
+		"easting": 413075,
+		"northing": 143521,
+		"bearing": 304,
+		"photograph": "2795415330709899",
+		"photographed": "2018-07",
+		"way": {
+			"id": "osm:way/33647370",
+			"class": "way.road.minor",
+			"highway": "unclassified",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 20
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 412581,
+		"northing": 143702,
+		"bearing": 282,
+		"photograph": "4221369764580227",
+		"photographed": "2018-07",
+		"way": {
+			"id": "osm:way/37118080",
+			"class": "way.road.minor",
+			"highway": "unclassified",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 20
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 413408,
+		"northing": 143393,
+		"bearing": 271,
+		"photograph": "752426735394212",
+		"photographed": "2018-07",
+		"way": {
+			"id": "osm:way/939436908",
+			"class": "way.road.minor",
+			"highway": "unclassified",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 20
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 401807,
+		"northing": 147147,
+		"bearing": 226,
+		"photograph": "323291582530431",
+		"photographed": "2021-04",
+		"way": {
+			"id": "osm:way/1577761555",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 413766,
+		"northing": 144169,
+		"bearing": 94,
+		"photograph": "1245966572487546",
+		"photographed": "2020-09",
+		"way": {
+			"id": "osm:way/1347812897",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "both",
+			"speedLimit": 40
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": null
+		}
+	},
+	{
+		"easting": 401684,
+		"northing": 147037,
+		"bearing": 229,
+		"photograph": "303056521479636",
+		"photographed": "2021-04",
+		"way": {
+			"id": "osm:way/1577761551",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 400757,
+		"northing": 146265,
+		"bearing": 235,
+		"photograph": "231561561633074",
+		"photographed": "2021-04",
+		"way": {
+			"id": "osm:way/1577761549",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 414142,
+		"northing": 144094,
+		"bearing": 113,
+		"photograph": "801423794085534",
+		"photographed": "2020-09",
+		"way": {
+			"id": "osm:way/1347812893",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 40
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 400137,
+		"northing": 145488,
+		"bearing": 222,
+		"photograph": "2997628340523895",
+		"photographed": "2021-04",
+		"way": {
+			"id": "osm:way/192949119",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 412346,
+		"northing": 144385,
+		"bearing": 105,
+		"photograph": "508247763635672",
+		"photographed": "2020-09",
+		"way": {
+			"id": "osm:way/1105251253",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 40
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": null
+		},
+		"note": "At a junction with a turning lane."
+	},
+	{
+		"easting": 401345,
+		"northing": 146762,
+		"bearing": 239,
+		"photograph": "462618535037170",
+		"photographed": "2021-04",
+		"way": {
+			"id": "osm:way/1577761550",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 412530,
+		"northing": 144338,
+		"bearing": 108,
+		"photograph": "284457083191443",
+		"photographed": "2020-09",
+		"way": {
+			"id": "osm:way/243672650",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "right",
+			"speedLimit": 40
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 402109,
+		"northing": 147406,
+		"bearing": 232,
+		"photograph": "214103190300812",
+		"photographed": "2021-04",
+		"way": {
+			"id": "osm:way/1577761554",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 402220,
+		"northing": 147488,
+		"bearing": 234,
+		"photograph": "627444678657110",
+		"photographed": "2021-04",
+		"way": {
+			"id": "osm:way/852649460",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": null,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 412911,
+		"northing": 144275,
+		"bearing": 102,
+		"photograph": "1401670453538330",
+		"photographed": "2020-09",
+		"way": {
+			"id": "osm:way/1347812904",
+			"class": "way.road.minor",
+			"highway": "tertiary",
+			"reference": null,
+			"width": 5.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "both",
+			"speedLimit": 40
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 403529,
+		"northing": 147792,
+		"bearing": 15,
+		"photograph": "1100493469301397",
+		"photographed": "2026-09",
+		"way": {
+			"id": "osm:way/623780584",
+			"class": "way.road.major",
+			"highway": "primary",
+			"reference": "A360",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 30
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 402927,
+		"northing": 147863,
+		"bearing": 299,
+		"photograph": "1402661072016982",
+		"photographed": "2026-09",
+		"way": {
+			"id": "osm:way/4800770",
+			"class": "way.road.major",
+			"highway": "primary",
+			"reference": "A360",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 30
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 403264,
+		"northing": 147952,
+		"bearing": 286,
+		"photograph": "1410046854412919",
+		"photographed": "2026-09",
+		"way": {
+			"id": "osm:way/193461889",
+			"class": "way.road.major",
+			"highway": "primary",
+			"reference": "A360",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 30
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 401663,
+		"northing": 149256,
+		"bearing": 339,
+		"photograph": "2497120554046977",
+		"photographed": "2026-09",
+		"way": {
+			"id": "osm:way/242149400",
+			"class": "way.road.major",
+			"highway": "primary",
+			"reference": "A360",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		},
+		"note": "Two solid lines down the middle."
+	},
+	{
+		"easting": 403546,
+		"northing": 147588,
+		"bearing": 351,
+		"photograph": "1079474781387941",
+		"photographed": "2026-09",
+		"way": {
+			"id": "osm:way/193461880",
+			"class": "way.road.major",
+			"highway": "primary",
+			"reference": "A360",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 30
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 404139,
+		"northing": 146506,
+		"bearing": 137,
+		"photograph": "1057746433524106",
+		"photographed": "2026-09",
+		"way": {
+			"id": "osm:way/4064098",
+			"class": "way.road.major",
+			"highway": "primary",
+			"reference": "A360",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 402994,
+		"northing": 147885,
+		"bearing": 61,
+		"photograph": "1381768410253494",
+		"photographed": "2026-09",
+		"way": {
+			"id": "osm:way/883217597",
+			"class": "way.road.major",
+			"highway": "primary",
+			"reference": "A360",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": null,
+			"speedLimit": 30
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": false,
+			"kerb": true,
+			"pavement": true
+		}
+	},
+	{
+		"easting": 414175,
+		"northing": 142065,
+		"bearing": 81,
+		"photograph": "2519385285204066",
+		"photographed": "2026-08",
+		"way": {
+			"id": "osm:way/147039471",
+			"class": "way.road.major",
+			"highway": "trunk",
+			"reference": "A303",
+			"width": 7.5,
+			"oneWay": "forward",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 70
+		},
+		"seen": {
+			"centre": false,
+			"lanes": true,
+			"edges": true,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 413332,
+		"northing": 142000,
+		"bearing": 275,
+		"photograph": "1544759420716691",
+		"photographed": "2026-08",
+		"way": {
+			"id": "osm:way/192902448",
+			"class": "way.road.major",
+			"highway": "trunk",
+			"reference": "A303",
+			"width": 7.5,
+			"oneWay": "forward",
+			"lanes": 1,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 70
+		},
+		"seen": {
+			"centre": false,
+			"lanes": false,
+			"edges": true,
+			"kerb": false,
+			"pavement": false
+		},
+		"note": "One lane, beside a hatched area."
+	},
+	{
+		"easting": 410099,
+		"northing": 141467,
+		"bearing": 79,
+		"photograph": "1061600076809308",
+		"photographed": "2026-08",
+		"way": {
+			"id": "osm:way/1181219827",
+			"class": "way.road.major",
+			"highway": "trunk",
+			"reference": "A303",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 4,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": true,
+			"kerb": false,
+			"pavement": false
+		},
+		"note": "Hatched between the directions."
+	},
+	{
+		"easting": 413545,
+		"northing": 141993,
+		"bearing": 91,
+		"photograph": "2419736225098768",
+		"photographed": "2026-08",
+		"way": {
+			"id": "osm:way/1155418163",
+			"class": "way.road.major",
+			"highway": "trunk",
+			"reference": "A303",
+			"width": 7.5,
+			"oneWay": "forward",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 70
+		},
+		"seen": {
+			"centre": false,
+			"lanes": true,
+			"edges": true,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 413057,
+		"northing": 142034,
+		"bearing": 97,
+		"photograph": "2613914122397378",
+		"photographed": "2026-08",
+		"way": {
+			"id": "osm:way/1155418097",
+			"class": "way.road.major",
+			"highway": "trunk",
+			"reference": "A303",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": true,
+			"kerb": false,
+			"pavement": false
+		},
+		"note": "Hatched between the directions."
+	},
+	{
+		"easting": 412504,
+		"northing": 142025,
+		"bearing": 79,
+		"photograph": "1525173022631481",
+		"photographed": "2026-08",
+		"way": {
+			"id": "osm:way/238078019",
+			"class": "way.road.major",
+			"highway": "trunk",
+			"reference": "A303",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": true,
+			"kerb": false,
+			"pavement": false
+		}
+	},
+	{
+		"easting": 411103,
+		"northing": 141700,
+		"bearing": 79,
+		"photograph": "2206557280286297",
+		"photographed": "2026-08",
+		"way": {
+			"id": "osm:way/4059936",
+			"class": "way.road.major",
+			"highway": "trunk",
+			"reference": "A303",
+			"width": 7.5,
+			"oneWay": "no",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 60
+		},
+		"seen": {
+			"centre": true,
+			"lanes": false,
+			"edges": true,
+			"kerb": false,
+			"pavement": false
+		},
+		"note": "Hatched between the directions."
+	},
+	{
+		"easting": 414299,
+		"northing": 142072,
+		"bearing": 262,
+		"photograph": "2232192837578735",
+		"photographed": "2026-08",
+		"way": {
+			"id": "osm:way/294839879",
+			"class": "way.road.major",
+			"highway": "trunk",
+			"reference": "A303",
+			"width": 7.5,
+			"oneWay": "forward",
+			"lanes": 2,
+			"laneMarkings": true,
+			"sidewalk": "no",
+			"speedLimit": 70
+		},
+		"seen": {
+			"centre": false,
+			"lanes": true,
+			"edges": true,
+			"kerb": false,
+			"pavement": false
+		}
+	}
+]

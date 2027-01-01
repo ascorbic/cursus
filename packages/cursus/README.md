@@ -65,6 +65,14 @@ scene.add(detail.object);
 detail.update({ easting, northing, height }, seconds, camera);
 ```
 
+Near the viewer, `CloseDetail` takes the edges of sealed roads from the ways themselves, and not from the 1 m classes. Ways that go on from each other are joined into roads, their corners are rounded by no more than 0.4 m, and the corners where roads meet are rounded too. Nothing grows on a road, and little in the first half metre beside it. The rules are in `streaming/road-field.ts` and `streaming/road-lines.ts`, and `test/fixtures/road-checks.json` has what street-level photographs show on 34 stretches of road, which a test compares them with:
+
+- **Pavements** go where `sidewalk` says. If it says nothing, only a street with `highway` `residential`, in good repair, or a major road with a limit of 30 miles an hour, has one, and only on a side that is built up. Lanes never have one that is not mapped.
+- **Lines** are only on roads in good repair, and not where `laneMarkings` is false or `lanes` is 1. Major roads, and others with two or more mapped lanes, have a broken centre line, with longer marks near junctions and sharp bends. Lanes of a one-way major road have lines between them. Only `trunk` roads have solid edge lines, where the limit is over 30 miles an hour. Service roads, tracks and streets have none along them.
+- **Giving way:** a roundabout has priority, and then the road of higher type. Where a `tertiary` or more important road ends at the side of its equal, the one that ends gives way.
+
+Lines are drawn by the ground's material from a list of strokes for each 4 m cell around the viewer, so they lie on the terrain at any level of detail, and on decks. They fade out by 112 m. Dead leaves lie only well inside a wood, and there is long grass beneath a row of trees.
+
 Each tree is one of five forms, stretched to fit its height and crown radius and varied by a hash of its position. `treeForm` in `streaming/tree-forms.ts` is the one place where the form is chosen:
 
 - As its genus, if the world says what that is, as it does for many trees in woods. The genus gives the colour of its leaves too. If only the habit is known, an evergreen is a conifer and a deciduous tree is one of the others.
