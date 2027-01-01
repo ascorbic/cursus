@@ -3,14 +3,15 @@
 import hashlib
 import json
 import threading
-import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 from fakes import FakeS3Client, client_error
 
 from cursus_pipeline import config
+from cursus_pipeline import publish as publishing
 from cursus_pipeline.cli import main
 from cursus_pipeline.errors import CursusError, ImmutableObjectError, StoreError
 from cursus_pipeline.heights import TileId
@@ -132,15 +133,28 @@ def test_retry_uploads_only_what_is_missing(
     store: LayeredStore,
     tiles: dict[TileId, str],
     public: PublicBucket,
+    monkeypatch: pytest.MonkeyPatch,
     workers: int,
 ) -> None:
     failing = key(sorted(tiles.values())[COUNT // 2])
+    cancelled = threading.Event()
+
+    class Pool(ThreadPoolExecutor):
+        """Says when it has cancelled what had not started."""
+
+        def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
+            super().shutdown(wait=False, cancel_futures=cancel_futures)
+            cancelled.set()
+            super().shutdown(wait=wait)
+
+    monkeypatch.setattr(publishing, "ThreadPoolExecutor", Pool)
 
     def on_upload(key: str) -> None:
-        if ("start", failing) in bucket.events:
-            # Time for the failure to be noticed.
-            time.sleep(0.05)
         refuse(failing)(key)
+        # A worker may take one more upload before the failure is noticed. None gets past here
+        # until then, so that how fast the threads run does not matter.
+        if ("start", failing) in bucket.events:
+            assert cancelled.wait(timeout=10)
 
     bucket.on_upload = on_upload
     with pytest.raises(StoreError, match=r"could not upload public/blobs/.*InternalError") as error:
