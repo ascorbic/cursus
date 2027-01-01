@@ -68,6 +68,25 @@ describe("readSettings", () => {
 	});
 });
 
+describe("choosing the world", () => {
+	const worldOf = (query: string) => new URL(readSettings(`http://x/${query}`).world).pathname;
+
+	it("takes the game, style and reconstruction from the address", () => {
+		expect(worldOf("")).toBe("/world/current/viewer/plain/present.json");
+		expect(worldOf("?game=patch")).toBe("/world/current/patch/plain/present.json");
+		expect(worldOf("?game=patch&style=ink&reconstruction=past")).toBe(
+			"/world/current/patch/ink/past.json",
+		);
+	});
+
+	it("ignores names that could lead elsewhere, and prefers a whole URL", () => {
+		for (const bad of ["..", "../../x", "a/b", "", "%2e%2e", ".hidden"]) {
+			expect(worldOf(`?game=${bad}`)).toBe("/world/current/viewer/plain/present.json");
+		}
+		expect(worldOf("?game=patch&world=/elsewhere.json")).toBe("/elsewhere.json");
+	});
+});
+
 describe("hazeDensity", () => {
 	it("is even near the ground, and lets the ground be seen from high up", () => {
 		const density = 0.00022;

@@ -1,10 +1,10 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { describe, expect, it } from "vite-plus/test";
-import { loadWorld } from "../src/data.ts";
+import { ChunkGrid, loadTreeChunk, loadWorld, type WorldManifestV1 } from "../src/data.ts";
 import { CollisionTerrain, LocalFrame, Walker, type WalkerOptions } from "../src/physics.ts";
-import { InlineJobRunner, TileStreamer } from "../src/streaming.ts";
+import { FeatureStreamer, InlineJobRunner, TileStreamer, treeShape } from "../src/streaming.ts";
 import { syntheticHeight, WHOLE_AREA, wholeAreaHeight } from "../scripts/synthetic-world.ts";
-import { memoryWorld, plane, POINTER_URL, tick } from "./helpers.ts";
+import { fixtureFetch, fixtureWorld, memoryWorld, plane, POINTER_URL, tick } from "./helpers.ts";
 
 const STILL = { east: 0, north: 0, run: false, jump: false };
 const DT = 1 / 60;
@@ -263,5 +263,116 @@ describe("Walker", () => {
 		expect(highest - 90).toBeLessThan(1);
 		expect(walker.grounded).toBe(true);
 		expect(walker.position.height).toBeCloseTo(90, 1);
+	});
+});
+
+describe("buildings and trees", () => {
+	/** A walker in the invented world, with its features loaded first if asked. */
+	async function walkIn(reconstruction: string, easting: number, northing: number, first = true) {
+		const world = await fixtureWorld(reconstruction);
+		const shared = { world, jobs: new InlineJobRunner(), fetch: fixtureFetch };
+		const streamer = new TileStreamer(shared);
+		const features = new FeatureStreamer(shared);
+		const walker = await Walker.create({ streamer, features }, easting, northing);
+		const frame = (input = STILL) => {
+			if (first) features.update(walker.position.easting, walker.position.northing);
+			streamer.beginFrame();
+			walker.update(DT, input);
+			streamer.endFrame();
+		};
+		for (let k = 0; k < 40; k++) {
+			frame();
+			await tick();
+		}
+		const walk = (east: number, north: number, seconds: number) => {
+			const length = Math.hypot(east, north);
+			const input = { ...STILL, east: east / length, north: north / length, run: true };
+			for (let k = 0; k < seconds * 60; k++) frame(input);
+		};
+		return { walker, features, frame, walk };
+	}
+
+	// The cottage is from easting 414,870 to 414,882 and northing 142,200 to 142,208.
+
+	it("stops the player at a wall, and lets them slide along it", async () => {
+		const { walker, walk } = await walkIn("present", 414_862, 142_204);
+		expect(walker.placed).toBe(true);
+		walk(1, 0, 4);
+		expect(walker.position.easting).toBeGreaterThan(414_869.5);
+		expect(walker.position.easting).toBeLessThan(414_869.72);
+		walk(1, 1, 4);
+		expect(walker.position.northing).toBeGreaterThan(142_208);
+		expect(walker.position.easting).toBeGreaterThan(414_871);
+	});
+
+	it("still stops them after the local frame has moved", async () => {
+		const { walker, walk, frame } = await walkIn("present", 414_862, 142_204);
+		walker.frame.recentre(414_862, 143_000);
+		const shifts = walker.originShifts;
+		frame();
+		expect(walker.originShifts).toBe(shifts + 1);
+		walk(1, 0, 4);
+		expect(walker.position.easting).toBeLessThan(414_869.72);
+	});
+
+	it("puts a player who lands on a building on its roof, and lets them off", async () => {
+		const { walker, walk } = await walkIn("present", 414_876, 142_204);
+		expect(walker.position.height).toBeCloseTo(106.32 + 6.5, 1);
+		walk(0, -1, 3);
+		expect(walker.position.northing).toBeLessThan(142_199.5);
+		const ground = walker.collision.heightAt(walker.position.easting, walker.position.northing)!;
+		expect(walker.position.height - ground).toBeLessThan(0.1);
+	});
+
+	it("waits to know what is there before putting the player down", async () => {
+		const { walker } = await walkIn("present", 414_876, 142_204, false);
+		expect(walker.placed).toBe(false);
+	});
+
+	it("stops the player at a tree trunk", async () => {
+		const world = await fixtureWorld("past");
+		const trees = (await loadTreeChunk(world, 29, 7, { fetch: fixtureFetch }))!;
+		const grid = new ChunkGrid((world.manifest as WorldManifestV1).trees);
+		const near = (k: number, easting: number, northing: number) =>
+			Math.hypot(
+				grid.toEasting(29, trees.east[k]!) - easting,
+				grid.toNorthing(7, trees.north[k]!) - northing,
+			);
+		// One with no other just to the west of it, where the player comes from.
+		const all = [...trees.east.keys()];
+		const place = (k: number) =>
+			[grid.toEasting(29, trees.east[k]!), grid.toNorthing(7, trees.north[k]!)] as const;
+		const tree = all.find((k) => {
+			const [easting, northing] = place(k);
+			return all.every((other) => other === k || near(other, easting - 2, northing) > 2.5);
+		})!;
+		const [easting, northing] = place(tree);
+		const { walker, walk } = await walkIn("past", easting - 3, northing);
+		walk(1, 0, 0.9);
+		const { trunkRadius } = treeShape(
+			trees.height[tree]! / 100,
+			trees.crown[tree]! / 100,
+			trees.type[tree]!,
+		);
+		const gap = Math.hypot(walker.position.easting - easting, walker.position.northing - northing);
+		expect(gap).toBeGreaterThan(trunkRadius + walker.radius - 0.01);
+		expect(walker.obstacles!.count).toBeGreaterThan(10);
+	});
+
+	it("never shuts the player in something that loads around them", async () => {
+		const { walker, features, frame, walk } = await walkIn("present", 414_862, 142_204);
+		// Walk in while there is nothing there, and then let it load.
+		features.update(414_862, 150_000);
+		expect(features.vectors.loaded.size).toBe(0);
+		Object.assign(walker.position, { easting: 414_876, northing: 142_204 });
+		for (let k = 0; k < 40; k++) {
+			frame();
+			await tick();
+		}
+		expect(features.vectors.loaded.size).toBeGreaterThan(0);
+		walk(-1, 0, 3);
+		expect(walker.position.easting).toBeLessThan(414_869);
+		walk(1, 0, 3);
+		expect(walker.position.easting).toBeLessThan(414_869.72);
 	});
 });

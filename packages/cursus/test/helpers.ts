@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
-import type { Fetch } from "../src/data.ts";
+import { type Fetch, loadWorld } from "../src/data.ts";
 import { POINTER, syntheticWorld, type SyntheticWorldOptions } from "../scripts/synthetic-world.ts";
 
 export const BASE = "https://example.test/world/";
@@ -36,3 +38,24 @@ export const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 /** A plane that rises 1 cm per metre east and 3 cm per metre north from SU14SW's corner. */
 export const plane = (i: number, j: number) => 80 + (i - 25000) * 0.01 + (j - 5000) * 0.03;
+
+const FIXTURE = join(import.meta.dirname, "fixtures/synthetic-world");
+
+/** Serves the invented version 1 world that the pipeline bakes for these tests. */
+export const fixtureFetch: Fetch = async (url, init) => {
+	init?.signal?.throwIfAborted();
+	const bytes = readFileSync(join(FIXTURE, new URL(url).pathname));
+	return new Response(new Uint8Array(url.endsWith(".br") ? brotliDecompressSync(bytes) : bytes));
+};
+
+export const fixtureWorld = (reconstruction = "present") =>
+	loadWorld(`https://example.test/current/patch/plain/${reconstruction}.json`, {
+		fetch: fixtureFetch,
+	});
+
+/** Feature IDs in that world. */
+export const COTTAGE = "f_e74d10d5413772a2";
+export const TRACK = "f_3e75152aaafb61ea";
+export const ROAD = "f_6acaef93bc2388ab";
+export const STONE = "f_2de6cccc1904e0fa";
+export const BARROW = "f_fd1b07e84185a1b2";
