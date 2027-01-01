@@ -1,4 +1,4 @@
-"""Publish baked tiles in the layout that clients read: blobs, a manifest, and a pointer to it.
+"""Publish baked files in the layout that clients read: blobs, a manifest, and a pointer to it.
 
 This is not a task, because what it writes is outside the store. It needs no record either: blobs
 and manifests are named by their content, so whatever is already at the destination is left alone.
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from cursus_pipeline import heights
+from cursus_pipeline import classes, heights, vectors
 from cursus_pipeline.errors import CursusError, DamagedObjectError
 from cursus_pipeline.heights import TileId
 from cursus_pipeline.store import LayeredStore, hash_file
@@ -38,9 +38,12 @@ class Kind:
 
 
 BLOB = Kind("blobs", heights.SUFFIX, "application/octet-stream", FOREVER, "br")
+CLASS_BLOB = Kind("blobs", classes.SUFFIX, "application/octet-stream", FOREVER, "br")
+JSON_BLOB = Kind("blobs", vectors.VECTOR_SUFFIX, "application/json", FOREVER, "br")
+TREE_BLOB = Kind("blobs", vectors.TREE_SUFFIX, "application/octet-stream", FOREVER, "br")
 MANIFEST = Kind("manifests", ".json", "application/json", FOREVER)
 POINTER = Kind("current", ".json", "application/json", REVALIDATE)
-LAYOUT = (BLOB, MANIFEST, POINTER)
+LAYOUT = (BLOB, CLASS_BLOB, JSON_BLOB, TREE_BLOB, MANIFEST, POINTER)
 
 
 def kind_of(path: str) -> Kind:
@@ -96,11 +99,22 @@ class Directory:
 
 
 @dataclass(frozen=True)
-class Release:
-    """Every file of a published build: its blobs, its manifest and the pointer to that."""
+class Blob:
+    """A baked file to publish: its hash, and a store key that has that content."""
 
-    # The store key of a tile with that content, for each blob's hash.
-    blobs: Mapping[str, str]
+    digest: str
+    key: str
+
+
+@dataclass(frozen=True)
+class Release:
+    """Every file of a published build: its blobs, its manifest and the pointer to that.
+
+    However many layers a world has, they are all in one release, so they change together.
+    """
+
+    # By path. The same content in two layers is two blobs, as they have different suffixes.
+    blobs: Mapping[str, Blob]
     manifest_path: str
     manifest: bytes
     pointer_path: str
@@ -111,6 +125,7 @@ class Release:
 class Published:
     manifest: str
     pointer: str
+    # Baked files, some of which may have the same content.
     tiles: int
     blobs: int = 0
     written: int = 0
@@ -123,27 +138,37 @@ class Published:
         return self.blobs + 2 - self.written
 
 
-def blob_path(digest: str) -> str:
-    return f"{BLOB.directory}/{digest[:2]}/{digest}{BLOB.suffix}"
+def blob_path(digest: str, kind: Kind = BLOB) -> str:
+    return f"{kind.directory}/{digest[:2]}/{digest}{kind.suffix}"
 
 
 def plan_release(build: Build, tiles: Mapping[TileId, str]) -> Release:
-    """Lay out a bake, given the hash of each of its tiles."""
-    path = f"{build.game}/{build.style}/{build.reconstruction.name}"
-    manifest = heights.canonical_json(
-        heights.manifest(
-            game=build.game,
-            style=build.style,
-            reconstruction=build.reconstruction.name,
-            tiles=tiles,
-        )
+    """Lay out a version 0 world, which has only heights, given the hash of each of its tiles."""
+    manifest = heights.manifest(
+        game=build.game,
+        style=build.style,
+        reconstruction=build.reconstruction.name,
+        tiles=tiles,
     )
-    digest = hashlib.sha256(manifest).hexdigest()
+    return lay_out(build, manifest, {BLOB: {build.key(tile): each for tile, each in tiles.items()}})
+
+
+def lay_out(
+    build: Build, manifest: Mapping[str, object], files: Mapping[Kind, Mapping[str, str]]
+) -> Release:
+    """Lay out a release, given its manifest and the hash of every baked file, by its store key."""
+    path = f"{build.game}/{build.style}/{build.reconstruction.name}"
+    content = heights.canonical_json(manifest)
+    digest = hashlib.sha256(content).hexdigest()
     manifest_path = f"{MANIFEST.directory}/{path}/{digest}{MANIFEST.suffix}"
     return Release(
-        blobs={digest: build.key(tile) for tile, digest in tiles.items()},
+        blobs={
+            blob_path(digest, kind): Blob(digest, key)
+            for kind, baked in files.items()
+            for key, digest in baked.items()
+        },
         manifest_path=manifest_path,
-        manifest=manifest,
+        manifest=content,
         pointer_path=f"{POINTER.directory}/{path}{POINTER.suffix}",
         pointer=heights.canonical_json({"manifest": manifest_path}),
     )
@@ -157,15 +182,20 @@ def publish(
     *,
     workers: int = 1,
 ) -> Published:
-    """Publish a bake, given the hash of each of its tiles.
+    """Publish a version 0 world, given the hash of each of its tiles."""
+    release = plan_release(build, tiles)
+    return publish_release(release, len(tiles), store, destination, workers=workers)
+
+
+def publish_release(
+    release: Release, files: int, store: LayeredStore, destination: Destination, *, workers: int = 1
+) -> Published:
+    """Publish a release that is laid out, which was made of so many baked files.
 
     Everything is written before whatever refers to it, so an interrupted run leaves the previous
     release in place. Running again writes only what is still missing.
     """
-    release = plan_release(build, tiles)
-    result = Published(
-        release.manifest_path, release.pointer_path, len(tiles), blobs=len(release.blobs)
-    )
+    result = Published(release.manifest_path, release.pointer_path, files, blobs=len(release.blobs))
 
     def put(path: str, digest: str, read: Callable[[], bytes]) -> int | None:
         """Write a file unless it is there. Returns the size of what was written."""
@@ -175,10 +205,9 @@ def publish(
         destination.write(path, content)
         return len(content)
 
-    def put_blob(digest: str) -> int | None:
-        return put(
-            blob_path(digest), digest, lambda: _read_tile(store, release.blobs[digest], digest)
-        )
+    def put_blob(path: str) -> int | None:
+        blob = release.blobs[path]
+        return put(path, blob.digest, lambda: _read_blob(store, blob))
 
     def put_content(path: str, content: bytes) -> int | None:
         return put(path, hashlib.sha256(content).hexdigest(), lambda: content)
@@ -195,20 +224,20 @@ def publish(
     return result
 
 
-def _read_tile(store: LayeredStore, key: str, digest: str) -> bytes:
-    with store.open(key) as stream:
+def _read_blob(store: LayeredStore, blob: Blob) -> bytes:
+    with store.open(blob.key) as stream:
         content = stream.read()
-    if hashlib.sha256(content).hexdigest() != digest:
-        raise DamagedObjectError(f"{key} changed while it was being published")
+    if hashlib.sha256(content).hexdigest() != blob.digest:
+        raise DamagedObjectError(f"{blob.key} changed while it was being published")
     return content
 
 
 def _all_or_error(
-    put: Callable[[str], int | None], digests: list[str], workers: int
+    put: Callable[[str], int | None], paths: list[str], workers: int
 ) -> list[int | None]:
     """Put every blob. A failure cancels those not yet started, and waits for the rest."""
     with ThreadPoolExecutor(workers) as pool:
-        futures = [pool.submit(put, digest) for digest in digests]
+        futures = [pool.submit(put, path) for path in paths]
         try:
             wait(futures, return_when=FIRST_EXCEPTION)
         finally:
@@ -224,6 +253,6 @@ def _all_or_error(
     others = f" (and {len(errors) - 1} more failed)" if len(errors) > 1 else ""
     raise type(errors[0])(
         f"{errors[0]}{others}\n"
-        f"  {len(finished) - len(errors)} of {len(digests)} blobs are known to be in place. The "
+        f"  {len(finished) - len(errors)} of {len(paths)} blobs are known to be in place. The "
         "manifest and pointer were not written; publish again to carry on from here."
     ) from errors[0]

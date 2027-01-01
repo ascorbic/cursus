@@ -13,8 +13,7 @@ import json
 import os
 import re
 import shutil
-import zipfile
-from collections.abc import Callable, Collection, Iterator, Mapping
+from collections.abc import Callable, Collection, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,24 +21,19 @@ from pathlib import Path
 import numpy as np
 import rasterio
 import rasterio.shutil
-from numpy.typing import NDArray
-from rasterio.transform import from_origin
-from rasterio.windows import Window
 
-from cursus_pipeline import heights
+from cursus_pipeline import heights, rasters
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.ea_lidar import DESTINATION, PRODUCTS, Survey, mirrored
 from cursus_pipeline.errors import CursusError, TaskError
 from cursus_pipeline.heights import HeightError, Patch, TileId
+from cursus_pipeline.rasters import STRIP, raster_profile, read_metres, strips, zipped_raster
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tasks import Json, Result, Task, TaskContext, completed, run_task
 from cursus_pipeline.tiles import TILE_SIZE, Tile, area_tiles, parse_tile
 
 BLOCK_LEVEL = 4
 TOP = TileId(heights.LEVELS - 1, 0, 0)
-
-# Rasters are read and written this many rows at a time, which is also their block size.
-STRIP = 512
 
 type Report = Callable[[str, Result], None]
 
@@ -52,12 +46,13 @@ class TerrainError(CursusError):
 class Reconstruction:
     """A named version of the world.
 
-    `edits` are the changes it makes to the measured terrain, in the order they apply. They go into
-    the key of every tile's task, so once there are any, pass a task only those that touch its tile.
+    The terrain path in this module publishes bare terrain: the measured surface unchanged. A full
+    world has `edited` terrain instead, which `ground` makes, and keeps it somewhere else, so that
+    both can be built for the same reconstruction.
     """
 
     name: str
-    edits: tuple[Mapping[str, Json], ...] = ()
+    edited: bool = False
 
 
 RECONSTRUCTIONS = {"present": Reconstruction("present")}
@@ -80,9 +75,13 @@ class Build:
     def scope(self) -> dict[str, str]:
         return {"game": self.game, "style": self.style, "reconstruction": self.reconstruction.name}
 
+    @property
+    def prefix(self) -> str:
+        """Where the runtime files of this build are, each layer in a directory of its own."""
+        return "/".join(("runtime", *(f"{name}={value}" for name, value in self.scope.items())))
+
     def key(self, tile: TileId) -> str:
-        scope = "/".join(f"{name}={value}" for name, value in self.scope.items())
-        return f"runtime/{scope}/heights/{tile.level}/{tile.x}/{tile.y}{heights.SUFFIX}"
+        return f"{self.prefix}/heights/{tile.level}/{tile.x}/{tile.y}{heights.SUFFIX}"
 
 
 # Observe: the measured terrain, as a cloud-optimised GeoTIFF.
@@ -116,48 +115,27 @@ def observe_task(survey: Survey) -> Task:
         inputs={"dtm": mirrored_key(survey)},
         outputs=[measured_key(survey)],
         run=lambda context: _observe(context, survey),
-        modules=[tile_grid],
+        modules=[rasters, tile_grid],
     )
 
 
 def _observe(context: TaskContext, survey: Survey) -> dict[str, Json]:
-    archive = context.input("dtm")
-    with zipfile.ZipFile(archive) as opened:
-        rasters = [name for name in opened.namelist() if name.lower().endswith((".tif", ".tiff"))]
-    if len(rasters) != 1:
-        raise TaskError(f"expected one raster in {archive.name}, found {rasters}")
-    west, _, _, north = survey.tile.bounds
-    profile = {
-        "width": TILE_SIZE,
-        "height": TILE_SIZE,
-        "count": 1,
-        "dtype": "float32",
-        "crs": "EPSG:27700",
-        "transform": from_origin(west, north, 1, 1),
-        "nodata": np.nan,
-    }
     # The COG driver can only copy, so the raster is first written out plainly.
     plain = context.workspace / "plain.tif"
+    profile = raster_profile(survey.tile, "float32", np.nan)
     missing, low, high = 0, np.inf, -np.inf
-    with (
-        rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_PAM_ENABLED=False),
-        rasterio.open(f"/vsizip/{{{archive}}}/{rasters[0]}", driver="GTiff") as source,
-    ):
-        if source.shape != (TILE_SIZE, TILE_SIZE):
-            raise TaskError(f"{rasters[0]} is {source.shape}, not {TILE_SIZE} samples square")
+    with zipped_raster(context.input("dtm")) as source:
         with rasterio.open(
             plain, "w", driver="GTiff", tiled=True, blockxsize=STRIP, blockysize=STRIP, **profile
         ) as target:
-            for window in _strips():
-                strip = source.read(1, window=window).astype(np.float32)
+            for window in strips():
+                strip = read_metres(source, window)
                 valid = np.isfinite(strip)
-                if source.nodata is not None:
-                    valid &= strip != source.nodata
-                strip[~valid] = np.nan
                 target.write(strip, 1, window=window)
                 missing += int(strip.size - valid.sum())
                 if valid.any():
-                    low, high = min(low, strip[valid].min()), max(high, strip[valid].max())
+                    low = min(low, float(strip[valid].min()))
+                    high = max(high, float(strip[valid].max()))
         rasterio.shutil.copy(
             plain,
             context.output(measured_key(survey)),
@@ -175,17 +153,15 @@ def _observe(context: TaskContext, survey: Survey) -> dict[str, Json]:
     }
 
 
-def _strips(first: int = 0, last: int = TILE_SIZE - 1) -> Iterator[Window]:
-    """Windows of whole blocks that cover a range of raster rows."""
-    for row in range(first // STRIP * STRIP, last + 1, STRIP):
-        yield Window(0, row, TILE_SIZE, min(STRIP, TILE_SIZE - row))
-
-
 # Reconstruct: the terrain of one version of the world.
 
 
 def _reconstructed(reconstruction: Reconstruction, tile: Tile) -> str:
-    return f"work/terrain/reconstruction={reconstruction.name}/tile={tile.ea_name}"
+    scope = f"reconstruction={reconstruction.name}"
+    within = (
+        f"work/reconstruct/{scope}/ground" if reconstruction.edited else f"work/terrain/{scope}"
+    )
+    return f"{within}/tile={tile.ea_name}"
 
 
 def ground_key(reconstruction: Reconstruction, tile: Tile) -> str:
@@ -197,15 +173,14 @@ def coverage_key(reconstruction: Reconstruction, tile: Tile) -> str:
 
 
 def reconstruct_task(survey: Survey, reconstruction: Reconstruction) -> Task:
+    """Bare terrain. `ground.ground_task` makes terrain with edits."""
     tile = survey.tile
     ground, covered = ground_key(reconstruction, tile), coverage_key(reconstruction, tile)
 
     def run(context: TaskContext) -> dict[str, Json]:
-        if reconstruction.edits:
-            raise TaskError("terrain edits cannot be applied yet")
         path = context.output(ground)
         shutil.copyfile(context.input("measured"), path)
-        found = heights.coverage(_valid(path), tile)
+        found = heights.coverage(rasters.valid_samples(path), tile)
         context.output(covered).write_bytes(heights.canonical_json(found))
         return {"runtime_tiles": len(found)}
 
@@ -213,22 +188,11 @@ def reconstruct_task(survey: Survey, reconstruction: Reconstruction) -> Task:
         name="reconstruct-terrain",
         version="1",
         scope={"reconstruction": reconstruction.name, "tile": tile.ea_name},
-        params={"edits": list(reconstruction.edits)},
         inputs={"measured": measured_key(survey)},
         outputs=[ground, covered],
         run=run,
-        modules=[heights, tile_grid],
+        modules=[heights, rasters, tile_grid],
     )
-
-
-def _valid(path: Path) -> NDArray[np.bool_]:
-    """Which samples of a raster have data, in lattice order."""
-    valid = np.empty((TILE_SIZE, TILE_SIZE), dtype=np.bool_)
-    with rasterio.open(path) as raster:
-        for window in _strips():
-            rows = slice(window.row_off, window.row_off + window.height)
-            valid[rows] = np.isfinite(raster.read(1, window=window))
-    return valid[::-1]
 
 
 def reconstructed_tiles(store: LayeredStore, reconstruction: Reconstruction) -> list[Tile]:
@@ -298,7 +262,7 @@ def _block_task(build: Build, block: TileId, tiles: list[TileId], sources: list[
         },
         outputs=[build.key(tile) for tile in tiles],
         run=run,
-        modules=[heights, tile_grid],
+        modules=[heights, rasters, tile_grid],
     )
 
 
@@ -310,7 +274,7 @@ def _paste_ground(patch: Patch, path: Path, source: Tile) -> None:
     first = max(0, top - (patch.south + len(patch.samples) - 1))
     last = min(TILE_SIZE - 1, top - patch.south)
     with rasterio.open(path) as raster:
-        for window in _strips(first, last):
+        for window in strips(first, last):
             samples = heights.encode(raster.read(1, window=window))[::-1]
             patch.paste(samples, west, top - (window.row_off + window.height - 1))
 

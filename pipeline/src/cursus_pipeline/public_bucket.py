@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cursus_pipeline.errors import CursusError, ImmutableObjectError
-from cursus_pipeline.publish import Release, blob_path, kind_of
+from cursus_pipeline.publish import Release, kind_of
 from cursus_pipeline.store import (
     LAYERS,
     SEGMENT,
@@ -134,8 +134,8 @@ def check(
             (release.pointer_path, release.pointer),
         )
     }
-    for digest, key in release.blobs.items():
-        expected[blob_path(digest)] = (digest, store.local_path(key).stat().st_size)
+    for path, blob in release.blobs.items():
+        expected[path] = (blob.digest, store.local_path(blob.key).stat().st_size)
     listed = {info.key: info.size for info in bucket.list()}
 
     def problems(path: str) -> str:

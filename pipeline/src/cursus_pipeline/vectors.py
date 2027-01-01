@@ -1,0 +1,438 @@
+"""The published vector and tree chunks, as `docs/formats/world.md` defines them.
+
+A chunk is a level 2 tile of the quadtree, 1024 m across. Positions in it are whole centimetres
+from its south-west corner. They are rounded on a grid that all chunks share, so a point on an edge
+is at exactly the same place in the chunks on both sides.
+"""
+
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from itertools import pairwise
+from typing import Any, NamedTuple
+
+import brotli
+import numpy as np
+import shapely
+from numpy.typing import NDArray
+
+from cursus_pipeline import heights, tables
+from cursus_pipeline.errors import CursusError
+from cursus_pipeline.heights import ORIGIN_EAST, ORIGIN_NORTH, canonical_json
+from cursus_pipeline.solids import solids_key
+from cursus_pipeline.tables import Centreline, Solid, Station, TreeColumns, Version, polygons
+from cursus_pipeline.tasks import Task, TaskContext
+from cursus_pipeline.terrain import Build
+from cursus_pipeline.tiles import Tile
+from cursus_pipeline.trees import trees_key
+from cursus_pipeline.versions import feature_key
+from cursus_pipeline.way_profiles import centreline_key
+
+CHUNK_LEVEL = 2
+CHUNK_SIZE = heights.INTERVALS << CHUNK_LEVEL
+VECTOR_SUFFIX = ".json.br"
+TREE_SUFFIX = ".trees.br"
+
+# A tree, in centimetres. See the specification for what each field is.
+TREE = np.dtype(
+    [
+        ("east", "<i4"),
+        ("north", "<i4"),
+        ("ground", "<u2"),
+        ("height", "<u2"),
+        ("crown", "<u2"),
+        ("type", "u1"),
+        ("padding", "u1"),
+    ]
+)
+assert TREE.itemsize == 16
+
+type Record = dict[str, Any]
+# The kinds of record in a chunk, by the name of their list.
+RECORDS = ("blocks", "buildings", "sites", "ways")
+
+
+class ChunkError(CursusError):
+    """Something cannot be written in a chunk."""
+
+
+class Chunk(NamedTuple):
+    """A chunk, by its position counted from the south-west."""
+
+    x: int
+    y: int
+
+    @property
+    def corner(self) -> tuple[float, float]:
+        """Easting and northing of its south-west corner."""
+        return ORIGIN_EAST + self.x * CHUNK_SIZE, ORIGIN_NORTH + self.y * CHUNK_SIZE
+
+    @property
+    def outline(self) -> shapely.Polygon:
+        east, north = self.corner
+        return shapely.box(east, north, east + CHUNK_SIZE, north + CHUNK_SIZE)
+
+    def place(self, easting: float, northing: float) -> tuple[int, int]:
+        """A position in whole centimetres from its corner."""
+        return (
+            centimetres(easting - ORIGIN_EAST) - self.x * CHUNK_SIZE * 100,
+            centimetres(northing - ORIGIN_NORTH) - self.y * CHUNK_SIZE * 100,
+        )
+
+
+def centimetres(metres: float) -> int:
+    """To the nearest whole centimetre, with ties going to the even one."""
+    return round(metres * 100)
+
+
+def chunk_at(easting: float, northing: float) -> Chunk:
+    """The chunk that holds a position. One on an edge is in the chunk to the east or north."""
+    return Chunk(
+        int((easting - ORIGIN_EAST) // CHUNK_SIZE), int((northing - ORIGIN_NORTH) // CHUNK_SIZE)
+    )
+
+
+def chunks_of(geometry: shapely.Geometry) -> Iterator[Chunk]:
+    """Every chunk that a point or a polygon is in. Only touching its edge does not count."""
+    if geometry.geom_type == "Point":
+        yield chunk_at(geometry.x, geometry.y)
+        return
+    west, south, east, north = geometry.bounds
+    first, last = chunk_at(west, south), chunk_at(east, north)
+    for y in range(first.y, last.y + 1):
+        for x in range(first.x, last.x + 1):
+            chunk = Chunk(x, y)
+            if geometry.intersects(chunk.outline) and not geometry.touches(chunk.outline):
+                yield chunk
+
+
+# Records.
+
+
+def _bounds(chunk: Chunk, geometry: shapely.Geometry) -> list[int]:
+    west, south, east, north = geometry.bounds
+    return [*chunk.place(west, south), *chunk.place(east, north)]
+
+
+def _polygon(chunk: Chunk, polygon: shapely.Polygon) -> Record:
+    """An outer ring, which runs anticlockwise, and its holes, which run clockwise.
+
+    The first point of a ring is not repeated at its end.
+    """
+    turned = shapely.orient_polygons(polygon)
+
+    def ring(line: shapely.LinearRing) -> list[list[int]]:
+        return [list(chunk.place(x, y)) for x, y in line.coords[:-1]]
+
+    return {"outer": ring(turned.exterior), "holes": [ring(each) for each in turned.interiors]}
+
+
+def solid_record(chunk: Chunk, solid: Solid) -> Record:
+    return {
+        "id": solid.feature,
+        "part": solid.part,
+        "class": solid.class_,
+        "name": solid.name,
+        "state": solid.state,
+        "version": solid.version,
+        "confidence": solid.confidence,
+        "bounds": _bounds(chunk, solid.geometry),
+        "footprint": _polygon(chunk, solid.geometry),
+        "base": centimetres(solid.base),
+        "height": centimetres(solid.height),
+        "heightSource": solid.height_source,
+    }
+
+
+def site_records(version: Version) -> Iterator[tuple[Chunk, Record]]:
+    """A site's records: one for each of its polygons, or one if it is a point."""
+    shapes = polygons(version.geometry) or [version.geometry]
+    for part, geometry in enumerate(shapes):
+        for chunk in chunks_of(geometry):
+            point = geometry.geom_type == "Point"
+            yield (
+                chunk,
+                {
+                    "id": version.feature,
+                    "part": part,
+                    "class": version.class_,
+                    "name": version.attrs.get("name"),
+                    "state": version.state,
+                    "version": version.version,
+                    "confidence": version.confidence,
+                    "bounds": _bounds(chunk, geometry),
+                    "point": list(chunk.place(geometry.x, geometry.y)) if point else None,
+                    "outline": None if point else _polygon(chunk, geometry),
+                },
+            )
+
+
+def _crossings(start: Station, end: Station) -> list[Station]:
+    """Where the line between two stations crosses the edges of chunks, in order."""
+    shares: dict[float, tuple[float | None, float | None]] = {}
+    for axis, (first, last, origin) in enumerate(
+        (
+            (start.easting, end.easting, ORIGIN_EAST),
+            (start.northing, end.northing, ORIGIN_NORTH),
+        )
+    ):
+        low, high = sorted((first, last))
+        for index in range(int((low - origin) // CHUNK_SIZE) + 1,
+                           int(-(-(high - origin) // CHUNK_SIZE))):  # fmt: skip
+            edge = origin + index * CHUNK_SIZE
+            share = (edge - first) / (last - first)
+            # Exactly on the edge, whatever the arithmetic below would give.
+            east, north = shares.get(share, (None, None))
+            shares[share] = (edge, north) if axis == 0 else (east, edge)
+    found = []
+    for share, (easting, northing) in sorted(shares.items()):
+        height = None
+        if start.height is not None and end.height is not None:
+            height = start.height + share * (end.height - start.height)
+        found.append(
+            Station(
+                start.easting + share * (end.easting - start.easting)
+                if easting is None
+                else easting,
+                start.northing + share * (end.northing - start.northing)
+                if northing is None
+                else northing,
+                height,
+                None,
+            )
+        )
+    return found
+
+
+def cut(lines: Sequence[Centreline]) -> list[tuple[Chunk, list[Station]]]:
+    """Cut one way, given its edges in order, exactly at the edges of chunks.
+
+    What is left of each piece is the way's own vertices and the points where it was cut.
+    """
+    whole: list[Station] = []
+    for line in lines:
+        # Each edge begins with the station that the one before it ends with.
+        whole.extend(line.stations if not whole else line.stations[1:])
+    path: list[tuple[Station, bool]] = [(whole[0], True)]
+    for start, end in pairwise(whole):
+        path.extend((crossing, True) for crossing in _crossings(start, end))
+        path.append((end, end.node is not None))
+    pieces: list[tuple[Chunk, list[Station]]] = []
+    for (start, _), (end, kept) in pairwise(path):
+        if start.easting == end.easting and start.northing == end.northing:
+            continue
+        # No edge is crossed between the two, so the middle says which chunk this is in.
+        chunk = chunk_at((start.easting + end.easting) / 2, (start.northing + end.northing) / 2)
+        if not pieces or pieces[-1][0] != chunk:
+            if pieces and pieces[-1][1][-1] != start:
+                pieces[-1][1].append(start)
+            pieces.append((chunk, [start]))
+        if kept:
+            pieces[-1][1].append(end)
+    return pieces
+
+
+def way_records(
+    version: Version, lines: Sequence[Centreline], junctions: Collection[str]
+) -> Iterator[tuple[Chunk, Record]]:
+    """A way's records: one for each piece that the edges of chunks cut it into.
+
+    `junctions` are the nodes of the way graph. Only those are named, so a name means that the way
+    ends there or that it meets another.
+    """
+    attrs = version.attrs
+    for part, (chunk, stations) in enumerate(cut(lines)):
+        line = shapely.LineString([(each.easting, each.northing) for each in stations])
+        yield (
+            chunk,
+            {
+                "id": version.feature,
+                "part": part,
+                "class": version.class_,
+                "name": attrs.get("name"),
+                "reference": attrs.get("reference"),
+                "state": version.state,
+                "version": version.version,
+                "confidence": version.confidence,
+                "bounds": _bounds(chunk, line),
+                "line": [
+                    [
+                        *chunk.place(each.easting, each.northing),
+                        None if each.height is None else centimetres(each.height),
+                    ]
+                    for each in stations
+                ],
+                "nodes": [each.node if each.node in junctions else None for each in stations],
+                "width": centimetres(lines[0].width),
+                "surface": attrs.get("surface"),
+                "access": attrs.get("access"),
+                "oneWay": attrs.get("one_way") or "no",
+                "bridge": bool(attrs.get("bridge")),
+                "tunnel": bool(attrs.get("tunnel")),
+                "layer": int(attrs.get("layer") or 0),
+            },
+        )
+
+
+def chunk_records(
+    solids: Iterable[Solid],
+    sites: Iterable[Version],
+    ways: Iterable[Version],
+    centrelines: Iterable[Centreline],
+) -> dict[Chunk, dict[str, list[Record]]]:
+    """Every record of some features, by chunk and kind, in the order that they are written."""
+    chunks: dict[Chunk, dict[str, list[Record]]] = {}
+
+    def add(chunk: Chunk, kind: str, record: Record) -> None:
+        chunks.setdefault(chunk, {name: [] for name in RECORDS})[kind].append(record)
+
+    for solid in solids:
+        for chunk in chunks_of(solid.geometry):
+            kind = "blocks" if solid.record == "block" else "buildings"
+            add(chunk, kind, solid_record(chunk, solid))
+    for site in sites:
+        for chunk, record in site_records(site):
+            add(chunk, "sites", record)
+    lines: dict[str, list[Centreline]] = defaultdict(list)
+    for line in sorted(centrelines, key=lambda each: each.part):
+        lines[line.way].append(line)
+    junctions = {
+        node
+        for parts in lines.values()
+        for each in parts
+        for node in (each.stations[0].node, each.stations[-1].node)
+        if node
+    }
+    for way in ways:
+        if way.feature in lines:
+            for chunk, record in way_records(way, lines[way.feature], junctions):
+                add(chunk, "ways", record)
+    for kinds in chunks.values():
+        for records in kinds.values():
+            records.sort(key=lambda each: (each["id"], each["part"]))
+    return chunks
+
+
+def pack_vectors(records: Mapping[str, list[Record]]) -> bytes:
+    packed: bytes = brotli.compress(canonical_json(records), **heights.BROTLI)
+    return packed
+
+
+# Trees.
+
+
+def tree_chunks(trees: TreeColumns) -> dict[Chunk, NDArray[np.bool_]]:
+    """Which trees are in each chunk."""
+    xs, ys = (
+        ((trees[name] - origin) // CHUNK_SIZE).astype(np.int64)
+        for name, origin in (("easting", ORIGIN_EAST), ("northing", ORIGIN_NORTH))
+    )
+    return {
+        Chunk(int(x), int(y)): (xs == x) & (ys == y)
+        for x, y in np.unique(np.stack([xs, ys], axis=1), axis=0)
+    }
+
+
+def pack_trees(chunk: Chunk, trees: TreeColumns) -> bytes:
+    """A chunk's trees in order of north, then east, then everything else."""
+    records = np.zeros(len(trees["easting"]), dtype=TREE)
+    for name, column, origin, corner in (
+        ("east", "easting", ORIGIN_EAST, chunk.x),
+        ("north", "northing", ORIGIN_NORTH, chunk.y),
+    ):
+        records[name] = np.rint((trees[column] - origin) * 100) - corner * CHUNK_SIZE * 100
+    for name in ("ground", "height", "crown"):
+        values = np.rint(trees[name] * 100)
+        if ((values < 0) | (values > 65535)).any():
+            raise ChunkError(f"a tree's {name} does not fit: {values.min()} to {values.max()} cm")
+        records[name] = values
+    records["type"] = trees["type"]
+    records.sort(order=["north", "east", "ground", "height", "crown", "type"])
+    packed: bytes = brotli.compress(records.tobytes(), **heights.BROTLI)
+    return packed
+
+
+def unpack_trees(content: bytes) -> NDArray[Any]:
+    return np.frombuffer(brotli.decompress(content), TREE)
+
+
+# Bake. A chunk holds the features that the build's source tiles own, wherever the chunk is.
+
+
+def vector_key(build: Build, chunk: Chunk) -> str:
+    return f"{build.prefix}/vectors/{chunk.x}/{chunk.y}{VECTOR_SUFFIX}"
+
+
+def tree_key(build: Build, chunk: Chunk) -> str:
+    return f"{build.prefix}/trees/{chunk.x}/{chunk.y}{TREE_SUFFIX}"
+
+
+def vector_sources(reconstruction: str, tile: Tile) -> dict[str, str]:
+    """The tables that a source tile's records come from."""
+    return {
+        "solids": solids_key(reconstruction, tile),
+        "sites": feature_key(reconstruction, "site", tile, "features"),
+        "ways": feature_key(reconstruction, "way", tile, "features"),
+        "centrelines": centreline_key(reconstruction, tile),
+    }
+
+
+def read_records(paths: Iterable[Mapping[str, Any]]) -> dict[Chunk, dict[str, list[Record]]]:
+    """The records of some source tiles, given where the tables of each one are."""
+    found = list(paths)
+    return chunk_records(
+        tables.read_all((each["solids"] for each in found), Solid),
+        tables.read_all((each["sites"] for each in found), Version),
+        tables.read_all((each["ways"] for each in found), Version),
+        tables.read_all((each["centrelines"] for each in found), Centreline),
+    )
+
+
+def vectors_task(build: Build, chunk: Chunk, tiles: Collection[Tile]) -> Task:
+    """Bake a chunk, given the source tiles that own something in it."""
+    name = build.reconstruction.name
+    sources = {
+        tile: {f"{each}_{tile.ea_name.lower()}": key
+               for each, key in vector_sources(name, tile).items()}
+        for tile in sorted(tiles)
+    }  # fmt: skip
+
+    def run(context: TaskContext) -> None:
+        records = read_records(
+            {each.split("_")[0]: context.input(each) for each in names}
+            for names in sources.values()
+        )
+        context.output(vector_key(build, chunk)).write_bytes(pack_vectors(records[chunk]))
+
+    return Task(
+        name="bake-vectors",
+        version="1",
+        scope=build.scope,
+        params={"chunk": list(chunk)},
+        inputs={each: key for names in sources.values() for each, key in names.items()},
+        outputs=[vector_key(build, chunk)],
+        run=run,
+        modules=[heights, tables],
+    )
+
+
+def trees_chunk_task(build: Build, chunk: Chunk, tiles: Collection[Tile]) -> Task:
+    """Bake a chunk's trees, given the source tiles that have some in it."""
+    names = {tile.ea_name.lower(): tile for tile in sorted(tiles)}
+
+    def run(context: TaskContext) -> None:
+        found = [tables.read_trees(context.input(name)) for name in names]
+        trees = {column: np.concatenate([each[column] for each in found]) for column in found[0]}
+        here = tree_chunks(trees)[chunk]
+        chosen = {column: values[here] for column, values in trees.items()}
+        context.output(tree_key(build, chunk)).write_bytes(pack_trees(chunk, chosen))
+
+    return Task(
+        name="bake-trees",
+        version="1",
+        scope=build.scope,
+        params={"chunk": list(chunk)},
+        inputs={name: trees_key(build.reconstruction.name, tile) for name, tile in names.items()},
+        outputs=[tree_key(build, chunk)],
+        run=run,
+        modules=[heights, tables],
+    )

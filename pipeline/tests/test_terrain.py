@@ -8,7 +8,6 @@ import zipfile
 from collections.abc import Callable, Mapping
 from functools import cache
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pytest
@@ -20,11 +19,11 @@ from rasterio.transform import from_origin
 
 from cursus_pipeline import heights, terrain
 from cursus_pipeline.cli import main
-from cursus_pipeline.errors import DamagedObjectError, TaskError
+from cursus_pipeline.errors import DamagedObjectError
 from cursus_pipeline.heights import NO_DATA, Samples, TileId
 from cursus_pipeline.publish import Directory, blob_path, publish
 from cursus_pipeline.store import LayeredStore, LocalStore, S3Store
-from cursus_pipeline.tasks import Result, completed, run_task
+from cursus_pipeline.tasks import Result
 from cursus_pipeline.terrain import RECONSTRUCTIONS, Build, Reconstruction, Stages, TerrainError
 from cursus_pipeline.tiles import TILE_SIZE, Tile, area_tiles, parse_tile
 
@@ -184,21 +183,9 @@ def test_reconstruction_without_edits_is_what_was_measured(built: LayeredStore) 
     assert built.sha256(terrain.ground_key(PRESENT, SW)) == built.sha256(measured)
 
 
-def test_edits_are_part_of_the_key(copied: LayeredStore) -> None:
-    survey = terrain.surveys(copied)[SW]
-    mound: dict[str, Any] = {"operation": "mound", "height": 2}
-    edited = Reconstruction("present", ({**mound},))
-    assert completed(terrain.reconstruct_task(survey, PRESENT), copied) is not None
-    assert completed(terrain.reconstruct_task(survey, edited), copied) is None
-    # The order is meaningful, so it counts too.
-    both = (mound, {**mound, "height": 3})
-    forward, backward = (
-        terrain.reconstruct_task(survey, Reconstruction("present", edits)).params
-        for edits in (both, both[::-1])
-    )
-    assert forward != backward
-    with pytest.raises(TaskError, match="cannot be applied yet"):
-        run_task(terrain.reconstruct_task(survey, edited), copied)
+def test_edited_terrain_is_kept_apart_from_bare_terrain() -> None:
+    edited = Reconstruction("present", edited=True)
+    assert terrain.ground_key(edited, SW) != terrain.ground_key(PRESENT, SW)
 
 
 def test_most_recent_survey_is_used(store: LayeredStore) -> None:

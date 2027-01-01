@@ -13,7 +13,7 @@ import math
 from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.store import hash_file
@@ -44,6 +44,15 @@ def to_degrees(
 ) -> tuple[list[float], list[float]]:
     """ETRS89 longitudes and latitudes in degrees, from eastings and northings in metres."""
     return _convert(eastings, northings, "INVERSE")
+
+
+@cache
+def grid_definition() -> dict[str, Any]:
+    """EPSG:27700 as PROJJSON, which GeoParquet files have to carry."""
+    from pyproj import CRS
+
+    definition: dict[str, Any] = CRS.from_epsg(27700).to_json_dict()
+    return definition
 
 
 def _convert(

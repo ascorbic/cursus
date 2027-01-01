@@ -1,0 +1,368 @@
+"""Features and their versions: what exists in one reconstruction.
+
+One task for the whole area builds the table of versions, applies the overrides and selects at most
+one version of each feature. It is one task because an override can move a feature to another tile,
+and because it only reads vectors.
+"""
+
+import hashlib
+import json
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+import numpy as np
+import shapely
+from shapely.geometry import shape
+from shapely.geometry.base import BaseGeometry
+
+from cursus_pipeline import authored, identity, tables
+from cursus_pipeline import tiles as tile_grid
+from cursus_pipeline.authored import (
+    Authored,
+    AuthoredVersion,
+    DateRule,
+    Override,
+    Plan,
+    holds_on,
+    read_overrides,
+    read_versions,
+)
+from cursus_pipeline.errors import TaskError
+from cursus_pipeline.identity import Ledger, read_ledger
+from cursus_pipeline.observe_osm import table_key
+from cursus_pipeline.tables import (
+    KINDS,
+    MARGIN,
+    Bound,
+    Node,
+    Observation,
+    Version,
+    owner_of,
+)
+from cursus_pipeline.tasks import Json, Task, TaskContext
+from cursus_pipeline.tiles import Tile
+
+UNKNOWN = Bound("unknown")
+# What takes part in a version's revision. Where it came from, and its owner, do not.
+_CONTENT = (
+    "basis",
+    "valid_from",
+    "valid_to",
+    "observed_from",
+    "observed_to",
+    "kind",
+    "class",
+    "state",
+    "attrs",
+    "nodes",
+    "geometry",
+    "confidence",
+)
+
+
+def _digest(value: object) -> str:
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _plain(version: Version, name: str) -> object:
+    """A field of a version as JSON, with positions to the nearest millimetre."""
+    if name.startswith("attrs."):
+        return version.attrs.get(name.removeprefix("attrs."))
+    value = getattr(version, "class_" if name == "class" else name)
+    if name == "geometry":
+        return shapely.to_wkt(value, rounding_precision=3)
+    if name == "nodes":
+        return [each.id for each in value]
+    return vars(value) if isinstance(value, Bound) else value
+
+
+def revision_of(version: Version) -> str:
+    """A digest of a version's content, which changes whenever anything in it does."""
+    return _digest({name: _plain(version, name) for name in _CONTENT})
+
+
+def field_digest(version: Version, names: Collection[str]) -> str:
+    """A digest of some fields, for an override to say what it was written against."""
+    return _digest({name: _plain(version, name) for name in names})
+
+
+def _finish(version: Version) -> Version:
+    """Fill in what follows from the rest."""
+    return replace(
+        version, revision=revision_of(version), owner_tile=owner_of(version.geometry).ea_name
+    )
+
+
+def name_nodes(
+    feature: str, geometry: BaseGeometry, known: Mapping[tuple[float, float], str]
+) -> tuple[Node, ...]:
+    """Nodes for a way that was drawn by hand, keeping the names of any that it still goes through.
+
+    The others get a name that no other way has, so nothing joins there.
+    """
+    if geometry.geom_type != "LineString":
+        return ()
+    return tuple(
+        Node(known.get((round(x, 3), round(y, 3)), f"{feature}/{index}"), x, y)
+        for index, (x, y) in enumerate(shapely.get_coordinates(geometry).tolist())
+    )
+
+
+def observed_version(row: Observation, ledger: Ledger) -> Version:
+    """The version that a source's record of a feature gives."""
+    ruined = row.tags.get("ruins") == "yes" or row.tags.get("building") == "ruins"
+    return _finish(
+        Version(
+            feature=ledger.resolve(row.founding),
+            version="observed",
+            revision="",
+            basis="observed",
+            valid_from=UNKNOWN,
+            valid_to=UNKNOWN,
+            observed_from=row.observed_from,
+            observed_to=row.observed_to,
+            kind=row.role,
+            class_=row.class_,
+            state="ruin" if ruined else "intact",
+            attrs=row.attrs,
+            nodes=row.nodes,
+            geometry=row.geometry,
+            evidence=(row.obs_id,),
+            confidence="mapped",
+            patched_by=(),
+            owner_tile="",
+        )
+    )
+
+
+def asserted_version(each: AuthoredVersion) -> Version:
+    """The version that an authored record gives."""
+    coordinates = shapely.get_coordinates(each.geometry).tolist()
+    named = {
+        (round(x, 3), round(y, 3)): node
+        for (x, y), node in zip(coordinates, each.nodes, strict=False)
+        if node
+    }
+    return _finish(
+        Version(
+            feature=each.feature,
+            version=each.version,
+            revision="",
+            basis="asserted",
+            valid_from=each.valid_from,
+            valid_to=each.valid_to,
+            observed_from=None,
+            observed_to=None,
+            kind=each.kind,
+            class_=each.class_,
+            state=each.state,
+            attrs=each.attrs,
+            nodes=name_nodes(each.feature, each.geometry, named) if each.kind == "way" else (),
+            geometry=each.geometry,
+            evidence=each.evidence,
+            confidence=each.confidence,
+            patched_by=(),
+            owner_tile="",
+        )
+    )
+
+
+type VersionTable = dict[tuple[str, str], Version]
+
+
+def version_table(versions: Iterable[Version]) -> VersionTable:
+    table: VersionTable = {}
+    for each in versions:
+        if (key := (each.feature, each.version)) in table:
+            sources = ", ".join((*table[key].evidence, *each.evidence))
+            raise TaskError(f"{each.feature} has two versions called {each.version}: {sources}")
+        table[key] = each
+    return table
+
+
+@dataclass
+class Report:
+    """What became of the overrides, and what was left out. Any conflict blocks publishing."""
+
+    conflicts: list[dict[str, Any]] = field(default_factory=list)
+    carried: list[dict[str, Any]] = field(default_factory=list)
+    # Features that belong to a source tile with no terrain.
+    unowned: list[str] = field(default_factory=list)
+
+
+def apply_overrides(
+    table: VersionTable, overrides: Sequence[Override], report: Report
+) -> VersionTable:
+    """Apply each override whose fields are still as they were when it was written."""
+    original, changed = dict(table), dict(table)
+    for each in overrides:
+        key = (each.feature, each.version)
+        entry = {"override": each.name, "feature": each.feature, "version": each.version}
+        if key not in original:
+            report.conflicts.append({**entry, "reason": "there is no such version"})
+            continue
+        before = original[key]
+        digest = (
+            before.revision if each.change is None else field_digest(before, each.change.keys())
+        )
+        if digest != each.digest:
+            what = "the version" if each.change is None else ", ".join(sorted(each.change))
+            report.conflicts.append(
+                {**entry, "reason": f"{what} changed since it was written", "digest": digest}
+            )
+            continue
+        if each.change is not None and each.revision not in (None, before.revision):
+            report.carried.append({**entry, "revision": before.revision})
+        if each.change is None:
+            changed.pop(key, None)
+        elif key in changed:
+            changed[key] = _patch(changed[key], each.change, each.name)
+    return changed
+
+
+def _patch(version: Version, change: Mapping[str, Any], name: str) -> Version:
+    attrs = dict(version.attrs)
+    values: dict[str, Any] = {}
+    for each, value in change.items():
+        if each.startswith("attrs."):
+            attrs[each.removeprefix("attrs.")] = value
+        elif each == "geometry":
+            geometry = shape(value)
+            authored.check_shape(version.kind, geometry, name)
+            known = {
+                (round(node.easting, 3), round(node.northing, 3)): node.id for node in version.nodes
+            }
+            values |= {
+                "geometry": geometry,
+                "nodes": name_nodes(version.feature, geometry, known),
+            }
+        else:
+            values["class_" if each == "class" else each] = value
+    if "class_" in values:
+        tables.check_class(version.kind, values["class_"], name)
+    attrs = {each: value for each, value in attrs.items() if value is not None}
+    return _finish(replace(version, **values, attrs=attrs, patched_by=(*version.patched_by, name)))
+
+
+def select(table: VersionTable, target: str, dates: DateRule) -> list[Version]:
+    """At most one version of each feature: an asserted one that holds on the date, or else the
+    observed one. Two asserted versions that both hold are an error."""
+    observed = {each.feature: each for each in table.values() if each.basis == "observed"}
+    asserted: dict[str, Version] = {}
+    for each in table.values():
+        if each.basis != "asserted" or not holds_on(each.valid_from, each.valid_to, target, dates):
+            continue
+        if other := asserted.get(each.feature):
+            raise TaskError(
+                f"{each.feature} has two versions on {target}: {other.version} and {each.version}"
+            )
+        asserted[each.feature] = each
+    chosen = observed | asserted
+    return [chosen[feature] for feature in sorted(chosen)]
+
+
+# The task.
+
+
+def feature_key(reconstruction: str, kind: str, tile: Tile, table: str) -> str:
+    """Where the `features` of a kind that a tile owns are, or those that `touches` lists."""
+    scope = f"work/reconstruct/reconstruction={reconstruction}/features"
+    return f"{scope}/{kind}/tile={tile.ea_name}/{table}.parquet"
+
+
+def report_key(reconstruction: str) -> str:
+    return f"work/reconstruct/reconstruction={reconstruction}/features/report.json"
+
+
+def features_task(
+    plan: Plan,
+    files: Authored,
+    tiles: Sequence[Tile],
+    observed: Mapping[str, tuple[str, Collection[Tile]]],
+) -> Task:
+    """Select the features of a reconstruction.
+
+    `observed` has, for each layer that the plan admits, its snapshot and the tiles that have it.
+    """
+    overrides = files.files("overrides", ".json")
+    versions = files.files("features", ".geojson")
+    observations = {
+        f"{layer}_{tile.ea_name.lower()}": table_key(layer, snapshot, tile, "observations")
+        for layer, (snapshot, available) in observed.items()
+        for tile in sorted(available)
+    }
+    # The ledger only says which feature an observation stands for.
+    ledger = {"ledger": files.ledger} if observations and files.ledger.is_file() else {}
+
+    def run(context: TaskContext) -> dict[str, Json]:
+        report = Report()
+        entries = read_ledger(context.input("ledger")) if ledger else Ledger()
+        table = version_table(
+            [
+                *(
+                    observed_version(row, entries)
+                    for name in observations
+                    for row in tables.read(context.input(name), Observation)
+                    if row.role in KINDS
+                ),
+                *(
+                    asserted_version(each)
+                    for name in versions
+                    for each in read_versions(context.input(name))
+                ),
+            ]
+        )
+        patches = [
+            each
+            for name in overrides
+            for each in read_overrides(context.input(name))
+            # An override of something observed means nothing where observations are not admitted.
+            if observations or each.version != "observed"
+        ]
+        selected = select(apply_overrides(table, patches, report), plan.target, plan.dates)
+        names = {tile.ea_name for tile in tiles}
+        report.unowned = [each.feature for each in selected if each.owner_tile not in names]
+        kept = [each for each in selected if each.owner_tile in names]
+        for kind in KINDS:
+            _write_kind(context, plan.name, kind, [each for each in kept if each.kind == kind])
+        text = json.dumps(vars(report), indent=2, ensure_ascii=False) + "\n"
+        context.output(report_key(plan.name)).write_text(text, encoding="utf-8")
+        return {
+            "features": {kind: sum(each.kind == kind for each in kept) for kind in KINDS},
+            "conflicts": len(report.conflicts),
+            "carried": len(report.carried),
+            "unowned": len(report.unowned),
+        }
+
+    def _write_kind(context: TaskContext, name: str, kind: str, rows: list[Version]) -> None:
+        shapes = np.array([each.geometry for each in rows], dtype=object)
+        for tile in tiles:
+            west, south, east, north = tile.bounds
+            around = shapely.box(west - MARGIN, south - MARGIN, east + MARGIN, north + MARGIN)
+            near = shapely.intersects(shapes, around) if rows else []
+            for table, chosen in (
+                ("features", [each for each in rows if each.owner_tile == tile.ea_name]),
+                ("touches", [each for each, hit in zip(rows, near, strict=True) if hit]),
+            ):
+                tables.write(context.output(feature_key(name, kind, tile, table)), Version, chosen)
+
+    return Task(
+        name="reconstruct-features",
+        version="1",
+        scope={"reconstruction": plan.name},
+        params={"target": plan.target, "dates": plan.dates},
+        inputs={**observations, **versions, **overrides, **ledger},
+        outputs=[
+            report_key(plan.name),
+            *(
+                feature_key(plan.name, kind, tile, table)
+                for kind in KINDS
+                for tile in tiles
+                for table in ("features", "touches")
+            ),
+        ],
+        run=run,
+        modules=[authored, identity, tables, tile_grid],
+    )

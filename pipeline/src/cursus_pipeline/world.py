@@ -1,0 +1,464 @@
+"""A whole world: every layer of one reconstruction, from mirrored sources to one release.
+
+`World` works out each task from what the earlier ones wrote, and runs whatever it needs first, so
+asking for one thing is enough. A task whose result is still good is skipped.
+
+Vector stages cover every source tile that has terrain, because they are cheap and because the ways
+of one tile shape the ground of the next. Raster stages and the release cover the tiles asked for.
+"""
+
+import json
+from collections import defaultdict
+from collections.abc import Callable, Collection, Iterable, Mapping
+from functools import cached_property
+
+import brotli
+
+from cursus_pipeline import classes, heights, identity, solids, trees, vectors
+from cursus_pipeline.authored import Authored, Cover, Plan, TerrainEdit
+from cursus_pipeline.canopy import canopy_task, surface_surveys
+from cursus_pipeline.ea_lidar import Survey
+from cursus_pipeline.errors import CursusError
+from cursus_pipeline.heights import TileId
+from cursus_pipeline.identity import IdentityError, Known, Ledger, read_ledger
+from cursus_pipeline.observe_osm import LAYER, mirrored, observe_task, source_key, table_key
+from cursus_pipeline.publish import BLOB, CLASS_BLOB, JSON_BLOB, TREE_BLOB, Release, lay_out
+from cursus_pipeline.store import LayeredStore
+from cursus_pipeline.tables import GraphEdge, Observation, Version, polygons, read, read_trees
+from cursus_pipeline.tasks import Result, Task, TaskContext, completed, run_task
+from cursus_pipeline.terrain import (
+    Build,
+    Reconstruction,
+    Report,
+    TerrainError,
+    coverage_key,
+    plan_bake,
+    surveys,
+    tile_of,
+)
+from cursus_pipeline.terrain import observe_task as terrain_task
+from cursus_pipeline.terrain_edits import near, shape_task
+from cursus_pipeline.tiles import Tile
+from cursus_pipeline.vectors import Chunk
+from cursus_pipeline.versions import feature_key, features_task, report_key
+from cursus_pipeline.way_profiles import PROFILES, centreline_task, ground_task
+from cursus_pipeline.waygraph import graph_key, graph_task
+
+GAME = "patch"
+# The viewer at this name only reads version 0, which `cursus terrain` publishes.
+BARE_GAME = "viewer"
+
+
+class WorldError(CursusError):
+    """A world cannot be built or published as things are."""
+
+
+class World:
+    """One reconstruction of some source tiles, built for a game and style.
+
+    With `make` off nothing is run: whatever is out of date is an error instead.
+    """
+
+    def __init__(
+        self,
+        store: LayeredStore,
+        authored: Authored,
+        reconstruction: str,
+        report: Report,
+        *,
+        tiles: Collection[Tile] | None = None,
+        game: str = GAME,
+        style: str = "plain",
+        make: bool = True,
+        force: bool = False,
+        verify: bool = False,
+    ) -> None:
+        if game == BARE_GAME:
+            raise WorldError(f"{game} is for bare terrain: see `cursus terrain`")
+        self.store = store
+        self.authored = authored
+        self.plan: Plan = authored.plan(reconstruction)
+        self.build = Build(Reconstruction(reconstruction, edited=True), game, style)
+        self._report = report
+        self._make, self._force, self._verify = make, force, verify
+        # Every task looked at so far, by label.
+        self.tasks: dict[str, Task] = {}
+        self._results: dict[str, Result] = {}
+
+        self.surveys: dict[Tile, Survey] = surveys(store)
+        if not self.surveys:
+            raise TerrainError("no terrain is mirrored yet: see `cursus ingest ea-lidar`")
+        self.tiles = sorted(self.surveys if tiles is None else set(tiles))
+        self._need(self.surveys, "terrain", "ea-lidar --product dtm")
+        self.surfaces = surface_surveys(store, self.surveys)
+        pin = authored.pins().get(LAYER)
+        if pin is None:
+            raise WorldError(f"sources.json pins no snapshot of {LAYER}")
+        self.snapshot = pin
+        self.mapped = mirrored(store, pin, sorted(self.surveys))
+
+    def _need(self, available: Collection[Tile], what: str, source: str) -> None:
+        if missing := [tile.os_name for tile in self.tiles if tile not in available]:
+            raise WorldError(
+                f"no {what} is mirrored for {', '.join(missing)}: see `cursus ingest {source}`"
+            )
+
+    def _run(self, label: str, task: Task) -> Result:
+        """Run a task, unless this has already been done or its result is still good."""
+        if label in self._results:
+            return self._results[label]
+        self.tasks[label] = task
+        rerun = self._make and (self._force or self._verify)
+        result = None if rerun else completed(task, self.store)
+        if result is None:
+            if not self._make:
+                raise WorldError(f"{label} is out of date: run `cursus world` again")
+            result = run_task(task, self.store, force=self._force, verify=self._verify)
+        self._results[label] = result
+        self._report(label, result)
+        return result
+
+    # Observe.
+
+    def observe_terrain(self, tile: Tile) -> None:
+        self._run(f"observe terrain {tile.os_name}", terrain_task(self.surveys[tile]))
+
+    def observe_canopy(self, tile: Tile) -> None:
+        self.observe_terrain(tile)
+        task = canopy_task(self.surveys[tile], self.surfaces[tile])
+        self._run(f"observe canopy {tile.os_name}", task)
+
+    def observe_osm(self) -> None:
+        """Observe OpenStreetMap, wherever the pinned snapshot has been mirrored."""
+        if missing := [tile for tile in self.tiles if tile not in self.mapped]:
+            raise WorldError(
+                f"OpenStreetMap as of {self.snapshot}, which sources.json pins, is not mirrored "
+                f"for {', '.join(tile.os_name for tile in missing)}: there is no "
+                f"{source_key(self.snapshot, missing[0])}"
+            )
+        for tile in self.mapped:
+            label = f"observe osm {tile.os_name}"
+            self._run(label, observe_task(self.snapshot, tile, self.mapped))
+
+    # Reconstruct.
+
+    def features(self) -> None:
+        observed = {}
+        # Only OpenStreetMap gives features their identity. Other layers will add to them.
+        if LAYER in self.plan.observations:
+            self.observe_osm()
+            observed[LAYER] = (self.snapshot, self.mapped)
+        task = features_task(self.plan, self.authored, sorted(self.surveys), observed)
+        self._run(f"features {self.plan.name}", task)
+
+    def graph(self) -> None:
+        self.features()
+        self._run(f"graph {self.plan.name}", graph_task(self.plan.name, sorted(self.surveys)))
+
+    @cached_property
+    def _edits(self) -> list[TerrainEdit]:
+        return self.authored.edits(self.plan)
+
+    @cached_property
+    def _cover(self) -> list[Cover]:
+        return self.authored.cover(self.plan)
+
+    def shaped(self, tile: Tile) -> None:
+        """Terrain after restorations and landforms."""
+        task = shape_task(self.plan.name, tile, self._edits, self.surveys)
+        for source in self.surveys:
+            if source.ea_name.lower() in task.inputs:
+                self.observe_terrain(source)
+        self._run(f"shaped {tile.os_name}", task)
+
+    def centrelines(self, tile: Tile) -> None:
+        self.graph()
+        edges = self._table(graph_key(self.plan.name, "edges", tile), GraphEdge)
+        sources = near(self.surveys, [each.geometry for each in edges], PROFILES.radius + 1)
+        for source in sorted(sources):
+            self.shaped(source)
+        task = centreline_task(self.plan.name, tile, sources)
+        self._run(f"centrelines {tile.os_name}", task)
+
+    def ground(self, tile: Tile) -> None:
+        """Finished terrain."""
+        self.shaped(tile)
+        self.features()
+        ways = self._features("way", tile, "touches")
+        names = {way.owner_tile for way in ways}
+        owners = [each for each in sorted(self.surveys) if each.ea_name in names]
+        for owner in owners:
+            self.centrelines(owner)
+        self._run(f"ground {tile.os_name}", ground_task(self.plan.name, tile, owners))
+
+    def solids(self, tile: Tile) -> None:
+        self.features()
+        shapes = [
+            polygon
+            for kind in ("building", "site")
+            for each in self._features(kind, tile, "features")
+            if kind == "building" or each.class_ in solids.STANDING
+            for polygon in polygons(each.geometry)
+        ]
+        sources = near(self.surveys, shapes, 2)
+        for source in sorted(sources):
+            self.ground(source)
+        canopies = {}
+        if self.plan.producers["buildings"] == "measured":
+            canopies = self._canopies(sources, tile)
+        task = solids.solids_task(self.plan.name, tile, sources, canopies)
+        self._run(f"solids {tile.os_name}", task)
+
+    def classes(self, tile: Tile) -> None:
+        self.ground(tile)
+        cover = self._cover if self.plan.producers["classes"] == "polygons" else []
+        self._run(f"classes {tile.os_name}", classes.classes_task(self.plan, tile, cover))
+
+    def trees(self, tile: Tile) -> None:
+        self.ground(tile)
+        canopies, cover = {}, self._cover
+        if self.plan.producers["vegetation"] == "detected":
+            canopies, cover = self._canopies(trees.near(tile, self.surveys), tile), []
+        self._run(f"trees {tile.os_name}", trees.trees_task(self.plan, tile, canopies, cover))
+
+    def _canopies(self, tiles: Iterable[Tile], needed: Tile) -> dict[Tile, Survey]:
+        """Observe the canopy of some tiles. Only the one being built has to have it."""
+        if needed not in self.surfaces:
+            raise WorldError(
+                f"no surface model from {self.surveys[needed].year} is mirrored for "
+                f"{needed.os_name}: see `cursus ingest ea-lidar --product dsm`"
+            )
+        found = {tile: self.surveys[tile] for tile in sorted(tiles) if tile in self.surfaces}
+        for tile in found:
+            self.observe_canopy(tile)
+        return found
+
+    def _table[Row](self, key: str, row: type[Row]) -> list[Row]:
+        return read(self.store.local_path(key), row)
+
+    def _features(self, kind: str, tile: Tile, table: str) -> list[Version]:
+        return self._table(feature_key(self.plan.name, kind, tile, table), Version)
+
+    # Bake.
+
+    def _covered(self, key: Callable[[Tile], str]) -> dict[Tile, list[TileId]]:
+        found = {}
+        for tile in self.tiles:
+            with self.store.open(key(tile)) as stream:
+                found[tile] = [TileId(*each) for each in json.load(stream)]
+        return found
+
+    def bake_heights(self) -> dict[str, str]:
+        """Bake a layer, and give the hash of each of its files by store key."""
+        for tile in self.tiles:
+            self.ground(tile)
+        covered = self._covered(lambda tile: coverage_key(self.build.reconstruction, tile))
+        plan = plan_bake(self.build, covered)
+        tasks = {f"bake block {block.x},{block.y}": task for block, task in plan.blocks.items()}
+        if plan.coarse:
+            tasks["bake levels above the blocks"] = plan.coarse
+        return self._bake(tasks)
+
+    def bake_classes(self) -> dict[str, str]:
+        for tile in self.tiles:
+            self.classes(tile)
+        covered = self._covered(lambda tile: classes.class_keys(self.plan.name, tile)["coverage"])
+        return self._bake(classes.plan_classes(self.build, covered))
+
+    def bake_vectors(self) -> dict[str, str]:
+        members: dict[Chunk, set[Tile]] = defaultdict(set)
+        for tile in self.tiles:
+            self.solids(tile)
+            self.centrelines(tile)
+            keys = vectors.vector_sources(self.plan.name, tile)
+            paths = {name: self.store.local_path(key) for name, key in keys.items()}
+            for chunk in vectors.read_records([paths]):
+                members[chunk].add(tile)
+        return self._bake(
+            {
+                f"bake vectors {chunk.x},{chunk.y}": vectors.vectors_task(self.build, chunk, owners)
+                for chunk, owners in sorted(members.items())
+            }
+        )
+
+    def bake_trees(self) -> dict[str, str]:
+        members: dict[Chunk, set[Tile]] = defaultdict(set)
+        for tile in self.tiles:
+            self.trees(tile)
+            path = self.store.local_path(trees.trees_key(self.plan.name, tile))
+            for chunk in vectors.tree_chunks(read_trees(path)):
+                members[chunk].add(tile)
+        return self._bake(
+            {
+                f"bake trees {chunk.x},{chunk.y}": vectors.trees_chunk_task(
+                    self.build, chunk, owners
+                )
+                for chunk, owners in sorted(members.items())
+            }
+        )
+
+    def bake_redirects(self) -> dict[str, str]:
+        return self._bake({"bake redirects": redirects_task(self.build, self.authored)})
+
+    def _bake(self, tasks: Mapping[str, Task]) -> dict[str, str]:
+        return {
+            key: entry["sha256"]
+            for label, task in tasks.items()
+            for key, entry in self._run(label, task).record["outputs"].items()
+        }
+
+    # Publish.
+
+    def known_features(self) -> tuple[Ledger, dict[str, Known]]:
+        """The ledger, and every feature in the pinned sources and the authored files."""
+        self.observe_osm()
+        ledger = read_ledger(self.authored.ledger)
+        rows = [
+            row
+            for tile in self.mapped
+            for row in self._table(
+                table_key(LAYER, self.snapshot, tile, "observations"), Observation
+            )
+        ]
+        return ledger, identity.known_features(rows, self.authored.versions(), ledger)
+
+    def check(self) -> None:
+        """Raise if anything has to be decided before this world is published."""
+        self.features()
+        with self.store.open(report_key(self.plan.name)) as stream:
+            report = json.load(stream)
+        problems = [
+            f"{each['override']} on {each['feature']} {each['version']}: {each['reason']}"
+            + (f" (the digest is now {each['digest']})" if "digest" in each else "")
+            for each in report["conflicts"]
+        ]
+        ledger, known = self.known_features()
+        problems += identity.problems(ledger, known, {tile.ea_name for tile in self.mapped})
+        if problems:
+            listed = "\n".join(f"  {each}" for each in problems)
+            raise IdentityError(
+                f"{self.plan.name} cannot be published until these are settled:\n{listed}"
+            )
+
+    def release(self) -> tuple[Release, int]:
+        """Bake every layer, and lay them out as one release. Also gives how many files it has."""
+        self.check()
+        height_files, class_files = self.bake_heights(), self.bake_classes()
+        vector_files, tree_files = self.bake_vectors(), self.bake_trees()
+        redirect_files = self.bake_redirects()
+        ((_, redirects),) = redirect_files.items()
+        manifest = world_manifest(
+            self.build,
+            height_tiles={tile_of(key): each for key, each in height_files.items()},
+            class_tiles={_tile_of(key, classes.SUFFIX): each for key, each in class_files.items()},
+            vector_chunks={
+                _chunk_of(key, vectors.VECTOR_SUFFIX): each for key, each in vector_files.items()
+            },
+            tree_chunks={
+                _chunk_of(key, vectors.TREE_SUFFIX): each for key, each in tree_files.items()
+            },
+            redirects=redirects,
+        )
+        files = {
+            BLOB: height_files,
+            CLASS_BLOB: class_files,
+            JSON_BLOB: {**vector_files, **redirect_files},
+            TREE_BLOB: tree_files,
+        }
+        return lay_out(self.build, manifest, files), sum(map(len, files.values()))
+
+
+def _tile_of(key: str, suffix: str) -> TileId:
+    level, x, y = map(int, key.removesuffix(suffix).split("/")[-3:])
+    return TileId(level, x, y)
+
+
+def _chunk_of(key: str, suffix: str) -> Chunk:
+    x, y = map(int, key.removesuffix(suffix).split("/")[-2:])
+    return Chunk(x, y)
+
+
+def redirects_task(build: Build, files: Authored) -> Task:
+    """The table of retired feature IDs, which is the same for every chunk and reconstruction."""
+    key = f"{build.prefix}/redirects{vectors.VECTOR_SUFFIX}"
+    inputs = {"ledger": files.ledger} if files.ledger.is_file() else {}
+
+    def run(context: TaskContext) -> None:
+        ledger = read_ledger(context.input("ledger")) if inputs else Ledger()
+        content = heights.canonical_json(ledger.redirects())
+        context.output(key).write_bytes(brotli.compress(content, **heights.BROTLI))
+
+    return Task(
+        name="bake-redirects",
+        version="1",
+        scope=build.scope,
+        inputs=inputs,
+        outputs=[key],
+        run=run,
+        modules=[heights, identity],
+    )
+
+
+def world_manifest(
+    build: Build,
+    *,
+    height_tiles: Mapping[TileId, str],
+    class_tiles: Mapping[TileId, str],
+    vector_chunks: Mapping[Chunk, str],
+    tree_chunks: Mapping[Chunk, str],
+    redirects: str,
+) -> dict[str, object]:
+    """Describe a version 1 world, given the hash of each of its files."""
+    # Version 0 with more layers.
+    manifest = heights.manifest(
+        game=build.game,
+        style=build.style,
+        reconstruction=build.reconstruction.name,
+        tiles=height_tiles,
+    )
+    levels: dict[str, dict[str, str]] = {}
+    for tile, digest in class_tiles.items():
+        levels.setdefault(str(tile.level), {})[f"{tile.x},{tile.y}"] = digest
+    grid = {
+        "chunkLevel": vectors.CHUNK_LEVEL,
+        "chunkSize": vectors.CHUNK_SIZE,
+        "originE": heights.ORIGIN_EAST,
+        "originN": heights.ORIGIN_NORTH,
+        "coordinateUnit": "cm",
+    }
+
+    def index(chunks: Mapping[Chunk, str]) -> dict[str, str]:
+        return {f"{chunk.x},{chunk.y}": digest for chunk, digest in chunks.items()}
+
+    return {
+        **manifest,
+        "version": 1,
+        "classes": {
+            "tileIntervals": heights.INTERVALS,
+            "apron": heights.APRON,
+            "levels": heights.LEVELS,
+            "encoding": "uint8",
+            "noData": classes.NO_DATA,
+            "rowOrder": "south-to-north",
+            "blobSuffix": classes.SUFFIX,
+            "table": {
+                str(each.code): {"name": each.name, "priority": each.priority}
+                for each in classes.TABLE
+            },
+            "tiles": levels,
+        },
+        "vectors": {
+            **grid,
+            "encoding": "json",
+            "blobSuffix": vectors.VECTOR_SUFFIX,
+            "chunks": index(vector_chunks),
+        },
+        "trees": {
+            **grid,
+            "encoding": "binary-le",
+            "recordBytes": vectors.TREE.itemsize,
+            "blobSuffix": vectors.TREE_SUFFIX,
+            "chunks": index(tree_chunks),
+        },
+        "redirects": {"blobSuffix": vectors.VECTOR_SUFFIX, "hash": redirects},
+    }

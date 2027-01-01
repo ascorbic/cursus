@@ -1,0 +1,229 @@
+"""The commands of `cursus` for whole worlds: features, derived layers and releases of them all."""
+
+import argparse
+from collections.abc import Callable
+from functools import partial
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from cursus_pipeline import identity
+from cursus_pipeline.authored import DIRECTORY, Authored
+from cursus_pipeline.config import open_store
+from cursus_pipeline.public_bucket import check
+from cursus_pipeline.publish import publish_release
+from cursus_pipeline.store import LayeredStore
+from cursus_pipeline.terrain_cli import (
+    build_options,
+    destination_options,
+    open_destination,
+    print_findings,
+    print_published,
+    public_bucket,
+    report,
+    runner_options,
+    tile_options,
+    transfer_options,
+)
+from cursus_pipeline.tiles import Tile
+from cursus_pipeline.world import GAME, World
+
+if TYPE_CHECKING:
+    from cursus_pipeline.terrain_cli import Commands
+
+BAKED = ("heights", "classes", "vectors", "trees", "redirects")
+
+
+def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
+    """Add a command for each layer to the stages there are, and some of their own."""
+    files = argparse.ArgumentParser(add_help=False)
+    files.add_argument(
+        "--authored-dir",
+        type=Path,
+        default=DIRECTORY,
+        help="directory of hand-made inputs (default: authored/ in the repository)",
+    )
+    named = argparse.ArgumentParser(add_help=False)
+    named.add_argument(
+        "--reconstruction",
+        default="present",
+        help="name of a file in reconstructions/ of the hand-made inputs (default: present)",
+    )
+    tiles, runner, build = tile_options(), runner_options(), build_options(GAME)
+
+    def add(
+        stage: str,
+        layer: str,
+        summary: str,
+        run: Callable[[argparse.Namespace], int],
+        *parents: argparse.ArgumentParser,
+    ) -> argparse.ArgumentParser:
+        parser = stages[stage].add_parser(
+            layer,
+            parents=[files, tiles, *parents],
+            help=summary,
+            description=f"{summary[0].upper()}{summary[1:]}. Runs whatever it needs first.",
+        )
+        parser.set_defaults(command=run)
+        return parser
+
+    def each_tile(make: Callable[[World, Tile], None]) -> Callable[[argparse.Namespace], int]:
+        def run(options: argparse.Namespace) -> int:
+            world = _world(options)
+            for tile in world.tiles:
+                make(world, tile)
+            return 0
+
+        return run
+
+    def once(make: Callable[[World], None]) -> Callable[[argparse.Namespace], int]:
+        def run(options: argparse.Namespace) -> int:
+            make(_world(options))
+            return 0
+
+        return run
+
+    add("observe", "osm", "OpenStreetMap features and their roles", once(World.observe_osm), runner)
+    add(
+        "observe",
+        "canopy",
+        "canopy height model, from two lidar surfaces",
+        each_tile(World.observe_canopy),
+        runner,
+    )
+    for layer, summary, run in (
+        ("features", "selected versions of features, with overrides", once(World.features)),
+        ("graph", "where ways join", once(World.graph)),
+        ("shaped", "terrain after restorations and landforms", each_tile(World.shaped)),
+        ("centrelines", "heights along ways", each_tile(World.centrelines)),
+        ("ground", "finished terrain, smoothed along ways", each_tile(World.ground)),
+        ("solids", "heights of buildings and stones", each_tile(World.solids)),
+        ("classes", "ground classes", each_tile(World.classes)),
+        ("trees", "trees, detected or generated", each_tile(World.trees)),
+    ):
+        add("reconstruct", layer, summary, run, named, runner)
+
+    bake = add("bake", "world", "runtime files of a whole world", _bake, named, build, runner)
+    bake.add_argument(
+        "--layer", nargs="+", choices=BAKED, default=BAKED, help="only these (default: all)"
+    )
+    add(
+        "publish",
+        "world",
+        "a finished bake of every layer, as one release",
+        _publish,
+        named,
+        build,
+        destination_options(),
+        transfer_options(),
+    ).description = (
+        "Publish a finished bake of every layer as one release. Refuses if an override conflicts, "
+        "or if a feature has appeared or gone that the identity ledger does not account for."
+    )
+    add(
+        "check",
+        "world",
+        "every file of a world, in the bucket",
+        _check,
+        named,
+        build,
+        transfer_options(),
+    ).description = (
+        "Compare the files published in the bucket with the local bake, by their sizes, recorded "
+        "hashes and headers. Exits with status 1 if anything is missing or wrong."
+    )
+
+    world = commands.add_parser(
+        "world",
+        parents=[
+            files,
+            tiles,
+            named,
+            build,
+            destination_options(),
+            transfer_options(),
+            runner,
+        ],
+        help="run the whole path to a published world: every layer, in every stage",
+        description="Take mirrored sources all the way to a published world with every layer.",
+        epilog="example: cursus world --tile SU14SW --reconstruction present",
+    )
+    world.set_defaults(command=_whole)
+
+    ledger = commands.add_parser("identity", help="the ledger of published feature IDs")
+    actions = ledger.add_subparsers(title="commands", required=True, metavar="COMMAND")
+    for name, summary, action in (
+        ("append", "add new features to the ledger, for review in git", _append),
+        ("check", "list what has to be decided before publishing", _problems),
+    ):
+        parser = actions.add_parser(name, parents=[files], help=summary, description=f"{summary}.")
+        parser.set_defaults(command=action)
+
+
+def _world(
+    options: argparse.Namespace, store: LayeredStore | None = None, *, make: bool = True
+) -> World:
+    store = store or open_store(options.data_dir)
+    if make:
+        remote = " and the remote store" if store.remote else " only"
+        print(f"storing in {store.local.root}{remote}")
+    return World(
+        store,
+        Authored(options.authored_dir),
+        getattr(options, "reconstruction", "present"),
+        report if make else lambda *_: None,
+        tiles=getattr(options, "tile", None),
+        game=getattr(options, "game", GAME),
+        style=getattr(options, "style", "plain"),
+        make=make,
+        force=getattr(options, "force", False),
+        verify=getattr(options, "verify", False),
+    )
+
+
+def _bake(options: argparse.Namespace) -> int:
+    world = _world(options)
+    for layer in options.layer:
+        getattr(world, f"bake_{layer}")()
+    return 0
+
+
+def _publish(options: argparse.Namespace, *, make: bool = False) -> int:
+    # First, so that a bucket that is not configured is noticed before the work is done.
+    store, destination = open_destination(options)
+    release, files = _world(options, store, make=make).release()
+    published = publish_release(release, files, store, destination, workers=options.workers)
+    print_published(published, destination, "files")
+    return 0
+
+
+_whole = partial(_publish, make=True)
+
+
+def _check(options: argparse.Namespace) -> int:
+    opened = open_store(options.data_dir)
+    bucket = public_bucket(opened.remote, options)
+    # With the remote store, looking up a bake can upload it.
+    store = LayeredStore(opened.local)
+    release, _ = _world(options, store, make=False).release()
+    return print_findings(check(release, store, bucket, workers=options.workers), bucket)
+
+
+def _append(options: argparse.Namespace) -> int:
+    world = _world(options)
+    ledger, added = identity.append(*world.known_features())
+    if added:
+        path = world.authored.ledger
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(ledger.text(), encoding="utf-8")
+    print(f"added {len(added)} features to {world.authored.ledger}")
+    return 0
+
+
+def _problems(options: argparse.Namespace) -> int:
+    world = _world(options)
+    ledger, known = world.known_features()
+    found = identity.problems(ledger, known, {tile.ea_name for tile in world.mapped})
+    print(f"{len(known)} features, {len(ledger.entries)} in the ledger, {len(found)} problems")
+    for each in found:
+        print(f"  {each}")
+    return 1 if found else 0

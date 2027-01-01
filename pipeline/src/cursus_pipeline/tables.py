@@ -1,0 +1,440 @@
+"""The work layer's tables, as `docs/formats/features.md` defines them.
+
+This is the one place that fixes their columns. Each table has a row type and a schema, and is
+written as GeoParquet in British National Grid. Rows are always in a fixed order, but the files
+need not have the same bytes from one run to the next.
+"""
+
+import json
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Any, Literal
+
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+import shapely
+from numpy.typing import NDArray
+from shapely.geometry.base import BaseGeometry
+
+from cursus_pipeline.errors import CursusError
+from cursus_pipeline.osgb import grid_definition
+from cursus_pipeline.tiles import TILE_SIZE, Tile
+
+type Attributes = dict[str, str | int | float | bool | None]
+type BoundKind = Literal["known", "approximate", "unknown", "open"]
+
+ROLES = ("way", "building", "wood", "site", "water", "landuse", "cover", "crop")
+# The roles that have persistent identity. Each is a kind of feature.
+KINDS = ("building", "site", "way", "wood")
+CONFIDENCES = ("surveyed", "mapped", "inferred", "conjectural")
+
+# The fixed vocabulary of classes, by role. Extend it here and in the specification.
+CLASSES: Mapping[str, tuple[str, ...]] = {
+    "way": ("way.road.major", "way.road.minor", "way.road.service", "way.track", "way.path"),
+    "building": ("building",),
+    "wood": ("wood",),
+    "site": ("site.barrow", "site.stone", "site.monument"),
+    "water": ("water.area", "water.line"),
+    "landuse": ("landuse",),
+}
+# The names that `attrs` may have, with the type of each. Any may be absent.
+ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
+    "name": str,
+    "reference": str,
+    "surface": str,
+    "grade": int,
+    "levels": (int, float),
+    "height": (int, float),
+    "access": str,
+    "one_way": str,
+    "bridge": bool,
+    "tunnel": bool,
+    "layer": int,
+    "value": str,
+}
+
+
+class TableError(CursusError):
+    """A row does not fit its table."""
+
+
+@dataclass(frozen=True)
+class Node:
+    """A vertex of a way. Ways join only where they share the identifier of a node."""
+
+    id: str
+    easting: float
+    northing: float
+
+
+@dataclass(frozen=True)
+class Bound:
+    """One end of a validity interval. Dates are ISO 8601, and may be just a year or a month."""
+
+    kind: BoundKind
+    value: str | None = None
+    earliest: str | None = None
+    latest: str | None = None
+
+
+@dataclass(frozen=True)
+class Observation:
+    """One source element in one role."""
+
+    obs_id: str
+    role: str
+    source: str
+    source_version: str
+    retrieved: str
+    observed_from: str | None
+    observed_to: str | None
+    observed_basis: str
+    class_: str
+    attrs: Attributes
+    tags: dict[str, Any]
+    nodes: tuple[Node, ...]
+    geometry: BaseGeometry
+    owner_tile: str
+
+    @property
+    def founding(self) -> str:
+        """What an identity rests on: the element and the role."""
+        return f"{self.obs_id}#{self.role}"
+
+
+@dataclass(frozen=True)
+class Version:
+    """One version of a feature, as it is or was over some period."""
+
+    feature: str
+    version: str
+    revision: str
+    basis: str
+    valid_from: Bound
+    valid_to: Bound
+    observed_from: str | None
+    observed_to: str | None
+    kind: str
+    class_: str
+    state: str
+    attrs: Attributes
+    nodes: tuple[Node, ...]
+    geometry: BaseGeometry
+    evidence: tuple[str, ...]
+    confidence: str
+    patched_by: tuple[str, ...]
+    owner_tile: str
+
+
+@dataclass(frozen=True)
+class GraphNode:
+    """A place where a way ends, or where ways join."""
+
+    node: str
+    easting: float
+    northing: float
+    # How many edges end here. An edge that is a loop counts twice.
+    degree: int
+
+
+@dataclass(frozen=True)
+class GraphEdge:
+    """A stretch of one way between two graph nodes, in the direction that the way is drawn."""
+
+    way: str
+    # Position of this edge along its way, from 0.
+    part: int
+    from_node: str
+    to_node: str
+    class_: str
+    # Which way traffic may go: `no` restriction, `forward` or `backward`.
+    one_way: str
+    access: str | None
+    surface: str | None
+    bridge: bool
+    tunnel: bool
+    layer: int
+    length: float
+    nodes: tuple[Node, ...]
+    geometry: BaseGeometry
+    owner_tile: str
+
+
+@dataclass(frozen=True)
+class Station:
+    """A point along a centreline. The height is None where there is no terrain."""
+
+    easting: float
+    northing: float
+    height: float | None
+    # Identifier of the way's vertex here, or None for a point put in between two.
+    node: str | None
+
+
+@dataclass(frozen=True)
+class Centreline:
+    """A graph edge in three dimensions."""
+
+    way: str
+    part: int
+    class_: str
+    width: float
+    # Whether the terrain follows it. Bridges, tunnels, other layers and footpaths do not.
+    shapes_terrain: bool
+    stations: tuple[Station, ...]
+    geometry: BaseGeometry
+    owner_tile: str
+
+
+@dataclass(frozen=True)
+class Solid:
+    """A footprint with a height: a building, or a placeholder block for a stone."""
+
+    record: str
+    feature: str
+    # Position among the polygons of its feature, from 0.
+    part: int
+    base: float
+    height: float
+    height_source: str
+    class_: str
+    name: str | None
+    state: str
+    version: str
+    confidence: str
+    geometry: BaseGeometry
+    owner_tile: str
+
+
+_NODES = pa.list_(
+    pa.struct([("id", pa.string()), ("easting", pa.float64()), ("northing", pa.float64())])
+)
+_STATIONS = pa.list_(
+    pa.struct(
+        [
+            ("easting", pa.float64()),
+            ("northing", pa.float64()),
+            ("height", pa.float64()),
+            ("node", pa.string()),
+        ]
+    )
+)
+_BOUND = pa.struct([(name, pa.string()) for name in ("kind", "value", "earliest", "latest")])
+_JSON = pa.string()
+_TEXTS = pa.list_(pa.string())
+
+# Columns whose type is not simply that of a string.
+_COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
+    Observation: {"attrs": _JSON, "tags": _JSON, "nodes": _NODES},
+    Version: {
+        "valid_from": _BOUND,
+        "valid_to": _BOUND,
+        "attrs": _JSON,
+        "nodes": _NODES,
+        "evidence": _TEXTS,
+        "patched_by": _TEXTS,
+    },
+    GraphNode: {"easting": pa.float64(), "northing": pa.float64(), "degree": pa.int32()},
+    GraphEdge: {
+        "part": pa.int32(),
+        "bridge": pa.bool_(),
+        "tunnel": pa.bool_(),
+        "layer": pa.int32(),
+        "length": pa.float64(),
+        "nodes": _NODES,
+    },
+    Centreline: {
+        "part": pa.int32(),
+        "width": pa.float64(),
+        "shapes_terrain": pa.bool_(),
+        "stations": _STATIONS,
+    },
+    Solid: {"part": pa.int32(), "base": pa.float64(), "height": pa.float64()},
+}
+# The order that rows are written in.
+_ORDER: Mapping[type, tuple[str, ...]] = {
+    Observation: ("obs_id", "role"),
+    Version: ("feature", "version"),
+    GraphNode: ("node",),
+    GraphEdge: ("way", "part"),
+    Centreline: ("way", "part"),
+    Solid: ("record", "feature", "part"),
+}
+
+
+def schema(row: type) -> pa.Schema:
+    """The columns of a table, in order, from its row type."""
+    columns = []
+    special = _COLUMNS[row]
+    for each in fields(row):
+        name = each.name.rstrip("_")
+        kind = pa.binary() if name == "geometry" else special.get(name, pa.string())
+        columns.append(pa.field(name, kind))
+    return pa.schema(columns)
+
+
+def write(path: Path, row: type, rows: Iterable[Any]) -> int:
+    """Write a table in its fixed order. Returns how many rows it has."""
+    ordered = sorted(rows, key=lambda each: [getattr(each, name) for name in _ORDER[row]])
+    columns = schema(row)
+    data = {name: [_cell(each, name) for each in ordered] for name in columns.names}
+    metadata = {}
+    if "geometry" in columns.names:
+        kinds = {each.geometry.geom_type for each in ordered}
+        metadata[b"geo"] = json.dumps(
+            {
+                "version": "1.1.0",
+                "primary_column": "geometry",
+                "columns": {
+                    "geometry": {
+                        "encoding": "WKB",
+                        "geometry_types": sorted(kinds),
+                        "crs": grid_definition(),
+                    }
+                },
+            }
+        ).encode()
+    table = pa.table(data, schema=columns.with_metadata(metadata))
+    pq.write_table(table, path, compression="zstd")
+    return len(ordered)
+
+
+def _cell(row: object, name: str) -> object:
+    value = getattr(row, "class_" if name == "class" else name)
+    if name == "geometry":
+        return shapely.to_wkb(value)
+    if name in ("attrs", "tags"):
+        return json.dumps(value, sort_keys=True, ensure_ascii=False)
+    if isinstance(value, Bound):
+        return vars(value)
+    if name in ("nodes", "stations"):
+        return [vars(each) for each in value]
+    return list(value) if isinstance(value, tuple) else value
+
+
+def read[Row](path: Path, row: type[Row]) -> list[Row]:
+    table = pq.read_table(path)
+    if table.schema.names != schema(row).names:
+        raise TableError(f"{path.name} does not have the columns of {row.__name__}")
+    return [_row(row, each) for each in table.to_pylist()]
+
+
+def _row[Row](row: type[Row], cells: dict[str, Any]) -> Row:
+    values: dict[str, Any] = {}
+    for name, value in cells.items():
+        match name:
+            case "geometry":
+                value = shapely.from_wkb(value)
+            case "attrs" | "tags":
+                value = json.loads(value)
+            case "valid_from" | "valid_to":
+                value = Bound(**value)
+            case "nodes":
+                value = tuple(Node(**each) for each in value)
+            case "stations":
+                value = tuple(Station(**each) for each in value)
+            case "evidence" | "patched_by":
+                value = tuple(value)
+            case "class":
+                name = "class_"
+        values[name] = value
+    return row(**values)
+
+
+def read_all[Row](paths: Iterable[Path], row: type[Row]) -> list[Row]:
+    return [each for path in paths for each in read(path, row)]
+
+
+# Trees have no identity and there are many of them, so their table is plain Parquet, by column.
+
+TREE_TYPES = ("unknown", "broadleaved", "conifer", "mixed")
+TREES = pa.schema(
+    [
+        ("easting", pa.float64()),
+        ("northing", pa.float64()),
+        # Height of the ground, and of the tree above it.
+        ("ground", pa.float64()),
+        ("height", pa.float64()),
+        # Radius of the crown, or 0 if it is not known.
+        ("crown", pa.float64()),
+        # Position in `TREE_TYPES`.
+        ("type", pa.uint8()),
+    ]
+)
+type TreeColumns = dict[str, NDArray[Any]]
+
+
+def write_trees(path: Path, columns: TreeColumns) -> int:
+    """Write trees in order of northing and then easting. Returns how many there are."""
+    order = np.lexsort((columns["easting"], columns["northing"]))
+    data = {name: columns[name][order] for name in TREES.names}
+    pq.write_table(pa.table(data, schema=TREES), path, compression="zstd")
+    return len(order)
+
+
+def read_trees(path: Path) -> TreeColumns:
+    table = pq.read_table(path, schema=TREES)
+    return {name: table[name].to_numpy() for name in TREES.names}
+
+
+# Ownership and coverage, which observations and features share.
+
+# A tile's `touches` table reaches this far beyond its edges, in metres.
+MARGIN = 64
+
+
+def owner_of(geometry: BaseGeometry) -> Tile:
+    """The source tile that owns a geometry: the one that holds its representative point.
+
+    A tile includes its west and south edges, so a tie goes to the tile to the east or north.
+    """
+    point = geometry.representative_point()
+    return Tile(
+        int(point.x // TILE_SIZE) * TILE_SIZE,
+        int(point.y // TILE_SIZE) * TILE_SIZE,
+    )
+
+
+def touches(geometry: BaseGeometry, tile: Tile, margin: float = MARGIN) -> bool:
+    """Whether a geometry reaches a tile or the margin around it."""
+    west, south, east, north = tile.bounds
+    around = shapely.box(west - margin, south - margin, east + margin, north + margin)
+    return bool(around.intersects(geometry))
+
+
+def check_attributes(attrs: Mapping[str, object], where: str) -> None:
+    for name, value in attrs.items():
+        if name not in ATTRIBUTES:
+            raise TableError(f"{where}: {name!r} is not an attribute: see tables.ATTRIBUTES")
+        allowed = ATTRIBUTES[name]
+        if value is not None and (
+            not isinstance(value, allowed) or (isinstance(value, bool) and allowed is not bool)
+        ):
+            raise TableError(f"{where}: {name} cannot be {value!r}")
+
+
+def check_class(role: str, class_: str, where: str) -> None:
+    if class_ not in CLASSES.get(role, ()):
+        raise TableError(f"{where}: {class_!r} is not a class of {role}")
+
+
+def polygons(geometry: BaseGeometry) -> Sequence[shapely.Polygon]:
+    """The polygons of a geometry, in an order of their own. Lines and points have none."""
+    found = [
+        part
+        for part in shapely.get_parts(geometry, return_index=False)
+        if isinstance(part, shapely.Polygon) and not part.is_empty
+    ]
+    return sorted(found, key=lambda part: (part.bounds, part.wkb))
+
+
+@dataclass
+class Notes:
+    """Things a task noticed that someone should know, for its record and the command line."""
+
+    counts: dict[str, int] = field(default_factory=dict)
+
+    def add(self, what: str, number: int = 1) -> None:
+        self.counts[what] = self.counts.get(what, 0) + number

@@ -1,0 +1,283 @@
+"""Observe OpenStreetMap: from Overpass responses to rows of elements and the roles they play.
+
+A tile's response has every element that touches the tile, whole. An element in the margin around
+the tile may touch only a neighbour, so the task for a tile reads the responses of its neighbours
+too, and writes two tables: what the tile owns, and everything that touches it or its margin.
+"""
+
+import re
+from collections.abc import Collection, Iterator, Mapping
+from typing import Any
+
+import shapely
+from shapely.geometry.base import BaseGeometry
+
+from cursus_pipeline import osgb, tables
+from cursus_pipeline import tiles as tile_grid
+from cursus_pipeline.fetching import read_json
+from cursus_pipeline.osgb import to_national_grid
+from cursus_pipeline.overpass import KEYS, QUERY_VERSION
+from cursus_pipeline.store import LayeredStore
+from cursus_pipeline.tables import Attributes, Node, Notes, Observation, owner_of, touches
+from cursus_pipeline.tasks import Json, Task, TaskContext
+from cursus_pipeline.tiles import TILE_SIZE, Tile
+
+LAYER = "osm"
+
+ROAD_CLASSES = {
+    **dict.fromkeys(("motorway", "trunk", "primary", "secondary"), "way.road.major"),
+    **dict.fromkeys(("tertiary", "unclassified", "residential", "road"), "way.road.minor"),
+    **dict.fromkeys(("service", "living_street", "pedestrian"), "way.road.service"),
+    "track": "way.track",
+    "byway": "way.track",
+    **dict.fromkeys(("path", "footway", "bridleway", "cycleway", "steps"), "way.path"),
+}
+BARROWS = frozenset({"tumulus", "barrow", "round_barrow", "long_barrow"})
+# Single things, which say nothing about the land around them.
+NOT_LAND = frozenset({"wood", "water", "stone", "tree", "tree_row", "cliff", "peak", "spring"})
+
+
+def source_key(snapshot: str, tile: Tile) -> str:
+    return f"source/osm/overpass/{QUERY_VERSION}/{snapshot}/{tile.os_name}.json"
+
+
+def table_key(layer: str, snapshot: str, tile: Tile, table: str) -> str:
+    """Where a layer's `observations` or `touches` are."""
+    return f"work/observe/{layer}/snapshot={snapshot}/tile={tile.ea_name}/{table}.parquet"
+
+
+def mirrored(store: LayeredStore, snapshot: str, tiles: Collection[Tile]) -> list[Tile]:
+    """The tiles, of some, that the pinned snapshot has."""
+    return [tile for tile in tiles if store.exists(source_key(snapshot, tile))]
+
+
+def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task:
+    """The task for a tile, given every tile that the snapshot has."""
+    near = [
+        each
+        for each in sorted(available)
+        if max(abs(each.easting - tile.easting), abs(each.northing - tile.northing)) <= TILE_SIZE
+    ]
+    owned, touching = (
+        table_key(LAYER, snapshot, tile, table) for table in ("observations", "touches")
+    )
+
+    def run(context: TaskContext) -> dict[str, Json]:
+        notes = Notes()
+        # Responses for neighbours may be from different moments of the day, so the same element
+        # can be there twice. The latest version of it counts.
+        elements: dict[str, dict[str, Any]] = {}
+        for each in near:
+            for element in read_json(context.input(each.ea_name.lower()))["elements"]:
+                name = f"{element['type']}/{element['id']}"
+                if name not in elements or element["version"] > elements[name]["version"]:
+                    elements[name] = element
+        rows = [
+            row for row in observations(elements, snapshot, notes) if touches(row.geometry, tile)
+        ]
+        mine = [row for row in rows if row.owner_tile == tile.ea_name]
+        tables.write(context.output(owned), Observation, mine)
+        tables.write(context.output(touching), Observation, rows)
+        elsewhere: dict[str, list[Json]] = {}
+        for row in rows:
+            if row.owner_tile != tile.ea_name:
+                elsewhere.setdefault(row.owner_tile, []).append(row.obs_id)
+        return {
+            "observations": len(mine),
+            "touches": len(rows),
+            "elsewhere": {name: sorted(set(map(str, ids))) for name, ids in elsewhere.items()},
+            "notes": dict(notes.counts),
+        }
+
+    return Task(
+        name="observe-osm",
+        version="1",
+        scope={"tile": tile.ea_name, "snapshot": snapshot},
+        inputs={each.ea_name.lower(): source_key(snapshot, each) for each in near},
+        outputs=[owned, touching],
+        run=run,
+        modules=[tables, osgb, tile_grid],
+    )
+
+
+def observations(
+    elements: Mapping[str, dict[str, Any]], snapshot: str, notes: Notes
+) -> Iterator[Observation]:
+    """A row for each role of each element, but none for what is only proposed."""
+    kept = {name: each for name, each in elements.items() if not is_proposed(each["tags"])}
+    notes.add("proposed", len(elements) - len(kept))
+    places = _convert(kept)
+    for name, element in kept.items():
+        tags = element["tags"]
+        geometry = _geometry(element, places)
+        found = []
+        for role, class_ in roles(tags):
+            if (shape := _shape_for(role, class_, geometry)) is None:
+                notes.add(f"{class_} without a usable shape")
+                continue
+            found.append((role, class_, shape))
+        for role, class_, shape in found:
+            nodes = (
+                tuple(
+                    Node(f"osm:node/{node}", *places[_place(point)])
+                    for node, point in zip(element["nodes"], element["geometry"], strict=True)
+                )
+                if role == "way"
+                else ()
+            )
+            yield Observation(
+                obs_id=f"osm:{name}",
+                role=role,
+                source=LAYER,
+                source_version=snapshot,
+                retrieved=snapshot,
+                # An edit's time says when the map changed, not when anyone saw the place.
+                observed_from=None,
+                observed_to=None,
+                observed_basis="unknown",
+                class_=class_,
+                attrs=attributes(role, tags),
+                tags=tags,
+                nodes=nodes,
+                geometry=shape,
+                owner_tile=owner_of(shape).ea_name,
+            )
+
+
+def is_proposed(tags: Mapping[str, str]) -> bool:
+    return tags.get("proposed") == "yes" or any(tags.get(key) == "proposed" for key in KEYS)
+
+
+def roles(tags: Mapping[str, str]) -> Iterator[tuple[str, str]]:
+    """The roles that an element's tags give it, each with its class."""
+    if (road := ROAD_CLASSES.get(tags.get("highway", ""))) and tags.get("area") != "yes":
+        yield "way", road
+    if tags.get("building", "no") != "no":
+        yield "building", "building"
+    natural, historic = tags.get("natural"), tags.get("historic", "no")
+    if natural == "wood" or tags.get("landuse") == "forest":
+        yield "wood", "wood"
+    if natural == "stone" or historic == "stone":
+        yield "site", "site.stone"
+    elif historic != "no":
+        barrow = BARROWS & {tags.get("archaeological_site"), tags.get("site_type")}
+        yield "site", "site.barrow" if barrow else "site.monument"
+    if natural == "water" or tags.get("waterway") == "riverbank":
+        yield "water", "water.area"
+    elif "waterway" in tags:
+        yield "water", "water.line"
+    if _land(tags):
+        yield "landuse", "landuse"
+
+
+def _land(tags: Mapping[str, str]) -> str | None:
+    """What kind of land an element says that it is, such as `landuse=meadow`."""
+    for key in ("landuse", "natural", "leisure", "military"):
+        value = tags.get(key)
+        if value and value != "forest" and not (key == "natural" and value in NOT_LAND):
+            return f"{key}={value}"
+    return None
+
+
+def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
+    """The attributes that matter to a role, in the same form whatever the source."""
+    found: Attributes = {"name": tags.get("name"), "reference": tags.get("ref")}
+    if role == "way":
+        grade = re.fullmatch(r"grade([1-5])", tags.get("tracktype", ""))
+        found |= {
+            "surface": tags.get("surface"),
+            "grade": int(grade[1]) if grade else None,
+            "access": tags.get("access"),
+            "one_way": {"yes": "forward", "true": "forward", "1": "forward", "-1": "backward"}.get(
+                tags.get("oneway", "")
+            ),
+            "bridge": True if tags.get("bridge", "no") != "no" else None,
+            "tunnel": True if tags.get("tunnel", "no") != "no" else None,
+            "layer": _whole(tags.get("layer")),
+        }
+    elif role == "building":
+        found |= {
+            "levels": _number(tags.get("building:levels")),
+            "height": _number(tags.get("height")),
+        }
+    elif role == "landuse":
+        found["value"] = _land(tags)
+    return {name: value for name, value in found.items() if value is not None}
+
+
+def _number(text: str | None) -> float | None:
+    """A number, in metres if it has a unit. Anything less plain is left out."""
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)(?: ?m)?", text or "")
+    return float(match[1]) if match else None
+
+
+def _whole(text: str | None) -> int | None:
+    return int(text) if re.fullmatch(r"-?\d{1,2}", text or "") and text else None
+
+
+type Place = tuple[float, float]
+
+
+def _place(point: Mapping[str, float]) -> Place:
+    return point["lon"], point["lat"]
+
+
+def _convert(elements: Mapping[str, dict[str, Any]]) -> dict[Place, Place]:
+    """Every position in some elements, in British National Grid."""
+    places = sorted({_place(point) for each in elements.values() for point in _points(each)})
+    eastings, northings = to_national_grid(
+        longitudes=[place[0] for place in places], latitudes=[place[1] for place in places]
+    )
+    return dict(zip(places, zip(eastings, northings, strict=True), strict=True))
+
+
+def _points(element: Mapping[str, Any]) -> Iterator[Mapping[str, float]]:
+    match element["type"]:
+        case "node":
+            yield element
+        case "way":
+            yield from element["geometry"]
+        case "relation":
+            for member in element["members"]:
+                if member["type"] == "way":
+                    yield from member["geometry"]
+
+
+def _geometry(element: Mapping[str, Any], places: Mapping[Place, Place]) -> BaseGeometry:
+    """A point, a line, or whatever polygons a relation's members make."""
+
+    def line(points: Any) -> list[Place]:  # noqa: ANN401 (unchecked JSON)
+        return [places[_place(point)] for point in points]
+
+    if element["type"] == "node":
+        return shapely.Point(places[_place(element)])
+    if element["type"] == "way":
+        return shapely.LineString(line(element["geometry"]))
+    rings: dict[bool, list[BaseGeometry]] = {True: [], False: []}
+    for member in element["members"]:
+        if member["type"] == "way" and member["role"] in ("outer", "inner", ""):
+            path = line(member["geometry"])
+            if len(path) > 1:
+                rings[member["role"] != "inner"].append(shapely.LineString(path))
+    outer, inner = (
+        shapely.union_all(shapely.get_parts(shapely.polygonize(rings[side])))
+        for side in (True, False)
+    )
+    return outer.difference(inner)
+
+
+def _shape_for(role: str, class_: str, geometry: BaseGeometry) -> BaseGeometry | None:
+    """An element's geometry in the form that a role needs, or None if it has no such form."""
+    kind = geometry.geom_type
+    if role == "way" or class_ == "water.line":
+        return geometry if kind == "LineString" and geometry.length > 0 else None
+    if kind == "Point":
+        return geometry if role == "site" else None
+    if kind == "LineString":
+        if not geometry.is_closed or len(geometry.coords) < 4:
+            return None
+        geometry = shapely.Polygon(geometry.coords)
+    found = tables.polygons(geometry if geometry.is_valid else shapely.make_valid(geometry))
+    if not found:
+        return None
+    return found[0] if len(found) == 1 else shapely.MultiPolygon(found)
