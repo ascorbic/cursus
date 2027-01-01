@@ -13,7 +13,9 @@ from typing import Any
 from urllib.parse import parse_qs
 
 import httpx
+import numpy as np
 from extracts import Region, boundary, plain
+from numpy.typing import NDArray
 
 FIXTURES = Path(__file__).parent / "fixtures"
 WFS = {
@@ -83,6 +85,33 @@ def openmap_zip(
     return buffer.getvalue()
 
 
+def terrain50_tile(
+    corner: tuple[int, int], metres: Callable[[NDArray[np.float64], NDArray[np.float64]], Any]
+) -> bytes:
+    """One 10 km tile of OS Terrain 50, given the height at some eastings and northings."""
+    west, south = corner
+    at = np.arange(200) * 50 + 25.0
+    grid = np.broadcast_to(metres(*np.meshgrid(west + at, south + at)), (200, 200))
+    lines = ["ncols 200", "nrows 200", f"xllcorner {west}", f"yllcorner {south}", "cellsize 50"]
+    lines += [" ".join(f"{each:.1f}" for each in row) for row in grid[::-1]]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("X.asc", "\r\n".join(lines) + "\r\n")
+        archive.writestr("X.gml", "<x/>")
+    return buffer.getvalue()
+
+
+def terrain50_zip(tiles: dict[str, bytes]) -> bytes:
+    """The product as it is laid out, given its tiles by names such as SU14."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, content in tiles.items():
+            lower = name.lower()
+            archive.writestr(f"data/{lower[:2]}/{lower}_OST50GRID_20260529.zip", content)
+        archive.writestr("licence.txt", "x")
+    return buffer.getvalue()
+
+
 class FakeSources:
     """Every service behind one transport.
 
@@ -105,6 +134,9 @@ class FakeSources:
         self.product = load("openmap-product")
         self.downloads = load("openmap-downloads")
         self.set_zip(openmap_zip())
+        flat = terrain50_tile((410_000, 140_000), lambda e, _: 100 + 0 * e)
+        self.terrain50 = terrain50_zip({"SU14": flat})
+        self.terrain50_release = "2026-07"
         self.requests: list[httpx.Request] = []
         self.failures: list[httpx.Response | Exception] = []
         self.change: Callable[[dict[str, Any]], object] = lambda _: None
@@ -146,9 +178,12 @@ class FakeSources:
             case "download.geofabrik.de":
                 return self._extract(request.url)
             case "api.os.uk":
+                if "/Terrain50" in request.url.path:
+                    return self._terrain50(request.url)
                 return self._openmap(request.url)
             case "blob.test":
-                return httpx.Response(200, content=self.zip)
+                terrain = request.url.path == "/terrain50.zip"
+                return httpx.Response(200, content=self.terrain50 if terrain else self.zip)
         raise AssertionError(f"unexpected request to {request.url}")
 
     def _answer(self, body: dict[str, Any]) -> httpx.Response:
@@ -211,3 +246,19 @@ class FakeSources:
         if url.path.endswith("/downloads"):
             return httpx.Response(200, json=self.downloads)
         return httpx.Response(200, json=self.product)
+
+    def _terrain50(self, url: httpx.URL) -> httpx.Response:
+        if "redirect" in url.params:
+            return httpx.Response(
+                307, headers={"location": "https://blob.test/terrain50.zip?sig=x"}
+            )
+        if not url.path.endswith("/downloads"):
+            return httpx.Response(200, json={"id": "Terrain50", "version": self.terrain50_release})
+        entry = {
+            "md5": hashlib.md5(self.terrain50).hexdigest(),
+            "size": len(self.terrain50),
+            "url": f"https://{url.host}{url.path}?area=GB&redirect",
+            "area": "GB",
+        }
+        formats = ("ASCII Grid and GML (Grid)", "GeoPackage")
+        return httpx.Response(200, json=[{**entry, "format": each} for each in formats])

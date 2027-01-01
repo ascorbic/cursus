@@ -14,6 +14,7 @@ from cursus_pipeline import (
     forest_inventory,
     geofabrik,
     os_openmap,
+    os_terrain50,
     overpass,
     wfs,
 )
@@ -78,6 +79,14 @@ def _openmap_jobs(tile: Tile) -> Iterable[Job]:
     yield Job(f"{os_openmap.square_of(tile)} {os_openmap.TASK_NAME}", run)
 
 
+def _terrain50_jobs(_: Tile) -> Iterable[Job]:
+    def run(session: Session) -> list[Result]:
+        return [os_terrain50.ingest(session.fetcher, session.store, verify=session.verify)]
+
+    # The same for every tile.
+    yield Job(os_terrain50.TASK_NAME, run)
+
+
 def _openstreetmap_jobs(_: Tile) -> Iterable[Job]:
     def run(session: Session) -> list[Result]:
         fetcher, store = session.fetcher, session.store
@@ -125,6 +134,11 @@ SOURCES = {
         "square that holds the tile",
         _openmap_jobs,
     ),
+    os_terrain50.TASK_NAME: Source(
+        "Ordnance Survey OS Terrain 50, July 2026: 162 MB for the whole of Great Britain, whatever "
+        "the tiles",
+        _terrain50_jobs,
+    ),
     geofabrik.TASK_NAME: Source(
         "OpenStreetMap for the whole area, from the extracts of one day: about 100 MB for the two "
         "counties, whatever the tiles (Open Database Licence)",
@@ -137,6 +151,10 @@ SOURCES = {
         bulk=False,
     ),
 }
+
+
+# Fetched whole, so there is no need to say which tiles.
+WHOLE = (geofabrik.TASK_NAME, os_terrain50.TASK_NAME)
 
 
 def register(
@@ -155,7 +173,7 @@ def register(
         parser.add_argument(
             "--tile",
             nargs="+",
-            required=name != geofabrik.TASK_NAME,
+            required=name not in WHOLE,
             default=area_tiles(),
             type=tile_type,
             help="tile names, either Ordnance Survey (SU14SW) or Environment Agency (SU1040)",

@@ -1,31 +1,25 @@
 """Mirror Ordnance Survey OS OpenMap Local, one ZIP of shapefiles per 100 km square."""
 
-import re
 import struct
 import zipfile
 import zlib
 from functools import partial
 from pathlib import Path, PurePosixPath
-from tempfile import TemporaryDirectory
-from typing import Any
 
-import httpx
-
+from cursus_pipeline import os_downloads
 from cursus_pipeline.errors import IngestError
 from cursus_pipeline.features import OGL
-from cursus_pipeline.fetching import Fetcher, ServiceError, TransientError, md5_of
+from cursus_pipeline.fetching import Fetcher
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tasks import Ingest, Json, Result, run_ingest
 from cursus_pipeline.tiles import SQUARE_SIZE, Tile
 
 TASK_NAME = "os-openmap-local"
-SERVICE = "https://api.os.uk/downloads/v1/products/OpenMapLocal"
 # The service only ever has the latest release. A new one needs adding here.
 RELEASE = "2026-10"
 FORMAT = "ESRI® Shapefile"
 
 # The square SU is 139 MB, and unpacks to 426 MB in 84 files.
-MAX_ANSWER_BYTES = 1_000_000
 MAX_ZIP_BYTES = 600_000_000
 MAX_EXPANDED_BYTES = 2_000_000_000
 MAX_MEMBERS = 200
@@ -52,64 +46,19 @@ def ingest(tile: Tile, fetcher: Fetcher, store: LayeredStore, *, verify: bool = 
             "area": square,
         },
         destination="source/{source}/{product}/{edition}/{format}/{area}.zip",
-        fetch=partial(_fetch, square, fetcher),
+        fetch=partial(
+            os_downloads.fetch,
+            fetcher,
+            product="OpenMapLocal",
+            title="OpenMap Local",
+            release=RELEASE,
+            area=square,
+            format_=FORMAT,
+            limit=MAX_ZIP_BYTES,
+        ),
         validate=partial(validate, square, corner),
     )
     return run_ingest(task, store, verify=verify)
-
-
-def _fetch(square: str, fetcher: Fetcher, path: Path) -> dict[str, Json]:
-    def request(deadline: float) -> dict[str, Json]:
-        product = _ask(fetcher, SERVICE, deadline)
-        if not isinstance(product, dict) or product.get("id") != "OpenMapLocal":
-            raise ServiceError("the product description has changed shape")
-        if product.get("version") != RELEASE:
-            raise ServiceError(
-                f"the service now has release {product.get('version')}, not {RELEASE}: "
-                "the new one needs adding here"
-            )
-        size, md5, url = _find_download(
-            _ask(fetcher, f"{SERVICE}/downloads?{httpx.QueryParams({'area': square})}", deadline),
-            square,
-        )
-        retrieval = fetcher.download(
-            url, path, limit=MAX_ZIP_BYTES, deadline=deadline, follow_redirects=True
-        )
-        if (actual := path.stat().st_size) != size:
-            raise TransientError(f"got {actual} bytes of {size}")
-        if (digest := md5_of(path)) != md5:
-            raise TransientError(f"the download is damaged: its MD5 is {digest}, not {md5}")
-        return {**retrieval, "published_md5": md5}
-
-    return fetcher.retry(request, f"fetch OpenMap Local for {square}")
-
-
-def _ask(fetcher: Fetcher, url: str, deadline: float) -> Any:  # noqa: ANN401 (unchecked JSON)
-    import json
-
-    with TemporaryDirectory(prefix="cursus-") as directory:
-        path = Path(directory) / "answer.json"
-        fetcher.download(url, path, limit=MAX_ANSWER_BYTES, deadline=deadline)
-        try:
-            return json.loads(path.read_bytes())
-        except ValueError as error:
-            raise ServiceError(f"{url} did not return JSON") from error
-
-
-def _find_download(entries: Any, square: str) -> tuple[int, str, str]:  # noqa: ANN401
-    try:
-        (entry,) = (each for each in entries if each["format"] == FORMAT and each["area"] == square)
-        size, md5, url = entry["size"], entry["md5"], entry["url"]
-        if type(size) is not int or not re.fullmatch(r"[0-9a-f]{32}", md5):
-            raise ValueError(f"size {size!r} and MD5 {md5!r}")
-        if not url.startswith(f"{SERVICE}/downloads?"):
-            raise ValueError(f"unexpected download address {url!r}")
-    except (AttributeError, KeyError, TypeError, ValueError) as error:
-        raise ServiceError(
-            f"the list of downloads for {square} has changed shape "
-            f"({type(error).__name__}: {error})"
-        ) from error
-    return size, md5, url
 
 
 def validate(square: str, corner: tuple[int, int], path: Path) -> dict[str, Json]:
