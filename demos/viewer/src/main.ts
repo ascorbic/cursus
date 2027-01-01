@@ -27,6 +27,9 @@ import { startingPlace } from "./starting-place.ts";
 import { bindTouch, hasTouch } from "./touch-controls.ts";
 import { readWalk, topSpeed } from "./walking.ts";
 
+/** Milliseconds between frames beyond which the window is taken to have been out of sight. */
+const OUT_OF_SIGHT = 5000;
+
 const EYE_HEIGHT = 1.65;
 const READOUT_INTERVAL = 250;
 /** How often to see what the cross in the middle of the view is on, in milliseconds. */
@@ -299,7 +302,7 @@ async function start(): Promise<void> {
 			`meshes ${drawn.meshes} loaded, ${drawn.waiting} pending, ${drawn.visible} drawn (${(drawn.triangles / 1e6).toFixed(1)} M triangles)`,
 			...(standing && features
 				? [
-						`things ${standing.stats.solids} solid, ${standing.stats.trees} trees, ${features.vectors.waiting + features.trees.waiting + standing.stats.waiting} chunks pending`,
+						`things ${standing.stats.solids} solid${standing.stats.trees ? `, ${standing.stats.trees} plain trees` : ""}, ${features.vectors.waiting + features.trees.waiting + standing.stats.waiting} chunks pending`,
 					]
 				: []),
 			detailLine(detail.level, close),
@@ -342,7 +345,8 @@ async function start(): Promise<void> {
 	function advance(time: number): void {
 		const elapsed = lastTime === 0 ? 0 : time - lastTime;
 		lastTime = time;
-		if (elapsed > 0 && !arriving) {
+		// A gap of seconds is a window that was out of sight, when no frames are asked for, not a frame.
+		if (elapsed > 0 && elapsed < OUT_OF_SIGHT && !arriving) {
 			stats.record(elapsed);
 			if (governor) detail.setLevel(governor.record(elapsed, detail.level, busy()));
 		}
