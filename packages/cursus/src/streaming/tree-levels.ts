@@ -1,3 +1,5 @@
+import type { TreeForm } from "./tree-forms.ts";
+
 /**
  * How much of a tree is drawn at a distance. Close to, it has all its sprays of
  * leaves. Further off they shrink away one by one while those that are left grow
@@ -5,13 +7,52 @@
  */
 
 /** Least share of a model's sprays that it has while it is still a mesh. */
-const LEAST = 0.1;
+const LEAST = 0.08;
 /** How quickly sprays go: each one over this share of `kept`. */
 const GOING = 0.2;
 /** Share of the sprays that each mesh of a model has, and so how far out it can be used. */
-export const MESH_SHARES = [1, 0.45, 0.2] as const;
+export const MESH_SHARES = [1, 0.4, 0.12] as const;
 /** Share of the distance to the cards at which they start to show. */
 export const CARD_FADE = 0.82;
+
+/** Sprays in each model. */
+export const SPRAYS = 2000;
+/** Half the width of the largest spray close to, in metres, however large the tree. */
+export const LARGEST_SPRAY = 0.7;
+
+export interface Foliage {
+	/** Height of the model in crown radii, so that masses are round for a tree of usual proportions. */
+	proportion: number;
+	/** Half the width of a spray in metres, which is the same for all but the largest trees. */
+	spray: number;
+	/** Area of all the sprays together, for a crown of 1 m. */
+	cover: number;
+}
+
+export const FOLIAGE: Readonly<Record<TreeForm, Foliage>> = {
+	broad: { proportion: 2.5, spray: 0.46, cover: 56 },
+	tall: { proportion: 4, spray: 0.44, cover: 64 },
+	conifer: { proportion: 3, spray: 0.42, cover: 88 },
+	open: { proportion: 1.6, spray: 0.36, cover: 50 },
+	thorn: { proportion: 1.5, spray: 0.26, cover: 54 },
+};
+
+/**
+ * The share of its model's sprays that a tree of some size has close to, and
+ * half the width of one in metres. Leaves are no larger on a larger tree: there
+ * are more of them, as far as the model goes. The trees' material does the same.
+ */
+export function foliageOf(
+	form: TreeForm,
+	height: number,
+	crown: number,
+): { share: number; spray: number } {
+	const { proportion, spray, cover } = FOLIAGE[form];
+	const scale = Math.cbrt((crown * crown * height) / proportion);
+	const share = Math.min(1, (cover * scale * scale) / (4 * spray * spray * SPRAYS));
+	const fitted = scale * Math.sqrt(cover / (4 * SPRAYS * share));
+	return { share, spray: Math.min(LARGEST_SPRAY, fitted) };
+}
 
 /** Share of its sprays that a tree has at a distance, if it has all of them as far as `full`. */
 export function kept(distance: number, full: number): number {
@@ -34,9 +75,9 @@ export function sprayGrowth(share: number): number {
 	return share ** -0.43;
 }
 
-/** The mesh with the fewest sprays that has all of those that show. */
-export function meshFor(distance: number, full: number): number {
-	const needed = kept(distance, full) * (1 + GOING);
+/** The mesh with the fewest sprays that has all of those that show, for a share of the model's that is kept. */
+export function meshFor(share: number): number {
+	const needed = share * (1 + GOING);
 	let mesh = 0;
 	while (mesh + 1 < MESH_SHARES.length && MESH_SHARES[mesh + 1]! >= needed) mesh++;
 	return mesh;

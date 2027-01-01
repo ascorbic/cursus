@@ -1,6 +1,5 @@
-import { MODEL_COUNT } from "./tree-forms.ts";
-import type { TreeLayout } from "./tree-forms.ts";
-import { MESH_SHARES, meshFor, meshReach } from "./tree-levels.ts";
+import { MODEL_COUNT, TREE_MODELS, type TreeLayout } from "./tree-forms.ts";
+import { foliageOf, kept, MESH_SHARES, meshFor, meshReach } from "./tree-levels.ts";
 
 /** A chunk's trees, and where its corner is from the viewer: x east, y up from datum and z south. */
 export interface PlacedTrees {
@@ -47,6 +46,8 @@ export interface SelectionOptions {
 	/** Metres to which trees have all their sprays, and beyond which they are cards. */
 	full: number;
 	reach: number;
+	/** Most of its sprays that a tree ever has, 0 to 1. */
+	share: number;
 	/** Most trees that are meshes, in view or not. */
 	most: number;
 	/** Seconds since the last time, in which the reach can only change so far. Infinity for at once. */
@@ -83,7 +84,7 @@ export class TreeSelection {
 	update(
 		chunks: Iterable<PlacedTrees>,
 		eye: number,
-		{ full, reach, most, seconds }: SelectionOptions,
+		{ full, reach, share, most, seconds }: SelectionOptions,
 		inView: (x: number, y: number, z: number, height: number, radius: number) => boolean,
 	): void {
 		for (const batch of this.batches) batch.count = 0;
@@ -131,7 +132,8 @@ export class TreeSelection {
 			);
 			if (!visible) continue;
 			const model = Math.floor(shapes[at + 3]!);
-			const mesh = meshFor(distance, full);
+			const own = foliageOf(TREE_MODELS[model]!, feet[at + 3]!, shapes[at]!).share;
+			const mesh = meshFor(own * Math.min(share, kept(distance, full)));
 			this.batches[model * MESH_SHARES.length + mesh]!.add(layout, k, x, z);
 		}
 	}

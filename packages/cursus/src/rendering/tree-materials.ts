@@ -39,9 +39,21 @@ import {
 	vec3,
 	vec4,
 } from "three/tsl";
-import { MODEL_BASE, MODEL_COUNT, VARIANTS } from "../streaming/tree-forms.ts";
-import { CARD_FADE, LEVEL_CONSTANTS } from "../streaming/tree-levels.ts";
-import { BARK_LAYER, PROPORTIONS } from "../streaming/tree-models.ts";
+import {
+	MODEL_BASE,
+	MODEL_COUNT,
+	modelsOf,
+	TREE_FORMS,
+	type TreeForm,
+} from "../streaming/tree-forms.ts";
+import {
+	CARD_FADE,
+	FOLIAGE,
+	LARGEST_SPRAY,
+	LEVEL_CONSTANTS,
+	SPRAYS,
+} from "../streaming/tree-levels.ts";
+import { BARK_LAYER } from "../streaming/tree-models.ts";
 import { CARD, CARD_ANGLES } from "../streaming/tree-textures.ts";
 import { gustAt } from "./wind.ts";
 
@@ -61,11 +73,16 @@ function colour(css: string) {
 	return vec3(r, g, b);
 }
 
-const BEECH_BARK = colour("#6f6e62");
-const ASH_BARK = colour("#655e4f");
-const CONIFER_BARK = colour("#664d3b");
-const THORN_BARK = colour("#51473b");
-const BLOSSOM = colour("#f4f1e6");
+const BARK: Readonly<Record<TreeForm, Node<"vec3">>> = {
+	broad: colour("#6f6e62"),
+	tall: colour("#655e4f"),
+	conifer: colour("#664d3b"),
+	open: colour("#625a4b"),
+	thorn: colour("#51473b"),
+};
+/** Hawthorn in flower is cream, and in the shade it takes up the green of the leaves around it. */
+const BLOSSOM = colour("#f1eeda");
+const BLOSSOM_SHADE = colour("#9fb17a");
 
 const foot = attribute<"vec4">("treeFoot", "vec4");
 const shape = attribute<"vec4">("treeShape", "vec4");
@@ -76,22 +93,28 @@ const own = shape.w.fract();
 const second = fract(own.mul(37));
 const third = fract(own.mul(911));
 
-/** One of four values, by the tree's form. */
-function byForm(
-	broad: Node<"vec3">,
-	tall: Node<"vec3">,
-	conifer: Node<"vec3">,
-	thorn: Node<"vec3">,
-): Node<"vec3"> {
-	return select(
-		model.lessThan(VARIANTS - 0.5),
-		broad,
-		select(
-			model.lessThan(2 * VARIANTS - 0.5),
-			tall,
-			select(model.lessThan(3 * VARIANTS - 0.5), conifer, thorn),
-		),
-	);
+/** One of some values, by the tree's form. */
+function byForm(values: Readonly<Record<TreeForm, Node<"vec3">>>): Node<"vec3"> {
+	return TREE_FORMS.slice(0, -1).reduceRight<Node<"vec3">>((rest, form) => {
+		const { first, count } = modelsOf(form);
+		return select(model.lessThan(first + count - 0.5), values[form], rest);
+	}, values[TREE_FORMS.at(-1)!]);
+}
+
+/**
+ * How much of a place on a thorn is in flower, if `amount` of it is: some parts
+ * of a bush are white and others green. `at` is in crown radii and tree heights.
+ */
+function flowering(at: Node<"vec3">, amount: Node<"float">): Node<"float"> {
+	const waves = sin(at.x.mul(5.3).add(at.z.mul(3.1)).add(own.mul(40)))
+		.add(sin(at.y.mul(9.1).sub(at.z.mul(4.7)).add(second.mul(23))))
+		.add(sin(at.x.mul(-3.7).add(at.y.mul(6.1)).add(third.mul(17))))
+		.div(6)
+		.add(0.5);
+	// The top of a bush has more than the foot of it.
+	const here = waves.add(at.y.sub(0.5).mul(0.2)).clamp();
+	const needed = mix(float(1.1), float(0.05), amount);
+	return smoothstep(needed.sub(0.16), needed.add(0.16), here);
 }
 
 /** Different at each pixel, and even over any few that are next to each other. */
@@ -114,7 +137,8 @@ function treeColour(
 	blossom: Node<"float">,
 	bark: Node<"vec3">,
 ): Node<"vec3"> {
-	const green = mix(leaf, BLOSSOM, seen.y.mul(blossom));
+	const petals = mix(BLOSSOM_SHADE, BLOSSOM, smoothstep(0.3, 0.5, seen.x));
+	const green = mix(leaf, petals, seen.y.mul(blossom));
 	return mix(green, bark, seen.z).mul(seen.x.mul(2));
 }
 
@@ -154,9 +178,33 @@ export function createTreeMeshMaterial(
 
 	const root = modelWorldMatrix.mul(vec4(foot.xyz, 1)).xyz;
 	const distance = root.distance(cameraPosition);
+	// As `foliageOf` has it.
+	const numbers = (form: TreeForm) => {
+		const { proportion, spray, cover } = FOLIAGE[form];
+		return vec3(proportion, spray, cover);
+	};
+	const foliage = byForm({
+		broad: numbers("broad"),
+		tall: numbers("tall"),
+		conifer: numbers("conifer"),
+		open: numbers("open"),
+		thorn: numbers("thorn"),
+	});
+	const scale = radius
+		.mul(radius)
+		.mul(height)
+		.div(foliage.x)
+		.pow(1 / 3);
+	const filled = foliage.z
+		.mul(scale)
+		.mul(scale)
+		.div(4 * SPRAYS);
+	const all = filled.div(foliage.y.mul(foliage.y)).min(1);
+	const close = filled.div(all).sqrt().min(LARGEST_SPRAY);
 	// As `kept`, `spraySize` and `sprayGrowth` have it.
 	const { LEAST, GOING, POWER, GROWTH } = LEVEL_CONSTANTS;
-	const share = full.div(distance.max(0.001)).min(1).pow(POWER).max(LEAST).min(most);
+	const left = full.div(distance.max(0.001)).min(1).pow(POWER).max(LEAST).min(most);
+	const share = left.mul(all);
 	const there = smoothstep(
 		0,
 		1,
@@ -195,18 +243,7 @@ export function createTreeMeshMaterial(
 		.add(1);
 	const lean = vec2(third.sub(0.5), second.sub(0.5)).mul(height).mul(0.11).mul(up).mul(up);
 
-	const proportion = byForm(
-		vec3(PROPORTIONS.broad),
-		vec3(PROPORTIONS.tall),
-		vec3(PROPORTIONS.conifer),
-		vec3(PROPORTIONS.thorn),
-	).x;
-	const scale = radius
-		.mul(radius)
-		.mul(height)
-		.div(proportion)
-		.pow(1 / 3);
-	const spray = scale.mul(share.pow(GROWTH));
+	const spray = close.mul(left.pow(GROWTH));
 	const gust = gustAt(root, origin, second.mul(1.5));
 	const bend = up.mul(up).mul(height).mul(gust.mul(0.011).add(0.006));
 	const middle = foot.xyz.add(
@@ -238,8 +275,8 @@ export function createTreeMeshMaterial(
 
 	const light = varying(facing.w);
 	const leaf = varying(look.xyz.mul(look.xyz));
-	const blossom = varying(look.w);
-	const bark = varying(byForm(BEECH_BARK, ASH_BARK, CONIFER_BARK, THORN_BARK));
+	const blossom = varying(flowering(centre, look.w));
+	const bark = varying(byForm(BARK));
 	const mesh = varying(meshShare(distance, reach));
 	const away = varying(distance);
 	const at = varying(place.xyz);
@@ -252,7 +289,7 @@ export function createTreeMeshMaterial(
 	const flat = cross(dFdx(positionView), dFdy(positionView)).normalize();
 	const turnedAway = abs(flat.dot(positionView.normalize()));
 	material.opacityNode = seen.w.mul(
-		select(at.z.greaterThan(BARK_LAYER - 0.5), float(1), smoothstep(0.1, 0.35, turnedAway)),
+		select(at.z.greaterThan(BARK_LAYER - 0.5), float(1), smoothstep(0.18, 0.5, turnedAway)),
 	);
 	material.emissiveNode = glow(material.colorNode as Node<"vec3">);
 	// Averaged from further away, gaps between leaves would otherwise eat the leaves.
@@ -319,9 +356,9 @@ export function createTreeCardMaterial(
 		float(0),
 	);
 	const wanted = varying(picture);
-	const bark = varying(byForm(BEECH_BARK, ASH_BARK, CONIFER_BARK, THORN_BARK));
-	const leaf = varying(look.xyz.mul(look.xyz));
-	const blossom = varying(look.w);
+	const bark = varying(byForm(BARK));
+	// Together, as there can be only so many values from a corner to a pixel.
+	const tint = varying(vec4(look.xyz.mul(look.xyz), look.w));
 	// The height that a pixel is at, and how much of the picture's height is the tree's.
 	const rise = varying(along.div(height.mul(cosine)));
 	const base = varying(mix(float(MODEL_BASE), shape.z.div(height), cosine.mul(cosine)));
@@ -356,7 +393,8 @@ export function createTreeCardMaterial(
 	const seen = sample(looks);
 	material.colorNode = Fn(() => {
 		Discard(pixelNoise.lessThan(share));
-		return treeColour(seen.xyz, leaf, blossom, bark);
+		const at = vec3(across.sub(0.5).mul(2 * CARD.wide), rise.clamp(), 0);
+		return treeColour(seen.xyz, tint.xyz, flowering(at, tint.w), bark);
 	})();
 	material.opacityNode = seen.w;
 	material.emissiveNode = glow(material.colorNode as Node<"vec3">);

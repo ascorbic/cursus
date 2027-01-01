@@ -1,10 +1,16 @@
 import { scatter } from "./scatter.ts";
-import { MODEL_COUNT, TREE_FORMS, type TreeForm, VARIANTS } from "./tree-forms.ts";
-import { sprayGrowth, spraySize } from "./tree-levels.ts";
-import { BARK_LAYER, buildTreeModel, PROPORTIONS, type TreeModel } from "./tree-models.ts";
+import { MODEL_COUNT, modelsOf, TREE_MODELS, type TreeForm } from "./tree-forms.ts";
+import { FOLIAGE, sprayGrowth, spraySize } from "./tree-levels.ts";
+import {
+	BARK_LAYER,
+	buildTreeModel,
+	LEAF_PICTURES,
+	type LeafPicture,
+	type TreeModel,
+} from "./tree-models.ts";
 
 /** Layers of the leaf texture. */
-export const LEAF_LAYERS = TREE_FORMS.length + 1;
+export const LEAF_LAYERS = LEAF_PICTURES.length + 1;
 /** Angles above the horizon that the cards have pictures from, in degrees, bottom row first. */
 export const CARD_ANGLES = [0, 25, 50, 80] as const;
 /** Half the width of a card, and how far it goes above the top, in crown radii, and below the foot in heights. */
@@ -64,8 +70,8 @@ class Picture {
 	}
 }
 
-function drawSpray(form: TreeForm, picture: Picture): void {
-	const random = (k: number, n: number) => scatter(k, n, 400 + TREE_FORMS.indexOf(form));
+function drawSpray(form: LeafPicture, picture: Picture): void {
+	const random = (k: number, n: number) => scatter(k, n, 400 + LEAF_PICTURES.indexOf(form));
 	const between = (low: number, high: number, t: number) => low + (high - low) * t;
 	/** Places in a ragged round, those drawn last nearest to the light. */
 	const place = (k: number, reach: number) => {
@@ -99,41 +105,73 @@ function drawSpray(form: TreeForm, picture: Picture): void {
 		shoot(0.5, 0.03, up, 0.88, 20);
 		return;
 	}
-	for (let k = 0; k < 7; k++) {
-		const angle = (k / 7) * 2 * Math.PI + random(k, 8);
-		picture.leaf(0.5, 0.5, angle, 0.38, 0.012, 0.45, "wood");
-	}
 	if (form === "tall") {
+		for (let k = 0; k < 7; k++) {
+			const angle = (k / 7) * 2 * Math.PI + random(k, 8);
+			picture.leaf(0.5, 0.5, angle, 0.38, 0.012, 0.45, "wood");
+		}
 		// Leaves of many narrow leaflets, as ash has.
-		for (let k = 0; k < 70; k++) {
-			const { x, y } = place(k, 0.35);
+		for (let k = 0; k < 48; k++) {
+			const { x, y } = place(k, 0.37);
 			const angle = random(k, 2) * 2 * Math.PI;
-			const light = between(0.3, 0.68, k / 70);
+			const light = between(0.3, 0.66, k / 48);
 			const length = between(0.12, 0.17, random(k, 3));
 			for (let n = 0; n < 9; n++) {
 				const t = (Math.floor(n / 2) + 0.5) / 4.5;
 				const side = n === 8 ? 0 : n % 2 === 0 ? 1 : -1;
 				const [sx, sy] = [x + Math.cos(angle) * length * t, y + Math.sin(angle) * length * t];
 				const own = light + (random(k * 10 + n, 4) - 0.5) * 0.12;
-				picture.leaf(sx, sy, angle + side * 0.95, 0.062, 0.025, own);
+				picture.leaf(sx, sy, angle + side * 0.95, 0.054, 0.018, own);
 			}
 		}
 		return;
 	}
-	const [count, long, wide] = form === "thorn" ? [330, 0.055, 0.038] : [330, 0.07, 0.044];
-	for (let k = 0; k < count; k++) {
-		const { x, y, angle } = place(k, 0.41);
-		const light = between(0.28, 0.68, k / count) + (random(k, 4) - 0.5) * 0.14;
-		const turn = angle + (random(k, 2) - 0.5) * 2.6;
-		picture.leaf(x, y, turn, long * between(0.8, 1.2, random(k, 3)), wide, light);
-		if (form !== "thorn" || k < 80 || k % 2 === 0) continue;
-		// Five petals, in clusters along the twigs.
-		const flower = place(Math.floor(k / 5) * 7 + 3, 0.38);
-		const fx = flower.x + (random(k, 5) - 0.5) * 0.13;
-		const fy = flower.y + (random(k, 6) - 0.5) * 0.13;
-		for (let n = 0; n < 5; n++) {
-			const petal = (n / 5) * 2 * Math.PI + k;
-			picture.leaf(fx, fy, petal, 0.024, 0.022, between(0.55, 0.72, random(k, 7)), "blossom");
+	// Shoots from the middle, of different lengths and with gaps between them, so that
+	// a spray has no edge of its own. Each has leaves along it, and shoots at its sides.
+	const [long, wide] = form === "thorn" ? [0.05, 0.036] : [0.055, 0.036];
+	let drawn = 0;
+	const shoot = (x: number, y: number, angle: number, length: number, light: number) => {
+		picture.leaf(x, y, angle, length, 0.008, 0.38, "wood");
+		const pairs = Math.max(2, Math.round(length / 0.036));
+		for (let n = 1; n <= pairs * 2 + 1; n++) {
+			const t = Math.min(1, n / (pairs * 2));
+			const side = n > pairs * 2 ? 0 : n % 2 === 0 ? 1 : -1;
+			const k = 1000 + drawn++;
+			const at = [x + Math.cos(angle) * length * t, y + Math.sin(angle) * length * t] as const;
+			const turn = angle + side * between(0.5, 1.2, random(k, 2));
+			const own = light + (random(k, 4) - 0.5) * 0.24;
+			picture.leaf(...at, turn, long * between(0.7, 1.2, random(k, 3)), wide, own);
+		}
+	};
+	// Each starts somewhere near the middle, or they would be the lobes of one large leaf.
+	const shoots = 26;
+	for (let k = 0; k < shoots; k++) {
+		const { x, y, angle } = place(k, 0.33);
+		const turn = angle + (random(k, 8) - 0.5) * 2.4;
+		const room = 0.47 - Math.hypot(x - 0.5, y - 0.5) * 0.75;
+		const length = Math.min(room, between(0.12, 0.3, random(k, 9)));
+		shoot(x, y, turn, length, between(0.34, 0.58, k / shoots));
+	}
+	if (form !== "thorn") return;
+	// Flat heads of many small flowers, crowded together along some of the shoots.
+	for (let k = 0; k < 36; k++) {
+		const bunch = place(Math.floor(k / 6) * 5 + 2, 0.36);
+		const along = bunch.angle + 1.2;
+		const off = ((k % 6) - 2.5) * 0.05;
+		const head = {
+			x: bunch.x + Math.cos(along) * off + (random(k, 5) - 0.5) * 0.05,
+			y: bunch.y + Math.sin(along) * off + (random(k, 6) - 0.5) * 0.05,
+		};
+		const radius = between(0.026, 0.046, random(k, 13));
+		for (let n = 0; n < 17; n++) {
+			const angle = n * 2.399963;
+			const out = radius * Math.sqrt((n + 0.5) / 17) * between(0.8, 1.35, random(k * 40 + n, 14));
+			const [x, y] = [head.x + Math.cos(angle) * out, head.y + Math.sin(angle) * out];
+			const light = between(0.36, 0.56, random(k * 40 + n, 15));
+			for (const turn of [0, Math.PI / 2]) {
+				const from = [x - Math.cos(turn) * 0.008, y - Math.sin(turn) * 0.008] as const;
+				picture.leaf(...from, turn, 0.016, 0.012, light, "blossom");
+			}
 		}
 	}
 }
@@ -165,7 +203,7 @@ function drawBark(size: number, pixels: Uint8Array): void {
 export function buildLeafTextures(size: number): Uint8Array<ArrayBuffer> {
 	const bytes = size * size * 4;
 	const pixels = new Uint8Array(bytes * LEAF_LAYERS);
-	for (const [layer, form] of TREE_FORMS.entries()) {
+	for (const [layer, form] of LEAF_PICTURES.entries()) {
 		drawSpray(form, new Picture(size, pixels.subarray(layer * bytes, (layer + 1) * bytes)));
 	}
 	drawBark(size, pixels.subarray(BARK_LAYER * bytes));
@@ -201,7 +239,7 @@ export function buildTreeCards(
 	/** Light, blossom, wood, and a normal. */
 	const drawn = new Float32Array(side * side * 6);
 	for (const [column, model] of models.entries()) {
-		const form = TREE_FORMS[Math.floor(column / VARIANTS)]!;
+		const form = TREE_MODELS[column]!;
 		for (const [row, degrees] of CARD_ANGLES.entries()) {
 			depth.fill(-Infinity);
 			drawModel(model, form, (degrees * Math.PI) / 180, { leaves, leafSize, side, depth, drawn });
@@ -311,7 +349,8 @@ function drawModel(
 ): void {
 	const { leaves, leafSize, side, depth, drawn } = target;
 	const { centres, corners, normals, uvs, index } = model;
-	const tall = PROPORTIONS[form];
+	const { proportion: tall, cover } = FOLIAGE[form];
+	const spray = Math.sqrt(cover / (4 * model.sprays)) * sprayGrowth(CARD_SHARE);
 	const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
 	const { low, high } = cardSpan(1, tall, angle);
 	const count = centres.length / 3;
@@ -320,7 +359,7 @@ function drawModel(
 	for (let k = 0; k < count; k++) {
 		const rank = corners[k * 4 + 3]!;
 		const wood = uvs[k * 4 + 2] === BARK_LAYER;
-		const size = wood ? TRUNK : spraySize(rank, CARD_SHARE) * sprayGrowth(CARD_SHARE);
+		const size = wood ? TRUNK : spraySize(rank, CARD_SHARE) * spray;
 		const x = centres[k * 3]! + corners[k * 4]! * size;
 		const y = centres[k * 3 + 1]! * tall + corners[k * 4 + 1]! * size;
 		const z = centres[k * 3 + 2]! + corners[k * 4 + 2]! * size;
@@ -398,8 +437,8 @@ export interface TreeKitInput {
 
 /** Makes the models and textures, which are the same every time. Meant to run in a worker. */
 export function buildTreeKit({ sprays, leafSize, cell }: TreeKitInput): TreeKit {
-	const models = TREE_FORMS.flatMap((form) =>
-		Array.from({ length: VARIANTS }, (_, variant) => buildTreeModel(form, variant, sprays)),
+	const models = TREE_MODELS.map((form, k) =>
+		buildTreeModel(form, k - modelsOf(form).first, sprays),
 	);
 	const leaves = buildLeafTextures(leafSize);
 	return { models, leafSize, leaves, cards: buildTreeCards(models, leaves, leafSize, cell) };

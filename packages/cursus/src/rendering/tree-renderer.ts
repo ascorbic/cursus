@@ -25,7 +25,7 @@ import { FrameBudget } from "../streaming/frame-budget.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
 import type { TreeChunkData } from "../streaming/jobs.ts";
 import type { TreeLayout } from "../streaming/tree-forms.ts";
-import { MESH_SHARES } from "../streaming/tree-levels.ts";
+import { MESH_SHARES, SPRAYS } from "../streaming/tree-levels.ts";
 import { trianglesWithin } from "../streaming/tree-models.ts";
 import { type PlacedTrees, type TreeBatch, TreeSelection } from "../streaming/tree-selection.ts";
 import { LEAF_LAYERS, type TreeKit } from "../streaming/tree-textures.ts";
@@ -48,7 +48,7 @@ export interface TreeStats {
 }
 
 /** Sizes of the models and textures, which are the same for every tier. */
-const KIT = { sprays: 1500, leafSize: 256, cell: 128 } as const;
+const KIT = { sprays: SPRAYS, leafSize: 256, cell: 128 } as const;
 
 interface Cards {
 	placed: PlacedTrees;
@@ -323,7 +323,7 @@ export class TreeRenderer {
 			return frustum.intersectsSphere(sphere);
 		};
 		const placed = Array.from(this.#cards.values(), (cards) => cards.placed);
-		const options = { full, reach, most: count, seconds };
+		const options = { full, reach, share: most, most: count, seconds };
 		this.#selection.update(placed, eye.height, options, inView);
 		this.#reach.value = Math.max(1, this.#selection.reach);
 

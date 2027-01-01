@@ -65,7 +65,17 @@ scene.add(detail.object);
 detail.update({ easting, northing, height }, seconds, camera);
 ```
 
-Each tree is one of four forms (beech or oak, ash, conifer, and thorn), chosen from its type, height and crown radius and stretched to fit them, and varied by a hash of its position. Close to, it has all its leaves; they thin out and grow larger with distance, and beyond 200 m (`high`) or 90 m (`low`) it is a card, drawn in the client from the same model. Where trees are very thick, cards start nearer, so that there are never more than 1,800 or 400 of the detailed ones. The camera is only used to leave out trees that are not in view.
+Each tree is one of five forms, stretched to fit its height and crown radius and varied by a hash of its position. `treeForm` in `streaming/tree-forms.ts` is the one place where the form is chosen:
+
+- Conifer, if its type says so, and for some of the trees of a mixed wood.
+- Otherwise tall and narrow, such as ash, if its crown's radius is less than about 0.29 of its height.
+- Otherwise a thorn, if it is under 5 m high and its crown is no more than 4 m in radius, or if it is under 4 m high.
+- Otherwise a small or open-grown tree, with a low wide crown on a short trunk, if it is under 9 m high or its crown's radius is more than half its height.
+- Otherwise a beech or oak.
+
+Sprays of leaves are a fixed size in metres for each form, so a larger tree has more of them and not larger ones, up to the 2,000 that a model has. Only the largest trees have larger sprays, of up to 1.4 m across. Only thorns have blossom, over part of the crown: about a third have none, and few are white over.
+
+Close to, a tree has all its leaves; they thin out and grow larger with distance, and beyond 200 m (`high`) or 90 m (`low`) it is a card, drawn in the client from the same model. Where trees are very thick, cards start nearer, so that there are never more than 1,800 or 400 of the detailed ones. The camera is only used to leave out trees that are not in view.
 
 `features.index` has every feature that is loaded, by ID. It holds each one once, though a building is in every chunk that it touches, and `wayLines` joins up a way that was cut at the edges of chunks.
 

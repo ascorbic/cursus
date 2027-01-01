@@ -35,7 +35,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		textureSize: 256,
 		surfaceRange: 40,
 		stones: { fine: -Infinity, coarse: 120 },
-		trees: { full: 14, most: 0.4, reach: 90, count: 400 },
+		trees: { full: 11, most: 0.4, reach: 90, count: 400 },
 	},
 	high: {
 		reach: 45,
@@ -43,6 +43,6 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		textureSize: 512,
 		surfaceRange: 80,
 		stones: { fine: 25, coarse: 300 },
-		trees: { full: 26, most: 1, reach: 200, count: 1800 },
+		trees: { full: 19, most: 1, reach: 200, count: 1800 },
 	},
 };

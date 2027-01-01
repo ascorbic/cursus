@@ -4,20 +4,25 @@ import { DETAIL_TIERS } from "../src/rendering/detail-tiers.ts";
 import { InlineJobRunner } from "../src/streaming.ts";
 import { buildCanopy, CANOPY, LITTER, underCanopy } from "../src/streaming/canopy.ts";
 import {
+	blossomOf,
 	buildTreeLayout,
 	MODEL_COUNT,
 	TREE_FORMS,
+	TREE_MODELS,
 	treeForm,
 	type TreeLayout,
-	VARIANTS,
 } from "../src/streaming/tree-forms.ts";
 import {
 	CARD_FADE,
+	FOLIAGE,
+	foliageOf,
 	kept,
+	LARGEST_SPRAY,
 	MESH_SHARES,
 	meshFor,
 	meshReach,
 	sprayGrowth,
+	SPRAYS,
 	spraySize,
 } from "../src/streaming/tree-levels.ts";
 import { buildTreeModel, trianglesWithin } from "../src/streaming/tree-models.ts";
@@ -53,6 +58,26 @@ function wood(count: number): TreeLayout {
 	return buildTreeLayout({ trees: chunkOf(rows), east: 0, north: 0 })!;
 }
 
+/**
+ * How many of the 49,790 trees of six tiles that are not conifers have each height, down,
+ * and crown radius, across. Both are the middles of ranges, in metres.
+ */
+const MEASURED = {
+	heights: [3.5, 4.5, 5.5, 6.75, 8.25, 10.5, 14.0, 18.0, 23.0],
+	crowns: [1.75, 2.25, 2.75, 3.5, 4.5, 5.5, 6.75, 7.8],
+	counts: [
+		[1954, 524, 791, 633, 355, 202, 194, 118],
+		[1159, 471, 931, 784, 536, 286, 289, 247],
+		[641, 332, 749, 821, 555, 351, 314, 241],
+		[500, 335, 869, 1197, 889, 465, 439, 315],
+		[182, 192, 718, 1122, 886, 423, 296, 167],
+		[151, 161, 741, 2148, 2131, 1104, 665, 219],
+		[87, 116, 535, 1830, 2779, 1889, 1571, 655],
+		[36, 40, 222, 1037, 1887, 1570, 1740, 1137],
+		[12, 12, 37, 195, 478, 452, 696, 789],
+	],
+} as const;
+
 const everything = () => true;
 
 describe("treeForm", () => {
@@ -69,13 +94,48 @@ describe("treeForm", () => {
 	it("goes by height and proportions otherwise", () => {
 		for (const type of [UNKNOWN, BROADLEAVED]) {
 			expect(treeForm(4, 2, type, 0.5)).toBe("thorn");
-			expect(treeForm(6.5, 4, type, 0.5)).toBe("thorn");
+			expect(treeForm(6.5, 4, type, 0.5)).toBe("open");
+			expect(treeForm(11, 7, type, 0.5)).toBe("open");
 			expect(treeForm(6.5, 1.5, type, 0.5)).toBe("tall");
 			expect(treeForm(18, 7, type, 0.5)).toBe("broad");
 			expect(treeForm(18, 3, type, 0.5)).toBe("tall");
 			// A crown that was not measured.
 			expect(treeForm(18, 0, type, 0.5)).toBe("broad");
 		}
+	});
+
+	it("keeps thorns to the size of one, and calls nothing wide narrow or the reverse", () => {
+		for (let height = 3; height < 30; height += 0.25) {
+			for (let crown = 1.5; crown <= 8; crown += 0.25) {
+				for (const chance of [0, 0.5, 1]) {
+					const form = treeForm(height, crown, UNKNOWN, chance);
+					if (form === "thorn") {
+						expect(height).toBeLessThan(5);
+						expect(height < 4 || crown <= 4).toBe(true);
+					}
+					if (form === "tall") expect(crown / height).toBeLessThan(0.33);
+				}
+			}
+		}
+	});
+
+	it("fits real trees without pulling many far from the proportions of a model", () => {
+		let [all, near, far, thorns] = [0, 0, 0, 0];
+		for (const [row, counts] of MEASURED.counts.entries()) {
+			for (const [column, count] of counts.entries()) {
+				const [height, crown] = [MEASURED.heights[row]!, MEASURED.crowns[column]!];
+				const form = treeForm(height, crown, UNKNOWN, 0.5);
+				const stretch = height / crown / FOLIAGE[form].proportion;
+				all += count;
+				if (stretch > 0.5 && stretch < 2) near += count;
+				if (stretch < 0.3 || stretch > 3) far += count;
+				if (form === "thorn") thorns += count;
+			}
+		}
+		expect(near / all).toBeGreaterThan(0.93);
+		expect(far / all).toBeLessThan(0.01);
+		expect(thorns / all).toBeGreaterThan(0.1);
+		expect(thorns / all).toBeLessThan(0.25);
 	});
 
 	it("has both conifers and broadleaves in a mixed wood", () => {
@@ -102,7 +162,7 @@ describe("buildTreeLayout", () => {
 			expect(shapes[k * 4 + 2]).toBeLessThan(feet[k * 4 + 3]! / 2);
 			expect(shapes[k * 4 + 3]).toBeLessThan(MODEL_COUNT);
 		}
-		expect(Math.floor(shapes[3 * 4 + 3]! / VARIANTS)).toBe(TREE_FORMS.indexOf("thorn"));
+		expect(TREE_MODELS[Math.floor(shapes[3 * 4 + 3]!)]).toBe("thorn");
 	});
 
 	it("varies with the place alone, whatever else is in the chunk and wherever its corner is", () => {
@@ -134,15 +194,49 @@ describe("buildTreeLayout", () => {
 			0,
 		]);
 		const { looks } = buildTreeLayout({ trees: chunkOf(thorns), east: 0, north: 0 })!;
-		const white = thorns.filter((_, k) => looks[k * 4 + 3]! > 128).length;
-		expect(white).toBeGreaterThan(80);
-		expect(white).toBeLessThan(360);
+		const amounts = thorns.map((_, k) => looks[k * 4 + 3]! / 255);
+		const share = (from: number, to: number) =>
+			amounts.filter((amount) => amount >= from && amount < to).length / amounts.length;
+		expect(share(0, 0.05)).toBeGreaterThan(0.15);
+		expect(share(0.05, 0.4)).toBeGreaterThan(0.35);
+		expect(share(0.4, 1)).toBeGreaterThan(0.05);
+		expect(share(0.4, 1)).toBeLessThan(0.35);
+		expect(Math.max(...amounts)).toBeLessThan(0.85);
+		expect(blossomOf(7, 1, 1)).toBeLessThan(blossomOf(2, 1, 1) / 2);
 		const others = wood(100);
 		for (let k = 0; k < others.count; k++) expect(others.looks[k * 4 + 3]).toBe(0);
 	});
 
 	it("gives nothing for an empty chunk", () => {
 		expect(buildTreeLayout({ trees: new TreeChunk(0), east: 0, north: 0 })).toBeUndefined();
+	});
+});
+
+describe("foliageOf", () => {
+	it("gives a larger tree more leaves and not larger ones", () => {
+		for (const form of TREE_FORMS) {
+			const { spray } = FOLIAGE[form];
+			let before = 0;
+			for (let size = 1; size <= 8; size += 0.25) {
+				const tree = foliageOf(form, size * FOLIAGE[form].proportion, size);
+				expect(tree.share).toBeGreaterThanOrEqual(before);
+				expect(tree.share).toBeLessThanOrEqual(1);
+				expect(tree.spray).toBeLessThanOrEqual(LARGEST_SPRAY);
+				if (tree.share < 1) expect(tree.spray).toBeCloseTo(spray, 5);
+				before = tree.share;
+			}
+		}
+		expect(foliageOf("thorn", 3.6, 1.9).spray).toBeLessThan(0.3);
+	});
+
+	it("never has so many that a tree costs much more than another", () => {
+		for (const form of new Set(TREE_MODELS)) {
+			const model = buildTreeModel(form, 0, SPRAYS);
+			expect(model.centres.length / 3).toBeLessThan(2 ** 16);
+			expect(model.index.length / 3).toBeLessThan(5000);
+			expect(trianglesWithin(model, MESH_SHARES[1])).toBeLessThan(2400);
+			expect(trianglesWithin(model, MESH_SHARES[2])).toBeLessThan(1000);
+		}
 	});
 });
 
@@ -173,14 +267,14 @@ describe("levels of detail", () => {
 
 	it("leaves no spray that shows out of the mesh that is chosen", () => {
 		for (let distance = 1; distance < 300; distance++) {
-			const mesh = meshFor(distance, full);
+			const mesh = meshFor(kept(distance, full));
 			if (mesh === 0) continue;
 			for (let rank = MESH_SHARES[mesh]! + 1e-6; rank <= 1; rank += 0.01) {
 				expect(spraySize(rank, kept(distance, full))).toBe(0);
 			}
 		}
-		expect(meshFor(0, full)).toBe(0);
-		expect(meshFor(150, full)).toBe(MESH_SHARES.length - 1);
+		expect(meshFor(kept(0, full))).toBe(0);
+		expect(meshFor(kept(150, full))).toBe(MESH_SHARES.length - 1);
 	});
 
 	it("brings cards nearer when there are too many trees", () => {
@@ -196,7 +290,7 @@ describe("levels of detail", () => {
 
 describe("TreeSelection", () => {
 	const { full, reach, count } = DETAIL_TIERS.high.trees;
-	const options = { full, reach, most: count, seconds: Infinity };
+	const options = { full, reach, share: 1, most: count, seconds: Infinity };
 	const chosen = (selection: TreeSelection) =>
 		selection.batches.reduce((sum, batch) => sum + batch.count, 0);
 
@@ -223,7 +317,7 @@ describe("TreeSelection", () => {
 			selection.update(
 				[{ layout, x: -50, z: 50 }],
 				101,
-				{ full: tier.full, reach: tier.reach, most: tier.count, seconds: 0 },
+				{ full: tier.full, reach: tier.reach, share: tier.most, most: tier.count, seconds: 0 },
 				everything,
 			);
 			expect(chosen(selection)).toBeGreaterThan(0);
@@ -287,7 +381,7 @@ describe("models", () => {
 	});
 
 	it("are in order of rank, so that a part of one is a simpler tree", () => {
-		const model = buildTreeModel("broad", 0, 300);
+		const model = buildTreeModel("broad", 0, SPRAYS);
 		expect(model.ranks.toSorted()).toEqual(model.ranks);
 		const counts = MESH_SHARES.map((share) => trianglesWithin(model, share));
 		expect(counts[0]).toBe(model.index.length / 3);
