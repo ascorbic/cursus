@@ -13,7 +13,7 @@ This is a pnpm workspace monorepo:
 - `pipeline/` — Python data pipeline, outside the pnpm workspace (package `cursus_pipeline`, command `cursus`). Currently holds storage, the hash-keyed task runner, ingest for every source in the register, coordinate conversion, the terrain path, and a thin version of every other layer of a published world; see [pipeline/README.md](pipeline/README.md).
 - `docs/` — the project plan (`plan.md`) and the data source register (`sources.md`). Update the register when a source, its licence or its download method changes.
 - `ATTRIBUTION.md` — data licence and required attribution statements for every source.
-- `authored/` — hand-made inputs kept in git: zone boundaries, pinned sources, reconstructions, the identity ledger, features, overrides, cover and terrain edits. GeoJSON in British National Grid (EPSG:27700), not latitude and longitude.
+- `authored/` — hand-made inputs kept in git: zone boundaries, pinned sources, reconstructions, the identity ledger, features, overrides, shift areas for buildings, cover and terrain edits. GeoJSON in British National Grid (EPSG:27700), not latitude and longitude.
 - `data/` — gitignored local data cache. Bulk data lives in Cloudflare R2 and must never be committed.
 
 ## Commands

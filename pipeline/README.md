@@ -15,26 +15,28 @@ uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` list
 
 ## Commands
 
-| Command                                              | What it does                                                         |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| `cursus tiles`                                       | Lists the 45 tiles of the area, with both names and their bounds.    |
-| `cursus ingest ea-lidar --product dtm --tile SU14SW` | Mirrors lidar rasters. Takes several products and several tiles.     |
-| `cursus ingest crop-map --tile SU14SW`               | Mirrors another source. `cursus ingest --help` lists them.           |
-| `cursus ingest openstreetmap`                        | Mirrors OpenStreetMap for the whole area, as of one day.             |
-| `cursus ingest all --tile SU14SW`                    | Mirrors every source, lidar included. `--except` leaves some out.    |
-| `cursus status`                                      | Counts what is in each layer, locally and remotely.                  |
-| `cursus store push source/ea`                        | Copies local objects to the remote, skipping those that match.       |
-| `cursus store pull source/ea`                        | Copies remote objects to the local store, skipping those that match. |
-| `cursus terrain --tile SU14SW`                       | Runs the four terrain stages below, for tiles already mirrored.      |
-| `cursus observe terrain`                             | Writes measured terrain as cloud-optimised GeoTIFFs.                 |
-| `cursus reconstruct terrain`                         | Makes the bare terrain of a reconstruction, which is as measured.    |
-| `cursus bake terrain`                                | Bakes height tiles for a game and style.                             |
-| `cursus publish terrain`                             | Writes a finished bake to `public/` in the data directory.           |
-| `cursus publish terrain --to-bucket`                 | Uploads a finished bake to the bucket, for serving to browsers.      |
-| `cursus check terrain`                               | Compares what is published in the bucket with the local bake.        |
-| `cursus world --tile SU14SW`                         | Builds and publishes a whole world: every layer, in every stage.     |
-| `cursus identity append`                             | Adds new features to the identity ledger, for review in git.         |
-| `cursus identity review --to 2027-06-01`             | Compares two snapshots, and proposes what to put in the ledger.      |
+| Command                                                      | What it does                                                         |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `cursus tiles`                                               | Lists the 45 tiles of the area, with both names and their bounds.    |
+| `cursus ingest ea-lidar --product dtm --tile SU14SW`         | Mirrors lidar rasters. Takes several products and several tiles.     |
+| `cursus ingest crop-map --tile SU14SW`                       | Mirrors another source. `cursus ingest --help` lists them.           |
+| `cursus ingest openstreetmap`                                | Mirrors OpenStreetMap for the whole area, as of one day.             |
+| `cursus ingest all --tile SU14SW`                            | Mirrors every source, lidar included. `--except` leaves some out.    |
+| `cursus status`                                              | Counts what is in each layer, locally and remotely.                  |
+| `cursus store push source/ea`                                | Copies local objects to the remote, skipping those that match.       |
+| `cursus store pull source/ea`                                | Copies remote objects to the local store, skipping those that match. |
+| `cursus terrain --tile SU14SW`                               | Runs the four terrain stages below, for tiles already mirrored.      |
+| `cursus observe terrain`                                     | Writes measured terrain as cloud-optimised GeoTIFFs.                 |
+| `cursus reconstruct terrain`                                 | Makes the bare terrain of a reconstruction, which is as measured.    |
+| `cursus bake terrain`                                        | Bakes height tiles for a game and style.                             |
+| `cursus publish terrain`                                     | Writes a finished bake to `public/` in the data directory.           |
+| `cursus publish terrain --to-bucket`                         | Uploads a finished bake to the bucket, for serving to browsers.      |
+| `cursus check terrain`                                       | Compares what is published in the bucket with the local bake.        |
+| `cursus world --tile SU14SW`                                 | Builds and publishes a whole world: every layer, in every stage.     |
+| `cursus identity append`                                     | Adds new features to the identity ledger, for review in git.         |
+| `cursus identity review --to 2027-06-01`                     | Compares two snapshots, and proposes what to put in the ledger.      |
+| `cursus registration propose --tile SU14SW --into proposals` | Proposes areas whose buildings to shift, to fit the lidar.           |
+| `cursus registration accept proposals/SU14SW.geojson`        | Puts a reviewed proposal into `authored/`.                           |
 
 Every command has `--help`. The commands for single stages of a [whole world](#whole-worlds) are listed with it. A command that fails prints the reason and exits with a non-zero status.
 
@@ -138,11 +140,13 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | `cursus publish world`, `cursus check world`                                                             | `world.py`, `publish.py`   |
 | `cursus identity append`, `cursus identity check`, `cursus identity apply`                               | `identity.py`              |
 | `cursus identity review`                                                                                 | `review.py`                |
+| `cursus registration propose`, `cursus registration accept`                                              | `registration.py`          |
 
 - **`--reconstruction`** names a file in `authored/reconstructions/`. `--authored-dir` uses another directory in place of `authored/`.
 - **`--tile`** chooses the source tiles to build and release. Features and the way graph always cover every mirrored tile, and neighbours' terrain is made where a way or an edit needs it, so a tile's terrain is the same whether it is built alone or with others.
 - **Publishing is refused** while an override conflicts, or while the identity ledger does not account for a feature that has appeared, gone or become something else. The message lists everything there is to settle. Before the first release, run `cursus identity append` and commit the ledger.
 - **To adopt a newer snapshot** of OpenStreetMap, mirror it and follow the steps under [Snapshot review](../docs/formats/features.md#snapshot-review).
+- **Buildings are shifted** area by area to fit the lidar, as [Shift areas](../docs/formats/features.md#shift-areas) explains. Proposing areas for a tile needs only its OpenStreetMap snapshot, and its terrain and surface lidar.
 - **Nothing is deleted from the store.** A file that a build no longer makes stays in `runtime/`, and is left out of the next release.
 
 `World` in `world.py` is the place to see how the tasks fit together. `tables.py` has the columns of every table, and `authored.py` the shapes of the hand-made files.

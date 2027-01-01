@@ -578,7 +578,7 @@ def test_the_repository_has_usable_authored_files() -> None:
     assert set(plan.observations) <= files.pins().keys()
     assert classes.code_of(plan.fallback)
     # These raise if anything is wrong with them.
-    files.versions(), files.edits(plan), files.cover(plan)
+    files.versions(), files.edits(plan), files.cover(plan), files.shift_areas()
     identity.read_ledger(files.ledger)
 
 

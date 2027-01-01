@@ -141,7 +141,7 @@ A persistent feature has one or more versions. A change of state without a chang
 | `state`         | Condition of the feature, for example `intact` or `ruin`. A stone is `standing`, `leaning`, `fallen` or `buried`, if that is known. |
 | `attrs`         | Normalised attributes.                                                                                                              |
 | `geometry`      | Geometry in `EPSG:27700`.                                                                                                           |
-| `evidence`      | The observations or authored file the version rests on.                                                                             |
+| `evidence`      | The observations or authored file the version rests on, and the [shift area](#shift-areas) that moved it, if any.                   |
 | `confidence`    | One of `surveyed`, `mapped`, `inferred`, or `conjectural`.                                                                          |
 | `patched_by`    | The overrides applied to this version, if any.                                                                                      |
 
@@ -271,7 +271,7 @@ For each, the report proposes rows for the ledger, which the file has in the led
 
 1. Read the report, and edit the file until every row in it is right. The report shows the rows for choices that it does not propose, such as an authored feature that is the same as a new observation.
 2. Put the rows into the ledger with `cursus identity apply <file>`.
-3. Change the pin, and any authored files and overrides that name IDs which have gone.
+3. Change the pin, and any authored files and overrides that name IDs which have gone. Propose the [shift areas](#shift-areas) again.
 4. Run `cursus identity append` for what is wholly new, and then `cursus identity check`.
 5. Commit all of it together.
 
@@ -311,6 +311,58 @@ An override conflicts only if the fields it changes have since changed upstream.
 All conflicts are listed in one report, at `work/reconstruct/reconstruction=<name>/features/report.json`. The report also lists what was carried forward, and the features that were removed. A conflict blocks publishing, not the rest of the run. An override that conflicts is not applied. Naming a version that does not exist is a conflict too, unless the version is `observed` and the feature's tile is not mirrored. Overrides of `observed` versions are ignored by a reconstruction that admits no observations.
 
 An override follows the feature and not the source's identifier. It still applies after the source renumbers the element, and conflicts if the element comes to stand for something else. A geometry that moves a feature to another tile changes its owner, and the old owner has nothing of it. Removing a feature from a reconstruction needs a [fate](#identity) for that reconstruction in the ledger, so that saved games are told.
+
+## Shift areas
+
+OpenStreetMap's buildings are out of place by a metre or so, and neighbours by nearly the same amount, because they were traced from the same photographs. So each area of them has one shift, which puts them where the lidar has them. The areas live as GeoJSON under `authored/registration/`, with a file for each source tile, such as `SU14SW.geojson`, in the same form as authored features. Each is a polygon with:
+
+| Property        | Meaning                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `name`          | A name that no other area has. A proposed one is named after its first cell, in units of `100` m. |
+| `layer`         | The observation layer whose buildings it moves: `osm`.                                            |
+| `east`, `north` | How far to move them, in metres. Over `3` m in all is refused.                                    |
+| `fit`           | The evidence for the shift, below.                                                                |
+| `note`          | Optional.                                                                                         |
+
+| In `fit`    | Meaning                                                                                                                                                                                                                                                                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buildings` | How many buildings it was fitted from.                                                                                                                                                                                                                                                                                                        |
+| `spread`    | How unlike each other their shifts are, east and north, in metres: `1.48` times the median distance from the median.                                                                                                                                                                                                                          |
+| `snapshot`  | The snapshot of the buildings.                                                                                                                                                                                                                                                                                                                |
+| `survey`    | The year of the lidar.                                                                                                                                                                                                                                                                                                                        |
+| `held_out`  | Optional. How well a shift fitted to one half of the buildings does on the other half, each way round, as pairs of before and after: the median distance that they are `off` (m), the mean `share` of a footprint on samples over `1.5` m high, and the part of them whose share is `below` `0.8`. `good` and `standing` count the buildings. |
+| `lean`      | Optional. How many metres further east and north a building needs to go for each metre of its height, where that shows. It means that roofs were traced from photographs taken at an angle. Nothing uses it yet.                                                                                                                              |
+
+### How they apply
+
+Reconstruct moves the `observed` version of each building as it builds the [selected versions](#version-selection), after the overrides. Everything after that, such as heights, ground classes and trees, sees only the moved footprint.
+
+- **Which area:** the one that holds the building's representative point, as the source has it. Areas of one layer may meet but not overlap. A point on a shared edge is in the first of the two by name.
+- **Buildings that touch** move together, by the area of the largest of them. So an edge between two areas never pulls a pair of houses apart or pushes one into the other.
+- **A building in no area** stays where it is.
+- **What does not move:** ways, stones and every other kind; authored versions; and a version whose `geometry` an override sets, even to what it was.
+- **Overrides** are checked against the geometry as the source gave it, so a new or changed area never makes one conflict.
+- **Observations, IDs and the ledger** do not change. `at` in the ledger is where the source has the feature.
+- **The version** has the file and name of the area at the end of its `evidence`, and its `revision` and `owner_tile` follow its new geometry. The features report counts what each area moved, in `shifted`.
+
+A reconstruction that admits no observations never reads the areas, as they are fitted to modern lidar.
+
+### Proposing and accepting
+
+1. `cursus registration propose --tile <tile> --into <directory>` fits the buildings of a tile to its canopy height model, and writes a file of areas. It never writes to `authored/registration/`. The same inputs always give the same file.
+2. Read it. Beside the areas it has a `review`: the held-out check of the whole tile, for which the areas are worked out again from each half; the groups that were refused, and why; and the shift that areas already in use leave over, which should be next to nothing. Take out any area that is not right.
+3. `cursus registration accept <file>` checks the file and puts it under `authored/registration/`, without the review. If that would change areas that are in use, it lists the changes and stops, unless `--replace` is given. Run `pnpm fix` before committing.
+
+Do this again for a tile when its pinned snapshot changes, because mappers may have put the buildings right.
+
+Each building is slid up to `6` m each way over the heights, cut off at `3` m, with its neighbours moving along with it. Its fit is good if the correlation is at least `0.75`, the standard error is at most `0.6` m and nothing over `2` m away fits nearly as well. Cells of `500` m with at least three good fits are then joined to those next to them, the most alike first, while their shifts are within `0.5` m. Each shift is the median. A group is refused if:
+
+- it has fewer than `10` good fits;
+- the spread of its shifts is over `0.8` m either way;
+- its shift is over `3` m;
+- the shift does not bring held-out buildings any closer.
+
+All of these numbers are provisional, and are in `registration.py`.
 
 ## Reconstructions
 
@@ -591,7 +643,7 @@ There is one tree at random in each square of a grid that gives that density. Wh
 
 Within a reconstruction, derivation runs in a fixed acyclic order:
 
-1. identities, versions and overrides
+1. identities, versions, overrides and shifts of buildings
 2. outlines and the way graph
 3. terrain after restorations and landforms
 4. way profiles

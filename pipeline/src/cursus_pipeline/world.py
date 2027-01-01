@@ -15,9 +15,19 @@ from typing import Any
 
 import brotli
 
-from cursus_pipeline import classes, geofabrik, heights, identity, solids, tables, trees, vectors
+from cursus_pipeline import (
+    classes,
+    geofabrik,
+    heights,
+    identity,
+    registration,
+    solids,
+    tables,
+    trees,
+    vectors,
+)
 from cursus_pipeline.authored import Authored, Cover, Plan, TerrainEdit
-from cursus_pipeline.canopy import canopy_task, surface_surveys
+from cursus_pipeline.canopy import canopy_key, canopy_task, surface_surveys
 from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.heights import TileId
@@ -27,6 +37,7 @@ from cursus_pipeline.observe_cover import observe_task as cover_task
 from cursus_pipeline.observe_osm import LAYER, absence, mirrored, observe_task, table_key
 from cursus_pipeline.osm_elements import elements_task
 from cursus_pipeline.publish import BLOB, CLASS_BLOB, JSON_BLOB, TREE_BLOB, Release, lay_out
+from cursus_pipeline.rasters import Mosaic
 from cursus_pipeline.review import Review, compare
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tables import (
@@ -199,6 +210,30 @@ class World:
         for name in self.plan.observations:
             if name in COVER_LAYERS:
                 self.observe_cover(name)
+
+    def propose_shifts(self, tile: Tile) -> dict[str, Any]:
+        """Fit OpenStreetMap's buildings to the lidar of a tile, and propose areas to shift."""
+        self.observe_osm()
+        surface = self._canopies([tile], tile)
+        buildings, near = (
+            [
+                row
+                for row in self._observations(self.snapshot, [tile], table)
+                if row.role == "building"
+            ]
+            for table in ("observations", "touches")
+        )
+        paths = {each: self.store.local_path(canopy_key(it)) for each, it in surface.items()}
+        with Mosaic(paths) as canopy:
+            fits = list(registration.fit_buildings(buildings, near, canopy))
+        return registration.propose(
+            fits,
+            len(buildings),
+            LAYER,
+            self.snapshot,
+            self.surveys[tile].year,
+            self.authored.shift_areas(),
+        )
 
     def _cover_tables(self, names: Collection[str], tile: Tile) -> dict[str, str]:
         """Keys of the `touches` tables of some layers, out of those that the plan admits."""

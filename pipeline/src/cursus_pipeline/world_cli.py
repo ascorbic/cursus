@@ -6,8 +6,8 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from cursus_pipeline import identity
-from cursus_pipeline.authored import DIRECTORY, Authored
+from cursus_pipeline import identity, registration
+from cursus_pipeline.authored import DIRECTORY, Authored, AuthoredError
 from cursus_pipeline.config import open_store
 from cursus_pipeline.public_bucket import check
 from cursus_pipeline.publish import publish_release
@@ -189,6 +189,33 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
         parser = actions.add_parser(name, parents=[files], help=summary, description=f"{summary}.")
         parser.set_defaults(command=action)
 
+    shifts = commands.add_parser(
+        "registration", help="areas whose buildings are shifted to fit the lidar"
+    )
+    actions = shifts.add_subparsers(title="commands", required=True, metavar="COMMAND")
+    proposing = actions.add_parser(
+        "propose",
+        parents=[files, tiles, runner],
+        help="fit OpenStreetMap's buildings to the lidar, and propose areas to shift",
+        description="Fit OpenStreetMap's buildings to the lidar, and write a file of proposed "
+        "areas for each tile. Never changes what is in use, but says how well it still fits.",
+        epilog="example: cursus registration propose --tile SU14SW --into proposals",
+    )
+    proposing.add_argument("--into", type=Path, required=True, metavar="DIRECTORY")
+    proposing.set_defaults(command=_propose)
+    accepting = actions.add_parser(
+        "accept",
+        parents=[files],
+        help="put a reviewed proposal among the hand-made inputs",
+        description="Put a proposal among the hand-made inputs. Read it first, and take out any "
+        "area that is not right: this is what makes it a decision.",
+    )
+    accepting.add_argument("proposal", type=Path, metavar="FILE")
+    accepting.add_argument(
+        "--replace", action="store_true", help="even if that changes areas that are in use"
+    )
+    accepting.set_defaults(command=_accept)
+
 
 def _world(
     options: argparse.Namespace, store: LayeredStore | None = None, *, make: bool = True
@@ -292,3 +319,30 @@ def _problems(options: argparse.Namespace) -> int:
     for each in found:
         print(f"  {each}")
     return 1 if found else 0
+
+
+def _propose(options: argparse.Namespace) -> int:
+    in_use = Authored(options.authored_dir).root / "registration"
+    if options.into.resolve() == in_use.resolve():
+        raise AuthoredError(f"{in_use} is for areas in use: propose into another directory")
+    world = _world(options)
+    for tile in world.tiles:
+        target = options.into / f"{tile.os_name}.geojson"
+        proposal = world.propose_shifts(tile)
+        registration.write(target, proposal)
+        print(f"{tile.os_name}:")
+        for line in registration.describe(proposal):
+            print(f"  {line}")
+        print(f"wrote {target}: review it, then use `accept`")
+    return 0
+
+
+def _accept(options: argparse.Namespace) -> int:
+    target, changes = registration.accept(
+        options.proposal, Authored(options.authored_dir), overwrite=options.replace
+    )
+    for line in changes or ["nothing changed"]:
+        print(line)
+    if changes:
+        print(f"wrote {target}: run `pnpm fix` before committing it")
+    return 0

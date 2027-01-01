@@ -13,6 +13,7 @@ from typing import Any
 
 import numpy as np
 import shapely
+from shapely.affinity import translate
 from shapely.geometry import shape
 from shapely.geometry.base import BaseGeometry
 
@@ -24,8 +25,11 @@ from cursus_pipeline.authored import (
     DateRule,
     Override,
     Plan,
+    ShiftArea,
+    check_shift_areas,
     holds_on,
     read_overrides,
+    read_shift_areas,
     read_versions,
 )
 from cursus_pipeline.errors import TaskError
@@ -194,6 +198,8 @@ class Report:
     unowned: list[str] = field(default_factory=list)
     # Features that an override removed, and that have no other version to take its place.
     removed: list[str] = field(default_factory=list)
+    # How many buildings each shift area moved.
+    shifted: dict[str, int] = field(default_factory=dict)
 
 
 def apply_overrides(
@@ -259,6 +265,67 @@ def _patch(version: Version, change: Mapping[str, Any], name: str) -> Version:
     return _finish(replace(version, **values, attrs=attrs, patched_by=(*version.patched_by, name)))
 
 
+def shift_buildings(
+    table: VersionTable,
+    areas: Sequence[ShiftArea],
+    drawn: Collection[tuple[str, str]],
+    report: Report,
+) -> VersionTable:
+    """Move the buildings of a source by the shift of the area that they are in.
+
+    Only observed versions move, and not those in `drawn`, whose geometry was set by hand. Buildings
+    that touch move together, so that an edge between two areas never pulls them apart or pushes
+    one into another: they go by the largest of them. What is in no area stays where it is.
+    """
+    moved = dict(table)
+    for layer in sorted({each.layer for each in areas}):
+        rows = [
+            each
+            for key, each in sorted(table.items())
+            if each.kind == "building"
+            and each.basis == "observed"
+            and each.evidence[0].startswith(f"{layer}:")
+            and key not in drawn
+        ]
+        here = [each for each in areas if each.layer == layer]
+        for group in _touching([each.geometry for each in rows]):
+            largest = max(group, key=lambda index: (rows[index].geometry.area, rows[index].feature))
+            point = rows[largest].geometry.representative_point()
+            # Areas are in order of their names, and a point on a shared edge is in the first.
+            area = next((each for each in here if each.geometry.intersects(point)), None)
+            if area is None:
+                continue
+            for each in (rows[index] for index in group):
+                moved[each.feature, each.version] = _finish(
+                    replace(
+                        each,
+                        geometry=translate(each.geometry, area.east, area.north),
+                        evidence=(*each.evidence, area.source),
+                    )
+                )
+            report.shifted[area.name] = report.shifted.get(area.name, 0) + len(group)
+    return moved
+
+
+def _touching(shapes: Sequence[BaseGeometry]) -> Iterable[list[int]]:
+    """Shapes in groups, by position, where each touches another of its group."""
+    near: list[list[int]] = [[] for _ in shapes]
+    found = np.array(shapes, dtype=object)
+    for one, other in shapely.STRtree(found).query(found, predicate="intersects").T.tolist():
+        near[one].append(other)
+    seen: set[int] = set()
+    for first in range(len(shapes)):
+        if first in seen:
+            continue
+        group, waiting = [], [first]
+        seen.add(first)
+        while waiting:
+            group.append(each := waiting.pop())
+            waiting += (fresh := set(near[each]) - seen)
+            seen |= fresh
+        yield group
+
+
 def select(table: VersionTable, target: str, dates: DateRule) -> list[Version]:
     """At most one version of each feature: an asserted one that holds on the date, or else the
     observed one. Two asserted versions that both hold are an error."""
@@ -283,9 +350,11 @@ def choose(
     overrides: Iterable[Override],
     ledger: Ledger,
     mapped: Collection[str],
+    areas: Sequence[ShiftArea] = (),
 ) -> tuple[list[Version], Report]:
     """The features of a reconstruction, out of the observations that it admits and the authored
-    versions. `mapped` are the source tiles that the observations are from."""
+    versions. `mapped` are the source tiles that the observations are from, and `areas` shift the
+    buildings among them."""
     report = Report()
     table = version_table(
         [
@@ -297,6 +366,9 @@ def choose(
     patches = [each for each in overrides if plan.observations or each.version != "observed"]
     absent = {each.feature for each in ledger.entries.values() if each.tile not in mapped}
     patched = apply_overrides(table, patches, report, absent)
+    # Overrides are written against the geometry as the source gave it, so they come first.
+    drawn = {(each.feature, each.version) for each in patches if "geometry" in (each.change or {})}
+    patched = shift_buildings(patched, areas, drawn, report)
     selected = select(patched, plan.target, plan.dates)
     left = {each.feature for each in select(table, plan.target, plan.dates)}
     report.removed = sorted(left - {each.feature for each in selected})
@@ -335,6 +407,8 @@ def features_task(
     }
     # The ledger only says which feature an observation stands for.
     ledger = {"ledger": files.ledger} if observations and files.ledger.is_file() else {}
+    # Shifts are fitted to modern lidar, and only move what was observed.
+    shifts = files.files("registration", ".geojson") if observations else {}
 
     def run(context: TaskContext) -> dict[str, Json]:
         selected, report = choose(
@@ -344,6 +418,9 @@ def features_task(
             [each for name in overrides for each in read_overrides(context.input(name))],
             read_ledger(context.input("ledger")) if ledger else Ledger(),
             {tile.ea_name for _, available in observed.values() for tile in available},
+            check_shift_areas(
+                each for name in shifts for each in read_shift_areas(context.input(name))
+            ),
         )
         names = {tile.ea_name for tile in tiles}
         report.unowned = [each.feature for each in selected if each.owner_tile not in names]
@@ -357,6 +434,7 @@ def features_task(
             "conflicts": len(report.conflicts),
             "carried": len(report.carried),
             "unowned": len(report.unowned),
+            "shifted": sum(report.shifted.values()),
         }
 
     def _write_kind(context: TaskContext, name: str, kind: str, rows: list[Version]) -> None:
@@ -376,7 +454,7 @@ def features_task(
         version="1",
         scope={"reconstruction": plan.name},
         params={"target": plan.target, "dates": plan.dates},
-        inputs={**observations, **versions, **overrides, **ledger},
+        inputs={**observations, **versions, **overrides, **ledger, **shifts},
         outputs=[
             report_key(plan.name),
             *(

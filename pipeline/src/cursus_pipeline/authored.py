@@ -4,8 +4,9 @@ Everything here is read and checked before any task runs. Coordinates are in Bri
 """
 
 import json
+import math
 import re
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -462,6 +463,69 @@ def read_cover(path: Path) -> Iterator[Cover]:
         fields.done()
 
 
+# No area may move its buildings further than this, in metres.
+FURTHEST = 3.0
+
+
+@dataclass(frozen=True)
+class ShiftArea:
+    """An area whose buildings a source has all drawn out of place by about the same amount."""
+
+    name: str
+    # The observation layer whose buildings it moves.
+    layer: str
+    # How far to move them, in metres.
+    east: float
+    north: float
+    # Where it was read from, for the evidence of what it moves.
+    source: str
+    geometry: BaseGeometry
+
+
+def read_shift_areas(path: Path) -> Iterator[ShiftArea]:
+    for fields, geometry in _features(path):
+        where = fields.where
+        if geometry.geom_type not in ("Polygon", "MultiPolygon"):
+            raise AuthoredError(f"{where}: an area needs a polygon")
+        east, north = (float(fields.take(name, int, float)) for name in ("east", "north"))
+        if not math.hypot(east, north) <= FURTHEST:
+            raise AuthoredError(f"{where}: it cannot move buildings over {FURTHEST:g} m")
+        fit = Fields(fields.take("fit", dict), f"{where} fit")
+        if fit.take("buildings", int) < 1:
+            raise AuthoredError(f"{where}: its shift has to be fitted from some buildings")
+        spread = fit.take("spread", list)
+        if len(spread) != 2 or not all(isinstance(each, int | float) for each in spread):
+            raise AuthoredError(f"{where}: its spread must be two numbers, east and north")
+        fit.take("snapshot", str)
+        fit.take("survey", int)
+        # For a person to judge it by. Only the proposing tool can work these out.
+        fit.take("held_out", dict, default={})
+        fit.take("lean", list, default=[])
+        fit.done()
+        name = fields.take("name", str)
+        yield ShiftArea(
+            name=name,
+            layer=fields.choice("layer", LAYERS),
+            east=east,
+            north=north,
+            source=f"authored/registration/{path.name}#{name}",
+            geometry=geometry,
+        )
+        fields.take("note", str, default="")
+        fields.done()
+
+
+def check_shift_areas(areas: Iterable[ShiftArea]) -> list[ShiftArea]:
+    """Areas in order of their names, if no two of one layer overlap. Edges may meet."""
+    found = sorted(areas, key=lambda each: each.name)
+    _check_names([each.name for each in found], "shift areas")
+    for index, one in enumerate(found):
+        for other in found[index + 1 :]:
+            if one.layer == other.layer and one.geometry.intersection(other.geometry).area > 0:
+                raise AuthoredError(f"shift areas {one.name} and {other.name} overlap")
+    return found
+
+
 @dataclass(frozen=True)
 class Authored:
     """The directory that holds all of it."""
@@ -501,6 +565,9 @@ class Authored:
 
     def overrides(self) -> list[Override]:
         return self._read("overrides", ".json", read_overrides)
+
+    def shift_areas(self) -> list[ShiftArea]:
+        return check_shift_areas(self._read("registration", ".geojson", read_shift_areas))
 
     def edits(self, plan: Plan) -> list[TerrainEdit]:
         """The terrain edits of a reconstruction, in the order that they apply."""
