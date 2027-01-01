@@ -1,10 +1,8 @@
-"""Terrain edits and way profiles, on small invented surfaces."""
+"""Terrain edits, on small invented surfaces."""
 
 import copy
 import json
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pytest
@@ -14,11 +12,9 @@ from numpy.typing import NDArray
 
 from cursus_pipeline.authored import Applies, AuthoredError, TerrainEdit
 from cursus_pipeline.errors import TaskError
-from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.tables import GraphEdge, Node
+from cursus_pipeline.rasters import Box, Mosaic, tile_box
 from cursus_pipeline.terrain_edits import Shaper, edits_for
 from cursus_pipeline.tiles import parse_tile
-from cursus_pipeline.way_profiles import PROFILES, Smoothed, along_ways, centreline, smooth
 
 EAST, NORTH = 412_000, 142_000
 AREA = Box.around((EAST, NORTH, EAST + 80, NORTH + 60))
@@ -122,108 +118,90 @@ def test_overlap_needs_a_precedence(tmp_path: Path, precedence: int) -> None:
             files.edits(plan)
 
 
-# Ways.
+def test_edits_agree_across_the_corner_of_four_tiles() -> None:
+    """Each tile takes only the edits that matter to it, and works out only its own samples."""
+    x, y = 415_000, 145_000
+    edits = [
+        edit("fill", shapely.box(x - 12, y - 9, x + 7, y + 11), "measured", margin=5),
+        edit("mound", shapely.Point(x + 6.3, y - 4.1), radius=14, height=1.5),
+        # It starts from the mound, though only what it reads is there.
+        edit("fill", shapely.box(x - 30, y - 14, x - 14, y - 2), margin=8),
+        edit("mound", shapely.Point(x + 300, y), radius=10, height=1),
+    ]
+    area = Box.around((x - 40, y - 40, x + 40, y + 40))
+    whole = Shaper(Plane(0.1), edits).surface(area)
+    for name in ("SU14SW", "SU14SE", "SU14NW", "SU14NE"):
+        tile = parse_tile(name)
+        chosen = edits_for(tile, edits)
+        assert edits[3] not in chosen or name in ("SU14SE", "SU14NE")
+        mine = area.overlap(tile_box(tile))
+        assert mine
+        alone = Shaper(Plane(0.1), chosen).surface(mine)
+        assert np.array_equal(alone, whole[mine.within(area)])
 
 
-def edge(*points: tuple[float, float], class_: str = "way.track", **rest: Any) -> GraphEdge:  # noqa: ANN401
-    places = [(EAST + x, NORTH + y) for x, y in points]
-    nodes = tuple(Node(f"n{index}", *place) for index, place in enumerate(places))
-    line = shapely.LineString(places)
-    values: dict[str, Any] = {"bridge": False, "tunnel": False, "layer": 0, **rest}
-    return GraphEdge(
-        way=f"f_{points}",
-        part=0,
-        from_node=nodes[0].id,
-        to_node=nodes[-1].id,
-        class_=class_,
-        one_way="no",
-        access=None,
-        surface=None,
-        length=line.length,
-        nodes=nodes,
-        geometry=line,
-        owner_tile="SU1040",
-        **values,
-    )
+def test_a_fill_reads_what_went_before_only_if_it_says_so() -> None:
+    """The mound is beside the hole, in the margin that the fill reads."""
+    mound = edit("mound", shapely.Point(EAST + 36, NORTH + 25), radius=5, height=3)
+    hole = shapely.box(EAST + 20, NORTH + 20, EAST + 30, NORTH + 30)
+    inside = spot(28.5, 25.5)
+    bare = Shaper(Plane(), [edit("fill", hole, margin=8)]).surface(AREA)[inside]
+    for samples_from, higher in (("measured", False), ("edited", True)):
+        fill = edit("fill", hole, samples_from, margin=8)
+        after = Shaper(Plane(), [mound, fill]).surface(AREA)[inside]
+        assert (after > bare + 0.1) == higher
+        # What comes later is never read.
+        before = Shaper(Plane(), [fill, mound]).surface(AREA)[inside]
+        assert before == bare
 
 
-def after_ways(
-    edges: Sequence[GraphEdge], bumps: float, sites: Sequence[shapely.Polygon] = ()
-) -> tuple[NDArray[np.float64], Smoothed]:
-    """How much the ground changes."""
-    terrain, found = Plane(bumps), Smoothed()
+def test_a_later_edit_replaces_or_adds_to_an_earlier_one() -> None:
+    hole = shapely.box(EAST + 20, NORTH + 20, EAST + 40, NORTH + 40)
+    fill = edit("fill", hole, "measured", margin=3)
+    mound = edit("mound", shapely.Point(EAST + 30.5, NORTH + 30.5), radius=6, height=1)
+    middle, filled = spot(30.5, 30.5), Shaper(Plane(), [fill]).surface(AREA)
+    on_top = Shaper(Plane(), [fill, mound]).surface(AREA)
+    assert on_top[middle] == pytest.approx(filled[middle] + 1)
+    under = Shaper(Plane(), [mound, fill]).surface(AREA)
+    assert np.array_equal(under, filled)
+
+
+def test_a_fill_meets_the_ground_all_round_however_long_its_edge() -> None:
+    hole = shapely.box(EAST + 5, NORTH + 5, EAST + 75, NORTH + 55)
+    terrain = Plane(0.02)
     before = terrain.read(AREA)
-    lines = [centreline(each, terrain, PROFILES) for each in edges]
-    return along_ways(before, AREA, lines, sites, PROFILES, found) - before, found
+    after = Shaper(terrain, [edit("fill", hole, margin=12)]).surface(AREA)
+    steps = max(float(np.abs(np.diff(after, axis=axis)).max()) for axis in (0, 1))
+    assert steps <= np.abs(np.diff(before, axis=1)).max() + 0.05
 
 
-def test_smoothing_leaves_the_ends() -> None:
-    along = np.array([0.0, 5, 10, 14, 20])
-    rough = np.array([1.0, 3, 0, 2, 1])
-    smoothed = smooth(along, rough, 50)
-    assert (smoothed[0], smoothed[-1]) == (1, 1)
-    assert np.abs(np.diff(smoothed)).max() < 0.1
-    # A straight slope is as smooth as it gets, however uneven the steps.
-    assert np.allclose(smooth(along, along / 10, 50), along / 10)
-    gap = np.array([1.0, 3, np.nan, 2, 1])
-    assert np.array_equal(smooth(along, gap, 50), gap, equal_nan=True)
+def test_edits_and_missing_terrain() -> None:
+    """A fill closes a hole in the survey. A mound has nothing to stand on there."""
+    terrain = Plane(missing_from=40)
+    across = shapely.box(EAST + 30, NORTH + 20, EAST + 50, NORTH + 40)
+    filled = Shaper(terrain, [edit("fill", across, margin=4)]).surface(AREA)
+    assert np.isfinite(filled[spot(45.5, 30.5)]) and np.isnan(filled[spot(51.5, 30.5)])
+    place = shapely.Point(EAST + 40, NORTH + 30)
+    raised = Shaper(terrain, [edit("mound", place, radius=8, height=1)]).surface(AREA)
+    assert np.array_equal(np.isnan(raised), np.isnan(terrain.read(AREA)))
 
 
-def test_a_node_has_one_height_whichever_edge_is_asked() -> None:
-    terrain = Plane(0.3)
-    one = centreline(edge((10, 30), (40, 30)), terrain, PROFILES)
-    other = centreline(edge((40, 30), (41, 55)), terrain, PROFILES)
-    assert one.stations[-1].height == other.stations[0].height
-
-
-def test_change_is_capped_and_only_across_the_way() -> None:
-    change, found = after_ways([edge((10, 30), (70, 30))], bumps=0.4)
-    assert np.abs(change).max() == pytest.approx(PROFILES.cap)
-    assert sum(found.capped.values()) > 0
-    rows, _ = np.nonzero(change)
-    half = PROFILES.widths["way.track"] / 2 + PROFILES.shoulder
-    assert rows.min() >= spot(0, 30 - half)[0] and rows.max() <= spot(0, 30 + half)[0]
-    gentle, found = after_ways([edge((10, 30), (70, 30))], bumps=0.05)
-    assert 0 < np.abs(gentle).max() < PROFILES.cap and not found.capped
-
-
-def test_sites_are_left_alone() -> None:
-    site = shapely.box(EAST + 30, NORTH + 15, EAST + 60, NORTH + 45)
-    crossing = [edge((10, 30), (70, 30))]
-    without, _ = after_ways(crossing, 0.1)
-    within, _ = after_ways(crossing, 0.1, [site])
-    deep = (slice(None), slice(spot(36, 0)[1], spot(54, 0)[1]))
-    outside = (slice(None), slice(0, spot(29, 0)[1]))
-    assert np.abs(without[deep]).max() > 0.05 and not within[deep].any()
-    assert np.array_equal(within[outside], without[outside])
-
-
-@pytest.mark.parametrize(
-    "rest", [{"bridge": True}, {"tunnel": True}, {"layer": 1}, {"class_": "way.path"}]
-)
-def test_what_is_not_smoothed(rest: dict[str, Any]) -> None:
-    change, _ = after_ways([edge((10, 30), (70, 30), **rest)], bumps=0.2)
-    assert not change.any()
-
-
-def test_a_bridge_goes_straight_across() -> None:
-    line = centreline(edge((10, 30), (40, 30), (70, 30), bridge=True), Plane(0.3), PROFILES)
-    metres = [each.height for each in line.stations if each.height is not None]
-    assert np.allclose(np.diff(metres, n=2), 0, atol=1e-9)
-
-
-def test_ways_that_run_together_are_averaged() -> None:
-    beside = edge((10, 30), (70, 30)), edge((10, 31), (70, 31))
-    both, _ = after_ways(beside, 0.1)
-    alone = [after_ways([each], 0.1)[0] for each in beside]
-    assert (both <= np.maximum(*alone) + 1e-9).all() and (both >= np.minimum(*alone) - 1e-9).all()
-
-
-def test_no_terrain_is_left_as_it_is() -> None:
-    terrain, found = Plane(0.1, missing_from=40), Smoothed()
-    before = terrain.read(AREA)
-    line = centreline(edge((10, 30), (70, 30)), terrain, PROFILES)
-    assert line.stations[-1].height is None
-    after = along_ways(before, AREA, [line], [], PROFILES, found)
-    assert np.array_equal(np.isnan(after), np.isnan(before))
-    assert np.nanmax(np.abs(after - before)) > 0
+@pytest.mark.parametrize("gap", [3, 5])
+def test_edits_overlap_if_one_reads_what_the_other_changes(tmp_path: Path, gap: float) -> None:
+    """The fixture's fill reads 4 m around it. Landforms come after it with no precedence."""
+    files = synthetic.authored(tmp_path / "authored")
+    path = files.root / "terrain-edits" / "edits.geojson"
+    edits = json.loads(path.read_text())
+    mound = copy.deepcopy(edits["features"][1])
+    mound["properties"] |= {"name": "beside", "class": "restoration"}
+    mound["geometry"]["coordinates"] = [415_017 + 12 + gap, 142_230]
+    path.write_text(json.dumps({**edits, "features": [edits["features"][0], mound]}))
+    plan = files.plan("past")
+    if gap == 5:
+        assert [each.name for each in files.edits(plan)] == ["beside", "fill-ditch"]
+        return
+    with pytest.raises(AuthoredError, match="terrain edits fill-ditch and beside overlap"):
+        files.edits(plan)
+    mound["properties"]["class"] = "landform"
+    path.write_text(json.dumps({**edits, "features": [mound, edits["features"][0]]}))
+    assert [each.name for each in files.edits(plan)] == ["fill-ditch", "beside"]

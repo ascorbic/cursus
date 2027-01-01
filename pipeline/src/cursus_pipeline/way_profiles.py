@@ -1,11 +1,14 @@
 """Way profiles: centrelines in three dimensions, and the ground smoothed along them.
 
-Every height here is a fixed function of the shaped terrain near one place, or lies between two
-that are, so nothing depends on which tile is being built or on the rest of the network.
+Every height here is a fixed function of the shaped terrain near one place, or of that along a
+bounded length of one edge, so nothing depends on which tile is being built or on the rest of the
+network. Each sample of the ground is worked out from its own position alone, with arithmetic that
+gives the same digits whatever else is worked out beside it: no `exp`, `hypot` or `sum` across a
+window, whose last digit can depend on the size of an array.
 """
 
-from collections import Counter
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from itertools import pairwise
 
@@ -26,6 +29,9 @@ from cursus_pipeline.waygraph import graph_key
 
 type Metres = NDArray[np.float64]
 
+# The steepest gradient of `_ease`.
+EASE = 1.5
+
 
 @dataclass(frozen=True)
 class Profiles:
@@ -42,18 +48,30 @@ class Profiles:
         }
     )
     # The height at a point of a centreline is the mean of the terrain within this distance.
-    radius: float = 3.0
+    radius: float = 2.0
     # The longest gap between points along a centreline.
     spacing: float = 5.0
-    # How many times each point is moved half way to the line between its neighbours.
-    passes: int = 10
-    # Over this distance beyond its edge, a way blends back into the ground. With the cap, it
-    # limits the gradient that is added, to 1.5 times the cap over the shoulder.
-    shoulder: float = 2.0
+    # A centreline is smoothed over this distance each way, or as far as the nearer end of its
+    # edge if that is less.
+    window: float = 15.0
+    # Ground that is steeper than this along a way is not a way: a bank, or where the survey has
+    # taken out a bridge that is not mapped. It is neither smoothed across nor shaped.
+    steepest: float = 0.3
+    # Over this distance beyond its edge, a way blends back into the ground.
+    shoulder: float = 2.5
     # The most that the ground may change.
     cap: float = 0.3
-    # How far inside the edge of a site the change has faded to nothing.
+    # The most that a shoulder may add to the gradient of the ground.
+    gradient: float = 0.2
+    # How far the patch at a junction reaches beyond the edge of the widest way there.
+    corner: float = 1.0
+    # How far outside a site the change starts to fade. It is gone at the edge.
     site_fade: float = 5.0
+
+    @property
+    def most(self) -> float:
+        """The most that the ground may change, by the cap or by the limit on shoulders."""
+        return min(self.cap, self.gradient * self.shoulder / EASE)
 
     def params(self) -> dict[str, Json]:
         return asdict(self)
@@ -69,15 +87,35 @@ def is_on_ground(bridge: object, tunnel: object, layer: object) -> bool:
 
 # Centrelines.
 
+# How many points, a metre apart, have their heights read from the terrain at once.
+RUN = 64
+# Where the smoothing window is sampled, as a share of its half width, and the weight of each.
+_ACROSS = np.linspace(-1, 1, 31)
+_WEIGHTS = (1 - _ACROSS**2) ** 2 / ((1 - _ACROSS**2) ** 2).sum()
 
-def _mean_height(terrain: Mosaic, easting: float, northing: float, radius: float) -> float:
-    """Mean of the terrain within a distance of a point. NaN if there is none."""
-    box = Box.around((easting, northing, easting, northing), radius)
-    samples = terrain.read(box).astype(np.float64)
-    x, y = box.positions()
-    square = (x[None, :] - easting) ** 2 + (y[:, None] - northing) ** 2
-    near = samples[(square <= radius**2) & np.isfinite(samples)]
-    return float(near.mean()) if near.size else np.nan
+
+def mean_heights(terrain: Mosaic, points: Metres, radius: float) -> Metres:
+    """Mean of the terrain within a distance of each point. NaN where there is none."""
+    means = np.full(len(points), np.nan)
+    reach = int(np.ceil(radius)) + 1
+    offsets = np.arange(-reach, reach + 1)
+    for start in range(0, len(points), RUN):
+        part = points[start : start + RUN]
+        box = Box.around((*part.min(axis=0), *part.max(axis=0)), reach + 1)
+        samples = terrain.read(box).astype(np.float64)
+        eastings, northings = box.positions()
+        columns = np.floor(part[:, 0] - eastings[0]).astype(int)[:, None, None] + offsets
+        rows = np.floor(part[:, 1] - northings[0]).astype(int)[:, None, None] + offsets[:, None]
+        east = eastings[columns] - part[:, 0, None, None]
+        north = northings[rows] - part[:, 1, None, None]
+        found = samples[rows, columns]
+        near = (east**2 + north**2 <= radius**2) & np.isfinite(found)
+        count = near.sum(axis=(1, 2))
+        total = np.where(near, found, 0).sum(axis=(1, 2))
+        means[start : start + RUN] = np.divide(
+            total, count, out=np.full(len(part), np.nan), where=count > 0
+        )
+    return means
 
 
 def _places(edge: GraphEdge, spacing: float) -> list[tuple[float, float, str | None]]:
@@ -100,19 +138,29 @@ def _places(edge: GraphEdge, spacing: float) -> list[tuple[float, float, str | N
     return [*places, (last.easting, last.northing, last.id)]
 
 
-def smooth(along: Metres, metres: Metres, passes: int) -> Metres:
-    """Smooth heights along an edge, leaving its two ends where they are.
+def smooth(along: Metres, metres: Metres, wanted: Metres, options: Profiles) -> Metres:
+    """Heights at some distances along an edge, smoothed, from those at `along`.
 
-    Heights next to a gap in the terrain stay where they are too.
+    Each is a weighted mean over `window` each way. That is cut short, alike on both sides, at the
+    ends of the edge and where terrain is missing or too steep. So the ends stay as they are, and a
+    steady gradient comes through unchanged.
     """
-    metres = metres.copy()
-    before, after = np.diff(along)[:-1], np.diff(along)[1:]
-    span = np.where(before + after > 0, before + after, np.nan)
-    for _ in range(passes):
-        between = (metres[:-2] * after + metres[2:] * before) / span
-        middle = metres[1:-1]
-        metres[1:-1] = np.where(np.isfinite(between), (middle + between) / 2, middle)
-    return metres
+    known = np.isfinite(metres)
+    if not known.any():
+        return np.full(len(wanted), np.nan)
+    # The samples on each side of a break: a comparison with no terrain is never true.
+    broken = ~(np.abs(np.diff(metres)) <= options.steepest * np.diff(along))
+    gap = ~known
+    gap[1:] |= broken
+    gap[:-1] |= broken
+    gap[[0, -1]] = True
+    filled = np.interp(along, along[known], metres[known])
+    room = np.abs(wanted[:, None] - along[gap]).min(axis=1)
+    half = np.minimum(options.window, room)
+    smoothed = np.zeros(len(wanted))
+    for share, weight in zip(_ACROSS, _WEIGHTS, strict=True):
+        smoothed += weight * np.interp(wanted + half * share, along, filled)
+    return smoothed
 
 
 def centreline(edge: GraphEdge, terrain: Mosaic, options: Profiles) -> Centreline:
@@ -121,16 +169,18 @@ def centreline(edge: GraphEdge, terrain: Mosaic, options: Profiles) -> Centrelin
     along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(points, axis=0).T))])
     on_ground = is_on_ground(edge.bridge, edge.tunnel, edge.layer)
     shapes_terrain = on_ground and edge.class_ != "way.path"
-    if on_ground:
-        metres = np.array([_mean_height(terrain, x, y, options.radius) for x, y in points])
-        if shapes_terrain:
-            metres = smooth(along, metres, options.passes)
-    else:
+    metres = mean_heights(terrain, points, options.radius)
+    if not on_ground:
         # A bridge or a tunnel goes straight from one end to the other.
-        first, last = (
-            _mean_height(terrain, x, y, options.radius) for x, y in (points[0], points[-1])
-        )
-        metres = first + (last - first) * along / along[-1]
+        metres = metres[0] + (metres[-1] - metres[0]) * along / along[-1]
+    elif shapes_terrain:
+        fine = np.linspace(0, along[-1], int(np.ceil(along[-1])) + 1)
+        between = np.stack([np.interp(fine, along, each) for each in points.T], axis=1)
+        raw = mean_heights(terrain, between, options.radius)
+        smoothed = smooth(fine, raw, along, options)
+        # The ends are those of other edges too, to the last digit.
+        smoothed[[0, -1]] = metres[[0, -1]]
+        metres = np.where(np.isfinite(metres), smoothed, np.nan)
     return Centreline(
         way=edge.way,
         part=edge.part,
@@ -144,6 +194,30 @@ def centreline(edge: GraphEdge, terrain: Mosaic, options: Profiles) -> Centrelin
         geometry=edge.geometry,
         owner_tile=edge.owner_tile,
     )
+
+
+def _is_steep(start: Station, end: Station, options: Profiles) -> bool:
+    """Whether the ground between two stations is too steep for a way. It is not if unknown."""
+    if start.height is None or end.height is None:
+        return False
+    east, north = end.easting - start.easting, end.northing - start.northing
+    return abs(end.height - start.height) > options.steepest * float(
+        np.sqrt(east * east + north * north)
+    )
+
+
+def too_steep(lines: Iterable[Centreline], options: Profiles) -> dict[str, Json]:
+    """Where ways that shape the terrain are too steep to, by way, for the record."""
+    return {
+        f"{line.way} {line.part}": [
+            [round(start.easting, 1), round(start.northing, 1)]
+            for start, end in pairwise(line.stations)
+            if _is_steep(start, end, options)
+        ]
+        for line in lines
+        if line.shapes_terrain
+        and any(_is_steep(*each, options) for each in pairwise(line.stations))
+    }
 
 
 def centreline_key(reconstruction: str, tile: Tile) -> str:
@@ -164,11 +238,11 @@ def centreline_task(
                 for edge in tables.read(context.input("edges"), GraphEdge)
             ]
         tables.write(context.output(centreline_key(reconstruction, tile)), Centreline, lines)
-        return {"edges": len(lines)}
+        return {"edges": len(lines), "too_steep": too_steep(lines, options)}
 
     return Task(
         name="reconstruct-centrelines",
-        version="1",
+        version="2",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params=options.params(),
         inputs={
@@ -184,94 +258,261 @@ def centreline_task(
 # The ground along them.
 
 
-def _nearest(
-    line: Centreline, box: Box, reach: float
-) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """For each sample of a box: the distance to a centreline, and its height where it is nearest.
+def _ease(share: Metres) -> Metres:
+    """From 1 at 0 and below to 0 at 1 and above, level at both."""
+    share = np.clip(share, 0, 1)
+    return 1 - share * share * (3 - 2 * share)
 
-    Samples further than `reach` from it have an infinite distance.
-    """
-    distance = np.full((box.rows, box.columns), np.inf)
-    height = np.zeros_like(distance)
-    for start, end in pairwise(line.stations):
-        if start.height is None or end.height is None:
-            continue
-        x, y = (start.easting, end.easting), (start.northing, end.northing)
-        here = box.overlap(Box.around((min(x), min(y), max(x), max(y)), reach))
-        if here is None:
-            continue
-        eastings, northings = here.positions()
-        east, north = eastings[None, :] - x[0], northings[:, None] - y[0]
-        dx, dy = x[1] - x[0], y[1] - y[0]
-        square = dx * dx + dy * dy
-        share = np.clip((east * dx + north * dy) / square, 0, 1) if square else np.zeros(1)
-        away = np.sqrt((east - share * dx) ** 2 + (north - share * dy) ** 2)
-        part = here.within(box)
-        closer = (away < distance[part]) & (away < reach)
-        distance[part] = np.where(closer, away, distance[part])
-        level = start.height + share * (end.height - start.height)
-        height[part] = np.where(closer, level, height[part])
-    return distance, height
+
+@dataclass
+class Limited:
+    """Where a way asked for more change than is allowed."""
+
+    # Samples across its width, and on its shoulders.
+    width: int = 0
+    shoulder: int = 0
+    # The most that it asked for across its width, and where.
+    most: float = 0
+    at: tuple[float, float] | None = None
 
 
 @dataclass
 class Smoothed:
     """How far the ground has been changed, for the record."""
 
-    # Samples where a way asked for more than the cap, by way.
-    capped: Counter[str] = field(default_factory=Counter)
+    capped: defaultdict[str, Limited] = field(default_factory=lambda: defaultdict(Limited))
     changed: int = 0
+    junctions: int = 0
+
+
+@dataclass(frozen=True)
+class Patch:
+    """The ground at a junction: a small disc that slopes as the ways that meet there do."""
+
+    way: str
+    easting: float
+    northing: float
+    height: float
+    # Rise for each metre east and north.
+    slope: tuple[float, float]
+    half: float
+
+
+def patches(lines: Iterable[Centreline], options: Profiles) -> list[Patch]:
+    """A patch for each node where three or more edges that shape the terrain end.
+
+    Its slope is the one nearest to those along the edges, each counting by its width. There is a
+    small pull towards level, which settles it across a road where nothing joins at the side.
+    """
+    arms: dict[str, list[tuple[Centreline, tuple[Station, ...]]]] = defaultdict(list)
+    for line in lines:
+        if line.shapes_terrain:
+            for stations in (line.stations, line.stations[::-1]):
+                if (node := stations[0].node) is not None:
+                    arms[node].append((line, stations))
+    found = []
+    for node in sorted(arms):
+        here = arms[node]
+        centre = here[0][1][0]
+        if len(here) < 3 or centre.height is None:
+            continue
+        widest = max((line for line, _ in here), key=lambda line: line.width)
+        half = widest.width / 2 + options.corner
+        east2 = north2 = cross = east = north = 0.0
+        for line, stations in here:
+            # The first station past the patch, or the last of a shorter edge.
+            far = next(
+                (
+                    each
+                    for each in stations[1:]
+                    if (each.easting - centre.easting) ** 2 + (each.northing - centre.northing) ** 2
+                    >= half**2
+                ),
+                stations[-1],
+            )
+            dx, dy = far.easting - centre.easting, far.northing - centre.northing
+            length = float(np.sqrt(dx * dx + dy * dy))
+            if far.height is None or not length:
+                continue
+            dx, dy, rise = dx / length, dy / length, (far.height - centre.height) / length
+            if abs(rise) > options.steepest:
+                continue
+            east2 += line.width * dx * dx
+            north2 += line.width * dy * dy
+            cross += line.width * dx * dy
+            east += line.width * dx * rise
+            north += line.width * dy * rise
+        pull = 0.05 * (east2 + north2)
+        size = (east2 + pull) * (north2 + pull) - cross * cross
+        slope = (0.0, 0.0)
+        if size:
+            slope = (
+                ((north2 + pull) * east - cross * north) / size,
+                ((east2 + pull) * north - cross * east) / size,
+            )
+        found.append(Patch(widest.way, centre.easting, centre.northing, centre.height, slope, half))
+    return found
+
+
+class _Blend:
+    """What the ways in a box ask of its samples.
+
+    Every straight piece of a way, and every patch, puts forward a height for the samples in its
+    reach: that of a surface that slopes along the way and is level across it. A sample takes their
+    mean, weighted by how much of the way is near it and how near. No sample depends on which piece
+    is the nearest, which would leave a step on the inside of a bend.
+    """
+
+    def __init__(self, box: Box) -> None:
+        self.box = box
+        shape = (box.rows, box.columns)
+        self.total, self.weight = np.zeros(shape), np.zeros(shape)
+        # How far the ground follows the ways, from 0 to 1.
+        self.share = np.zeros(shape)
+        # Which way counts for most at each sample, and how much it does.
+        self.ways: list[str] = []
+        self.main = np.zeros(shape, dtype=np.int32)
+        self._largest = np.zeros(shape)
+
+    def _reached(
+        self, x: tuple[float, float], y: tuple[float, float], reach: float
+    ) -> tuple[tuple[slice, slice], Metres, Metres] | None:
+        """The samples near a piece, and where they are from its start."""
+        here = self.box.overlap(Box.around((min(x), min(y), max(x), max(y)), reach))
+        if here is None:
+            return None
+        eastings, northings = here.positions()
+        return here.within(self.box), eastings[None, :] - x[0], northings[:, None] - y[0]
+
+    def _add(
+        self, part: tuple[slice, slice], way: str, height: Metres, weight: Metres, share: Metres
+    ) -> None:
+        if not self.ways or self.ways[-1] != way:
+            self.ways.append(way)
+        self.total[part] += weight * height
+        self.weight[part] += weight
+        self.share[part] = np.maximum(self.share[part], share)
+        larger = weight > self._largest[part]
+        self._largest[part] = np.where(larger, weight, self._largest[part])
+        self.main[part] = np.where(larger, len(self.ways) - 1, self.main[part])
+
+    def line(self, line: Centreline, options: Profiles) -> None:
+        half, shoulder = line.width / 2, options.shoulder
+        reach = half + shoulder
+        for start, end in pairwise(line.stations):
+            if start.height is None or end.height is None:
+                continue
+            x, y = (start.easting, end.easting), (start.northing, end.northing)
+            dx, dy = x[1] - x[0], y[1] - y[0]
+            length = float(np.sqrt(dx * dx + dy * dy))
+            if not length or _is_steep(start, end, options):
+                continue
+            if (found := self._reached(x, y, reach)) is None:
+                continue
+            part, east, north = found
+            dx, dy = dx / length, dy / length
+            along, aside = east * dx + north * dy, north * dx - east * dy
+            beyond = along - np.clip(along, 0, length)
+            away = np.sqrt(aside * aside + beyond * beyond)
+            # The integral along the piece of (1 - (distance / reach)^2)^2, where that is not 0.
+            square = np.maximum(1 - (aside / reach) ** 2, 0)
+            limit = np.sqrt(square)
+            first = np.clip(-along / reach, -limit, limit)
+            last = np.clip((length - along) / reach, -limit, limit)
+            weight = np.maximum(_integral(last, square) - _integral(first, square), 0) * reach
+            height = start.height + (end.height - start.height) / length * along
+            self._add(part, line.way, height, weight, _ease((away - half) / shoulder))
+
+    def patch(self, patch: Patch, shoulder: float) -> None:
+        reach = patch.half + shoulder
+        x, y = (patch.easting, patch.easting), (patch.northing, patch.northing)
+        if (found := self._reached(x, y, reach)) is None:
+            return
+        part, east, north = found
+        square = east * east + north * north
+        # It counts for as much as its own reach of a way would.
+        weight = np.maximum(1 - square / reach**2, 0) ** 2 * reach
+        height = patch.height + patch.slope[0] * east + patch.slope[1] * north
+        share = _ease((np.sqrt(square) - patch.half) / shoulder)
+        self._add(part, patch.way, height, weight, share)
+
+
+def _integral(along: Metres, square: Metres) -> Metres:
+    """Of (square - t^2)^2, up to `along`."""
+    third = along * along * along
+    whole: Metres = square * square * along - 2 / 3 * square * third + third * along * along / 5
+    return whole
 
 
 def along_ways(
     surface: Metres,
     box: Box,
-    lines: Iterable[Centreline],
+    lines: Collection[Centreline],
     sites: Sequence[shapely.Polygon],
     options: Profiles,
     found: Smoothed,
 ) -> Metres:
-    """Flatten the ground across every way in a box.
+    """Flatten the ground across every way in a box, and at the junctions of the ways.
 
-    Where ways run together, each counts in proportion to how near it is. `lines` must always be
-    in the same order, because adding in another order can change the last digit.
+    `lines` must always be in the same order, because adding in another order can change the last
+    digit, and must have every edge that ends at a node in reach of the box.
     """
-    total, weight = np.zeros_like(surface), np.zeros_like(surface)
+    blend = _Blend(box)
+    for patch in patches(lines, options):
+        blend.patch(patch, options.shoulder)
     for line in lines:
-        half = line.width / 2
-        reach = half + options.shoulder
-        here = box.overlap(Box.around(line.geometry.bounds, reach))
-        if here is None or not line.shapes_terrain:
-            continue
-        distance, height = _nearest(line, here, reach)
-        out = np.clip((distance - half) / options.shoulder, 0, 1)
-        share = 1 - out * out * (3 - 2 * out)
-        part = here.within(box)
-        wanted = np.where(share > 0, height - surface[part], 0)
-        over = int((np.abs(wanted) > options.cap).sum())
-        if over:
-            found.capped[line.way] += over
-        change = np.clip(wanted, -options.cap, options.cap)
-        # No terrain is not a height to work from.
-        share = np.where(np.isfinite(change), share, 0)
-        total[part] += share * share * np.nan_to_num(change)
-        weight[part] += share
-    touched = weight > 0
-    change = np.divide(total, weight, out=np.zeros_like(total), where=touched)
-    if sites and touched.any():
-        eastings, northings = box.positions()
-        for site in sites:
-            here = box.overlap(Box.around(site.bounds))
-            if here is None:
-                continue
-            rows, columns = np.nonzero(touched[here.within(box)])
-            rows, columns = rows + here.south - box.south, columns + here.west - box.west
-            points = shapely.points(eastings[columns], northings[rows])
-            inside = shapely.covers(site, points)
-            depth = np.where(inside, shapely.distance(site.exterior, points), 0)
-            change[rows, columns] *= 1 - np.clip(depth / options.site_fade, 0, 1)
+        reach = line.width / 2 + options.shoulder
+        if line.shapes_terrain and box.overlap(Box.around(line.geometry.bounds, reach)):
+            blend.line(line, options)
+    touched = (blend.weight > 0) & (blend.share > 0) & np.isfinite(surface)
+    share = np.where(touched, blend.share, 0)
+    height = np.divide(blend.total, blend.weight, out=np.zeros_like(surface), where=touched)
+    wanted = np.where(touched, height - surface, 0)
+    for site, rows, columns, points in _near_sites(touched, box, sites, options.site_fade):
+        share[rows, columns] *= 1 - _ease(shapely.distance(site, points) / options.site_fade)
+    change: Metres = share * np.clip(wanted, -options.most, options.most)
+    _note(found, blend, box, wanted, share, options.most)
     found.changed += int((change != 0).sum())
     return surface + change
+
+
+def _near_sites(
+    touched: NDArray[np.bool_], box: Box, sites: Sequence[shapely.Polygon], margin: float
+) -> Iterator[tuple[shapely.Polygon, NDArray[np.int_], NDArray[np.int_], NDArray[np.object_]]]:
+    """The samples that a way changes in and around each site."""
+    eastings, northings = box.positions()
+    for site in sites:
+        here = box.overlap(Box.around(site.bounds, margin))
+        if here is None:
+            continue
+        rows, columns = np.nonzero(touched[here.within(box)])
+        rows, columns = rows + here.south - box.south, columns + here.west - box.west
+        if rows.size:
+            shapely.prepare(site)
+            yield site, rows, columns, shapely.points(eastings[columns], northings[rows])
+
+
+def _note(
+    found: Smoothed, blend: _Blend, box: Box, wanted: Metres, share: Metres, most: float
+) -> None:
+    """Record where more change was wanted than is allowed."""
+    rows, columns = np.nonzero((np.abs(wanted) > most) & (share > 0))
+    if not rows.size:
+        return
+    eastings, northings = box.positions()
+    asked, across = np.abs(wanted[rows, columns]), blend.share[rows, columns] == 1
+    main = blend.main[rows, columns]
+    for index in np.unique(main):
+        mine = main == index
+        entry = found.capped[blend.ways[index]]
+        entry.width += int((mine & across).sum())
+        entry.shoulder += int((mine & ~across).sum())
+        within = np.flatnonzero(mine & across)
+        if within.size:
+            worst = within[np.argmax(asked[within])]
+            if asked[worst] > entry.most:
+                entry.most = round(float(asked[worst]), 2)
+                entry.at = (float(eastings[columns[worst]]), float(northings[rows[worst]]))
 
 
 def ground_task(
@@ -310,12 +551,12 @@ def ground_task(
         return {
             "runtime_tiles": len(coverage),
             "smoothed_samples": found.changed,
-            "capped": dict(found.capped),
+            "capped": {way: vars(each) for way, each in sorted(found.capped.items())},
         }
 
     return Task(
         name="reconstruct-ground",
-        version="1",
+        version="2",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params=options.params(),
         inputs={

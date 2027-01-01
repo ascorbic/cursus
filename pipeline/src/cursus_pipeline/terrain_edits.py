@@ -29,8 +29,11 @@ type Mask = NDArray[np.bool_]
 # Given an edit, where it is and the surface there, gives the new heights and where they apply.
 type Operation = Callable[[TerrainEdit, Box, Metres], tuple[Metres, Mask]]
 
-# The most samples of the surroundings that a fill uses. They are spread evenly along them.
-FILL_SAMPLES = 400
+# The most samples of the surroundings that a fill uses. If there are more, it takes every second
+# one, or every third, and so on.
+FILL_SAMPLES = 4000
+# How many pairs of samples a fill works on at once.
+FILL_PAIRS = 2_000_000
 
 
 def fill(edit: TerrainEdit, box: Box, surface: Metres) -> tuple[Metres, Mask]:
@@ -47,11 +50,11 @@ def fill(edit: TerrainEdit, box: Box, surface: Metres) -> tuple[Metres, Mask]:
     around = np.flatnonzero(outside & np.isfinite(surface))
     if not around.size:
         raise TaskError(f"terrain edit {edit.name} has no ground around it to fill from")
-    around = around[:: max(1, around.size // FILL_SAMPLES)]
+    around = around[:: -(-around.size // FILL_SAMPLES)]
     x, y, heights = (each.ravel()[around] for each in (eastings, northings, surface))
     filled = surface.copy()
     targets = np.flatnonzero(inside)
-    for part in np.array_split(targets, targets.size // 4096 + 1):
+    for part in np.array_split(targets, targets.size * around.size // FILL_PAIRS + 1):
         east, north = eastings.ravel()[part, None], northings.ravel()[part, None]
         weights = 1 / ((east - x) ** 2 + (north - y) ** 2)
         filled.ravel()[part] = (weights * heights).sum(axis=1) / weights.sum(axis=1)
@@ -153,7 +156,7 @@ def shape_task(
 
     return Task(
         name="reconstruct-shaped",
-        version="1",
+        version="2",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params={
             "edits": [
