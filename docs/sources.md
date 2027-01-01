@@ -272,7 +272,14 @@ Street-level photographs contributed by users, under CC BY-SA. Used in two ways,
 - **For facts, at any scale.** What a photograph shows (needles or broad leaves, bare in winter, brick or flint, a centre line or none) is recorded with the photograph's date and who looked. Nothing of the image goes into the published world. The first use was 19 places where sources disagreed about trees: see `pipeline/tests/fixtures/spot-checks.json`.
 - **As a reference for appearance.** What a road, a verge or a wall looks like here, to aim the invented surfaces at.
 
-No image is kept, copied into the repository or published, and no texture or close reconstruction is taken from one: that would make the result a derivative under the same licence. Mapillary's own detections (traffic signs and other map features) are not used in published data: the terms for data derived from the images have not been confirmed.
+No image is kept, copied into the repository or published, and no texture or close reconstruction is taken from one: that would make the result a derivative under the same licence. Mapillary's own detections (traffic signs and other map features) are not used in published data. Its terms of use, read on 1 January 2027, treat them differently from the photographs:
+
+- **Photographs** and other content from its users are under CC BY-SA.
+- **Data that Mapillary extracts from the photographs** is its own, offered under a limited licence that cannot be passed on. An application may show it, through the API or the vector tiles, if it displays the Mapillary logo and links to Mapillary. That is not a licence to republish it as open data, under any licence.
+- **OpenStreetMap and Overture** are an exception: the terms allow the service and everything in it to be used to contribute to them, and what is contributed is then under their terms.
+- Access must be through the published interfaces; data mining or scraping by other means is not allowed. Nothing may be done to unblur or identify people or number plates. Commercial use has further conditions, which do not apply here.
+
+So real signs could reach the published world in two ways: as facts we read from the photographs ourselves, or through OpenStreetMap once they have been mapped there. A viewer could also show Mapillary's detections straight from its tiles, with its logo, without their ever being part of the world data.
 
 - **Access:** a documented API (`https://graph.mapillary.com` for images, searched by area, date and direction; `https://tiles.mapillary.com` for coverage), which needs a client token from Mapillary's developer dashboard. Limits are 10,000 searches a minute for an application. The terms ban unapproved scraping, so photographs are fetched through the API only.
 - **Coverage:** the public roads carry photographs, many from winter; military roads and tracks do not. Of 23 places looked for near disputed trees, 16 had photographs within 60 m.
