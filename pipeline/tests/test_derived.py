@@ -52,11 +52,12 @@ PRIORITY = {0: -1, **{each.code: each.priority for each in TABLE}}
 
 def test_class_table_only_grows() -> None:
     """Published files have these codes, so add to the end and change nothing."""
-    assert [(each.code, each.name) for each in TABLE][:3] == [
-        (1, "building"),
-        (2, "tarmac"),
-        (3, "chalk_track"),
-    ]
+    published = [
+        "building", "tarmac", "chalk_track", "path", "water", "woodland", "chalk_grassland",
+        "arable", "grassland", "scrub", "bare_ground", "built_up", "winter_cereal",
+        "spring_cereal", "oilseed_rape", "temporary_grass", "rough_grassland",
+    ]  # fmt: skip
+    assert [each.name for each in TABLE][: len(published)] == published
     assert [each.code for each in TABLE] == list(range(1, len(TABLE) + 1))
     assert len(set(PRIORITY.values())) == len(PRIORITY)
 
@@ -109,22 +110,26 @@ def test_votes_from_counts_agree_with_votes_from_samples() -> None:
         assert np.array_equal(found.codes, fine[level].codes)
 
 
-def test_class_coverage_is_every_tile_with_a_sample() -> None:
-    """One sample, just west of a tile edge: coarse samples on the edge stand for it too."""
+@pytest.mark.parametrize("east_of_edge", [-1, 0, 1, 7, 8, -8, -9])
+def test_class_coverage_is_every_tile_with_a_sample(east_of_edge: int) -> None:
+    """One sample, beside an edge that five levels have: a coarse sample on the edge stands for what
+    is near it on both sides, and is in the tiles on both sides."""
     tile = parse_tile("SU14SW")
     west, south = source_start(tile)
-    i, j = 117 * INTERVALS - 1, 30 * INTERVALS + 100
+    i, j = 112 * INTERVALS + east_of_edge, 30 * INTERVALS + 100
     valid = np.zeros((TILE_SIZE, TILE_SIZE), dtype=np.bool_)
     valid[j - south, i - west] = True
-    found = set(coverage(valid, tile))
-    assert {each for each in found if each.level == 0} == {TileId(0, 116, 30)}
-    for each in found:
-        half = reach(each.level)
-        for at, tile_at in ((i, each.x), (j, each.y)):
-            first = tile_at * (INTERVALS << each.level)
-            last = first + (INTERVALS << each.level)
-            assert first - half <= at < last + max(half, 1)
-    assert {each.level for each in found} == set(range(9))
+    expected = set()
+    for level in range(9):
+        # The one coarse sample that stands for it, and each tile that has that sample.
+        column, row = ((at + reach(level)) // (1 << level) for at in (i, j))
+        expected |= {
+            TileId(level, x, y)
+            for x in {column // INTERVALS, (column - 1) // INTERVALS}
+            for y in {row // INTERVALS, (row - 1) // INTERVALS}
+            if x >= 0 and y >= 0
+        }
+    assert set(coverage(valid, tile)) == expected
 
 
 # What covers the ground.
@@ -437,11 +442,23 @@ def test_scattered_trees_do_not_depend_on_the_tile() -> None:
     always = Applies(("past",), None, None)
     cover = Cover("wood", "woodland", Trees(200, 5, 15, "mixed"), 0, always, wood)
     left, right = scatter(west, cover), scatter(east, cover)
-    assert len(left[0]) + len(right[0]) == pytest.approx(400, abs=40)
     assert left[0].max() < 415_000 <= right[0].min()
     assert left[2].min() >= 5 and left[2].max() <= 15
-    again = scatter(west, cover)
-    assert all(np.array_equal(one, other) for one, other in zip(left, again, strict=True))
+    # One tree for every 50 square metres. The cells along the edge between the tiles have one each
+    # too, which they would not if the tiles disagreed about where it stands.
+    side = 50**0.5
+    cells = [
+        (int(x // side), int(y // side))
+        for points in (left, right)
+        for x, y in zip(points[0], points[1], strict=True)
+    ]
+    whole = {
+        (column, row)
+        for column in range(int(414_900 // side) + 1, int(415_100 // side))
+        for row in range(int(142_000 // side) + 1, int(142_100 // side))
+    }
+    assert len(cells) == len(set(cells))
+    assert whole <= set(cells)
 
 
 # Chunks.
