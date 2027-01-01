@@ -13,7 +13,7 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
-from cursus_pipeline import hedges, rasters, tables
+from cursus_pipeline import hedges, rasters, tables, way_widths
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.canopy import canopy_key
 from cursus_pipeline.ea_lidar import Survey
@@ -25,6 +25,7 @@ from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.tiles import AREA_EAST, AREA_NORTH, Tile
 from cursus_pipeline.versions import feature_key
 from cursus_pipeline.way_profiles import PROFILES
+from cursus_pipeline.way_widths import Widths, widest, width_of
 
 LINES = ("barrier.fence", "barrier.hedge", "barrier.wall")
 
@@ -72,9 +73,9 @@ class Openings:
         default_factory=lambda: {"barrier.hedge": 1.6, "barrier.fence": 0.1, "barrier.wall": 0.4}
     )
 
-    def reach(self, widths: Mapping[str, float]) -> float:
+    def reach(self) -> float:
         """How far from a barrier a way can matter to it."""
-        return max(widths.values()) / 2 + self.verge + self.widest / 2
+        return widest() / 2 + self.verge + self.widest / 2
 
 
 OPENINGS = Openings()
@@ -84,7 +85,7 @@ def openings(
     line: shapely.LineString,
     ways: Sequence[Version],
     gates: Sequence[Version],
-    widths: Mapping[str, float],
+    widths: Widths,
     options: Openings = OPENINGS,
 ) -> list[shapely.Geometry]:
     """What to take out of a barrier."""
@@ -97,7 +98,7 @@ def openings(
                 continue
             sine = abs(np.sin(_heading(line, point) - _heading(way.geometry, point)))
             if sine >= np.sin(np.radians(options.angle)):
-                found.append(point.buffer((widths[way.class_] / 2 + options.beside) / sine))
+                found.append(point.buffer((width_of(way, widths) / 2 + options.beside) / sine))
     for gate in gates:
         if gate.geometry.distance(line) <= options.near:
             narrow = gate.attrs.get("value") in options.footgates
@@ -110,7 +111,7 @@ def beside_roads(
     points: NDArray[np.float64],
     halves: NDArray[np.float64],
     ways: Sequence[Version],
-    widths: Mapping[str, float],
+    widths: Widths,
     options: Openings,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Move the points of a barrier off the ways that it stands beside, given half its width at
@@ -128,7 +129,7 @@ def beside_roads(
         nearest = shapely.get_coordinates(shapely.line_interpolate_point(way.geometry, along))
         away = points - nearest
         distance = np.hypot(*away.T)
-        edge = widths[way.class_] / 2 + options.verge
+        edge = width_of(way, widths) / 2 + options.verge
         short = np.clip(edge + halves - distance, 0, options.moved)
         # What is past the end of a way is in front of it and not beside it.
         beside = (along > 0) & (along < way.geometry.length) & (distance > 0.05)
@@ -143,7 +144,7 @@ def beside_tracks(
     points: NDArray[np.float64],
     halves: NDArray[np.float64],
     ways: Sequence[Version],
-    widths: Mapping[str, float],
+    widths: Widths,
     options: Openings,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """The same for the tracks that a barrier runs along, all together, as one that goes on past a
@@ -256,7 +257,7 @@ def raised(
     gates: Sequence[Version],
     ground: Mosaic,
     canopy: Mosaic | None,
-    widths: Mapping[str, float] = PROFILES.widths,
+    widths: Widths = PROFILES.widths,
     options: Openings = OPENINGS,
 ) -> Iterator[Barrier]:
     """The stretches of a barrier between its gaps. What has no ground under it is left out."""
@@ -335,7 +336,7 @@ def barriers_task(
     sources: Collection[Tile],
     canopies: Mapping[Tile, Survey],
     options: Openings = OPENINGS,
-    widths: Mapping[str, float] = PROFILES.widths,
+    widths: Widths = PROFILES.widths,
 ) -> Task:
     """Raise the barriers that a tile owns.
 
@@ -365,7 +366,7 @@ def barriers_task(
                 stretches = list(
                     raised(
                         version,
-                        _near(crossing, version.geometry, options.reach(widths)),
+                        _near(crossing, version.geometry, options.reach()),
                         _near(gates, version.geometry, options.near),
                         ground,
                         measured if above else None,
@@ -408,7 +409,7 @@ def barriers_task(
         },
         outputs=[barriers_key(reconstruction, tile)],
         run=run,
-        modules=[hedges, rasters, tables, tile_grid],
+        modules=[hedges, rasters, tables, tile_grid, way_widths],
     )
 
 

@@ -24,7 +24,7 @@ import shapely
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
-from cursus_pipeline import rasters, tables
+from cursus_pipeline import rasters, tables, way_widths
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.canopy import canopy_key
 from cursus_pipeline.ea_lidar import Survey
@@ -34,6 +34,7 @@ from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain_edits import shaped_key
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.versions import feature_key
+from cursus_pipeline.way_widths import Widths, width_of
 
 type Metres = NDArray[np.float64]
 type Mask = NDArray[np.bool_]
@@ -813,7 +814,7 @@ def decks_of(
     ways: Ways,
     lidar: Lidar,
     within: shapely.Polygon,
-    widths: Mapping[str, float],
+    widths: Widths,
     options: Finding,
     water: Water,
 ) -> list[Deck]:
@@ -826,7 +827,7 @@ def decks_of(
     along = along[here[0] : here[-1] + 1]
     ground, surface = lidar.at(axis.at(along))
     mapped = crossings(way, axis, ways, options)
-    half = widths[way.class_] / 2
+    half = width_of(way, widths) / 2
     found = []
     for gap in gaps(along, ground, surface, axis.length, mapped, options):
         if gap.refused is None:
@@ -880,7 +881,7 @@ def decks_near(
     tile: Tile,
     ways: Ways,
     lidar: Lidar,
-    widths: Mapping[str, float],
+    widths: Widths,
     options: Finding = FINDING,
     water: Water | None = None,
 ) -> list[Deck]:
@@ -1114,7 +1115,7 @@ def decks_task(
     sources: Collection[Tile],
     owners: Collection[Tile],
     canopies: Mapping[Tile, Survey],
-    widths: Mapping[str, float],
+    widths: Widths,
     water: Mapping[Tile, str] = MappingProxyType({}),
     options: Finding = FINDING,
 ) -> Task:
@@ -1163,5 +1164,5 @@ def decks_task(
         },
         outputs=[decks_key(reconstruction, tile)],
         run=run,
-        modules=[rasters, tables, tile_grid],
+        modules=[rasters, tables, tile_grid, way_widths],
     )

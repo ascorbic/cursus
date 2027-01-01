@@ -10,11 +10,12 @@ from itertools import pairwise
 
 import shapely
 
-from cursus_pipeline import tables
+from cursus_pipeline import tables, way_widths
 from cursus_pipeline.tables import GraphEdge, GraphNode, Node, Version
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.versions import feature_key
+from cursus_pipeline.way_widths import WIDTHS, Widths, width_of
 
 
 def graph_key(reconstruction: str, table: str, tile: Tile | None = None) -> str:
@@ -23,7 +24,9 @@ def graph_key(reconstruction: str, table: str, tile: Tile | None = None) -> str:
     return f"{within}/{f'tile={tile.ea_name}' if tile else 'area'}/{table}.parquet"
 
 
-def build(ways: Iterable[Version]) -> tuple[list[GraphNode], list[GraphEdge]]:
+def build(
+    ways: Iterable[Version], widths: Widths = WIDTHS
+) -> tuple[list[GraphNode], list[GraphEdge]]:
     """Cut ways at every node that they share, and at their ends.
 
     Two ways that cross without sharing a node do not join, whatever their shapes.
@@ -37,7 +40,7 @@ def build(ways: Iterable[Version]) -> tuple[list[GraphNode], list[GraphEdge]]:
             index for index, node in enumerate(way.nodes) if index in (0, last) or uses[node.id] > 1
         ]
         for part, (start, end) in enumerate(pairwise(cuts)):
-            edge = _edge(way, part, way.nodes[start : end + 1])
+            edge = _edge(way, part, way.nodes[start : end + 1], widths)
             # A way that names the same node twice running goes nowhere between them.
             if edge.length > 0:
                 edges.append(edge)
@@ -50,7 +53,7 @@ def build(ways: Iterable[Version]) -> tuple[list[GraphNode], list[GraphEdge]]:
     return nodes, edges
 
 
-def _edge(way: Version, part: int, nodes: Sequence[Node]) -> GraphEdge:
+def _edge(way: Version, part: int, nodes: Sequence[Node], widths: Widths) -> GraphEdge:
     line = shapely.LineString([(node.easting, node.northing) for node in nodes])
     attrs = way.attrs
 
@@ -70,6 +73,7 @@ def _edge(way: Version, part: int, nodes: Sequence[Node]) -> GraphEdge:
         bridge=bool(attrs.get("bridge")),
         tunnel=bool(attrs.get("tunnel")),
         layer=int(attrs.get("layer") or 0),
+        width=width_of(way, widths),
         length=line.length,
         nodes=tuple(nodes),
         geometry=line,
@@ -77,10 +81,10 @@ def _edge(way: Version, part: int, nodes: Sequence[Node]) -> GraphEdge:
     )
 
 
-def graph_task(reconstruction: str, tiles: Sequence[Tile]) -> Task:
+def graph_task(reconstruction: str, tiles: Sequence[Tile], widths: Widths = WIDTHS) -> Task:
     def run(context: TaskContext) -> dict[str, Json]:
         ways = tables.read_all((context.input(tile.ea_name.lower()) for tile in tiles), Version)
-        nodes, edges = build(ways)
+        nodes, edges = build(ways, widths)
         _write(context, None, nodes, edges)
         for tile in tiles:
             owned = [edge for edge in edges if edge.owner_tile == tile.ea_name]
@@ -98,6 +102,7 @@ def graph_task(reconstruction: str, tiles: Sequence[Tile]) -> Task:
         name="reconstruct-graph",
         version="1",
         scope={"reconstruction": reconstruction},
+        params={"widths": dict(widths)},
         inputs={
             tile.ea_name.lower(): feature_key(reconstruction, "way", tile, "features")
             for tile in tiles
@@ -108,5 +113,5 @@ def graph_task(reconstruction: str, tiles: Sequence[Tile]) -> Task:
             for table in ("nodes", "edges")
         ],
         run=run,
-        modules=[tables],
+        modules=[tables, way_widths],
     )

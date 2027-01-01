@@ -613,7 +613,7 @@ Way profiles are generated, not authored, in four steps that keep every task loc
 1. Build the way graph (see [The way graph](#the-way-graph)).
 2. Per tile, compute the terrain after restorations and landforms, as its own output, and the [gaps under decks](#gaps-under-decks) that are laid over it.
 3. Per owner tile, compute a height for each node as a fixed function of that terrain within a set radius, then smooth each edge between its two fixed ends so that no result depends on the whole network (see [Along a way](#along-a-way)). The result is a three-dimensional centreline for each way, at `centrelines/tile=<tile>/centrelines.parquet`.
-4. Per tile, apply every centreline whose buffer touches the tile, including those owned by neighbouring tiles: flatten the cross-section across a width taken from the way's class (no width data exists), and blend back to the ground over a shoulder (see [Across a way](#across-a-way)).
+4. Per tile, apply every centreline whose buffer touches the tile, including those owned by neighbouring tiles: flatten the cross-section across the [width](#widths) of the way, and blend back to the ground over a shoulder (see [Across a way](#across-a-way)).
 
 `centrelines.parquet` has a row for each graph edge: `way`, `part`, `class`, `width`, `shapes_terrain` (false for what is not smoothed), `stations` (a list of `{easting, northing, height, node}`, where `height` is null without terrain and `node` is null for a point put in between two vertices), `geometry` and `owner_tile`. Ways that are not smoothed are there too, because the published world needs their heights. A tunnel that is not under a deck runs straight from one end to the other, and so does a bridge over a gap that was refused.
 
@@ -631,12 +631,30 @@ Way profiles are generated, not authored, in four steps that keep every task loc
 - The change applies in full across the width, and fades over the shoulder along a curve that is level at both ends. Where several ways are in reach, the largest share counts.
 - A sample depends only on its own position, so a tile built alone is the same as one built with its neighbours.
 
+#### Widths
+
+The same width shapes the ground, paints its class and is published. The first of these that applies:
+
+| A way with                                                 | Width (m)              |
+| ---------------------------------------------------------- | ---------------------- |
+| `width`, from `1` to `20`                                  | As mapped              |
+| A major road, `lanes` of 3 or more, or 2 if one-way        | `3.65` for each        |
+| `trunk`                                                    | `7.8`, one-way `7.3`   |
+| `primary`                                                  | `6.8`, one-way `4.5`   |
+| `secondary`                                                | `6.5`, one-way `4.5`   |
+| `tertiary` with two or more `lanes`                        | `6.8`                  |
+| Any other `way.road.major`, and any other `way.road.minor` | `6.8` and `5.5`        |
+| `way.road.service`, `way.track` and `way.path`             | `4.0`, `3.0` and `1.5` |
+
+A roundabout is not one-way here, and a slip road is as the road it is of. Those for roads were measured in the intensity of the lidar on six tiles, as the width at half height of the dark strip that tarmac makes between grass: the medians were `7.8` m on the A303, `7.3` m on each side of it where it is a dual carriageway, which is what the standard for one is, `6.9` m on the A360, `6.4` m on B roads, and on `tertiary` roads `6.9` m with two lanes mapped and `5.6` m with none. Roads that are `unclassified` are from `3.7` to `6.5` m, and nothing that is mapped says which.
+
 **Junctions.** Where three or more edges that shape the terrain end at a node, there is also a patch: a disc as wide as the widest way there plus the corner distance on each side. It goes through the height of the node, and slopes as near as possible to the ways that meet there, each counted by its width. It joins the mean like a piece of a way.
 
 Limits that keep way smoothing honest:
 
 - **Cap.** The height change is capped.
 - **Shoulders.** A shoulder may add only so much to the gradient of the ground. As it is steepest in the middle, at `1.5` times the change over its width, this limits the change too: to the gradient times the width over `1.5`. The lower of this and the cap applies. With the defaults that is the cap, at `0.3` m.
+- **Things on roads.** The survey's own filter leaves parts of cars and other things on roads, such as a lump of `0.66` m on the A303 east of Stonehenge. So on a road, out to its edge, whatever is above the cap is taken right off if the surface `5` to `10` m before it and after it is within the cap of the profile. The ground beside a road in a cutting is high all along, and keeps the cap. The record counts such samples as `lump_samples`.
 - **Report.** The record of the ground task lists under `capped` each way that asked for more, with the number of samples across its width and on its shoulders, the most it asked for across its width, and where.
 - **Sites.** Nothing changes inside a `site` polygon, so that banks and ditches of earthworks survive a track crossing them. The change fades out over a distance before the edge. The same holds inside every scheduled monument, if the reconstruction admits the `monuments` layer, whatever outline the site itself has.
 - **Tunnels and any way on a non-zero layer** are skipped, unless they pass under a [deck](#decks), and so is a bridge over a gap that was [refused](#gaps-under-decks). Any other bridge is smoothed like the road on both sides of it, whether it has a deck or lies on the ground.
@@ -699,16 +717,16 @@ Living England's built-up land is above the crop map because crop cells are `69`
 
 **Ways.** The first of these that applies:
 
-| A way with                                                                                                                          | Is                                     |
-| ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| A sealed surface: `asphalt`, `concrete`, `paved`, `paving_stones`, `sett`, `chipseal` or `metal`                                    | Tarmac, of one of two grades           |
-| Surface `grass`, or track grade 5                                                                                                   | Grass                                  |
-| Track grade 4                                                                                                                       | `grassy_track`                         |
-| A loose surface: `gravel`, `fine_gravel`, `pebblestone`, `compacted`, `dirt`, `earth`, `ground`, `mud`, `rock`, `sand` or `unpaved` | `chalk_track`                          |
-| Track grade 2 or 3                                                                                                                  | `chalk_track`                          |
-| Track grade 1, or the class of a road                                                                                               | Tarmac, of one of two grades           |
-| The class of a path                                                                                                                 | `path`                                 |
-| Nothing else, which leaves tracks with no tags                                                                                      | `chalk_track`                          |
+| A way with                                                                                                                          | Is                           |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| A sealed surface: `asphalt`, `concrete`, `paved`, `paving_stones`, `sett`, `chipseal` or `metal`                                    | Tarmac, of one of two grades |
+| Surface `grass`, or track grade 5                                                                                                   | Grass                        |
+| Track grade 4                                                                                                                       | `grassy_track`               |
+| A loose surface: `gravel`, `fine_gravel`, `pebblestone`, `compacted`, `dirt`, `earth`, `ground`, `mud`, `rock`, `sand` or `unpaved` | `chalk_track`                |
+| Track grade 2 or 3                                                                                                                  | `chalk_track`                |
+| Track grade 1, or the class of a road                                                                                               | Tarmac, of one of two grades |
+| The class of a path                                                                                                                 | `path`                       |
+| Nothing else, which leaves tracks with no tags                                                                                      | `chalk_track`                |
 
 **Verges.** Maps of crops go up to a road or across it, but farmed land stops short. So farmed classes (`arable`, the cereals, `oilseed_rape` and `temporary_grass`) are `grassland` within `5` m of the edge of a sealed `way.road.major`, and within `2.5` m of that of a sealed `way.road.minor`. Nothing else beside a road is changed.
 

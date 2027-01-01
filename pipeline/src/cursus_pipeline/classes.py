@@ -24,7 +24,7 @@ import shapely
 from numpy.typing import NDArray
 
 from cursus_pipeline import decks as decking
-from cursus_pipeline import heights, rasters, tables, way_profiles, worn
+from cursus_pipeline import heights, rasters, tables, way_profiles, way_widths, worn
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.decks import decks_key, slabs_key
@@ -37,6 +37,7 @@ from cursus_pipeline.terrain import BLOCK_LEVEL, Build, Reconstruction, ground_k
 from cursus_pipeline.tiles import TILE_SIZE, Tile
 from cursus_pipeline.versions import feature_key
 from cursus_pipeline.way_profiles import PROFILES, box_of, grounded_by, is_on_ground, rests
+from cursus_pipeline.way_widths import Widths, width_of
 from cursus_pipeline.worn import WEAR, Piece, Shares, Unexplained, Wear
 
 type Codes = NDArray[np.uint8]
@@ -240,7 +241,7 @@ def paint_ways(
     codes: Codes,
     tile: Tile,
     ways: Iterable[Version],
-    widths: Mapping[str, float],
+    widths: Widths,
     decks: Iterable[Deck] = (),
     outlines: Mapping[str, Sequence[shapely.Geometry]] = MappingProxyType({}),
     verges: Mapping[str, float] = MappingProxyType({}),
@@ -260,9 +261,9 @@ def paint_ways(
         if not rests(way.feature, bridge, tunnel, layer, grounded):
             continue
         kind = laid(way)
-        found[kind] += outlines.get(way.feature) or [way.geometry.buffer(widths[way.class_] / 2)]
+        found[kind] += outlines.get(way.feature) or [way.geometry.buffer(width_of(way, widths) / 2)]
         if kind.is_sealed and (verge := verges.get(way.class_)):
-            beside.append(way.geometry.buffer(widths[way.class_] / 2 + verge))
+            beside.append(way.geometry.buffer(width_of(way, widths) / 2 + verge))
     farmed = np.isin(codes, [CODES[name] for name in FARMED])
     uncut = burn(tile, [(each, 1) for each in beside]) == 1
     codes = np.where(uncut & farmed, np.uint8(CODES["grassland"]), codes)
@@ -531,7 +532,7 @@ def track_widths(
     tile: Tile,
     ways: Iterable[Version],
     shares: Shares,
-    widths: Mapping[str, float],
+    widths: Widths,
     options: Wear,
 ) -> dict[str, list[Piece]]:
     """The pieces of every unsealed track that reaches a tile, by feature, with their widths.
@@ -550,7 +551,7 @@ def track_widths(
         near = tree.query(way.geometry, "dwithin", 2 * options.aside + options.nearer)
         others = [loose[each].geometry for each in sorted(near.tolist()) if loose[each] is not way]
         found[way.feature] = worn.track_pieces(
-            way.geometry, widths[way.class_], others, shares, options
+            way.geometry, width_of(way, widths), others, shares, options
         )
     return found
 
@@ -588,7 +589,7 @@ class Worn:
             "on": {each.name: int(under[each.code]) for each in TABLE if under[each.code]},
         }
 
-    def widths(self, tile: Tile, widths: Mapping[str, float]) -> dict[str, Json]:
+    def widths(self, tile: Tile, widths: Widths) -> dict[str, Json]:
         """The tracks that are wider than their class: how far along, in metres, how wide each
         piece there is and how much bare ground was measured."""
         here = shapely.box(*tile.bounds)
@@ -619,7 +620,7 @@ def weigh_evidence(
     tile: Tile,
     evidence: Evidence,
     context: TaskContext,
-    widths: Mapping[str, float],
+    widths: Widths,
     options: Wear,
 ) -> Worn:
     shared, mapped, measured = evidence.paths(context)
@@ -691,7 +692,7 @@ def classes_task(
     cover: Sequence[Cover],
     observed: Mapping[str, str],
     evidence: Evidence | None = None,
-    widths: Mapping[str, float] = PROFILES.widths,
+    widths: Widths = PROFILES.widths,
     options: Painting = PAINTING,
     wear: Wear = WEAR,
 ) -> Task:
@@ -785,7 +786,7 @@ def classes_task(
         },
         outputs=[*keys.values(), *([review_key(plan.name, tile)] if evidence else [])],
         run=run,
-        modules=[decking, heights, rasters, tables, tile_grid, way_profiles, worn],
+        modules=[decking, heights, rasters, tables, tile_grid, way_profiles, way_widths, worn],
     )
 
 

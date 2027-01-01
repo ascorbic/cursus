@@ -33,6 +33,7 @@ TILES = [parse_tile(name) for name in ("SU14SW", "SU14SE", "SU14NW", "SU14NE")]
 AREA = Box.around((CORNER[0] - 60, CORNER[1] - 50, CORNER[0] + 60, CORNER[1] + 50))
 xs, ys = (each - corner for each, corner in zip(AREA.positions(), CORNER, strict=True))
 TRACK = PROFILES.widths["way.track"] / 2
+MAJOR = PROFILES.widths["way.road.major"] / 2
 
 
 class Terrain(Mosaic):
@@ -68,7 +69,9 @@ def edge(
     names = names or [f"{x},{y}" for x, y in points]
     nodes = tuple(Node(name, *place) for name, place in zip(names, places, strict=True))
     line = shapely.LineString(places)
-    values: dict[str, Any] = {"bridge": False, "tunnel": False, "layer": 0, **rest}
+    values: dict[str, Any] = {
+        "bridge": False, "tunnel": False, "layer": 0, "width": PROFILES.widths[class_], **rest
+    }  # fmt: skip
     return GraphEdge(
         way=f"f_{points}",
         part=0,
@@ -101,7 +104,8 @@ def change(
     """How much the ground changes."""
     found, before = Smoothed(), Terrain(shape).read(AREA)
     lines = lines_of(edges, shape)
-    return along_ways(before, AREA, lines, sites, PROFILES, found) - before, found
+    read = Terrain(shape).read
+    return along_ways(before, AREA, lines, sites, PROFILES, found, read=read) - before, found
 
 
 def near(x: float, y: float, distance: float) -> NDArray[np.bool_]:
@@ -200,7 +204,7 @@ def test_a_missing_bridge_does_not_pull_the_road_down() -> None:
 
     road = edge((-50, 0), (50, 0), class_="way.road.major")
     moved, _ = change([road], trench)
-    beyond = np.abs(xs) > 4 + PROFILES.radius + PROFILES.spacing + 7.5 / 2 + PROFILES.shoulder
+    beyond = np.abs(xs) > 4 + PROFILES.radius + PROFILES.spacing + MAJOR + PROFILES.shoulder
     assert np.abs(moved[:, beyond]).max() < 1e-9
     assert np.abs(moved).max() <= PROFILES.most
     lines = lines_of([road], trench)
@@ -232,6 +236,41 @@ def test_a_dead_end_on_a_slope_is_not_levelled(end: float) -> None:
 
     moved, _ = change([edge((-end, 0), (end, 0))], rising)
     assert np.abs(moved).max() < 1e-5
+
+
+@pytest.mark.parametrize("degrees", [0, 35])
+def test_what_the_survey_left_of_a_car_is_taken_off_a_road(degrees: float) -> None:
+    """All of it, and not only as much as the ground may change by. The road is on a slope."""
+    u, v = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+
+    def road(x: Metres, y: Metres) -> Metres:
+        return 100 - 0.03 * (x * u + y * v)
+
+    def with_car(x: Metres, y: Metres) -> Metres:
+        along, aside = x * u + y * v, y * u - x * v
+        car = (np.abs(along - 10) < 1.6) & (aside > 0) & (aside < 2)
+        return road(x, y) + np.where(car, 0.7, 0)
+
+    ends = ((-48 * u, -48 * v), (48 * u, 48 * v))
+    moved, found = change([edge(*ends, class_="way.road.major")], with_car)
+    x, y = np.meshgrid(xs, ys)
+    after = Terrain(with_car).read(AREA) + moved - road(x, y)
+    assert np.abs(after).max() < 0.1
+    assert found.lumps and not found.capped
+    # A track has real lumps, and keeps them but for what it may change by.
+    moved, found = change([edge(*ends)], with_car)
+    assert np.abs(moved).max() == pytest.approx(PROFILES.most) and not found.lumps
+
+
+def test_a_bank_is_not_taken_for_something_on_the_road() -> None:
+    """The road is mapped partly in the side of a cutting, which is long."""
+
+    def cutting(x: Metres, y: Metres) -> Metres:
+        return np.where(y > 2.1, 101.0, 100.0)
+
+    moved, found = change([edge((-50, 0), (50, 0), class_="way.road.major")], cutting)
+    assert np.abs(moved).max() == pytest.approx(PROFILES.most)
+    assert not found.lumps and found.capped
 
 
 def test_the_cap_and_the_limit_on_shoulders() -> None:
@@ -380,7 +419,7 @@ def test_the_ground_under_a_bridge_is_that_of_the_way_below() -> None:
     approach = edge((-50, 0), (-20, 0), class_="way.road.major")
     alone, _ = change([below], rough)
     together, _ = change([below, over, approach], rough)
-    under = xs > -20 + 7.5 / 2 + PROFILES.shoulder
+    under = xs > -20 + MAJOR + PROFILES.shoulder
     assert np.array_equal(alone[:, under], together[:, under])
 
 
@@ -429,9 +468,10 @@ def pieces(name: str) -> Iterator[Box]:
 )
 def test_any_part_is_the_same_as_in_the_whole(edges: list[GraphEdge], cut: str) -> None:
     site = box_of(-25, 8, -4, 30)
-    before = Terrain(rough).read(AREA)
+    terrain = Terrain(rough)
+    before = terrain.read(AREA)
     lines = lines_of(edges, rough)
-    whole = along_ways(before, AREA, lines, [site], PROFILES, Smoothed())
+    whole = along_ways(before, AREA, lines, [site], PROFILES, Smoothed(), read=terrain.read)
     assert (whole != before).any()
     for box in pieces(cut):
         chosen = lines
@@ -439,5 +479,23 @@ def test_any_part_is_the_same_as_in_the_whole(edges: list[GraphEdge], cut: str) 
             (tile,) = (each for each in TILES if tile_box(each).overlap(box))
             chosen = [line for line in lines if tables.touches(line.geometry, tile)]
         part = box.within(AREA)
-        alone = along_ways(before[part], box, chosen, [site], PROFILES, Smoothed())
+        alone = along_ways(
+            before[part], box, chosen, [site], PROFILES, Smoothed(), read=terrain.read
+        )
+        assert np.array_equal(alone, whole[part])
+
+
+@pytest.mark.parametrize("cut", ["tiles", "columns", "odd"])
+def test_a_car_goes_from_every_part_alike(cut: str) -> None:
+    def with_car(x: Metres, y: Metres) -> Metres:
+        return rough(x, y) + np.where((np.abs(x) < 2) & (np.abs(y) < 2), 0.8, 0)
+
+    terrain, found = Terrain(with_car), Smoothed()
+    before = terrain.read(AREA)
+    lines = lines_of([edge((-48, -6), (48, 5), class_="way.road.major")], with_car)
+    whole = along_ways(before, AREA, lines, [], PROFILES, found, read=terrain.read)
+    assert found.lumps
+    for box in pieces(cut):
+        part = box.within(AREA)
+        alone = along_ways(before[part], box, lines, [], PROFILES, Smoothed(), read=terrain.read)
         assert np.array_equal(alone, whole[part])

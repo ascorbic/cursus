@@ -12,7 +12,7 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
-from cursus_pipeline import classes, osgb, sentinel2, tables, way_profiles, worn
+from cursus_pipeline import classes, osgb, sentinel2, tables, way_profiles, way_widths, worn
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.classes import PAINTING, Painting, laid, water_shapes
 from cursus_pipeline.osgb import to_utm30
@@ -21,6 +21,7 @@ from cursus_pipeline.tables import Observation
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.way_profiles import PROFILES
+from cursus_pipeline.way_widths import width_of
 from cursus_pipeline.worn import SIDE, UNKNOWN, Shares, positions
 
 LAYER = "bareness"
@@ -122,7 +123,7 @@ def hidden_by(rows: Sequence[Observation], painting: Painting) -> Iterator[shape
         if row.role == "building" or (row.role == "landuse" and built):
             yield row.geometry
         elif row.role == "way" and not row.attrs.get("tunnel") and laid(row).is_sealed:
-            yield row.geometry.buffer(PROFILES.widths[row.class_] / 2)
+            yield row.geometry.buffer(width_of(row, PROFILES.widths) / 2)
     yield from water_shapes(rows, painting)
 
 
@@ -192,5 +193,5 @@ def observe_task(
         inputs={**sources, "osm": osm},
         outputs=[key],
         run=run,
-        modules=[classes, osgb, sentinel2, tables, tile_grid, way_profiles, worn],
+        modules=[classes, osgb, sentinel2, tables, tile_grid, way_profiles, way_widths, worn],
     )

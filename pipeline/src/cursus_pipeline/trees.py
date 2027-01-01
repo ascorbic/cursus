@@ -14,7 +14,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
 from cursus_pipeline import decks as decking
-from cursus_pipeline import genera, osgb, pixels, rasters, solids, species_map, tables
+from cursus_pipeline import genera, osgb, pixels, rasters, solids, species_map, tables, way_widths
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.canopy import canopy_key
@@ -30,6 +30,7 @@ from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.tiles import TILE_SIZE, Tile
 from cursus_pipeline.versions import feature_key
 from cursus_pipeline.way_profiles import PROFILES
+from cursus_pipeline.way_widths import Widths, width_of
 
 
 @dataclass(frozen=True)
@@ -228,7 +229,7 @@ def blocked_by(
     buildings: Iterable[Version],
     ways: Iterable[Version],
     sites: Iterable[Version],
-    widths: Mapping[str, float],
+    widths: Widths,
     clearance: float,
     decks: Iterable[Deck] = (),
 ) -> list[tuple[shapely.Geometry, int]]:
@@ -236,7 +237,7 @@ def blocked_by(
     decks of bridges, which the terrain model leaves out."""
     return [
         *((each.geometry.buffer(clearance), 1) for each in buildings),
-        *((each.geometry.buffer(widths[each.class_] / 2), 1) for each in ways),
+        *((each.geometry.buffer(width_of(each, widths) / 2), 1) for each in ways),
         *((each.geometry.buffer(clearance), 1) for each in sites if each.class_ in STANDING),
         *((each.geometry, 1) for each in decks if each.treatment in decking.CLOSED),
     ]
@@ -334,7 +335,7 @@ def trees_task(
     woods: str | None = None,
     leaves: Leaves | None = None,
     options: Detection = DETECTION,
-    widths: Mapping[str, float] = PROFILES.widths,
+    widths: Widths = PROFILES.widths,
     rule: Rule = RULE,
 ) -> Task:
     """Place the trees of a tile.
@@ -465,6 +466,7 @@ def trees_task(
             solids,
             tables,
             tile_grid,
+            way_widths,
             *((genera, osgb, pixels, species_map) if told else ()),
         ],
     )

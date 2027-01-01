@@ -293,6 +293,8 @@ def way_records(
     ends there or that it meets another.
     """
     attrs = version.attrs
+    ends = (("mark_start", lines[0].stations[0]), ("mark_end", lines[-1].stations[-1]))
+    marks = {end.node: attrs[name] for name, end in ends if attrs.get(name) and end.node}
     for part, (chunk, stations) in enumerate(cut(lines)):
         line = shapely.LineString([(each.easting, each.northing) for each in stations])
         yield (
@@ -329,6 +331,8 @@ def way_records(
                 "sidewalk": attrs.get("sidewalk"),
                 "speedLimit": attrs.get("speed_limit"),
                 "roundabout": bool(attrs.get("roundabout")),
+                "centreLine": attrs.get("centre_line"),
+                "marks": {each.node: marks[each.node] for each in stations if each.node in marks},
             },
         )
 

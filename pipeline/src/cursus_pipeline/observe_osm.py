@@ -6,8 +6,10 @@ tile with its margin, or else of Overpass responses. Those have only what touche
 so the task reads the responses of the neighbours too.
 """
 
+import math
 import re
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from itertools import pairwise
 from typing import Any
 
 import shapely
@@ -187,7 +189,7 @@ def observations(
                 observed_to=None,
                 observed_basis="unknown",
                 class_=class_,
-                attrs=attributes(role, tags),
+                attrs=attributes(role, tags) | (giving_way(element, kept) if role == "way" else {}),
                 tags=tags,
                 nodes=nodes,
                 geometry=shape,
@@ -303,6 +305,9 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
             "tunnel": True if tags.get("tunnel", "no") != "no" else None,
             "layer": _whole(tags.get("layer")),
             "lanes": _whole(tags.get("lanes")),
+            "width": _number(tags.get("width")),
+            # Lines that nobody may cross are why nobody may overtake.
+            "centre_line": "double" if tags.get("overtaking") == "no" else None,
             # That a road has markings goes without saying.
             "lane_markings": False if tags.get("lane_markings") == "no" else None,
             "sidewalk": _sidewalk(tags),
@@ -331,6 +336,40 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
     elif role == "landuse":
         found["value"] = _land(tags)
     return {name: value for name, value in found.items() if value is not None}
+
+
+# How far from the end of a road the line for giving way there can be, in metres along it.
+GIVES_WAY = 30.0
+
+
+def giving_way(way: Mapping[str, Any], elements: Mapping[str, dict[str, Any]]) -> Attributes:
+    """Which ends of a road have a line for giving way, by nodes along it that say so.
+
+    One without a direction is for the nearer end. What is between two roads that cross, or too far
+    from an end, says nothing of either.
+    """
+    found: Attributes = {}
+    points = way["geometry"]
+    for index, node in enumerate(way["nodes"]):
+        tags = elements.get(f"node/{node}", {"tags": {}})["tags"]
+        if tags.get("highway") != "give_way":
+            continue
+        before, after = _length(points[: index + 1]), _length(points[index:])
+        known = {"forward": "mark_end", "backward": "mark_start"}
+        nearer = "mark_start" if before < after else "mark_end"
+        end = known.get(tags.get("direction", ""), nearer)
+        if (before if end == "mark_start" else after) <= GIVES_WAY:
+            found[end] = "double"
+    return found
+
+
+def _length(points: Sequence[Mapping[str, float]]) -> float:
+    """Near enough, in metres."""
+    return sum(
+        math.hypot((b["lat"] - a["lat"]) * 111_200,
+                   (b["lon"] - a["lon"]) * 111_320 * math.cos(math.radians(a["lat"])))
+        for a, b in pairwise(points)
+    )  # fmt: skip
 
 
 def _sidewalk(tags: Mapping[str, str]) -> str | None:

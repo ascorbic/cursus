@@ -15,7 +15,7 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
-from cursus_pipeline import classes, heights, rasters, tables, way_profiles
+from cursus_pipeline import classes, heights, rasters, tables, way_profiles, way_widths
 from cursus_pipeline import decks as decking
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.classes import CODES, NO_DATA, ON_DECK, Laid, laid
@@ -36,6 +36,7 @@ from cursus_pipeline.way_profiles import (
     centreline_key,
     site_polygons,
 )
+from cursus_pipeline.way_widths import Widths, width_of
 
 type Metres = NDArray[np.float64]
 type Mask = NDArray[np.bool_]
@@ -129,7 +130,7 @@ def ways_on(
     box: Box,
     outline: shapely.Polygon,
     carried: Sequence[Version],
-    widths: Mapping[str, float],
+    widths: Widths,
     strip: float,
 ) -> NDArray[np.uint8]:
     """The ground class of the way at each sample of a deck, or no data beside them all."""
@@ -143,7 +144,7 @@ def ways_on(
         # First the strips left over at the sides, and then the ways themselves, the one that goes
         # on top last.
         for way in sorted(carried, key=lambda each: (order.index(laid(each)), each.feature)):
-            kind, half = laid(way), widths[way.class_] / 2
+            kind, half = laid(way), width_of(way, widths) / 2
             away = shapely.distance(way.geometry, points)
             on = away <= half if not strips else (away > half) & (away + within <= half + strips)
             codes[on] = CODES[ON_DECK.get(kind, kind.value)]
@@ -155,7 +156,7 @@ def slab_of(
     ways: Mapping[str, Version],
     shaping: Shaping,
     below: float,
-    widths: Mapping[str, float],
+    widths: Widths,
     options: Slabs = SLABS,
 ) -> Slab:
     first = group[0]
@@ -281,5 +282,5 @@ def slabs_task(
         },
         outputs=[slabs_key(reconstruction, tile)],
         run=run,
-        modules=[classes, decking, heights, rasters, tables, tile_grid, way_profiles],
+        modules=[classes, decking, heights, rasters, tables, tile_grid, way_profiles, way_widths],
     )

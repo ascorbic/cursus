@@ -8,7 +8,7 @@ window, whose last digit can depend on the size of an array.
 """
 
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass, field
 from itertools import pairwise
 
@@ -36,6 +36,7 @@ from cursus_pipeline.terrain import Reconstruction, coverage_key, ground_key
 from cursus_pipeline.terrain_edits import shaped_key
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.versions import feature_key
+from cursus_pipeline.way_widths import WIDTHS, Widths
 from cursus_pipeline.waygraph import graph_key
 
 type Metres = NDArray[np.float64]
@@ -48,16 +49,8 @@ EASE = 1.5
 class Profiles:
     """How ways shape the ground. Distances are in metres. All provisional."""
 
-    # Width by class, because no source has widths.
-    widths: Mapping[str, float] = field(
-        default_factory=lambda: {
-            "way.road.major": 7.5,
-            "way.road.minor": 5.5,
-            "way.road.service": 4.0,
-            "way.track": 3.0,
-            "way.path": 1.5,
-        }
-    )
+    # For `width_of`.
+    widths: Widths = field(default_factory=lambda: dict(WIDTHS))
     # The height at a point of a centreline is the mean of the terrain within this distance.
     radius: float = 2.0
     # The longest gap between points along a centreline.
@@ -72,6 +65,9 @@ class Profiles:
     shoulder: float = 2.5
     # The most that the ground may change.
     cap: float = 0.3
+    # Something on a road that is no part of it, such as what the survey has left of a car, is taken
+    # off however high it is. It is one if the road is within the cap at these distances each way.
+    clear: tuple[float, ...] = (5.0, 6.0, 7.0, 8.0, 9.0, 10.0)
     # The most that a shoulder may add to the gradient of the ground.
     gradient: float = 0.2
     # How far the patch at a junction reaches beyond the edge of the widest way there.
@@ -218,7 +214,7 @@ def centreline(
         way=edge.way,
         part=edge.part,
         class_=edge.class_,
-        width=options.widths[edge.class_],
+        width=edge.width,
         shapes_terrain=shapes_terrain,
         stations=tuple(
             Station(x, y, float(height) if np.isfinite(height) else None, node)
@@ -320,6 +316,8 @@ class Smoothed:
 
     capped: defaultdict[str, Limited] = field(default_factory=lambda: defaultdict(Limited))
     changed: int = 0
+    # Samples of things on roads that were taken off.
+    lumps: int = 0
     junctions: int = 0
 
 
@@ -517,12 +515,14 @@ def along_ways(
     options: Profiles,
     found: Smoothed,
     closed: Sequence[Fill | Bar] = (),
+    read: Callable[[Box], Metres] | None = None,
 ) -> Metres:
     """Flatten the ground across every way in a box, and at the junctions of the ways.
 
     `lines` must always be in the same order, because adding in another order can change the last
     digit, and must have every edge that ends at a node in reach of the box. `closed` are the gaps
-    that the surface already has closed.
+    that the surface already has closed. `read` gives the surface of any other box, which is what
+    it takes to tell a lump on a road from the side of a cutting.
     """
     blend = _Blend(box, closed)
     for patch in patches(lines, options):
@@ -537,10 +537,95 @@ def along_ways(
     wanted = np.where(touched, height - surface, 0)
     for site, rows, columns, points in _near_sites(touched, box, sites, options.site_fade):
         share[rows, columns] *= 1 - _ease(shapely.distance(site, points) / options.site_fade)
-    change: Metres = share * np.clip(wanted, -options.most, options.most)
+    allowed = np.clip(wanted, -options.most, options.most)
+    if read is not None:
+        high = np.nonzero((wanted < -options.most) & (blend.share == 1))
+        lumps = on_roads(box, high, height[high], lines, read, options)
+        rows, columns = (each[lumps] for each in high)
+        allowed[rows, columns] = wanted[rows, columns]
+        found.lumps += int(lumps.sum())
+        # So they are not noted as more than was allowed.
+        wanted[rows, columns] = 0
+    change: Metres = share * allowed
     _note(found, blend, box, wanted, share, options.most)
     found.changed += int((change != 0).sum())
     return surface + change
+
+
+def on_roads(
+    box: Box,
+    samples: tuple[NDArray[np.int_], ...],
+    height: Metres,
+    lines: Iterable[Centreline],
+    read: Callable[[Box], Metres],
+    options: Profiles,
+) -> NDArray[np.bool_]:
+    """Which samples are of something on a road, where the surface is well above its profile.
+
+    `height` is that of the profile at each. Before and after it, as far from the middle of the
+    road, the surface is where the profile has it. Beside a road that is mapped in the wrong place,
+    or in a cutting that is narrower than it, the ground is high all along.
+    """
+    rows, columns = samples
+    found = np.zeros(len(rows), dtype=np.bool_)
+    if not len(rows):
+        return found
+    eastings, northings = box.positions()
+    x, y = eastings[columns], northings[rows]
+    nearest = np.full(len(rows), np.inf)
+    # East, north and up for each metre along the road.
+    way = np.zeros((3, len(rows)))
+    bounds = (x.min(), y.min(), x.max(), y.max())
+    for line in lines:
+        half = line.width / 2
+        if not (line.shapes_terrain and line.class_.startswith("way.road.")):
+            continue
+        if not shapely.box(*bounds).buffer(half).intersects(line.geometry):
+            continue
+        for start, end in pairwise(line.stations):
+            dx, dy = end.easting - start.easting, end.northing - start.northing
+            length = float(np.sqrt(dx * dx + dy * dy))
+            if not length or start.height is None or end.height is None:
+                continue
+            dx, dy = dx / length, dy / length
+            east, north = x - start.easting, y - start.northing
+            beyond = east * dx + north * dy - np.clip(east * dx + north * dy, 0, length)
+            aside = north * dx - east * dy
+            away = np.sqrt(aside * aside + beyond * beyond)
+            closer = (away <= half) & (away < nearest)
+            nearest[closer] = away[closer]
+            way[:, closer] = np.array([[dx], [dy], [(end.height - start.height) / length]])
+    near = np.flatnonzero(np.isfinite(nearest))
+    if not near.size:
+        return found
+    around = Box.around(
+        (x[near].min(), y[near].min(), x[near].max(), y[near].max()), max(options.clear) + 2
+    )
+    surface = read(around)
+    is_clear = np.ones(len(near), dtype=np.bool_)
+    for side in (-1, 1):
+        off = np.array([
+            _between(surface, around, x[near] + side * away * way[0, near],
+                     y[near] + side * away * way[1, near])
+            - (height[near] + side * away * way[2, near])
+            for away in options.clear
+        ])  # fmt: skip
+        # Nothing is clear where there is no terrain: a comparison with it is never true.
+        is_clear &= np.abs(np.median(off, axis=0)) <= options.most
+    found[near] = is_clear
+    return found
+
+
+def _between(surface: Metres, box: Box, x: Metres, y: Metres) -> Metres:
+    """The surface at some places, from the four samples around each."""
+    eastings, northings = box.positions()
+    column, row = np.floor(x - eastings[0]), np.floor(y - northings[0])
+    across, up = x - eastings[0] - column, y - northings[0] - row
+    i, j = row.astype(int), column.astype(int)
+    south = surface[i, j] * (1 - across) + surface[i, j + 1] * across
+    north = surface[i + 1, j] * (1 - across) + surface[i + 1, j + 1] * across
+    found: Metres = south * (1 - up) + north * up
+    return found
 
 
 def _near_sites(
@@ -595,8 +680,17 @@ class Shaping:
 
     def joined(self, box: Box, found: Smoothed) -> Metres:
         """The surface that the ways run on, with every gap closed. Decks are a part of it."""
-        surface = Joined(self.shaped, self.closed).read(box)
-        return along_ways(surface, box, self.lines, self.sites, self.options, found, self.closed)
+        joined = Joined(self.shaped, self.closed)
+        return along_ways(
+            joined.read(box),
+            box,
+            self.lines,
+            self.sites,
+            self.options,
+            found,
+            self.closed,
+            joined.read,
+        )
 
     def surveyed(self, box: Box) -> Metres:
         """The terrain with its gaps open, apart from those that are filled."""
@@ -684,6 +778,7 @@ def ground_task(
         return {
             "runtime_tiles": len(coverage),
             "smoothed_samples": found.changed,
+            "lump_samples": found.lumps,
             "capped": {way: vars(each) for way, each in sorted(found.capped.items())},
         }
 

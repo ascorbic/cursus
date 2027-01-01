@@ -138,6 +138,10 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "sidewalk": str,
     "speed_limit": int,
     "roundabout": bool,
+    # Of a road: what is painted across each of its ends, and down its middle.
+    "mark_start": str,
+    "mark_end": str,
+    "centre_line": str,
     "value": str,
     "reliability": str,
     "probability": (int, float),
@@ -146,6 +150,17 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "listed_grade": str,
     "site_type": str,
     "period": str,
+}
+
+# What can be across the end of a road that gives way: two broken lines, one, a kerb laid flush and
+# no paint, or nothing.
+MARKS = ("double", "single", "kerb", "none")
+# What can be down the middle of one: a broken line, two solid ones, or nothing.
+CENTRE_LINES = ("broken", "double", "none")
+PAINTED: Mapping[str, tuple[str, ...]] = {
+    "mark_start": MARKS,
+    "mark_end": MARKS,
+    "centre_line": CENTRE_LINES,
 }
 
 # What a stone can be made of.
@@ -275,6 +290,8 @@ class GraphEdge:
     bridge: bool
     tunnel: bool
     layer: int
+    # In metres.
+    width: float
     length: float
     nodes: tuple[Node, ...]
     geometry: BaseGeometry
@@ -544,6 +561,7 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "bridge": pa.bool_(),
         "tunnel": pa.bool_(),
         "layer": pa.int32(),
+        "width": pa.float64(),
         "length": pa.float64(),
         "nodes": _NODES,
     },
@@ -855,6 +873,9 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
         for each in (name, f"{name}_mapped"):
             if (made := attrs.get(each)) is not None and made not in known:
                 raise TableError(f"{where}: {made!r} is not a {name}: see tables.FABRIC")
+    for name, known in PAINTED.items():
+        if (mark := attrs.get(name)) is not None and mark not in known:
+            raise TableError(f"{where}: {name} cannot be {mark!r}: see tables.PAINTED")
     if (form := attrs.get("form")) is not None and form not in FENCE_FORMS:
         raise TableError(f"{where}: {form!r} is not a form of fence: see tables.FENCE_FORMS")
 
