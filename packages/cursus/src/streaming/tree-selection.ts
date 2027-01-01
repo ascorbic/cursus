@@ -53,6 +53,12 @@ export interface SelectionOptions {
 	seconds: number;
 }
 
+interface Near {
+	placed: PlacedTrees;
+	k: number;
+	distance: number;
+}
+
 /** Metres a second by which the distance to the cards changes, when there are too many trees. */
 const SHIFT = 40;
 
@@ -65,7 +71,8 @@ export class TreeSelection {
 	);
 	/** Metres beyond which trees are cards now. */
 	reach = 0;
-	readonly #near: { placed: PlacedTrees; k: number; distance: number }[] = [];
+	readonly #near: Near[] = [];
+	readonly #order: Near[] = [];
 	readonly #distances: number[] = [];
 
 	/**
@@ -104,9 +111,14 @@ export class TreeSelection {
 		// Coming nearer has to be at once, or there could be too many.
 		const limit = this.reach + SHIFT * seconds;
 		this.reach = this.reach === 0 ? wanted : Math.min(wanted, limit);
+		// Nearest first, as leaves in front then save the work of drawing those behind them.
+		this.#order.length = 0;
 		for (let n = 0; n < found; n++) {
-			const { placed, k, distance } = this.#near[n]!;
-			if (distance >= this.reach) continue;
+			if (this.#near[n]!.distance < this.reach) this.#order.push(this.#near[n]!);
+		}
+		this.#order.sort((a, b) => a.distance - b.distance);
+		for (const near of this.#order) {
+			const { placed, k, distance } = near;
 			const { layout, x, z } = placed;
 			const { feet, shapes } = layout;
 			const at = k * 4;

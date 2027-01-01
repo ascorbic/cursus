@@ -122,7 +122,7 @@ export function buildTreeLayout({ trees, east, north }: TreeLayoutInput): TreeLa
 		if (form === "thorn") {
 			const metres = FLOWERING * 100;
 			const flowering = smoothScatter(x / metres, y / metres, 211) * 0.6 + random(6) * 0.4;
-			looks[k * 4 + 3] = Math.round(Math.min(1, Math.max(0, (flowering - 0.42) * 5)) * 255);
+			looks[k * 4 + 3] = Math.round(Math.min(1, Math.max(0, (flowering - 0.36) * 5)) * 255);
 		}
 		for (let axis = 0; axis < 3; axis++) {
 			// It leans and is lopsided, so it can reach a little further than its record says.

@@ -140,6 +140,13 @@ function leafy(
 			mass.at[1] + way[1] * reach * mass.flat,
 			mass.at[2] + way[2] * reach,
 		];
+		// Low down, the trunk and the forks of the boughs are to be seen.
+		const inward = Math.hypot(at[0], at[2]);
+		if (form !== "thorn" && at[1] < middle && inward < 0.34) {
+			const outward = (0.34 + 0.2 * r(9)) / Math.max(inward, 0.01);
+			at[0] *= outward;
+			at[2] *= outward;
+		}
 		const crown = unit([at[0], (at[1] - middle) * (2 / tall), at[2]]);
 		const normal = unit(add(add([0, 0.22, 0], way, 0.75), crown, 0.55));
 		// The spray faces roughly out of its mass, turned some way at random.
@@ -190,8 +197,9 @@ function leafy(
 		];
 		const thick = 0.5 - 0.22 * (from / top);
 		boughs.push({
-			path: [base, half, at],
-			radii: [thick, thick * 0.65, 0.06],
+			// It starts thin, inside the trunk, so that no cut end shows.
+			path: [base, add(base, add(half, base, -1), 0.3), half, at],
+			radii: [thick * 0.3, thick, thick * 0.65, 0.06],
 			rank: 0.12 + 0.5 * (k / all.length),
 			sides: 4,
 		});
@@ -284,6 +292,7 @@ export function buildTreeModel(form: TreeForm, variant: number, count: number): 
 	const across = sprays.map(({ at }) => Math.hypot(at[0], at[2])).sort((a, b) => a - b);
 	const widest = across[Math.floor(across.length * 0.97)]! + (form === "conifer" ? 0 : 0.06);
 	const highest = Math.max(
+		...boughs.flatMap(({ path }) => path.map(([, y]) => y)),
 		...sprays.map(({ at, across: a, along: b }) => at[1] + (Math.abs(a[1]) + Math.abs(b[1])) * 0.6),
 	);
 	const fit = ([x, y, z]: Vector): Vector => [x / widest, y / highest, z / widest];
@@ -312,7 +321,10 @@ export function buildTreeModel(form: TreeForm, variant: number, count: number): 
 				);
 				centres.push(...fit(at));
 				corners.push(...out.map((value) => value * radii[n]!), rank);
-				normals.push(...out, n < 2 && rank === 0 ? 0.75 : rank === 0 ? 0.9 : 0.62);
+				normals.push(
+					...out,
+					n < 2 && rank === 0 ? 0.75 : rank === 0 ? 0.9 : mixed(0.85, 0.6, n / path.length),
+				);
 				uvs.push((s / sides) * (rank === 0 ? 2 : 1), length * 1.3, BARK_LAYER, 0);
 			}
 		}

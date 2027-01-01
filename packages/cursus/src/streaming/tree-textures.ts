@@ -8,7 +8,7 @@ export const LEAF_LAYERS = TREE_FORMS.length + 1;
 /** Angles above the horizon that the cards have pictures from, in degrees, bottom row first. */
 export const CARD_ANGLES = [0, 25, 50, 80] as const;
 /** Half the width of a card, and how far it goes above the top, in crown radii, and below the foot in heights. */
-export const CARD = { wide: 1.35, above: 0.28, below: 0.03 } as const;
+export const CARD = { wide: 1.55, above: 0.28, below: 0.03 } as const;
 
 /**
  * Draws one layer: a spray of leaves. Red is light, about a half; green is where

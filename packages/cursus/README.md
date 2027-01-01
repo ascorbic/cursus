@@ -53,7 +53,7 @@ if (hasFeatures(world)) {
 }
 ```
 
-`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges and uneven faces, within about a decimetre of their recorded shapes, and darkens the ground at their feet, where no plants grow. What the player collides with is the recorded shape. Give it a level, `off` (which draws stones as plain blocks), `low` or `high`:
+`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges and uneven faces, within about a decimetre of their recorded shapes, and darkens the ground at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and shades the ground beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
 
 ```ts
 import { CloseDetail } from "@ascorbic/cursus/rendering";
@@ -62,8 +62,10 @@ const detail = new CloseDetail({ streamer, jobs, terrain, features: standing, le
 scene.add(detail.object);
 
 // In every frame, after the terrain's update and before the streamer's `endFrame`:
-detail.update({ easting, northing, height }, seconds);
+detail.update({ easting, northing, height }, seconds, camera);
 ```
+
+Each tree is one of four forms (beech or oak, ash, conifer, and thorn), chosen from its type, height and crown radius and stretched to fit them, and varied by a hash of its position. Close to, it has all its leaves; they thin out and grow larger with distance, and beyond 200 m (`high`) or 90 m (`low`) it is a card, drawn in the client from the same model. Where trees are very thick, cards start nearer, so that there are never more than 1,800 or 400 of the detailed ones. The camera is only used to leave out trees that are not in view.
 
 `features.index` has every feature that is loaded, by ID. It holds each one once, though a building is in every chunk that it touches, and `wayLines` joins up a way that was cut at the edges of chunks.
 
