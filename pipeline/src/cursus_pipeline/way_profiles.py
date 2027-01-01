@@ -259,10 +259,14 @@ def along_ways(
     touched = weight > 0
     change = np.divide(total, weight, out=np.zeros_like(total), where=touched)
     if sites and touched.any():
-        rows, columns = np.nonzero(touched)
         eastings, northings = box.positions()
-        points = shapely.points(eastings[columns], northings[rows])
         for site in sites:
+            here = box.overlap(Box.around(site.bounds))
+            if here is None:
+                continue
+            rows, columns = np.nonzero(touched[here.within(box)])
+            rows, columns = rows + here.south - box.south, columns + here.west - box.west
+            points = shapely.points(eastings[columns], northings[rows])
             inside = shapely.covers(site, points)
             depth = np.where(inside, shapely.distance(site.exterior, points), 0)
             change[rows, columns] *= 1 - np.clip(depth / options.site_fade, 0, 1)

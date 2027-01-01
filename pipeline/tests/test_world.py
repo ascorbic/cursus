@@ -442,6 +442,18 @@ def test_the_repository_has_usable_authored_files() -> None:
     identity.read_ledger(files.ledger)
 
 
+def test_what_is_left_out_is_said(copied: LayeredStore) -> None:
+    """The track belongs to the west tile, so without that one it is not in the world."""
+    copied.local.path(synthetic.osm_key(WEST)).unlink()
+    told: list[str] = []
+    world = World(copied, AUTHORED, "present", Log(), tiles=[EAST], tell=told.append)
+    world.graph()
+    assert f"left out: 1 observations of {WEST.ea_name}, not mirrored" in told
+    assert "proposed: 1" in told
+    # Nor can the override of the cottage apply, but that is nothing to settle.
+    assert not any("conflict" in line for line in told)
+
+
 def test_only_the_pinned_snapshot_is_read(copied: LayeredStore, tmp_path: Path) -> None:
     files = synthetic.authored(tmp_path / "authored")
     (files.root / "sources.json").write_text('{"snapshots": {"osm": "2026-12-02"}}')

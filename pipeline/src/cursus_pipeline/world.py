@@ -11,6 +11,7 @@ import json
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Mapping
 from functools import cached_property
+from typing import Any
 
 import brotli
 
@@ -66,6 +67,7 @@ class World:
         reconstruction: str,
         report: Report,
         *,
+        tell: Callable[[str], object] = lambda _: None,
         tiles: Collection[Tile] | None = None,
         game: str = GAME,
         style: str = "plain",
@@ -80,6 +82,8 @@ class World:
         self.plan: Plan = authored.plan(reconstruction)
         self.build = Build(Reconstruction(reconstruction, edited=True), game, style)
         self._report = report
+        # Called with what a person should know of each result, one line at a time.
+        self._tell = tell
         self._make, self._force, self._verify = make, force, verify
         # Every task looked at so far, by label.
         self.tasks: dict[str, Task] = {}
@@ -116,6 +120,8 @@ class World:
             result = run_task(task, self.store, force=self._force, verify=self._verify)
         self._results[label] = result
         self._report(label, result)
+        for line in notices(result.record["details"]):
+            self._tell(line)
         return result
 
     # Observe.
@@ -136,9 +142,13 @@ class World:
                 f"for {', '.join(tile.os_name for tile in missing)}: there is no "
                 f"{source_key(self.snapshot, missing[0])}"
             )
+        names = {tile.ea_name for tile in self.mapped}
         for tile in self.mapped:
             label = f"observe osm {tile.os_name}"
-            self._run(label, observe_task(self.snapshot, tile, self.mapped))
+            result = self._run(label, observe_task(self.snapshot, tile, self.mapped))
+            for owner, found in result.record["details"]["elsewhere"].items():
+                if owner not in names:
+                    self._tell(f"left out: {len(found)} observations of {owner}, not mirrored")
 
     # Reconstruct.
 
@@ -366,6 +376,23 @@ class World:
             TREE_BLOB: tree_files,
         }
         return lay_out(self.build, manifest, files), sum(map(len, files.values()))
+
+
+def notices(details: Mapping[str, Any]) -> list[str]:
+    """What a person should know of a task's result, out of what it recorded."""
+    found = [f"{what}: {count}" for what, count in details.get("notes", {}).items() if count]
+    for name, text in (
+        ("conflicts", "overrides conflict, which blocks publishing"),
+        ("carried", "overrides were carried over other changes"),
+        ("unowned", "features are left out, as their tile has no terrain"),
+        ("inferred", "heights are not measured or authored"),
+        ("without_ground", "solids are left out, as there is no ground under them"),
+    ):
+        if details.get(name):
+            found.append(f"{details[name]} {text}")
+    if capped := details.get("capped"):
+        found.append(f"{len(capped)} ways reach the cap on how far they may change the ground")
+    return found
 
 
 def _tile_of(key: str, suffix: str) -> TileId:

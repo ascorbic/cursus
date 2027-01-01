@@ -171,6 +171,7 @@ def _world(
         Authored(options.authored_dir),
         getattr(options, "reconstruction", "present"),
         report if make else lambda *_: None,
+        tell=(lambda line: print(f"  {line}", flush=True)) if make else lambda _: None,
         tiles=getattr(options, "tile", None),
         game=getattr(options, "game", GAME),
         style=getattr(options, "style", "plain"),

@@ -188,18 +188,29 @@ class Report:
 
     conflicts: list[dict[str, Any]] = field(default_factory=list)
     carried: list[dict[str, Any]] = field(default_factory=list)
+    # Overrides of features that belong to a source tile that is not mirrored here.
+    elsewhere: list[dict[str, Any]] = field(default_factory=list)
     # Features that belong to a source tile with no terrain.
     unowned: list[str] = field(default_factory=list)
 
 
 def apply_overrides(
-    table: VersionTable, overrides: Sequence[Override], report: Report
+    table: VersionTable,
+    overrides: Sequence[Override],
+    report: Report,
+    absent: Collection[str] = (),
 ) -> VersionTable:
-    """Apply each override whose fields are still as they were when it was written."""
+    """Apply each override whose fields are still as they were when it was written.
+
+    `absent` are features that cannot be expected, because their source tile is not mirrored.
+    """
     original, changed = dict(table), dict(table)
     for each in overrides:
         key = (each.feature, each.version)
         entry = {"override": each.name, "feature": each.feature, "version": each.version}
+        if key not in original and each.feature in absent and each.version == "observed":
+            report.elsewhere.append(entry)
+            continue
         if key not in original:
             report.conflicts.append({**entry, "reason": "there is no such version"})
             continue
@@ -321,7 +332,10 @@ def features_task(
             # An override of something observed means nothing where observations are not admitted.
             if observations or each.version != "observed"
         ]
-        selected = select(apply_overrides(table, patches, report), plan.target, plan.dates)
+        mapped = {tile.ea_name for _, available in observed.values() for tile in available}
+        absent = {each.feature for each in entries.entries.values() if each.tile not in mapped}
+        table = apply_overrides(table, patches, report, absent)
+        selected = select(table, plan.target, plan.dates)
         names = {tile.ea_name for tile in tiles}
         report.unowned = [each.feature for each in selected if each.owner_tile not in names]
         kept = [each for each in selected if each.owner_tile in names]
