@@ -372,7 +372,7 @@ On 1 January 2027 every source was mirrored for all 45 tiles and bare terrain wa
 ### Phase 5: buildings and a landmark
 
 - **Goal:** Built features, and the first hand-modelled landmark.
-- **Tasks:** Shift OpenStreetMap's building outlines area by area to fit the lidar; generate extruded footprints with a handful of roof types and wall materials; replace the placeholder Stonehenge blocks with an authored open-data block model (98 stones from OpenStreetMap outlines corrected against lidar, with heights from out-of-copyright surveys, including lintels), with a sculpted mesh left as a later step.
+- **Tasks:** Shift OpenStreetMap's building outlines area by area to fit the lidar; generate extruded footprints with a handful of roof types and wall materials; refine Stonehenge, whose placeholder blocks have been replaced by an authored open-data block model (98 stones from OpenStreetMap outlines corrected against lidar, sizes from a modern plan and heights from out-of-copyright surveys, with lintels held up off the ground): level the lintels of the circle, taper the uprights and tell sarsens from bluestones, with a sculpted mesh left as a later step.
 - **Exit criterion:** No building intersects the ground beyond tolerance on the first tile and the validation patches, and Larkhill and Stonehenge are recognisable from the fixed camera positions to someone who knows them.
 
 ### Phase 6: trees and hedges
