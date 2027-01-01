@@ -1,0 +1,3553 @@
+{
+	"overrides": [
+		{
+			"feature": "f_00077529d07fd6e6",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Terrace; walls: red; chimneys. Seen in Mapillary 976230231302346 (2025-03-26), 1029835266345661 (2026-07-04), sure."
+		},
+		{
+			"feature": "f_0044bf8eca5d5be5",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown, with dark cladding on the upper front; integral garage; hedge; lawn. Seen in Mapillary 335062478028924 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_02082470700bbf49",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown. Seen in Mapillary 1226199934463423 (2020-01-25), 950297008897523 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_022518add921e2a6",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Terrace; walls: white with a black plinth; pillared porch; sash windows. Seen in Mapillary 642355068384522 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_0342b83aafe31252",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: buff front, red gable; small gabled wing; integral garage; chimney; hedge. Seen in Mapillary 989418898466474 (2020-08-11), 4099590603455783 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_04008447ce859de3",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; small gables over the windows; white wall with a brick top. Seen in Mapillary 302073544805050 (2020-09-05), 1168031438383749 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_043a6de6ff7c9036",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Houses or flats; walls: red. Seen in Mapillary 1642946480586600 (2026-09-12), 1462135519067605 (2026-09-12), fairly sure."
+		},
+		{
+			"feature": "f_055c8366a3d6438f",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "slate",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Garage; two gabled dormers. Seen in Mapillary 747740131179734 (2025-02-22), 1152318873005866 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_05f833c3f2ac7d77",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Terrace house; walls: white; chimney on the gable. Seen in Mapillary 958497209702773 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_06084beab4abb7f7",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; chimneys; hedge and paling fence on a brick wall. Seen in Mapillary 1794137324763643 (2025-03-26), 667181095668839 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_070e8de37b8d6e47",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: brick and flint, white render on the gable; thatched porch; chimney; clipped hedge. Seen in Mapillary 1111549277653506 (2025-03-26), 1001972111430573 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_079fd27f413de6a8",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=semidetached_house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Semi; hedge. Seen in Mapillary 1291940472211039 (2024-07-04), fairly sure."
+		},
+		{
+			"feature": "f_082064d5a848e4b6",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: cream; two-storey bay windows; chimneys; brick wall. Seen in Mapillary 1352074299148466 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_0a0f540e33b87296",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: red-brown; chimney; hedge; stone wall. Seen in Mapillary 314191203591045 (2020-01-25), 821432875166652 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_0a7a89fc0cb64544",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: pale; chimney. Seen in Mapillary 487796889219427 (2020-01-25), 298527025103769 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_0ba7388ea543406e",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Outbuilding or house; walls: red; gable to the lane. Seen in Mapillary 1672114202988626 (2020-09-05), 682098784384350 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_0cde34ce4592c515",
+			"version": "observed",
+			"set": {
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "daae7af4dc640f2bab090b5919449076ab6c162bfb8c8ab7480cc8015ac67e7f",
+			"note": "Garage; two garage doors. Seen in Mapillary 1133799807095677 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_0ce8d38c526a0ebc",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; chimney; picket fence. Seen in Mapillary 29885452394387375 (2025-03-26), 1051796850091853 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_0f49ccca49589ebc",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: buff; chimney; attached garage. Seen in Mapillary 3904863559639663 (2019-09-30), 182276303672657 (2019-09-30), sure."
+		},
+		{
+			"feature": "f_0f57e4f4075df8b3",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Bungalow; stone wall. Seen in Mapillary 1725199044331824 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_0f6b335912e4fed7",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: white; brick wall. Seen in Mapillary 639077592069235 (2025-03-26), 679882594379849 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_11b8aaa35a312492",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: flint and brick; chimney; hedge. Seen in Mapillary 989164917507367 (2026-07-04), sure."
+		},
+		{
+			"feature": "f_1331019e64ccb786",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: buff, with brown cladding on the gable; chimney; hedge. Seen in Mapillary 690847068325352 (2020-08-11), 374547640608845 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_13470ee93b3d3153",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Chalet house; walls: white; long dormer; solar panels. Seen in Mapillary 747740131179734 (2025-02-22), 1152318873005866 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_13680d54e8f822bc",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "felt",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House extension; walls: white; entrance extension of T13. Seen in Mapillary 1736804943917249 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_13db5f748fb19b8a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; chimneys at the gable and in the middle; white porch; low brick and block wall. Seen in Mapillary 1791283458113357 (2025-03-26), 1177179171079253 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_13ddc7c1b87104c4",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: dark brown; hedge. Seen in Mapillary 1203139524517950 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_13e6c5a43041ddc5",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: buff; hedge. Seen in Mapillary 1838377173736398 (2025-10-12), 1522324095566936 (2025-10-12), fairly sure."
+		},
+		{
+			"feature": "f_144f187afd181f0a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "felt",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Petrol station shop; walls: buff; shopfront with sign. Seen in Mapillary 794896591161370 (2020-09-01), 801399947417487 (2020-09-01), sure."
+		},
+		{
+			"feature": "f_14c66fc64405dc29",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: red; chimney on party wall; rail fence and low wall. Seen in Mapillary 1169965831264198 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_198efdc22ab8a507",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "f7e541e0bd5a9e93b936699ad95819a23f4c72c317ea5dd751ab9b23e103f206",
+			"note": "Bungalow; chimney; board fence. Seen in Mapillary 477296463540698 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_19ae2bcb81eb8fc5",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 1.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "School; walls: red; solar panels; railings along the stream. Seen in Mapillary 2837764979777095 (2019-09-30), sure."
+		},
+		{
+			"feature": "f_19ba82c74fbc78be",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown; chimney. Seen in Mapillary 675582244888825 (2025-02-22), 1937991503396377 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_1a60860b82be7516",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; chimney. Seen in Mapillary 923904475123437 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_1c7c989da9aeb1fd",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: buff; solar panels; hedge. Seen in Mapillary 765946510978668 (2015-09-25), fairly sure."
+		},
+		{
+			"feature": "f_1d45bfd711913cf1",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: cream; bay window; chimney; pink wall. Seen in Mapillary 309311247233731 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_1ecd1d62f844d657",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: buff front gable, red elsewhere; front gable; canopy over the door; paved front. Seen in Mapillary 176955437553485 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_1eef1452d1d2c513",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: flint and brick; gabled dormers; hedge; chimney. Seen in Mapillary 1691850628431296 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_1f4bf3cb233fd040",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: buff; chimney; hedge. Seen in Mapillary 824616135152508 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_2064235714a3688d",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "metal",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=outbuilding"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Outbuilding; brick wall and board fence in front. Seen in Mapillary 1004631114895696 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_206544712915127a",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "f7e541e0bd5a9e93b936699ad95819a23f4c72c317ea5dd751ab9b23e103f206",
+			"note": "Semi; chimney; hedge. Seen in Mapillary 294114418867357 (2020-09-01), sure."
+		},
+		{
+			"feature": "f_2169bc8de3e9f8db",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; chimney at each end; board fence. Seen in Mapillary 1736804943917249 (2025-03-26), 1157254449348895 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_222545d1b46d972c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Terrace house; walls: white paint over brick; hedge; chimney. Seen in Mapillary 1199652971673969 (2025-03-26), 630542823114609 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_224e0aea270f2841",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Chalet bungalow; walls: red-brown, white-clad dormer; long dormer; fence. Seen in Mapillary 752253418798024 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_228f9f20333b4697",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Terrace; walls: red; chimneys; dormer. Seen in Mapillary 197860775394229 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_249cc80dd7c8ca43",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: white, brick in the gable; chimneys; iron railings. Seen in Mapillary 925511121631630 (2020-01-25), 1720474688159633 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_24ca4532e80e6353",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Houses or flats; walls: red with flint panels; hedge on a wall. Seen in Mapillary 1603976746925445 (2025-03-26), 4384108865162353 (2026-09-12), sure."
+		},
+		{
+			"feature": "f_2547b7d9f1ec3db2",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=industrial"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Vehicle repair workshop; walls: red, with flint; large doorway; petrol station beside it. Seen in Mapillary 1427989238183067 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_265e46a69704f04c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Semi; walls: cream; chimney on party wall; hedge. Seen in Mapillary 298964938362442 (2020-09-05), 1709663122956628 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_27550472ee050092",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile"
+			},
+			"digest": "642dec698f31fc208871ceabdf66a1153365eefd78a66684dc11acb49db90b2d",
+			"note": "House; walls: red-brown; chimneys. Seen in Mapillary 909456148050696 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_28048feac440a9b8",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; hedge. Seen in Mapillary 202712685024678 (2020-08-11), 916007089191063 (2020-08-11), fairly sure."
+		},
+		{
+			"feature": "f_289c6a292ddb8967",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Garage; walls: red, cream render at the side; garage door. Seen in Mapillary 1199652971673969 (2025-03-26), 1321002655790655 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_29bc9095816d4759",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown; solar panels; garage. Seen in Mapillary 513361017715661 (2024-07-04), 3705516359728354 (2024-07-04), sure."
+		},
+		{
+			"feature": "f_2b316c12b091499a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; bay window; hedge. Seen in Mapillary 327555368719931 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_2e452b9098712375",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: cream; steep roof; dormers; hedge. Seen in Mapillary 909456148050696 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_2f444e75f1cf8a4e",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: buff, with brown cladding on the gable; chimney; brick piers. Seen in Mapillary 690847068325352 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_303a59b6ce08a970",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; set back behind hedges. Seen in Mapillary 375581601899990 (2024-07-04), fairly sure."
+		},
+		{
+			"feature": "f_306088d59ee44933",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: buff; chimney; integral garage; lawn. Seen in Mapillary 172790338181214 (2019-09-30), 301322894899934 (2019-09-30), sure."
+		},
+		{
+			"feature": "f_3245a57dca7fec07",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: cream; a white single-storey wing at the west end; chimney; round window in the wing. Seen in Mapillary 1455663794950704 (2022-04-03), 301090455436719 (2022-04-03), sure."
+		},
+		{
+			"feature": "f_32d6a3c271e05db4",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: red. Seen in Mapillary 644374071568298 (2025-03-26), 1979930439160816 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_33da2b11955111c3",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; chimney. Seen in Mapillary 472838833802209 (2020-09-05), 1856528344506632 (2020-09-01), fairly sure."
+		},
+		{
+			"feature": "f_33e5c1ba3592b5b0",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; two front gables; chimneys; flint and stone wall. Seen in Mapillary 794896591161370 (2020-09-01), 1446163009403315 (2022-04-03), sure."
+		},
+		{
+			"feature": "f_344f39addf364142",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: pale; chimney. Seen in Mapillary 197860775394229 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_34f0d11a05a8e7e4",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: cream with red brick quoins; gabled porch; canopy over a second door; brick wall. Seen in Mapillary 1377679187596396 (2026-07-04), 856576803368804 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_3539f91f3cb085bf",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Chalet house; walls: red; steep gable and one long slope; brick wall. Seen in Mapillary 844667411178698 (2025-03-26), 547194641731317 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_36fa98dd2e336dfc",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=outbuilding"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Outbuilding; walls: white paint over brick. Seen in Mapillary 669275548909659 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_38a8f897aa4841a2",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: flint with brick; ivy; low wall. Seen in Mapillary 315603896621685 (2020-01-22), 1215265598916280 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_38efb9d4a516b7c6",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: cream; chimney on party wall; hedge and low wall. Seen in Mapillary 1163128918373746 (2025-03-26), 794932006499253 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_3a26eca972113b6d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; chimney on the gable. Seen in Mapillary 1934917517181948 (2026-07-04), 969175862078740 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_3ab01813dfc55b38",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "House; walls: red; chimney; brick wall and gates. Seen in Mapillary 3839179822999880 (2025-03-26), 663423366141403 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_3b28c49eb532a2b2",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; thatched porch; chimney; tiled garage wing with board doors. Seen in Mapillary 569515312817860 (2025-03-26), 24030745473181728 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_3f34b7ef8faca1c5",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: red; chimney; brick wall. Seen in Mapillary 803536083610623 (2020-09-01), sure."
+		},
+		{
+			"feature": "f_3fe74eb5fdc9d4c0",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=retail"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Petrol station shop and workshop; walls: red, upper gable green; shopfront (Londis); dormers; workshop doors. Seen in Mapillary 831815704088763 (2020-09-05), 1348125366513890 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_4174b3565729fc52",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "House; walls: red. Seen in Mapillary 605130324220730 (2019-03-10), fairly sure."
+		},
+		{
+			"feature": "f_421be23edd006763",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: cream pebbledash; chimney; bay window; gabled front wings. Seen in Mapillary 553408435645646 (2020-09-05), 1433127887079976 (2020-09-05), fairly sure."
+		},
+		{
+			"feature": "f_4279c3b2076df16a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Terrace; walls: pale green; painted flint and brick further along; chimneys; arched doorway. Seen in Mapillary 1908523316585093 (2025-03-26), 2144177696021990 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_428a1a6098535d89",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Terrace; walls: pink; white at the south end; chimneys. Seen in Mapillary 684097403969801 (2025-03-26), 997431362352805 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_428f71156fe34a5d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: beige; chimney. Seen in Mapillary 1401776490163547 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_42b3a1c5f42a064b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: red; chimneys; climbing plants; brick wall with white panels. Seen in Mapillary 319037336252558 (2019-09-28), sure."
+		},
+		{
+			"feature": "f_435a5ab3253d6c53",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Terrace; walls: red, cream render at the south-west end; chimneys; low rendered wall. Seen in Mapillary 181777667172536 (2020-01-25), 217995563175087 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_43960123a5cb9e57",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Garage; walls: white; solar panels; brick wall. Seen in Mapillary 2407771936264474 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_4467553e14ed59f7",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House wing; walls: red; large window in the gable. Seen in Mapillary 1331387804681140 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_458f8ab60132f0f0",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: white. Seen in Mapillary 1377406831163917 (2026-09-12), 2112004502594529 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_45fcf678a2a8155e",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Bungalow; brick chimney; clipped beech hedge. Seen in Mapillary 468293307614516 (2019-03-10), 366359274793572 (2019-03-10), fairly sure."
+		},
+		{
+			"feature": "f_4644069d3fc01c29",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Terrace; walls: flint and brick at the ends, white render in the middle; rooms in the roof; gabled dormers; chimneys; porch hoods; hedge. Seen in Mapillary 1129875344198569 (2019-09-30), 1450016335373658 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_46456845e7c01f71",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: cream; chimney; tiled canopy over the doors. Seen in Mapillary 462957621674002 (2020-09-05), 1330102547495870 (2022-04-03), fairly sure."
+		},
+		{
+			"feature": "f_47dc3ab9b1c72536",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; hedge. Seen in Mapillary 645816331156523 (2025-02-22), 1161015849313673 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_481e923906e45ab3",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Row of bungalows; walls: red-brown gable, white-framed fronts; solar panels; hedge. Seen in Mapillary 927979306862782 (2026-09-12), 1207582484309695 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_494c485700dd7acd",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; paling fence on a brick wall. Seen in Mapillary 765399190796528 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_49aa6780222f1910",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Chalet house; walls: red; dormer; chimney; low brick wall. Seen in Mapillary 1226199934463423 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_49dc52b992adc419",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: red; porch hood; low brick wall. Seen in Mapillary 652418024155652 (2025-03-26), 2461917244166022 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_49fd037ea5684c87",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: cream; chimney; large shop-like window. Seen in Mapillary 662410102831762 (2025-03-26), 1377068267268279 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_4a3693999cfc1e8a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: cream; porch hoods; chimneys; fence. Seen in Mapillary 830367714543661 (2020-01-25), 3944476115673296 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_4c5e92617ccc2acd",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: white; chimney. Seen in Mapillary 520637125618829 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_4cd2cd2505f6ce2f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; garages; gabled dormers; solar panels. Seen in Mapillary 378167760185594 (2020-09-05), 1287360852527024 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_4cd37028f48abed9",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Terrace; walls: red; porch hoods. Seen in Mapillary 522097662126887 (2020-01-25), 830367714543661 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_4cd636acd0b1a959",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red, with a flint and stone cross gable; tall chimneys; stone wall. Seen in Mapillary 4097858097207003 (2025-02-22), 1337580887565778 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_4e2197f9fd2e4a56",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Terrace house; walls: pale yellow; hedge. Seen in Mapillary 4070900739653672 (2020-01-22), 395199538207597 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_4ed4fb2ca623a69d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: buff; chimney; hedge. Seen in Mapillary 343708183756537 (2019-09-30), 2825745317674796 (2019-09-30), sure."
+		},
+		{
+			"feature": "f_52d463fe8073ddba",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: brick and flint or stone; small front gables; chimneys. Seen in Mapillary 1144523823596684 (2025-02-22), 529954952943470 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_52d76c3779c5de55",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; chimney; low brick wall and hedge. Seen in Mapillary 453874905710476 (2020-08-11), 374547640608845 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_52e6de2472351cf4",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=semidetached_house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Semi; walls: red, with red tile hanging on the upper front; chimney; low brick wall. Seen in Mapillary 1150012325476807 (2020-08-11), 911099526343897 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_52e783928a2daa69",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Chalet house; walls: red; steep gable to the road; brick wall. Seen in Mapillary 319037336252558 (2019-09-28), 1196041237483579 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_543292c5f55e4806",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "metal",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=farm_auxiliary"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Farm shed; walls: weathered sheets; beside the churchyard. Seen in Mapillary 1143887129439206 (2020-01-18), fairly sure."
+		},
+		{
+			"feature": "f_54825c2d9889650d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "House; walls: pale blue; chimney. Seen in Mapillary 310752547794468 (2022-04-03), 331683768302073 (2020-09-05), fairly sure."
+		},
+		{
+			"feature": "f_54a3f73a0c89a3c5",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "f7e541e0bd5a9e93b936699ad95819a23f4c72c317ea5dd751ab9b23e103f206",
+			"note": "Bungalow. Seen in Mapillary 830367714543661 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_55057cb9404baebc",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile"
+			},
+			"digest": "642dec698f31fc208871ceabdf66a1153365eefd78a66684dc11acb49db90b2d",
+			"note": "House; walls: red-brown; chimneys; board fence; hedge. Seen in Mapillary 601826565962228 (2025-02-22), 1910821376513329 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_55aec8678aabeea5",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "weatherboard",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=outbuilding"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Outbuilding; walls: dark boards; brick wall. Seen in Mapillary 4331464957080596 (2025-03-26), 530028836768915 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_55d6194c33b866b9",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; rendered wall with a brick top. Seen in Mapillary 482757763050317 (2020-01-25), 291896465916982 (2020-09-05), fairly sure."
+		},
+		{
+			"feature": "f_56413dcd1cb97cc1",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Bungalow; chimney; board fence. Seen in Mapillary 823210308580957 (2020-01-25), 2107667872719099 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_569af31891a4cef1",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Semi; walls: pale, over red brick on the ground floor; chimney; hedge. Seen in Mapillary 820274182234795 (2020-01-25), 505179633863738 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_5865a17cec04fb2e",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; chimney; stone wall. Seen in Mapillary 507243982068500 (2025-02-22), 493363687155921 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_59256a639834f361",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: cream; chimney; porch. Seen in Mapillary 155242909825112 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_59cf22d7baeff74a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=chapel"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Chapel; walls: red; arched windows. Seen in Mapillary 573156839012440 (2025-02-22), 1176700153804364 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_5abbb78693569114",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "House; walls: yellow-cream. Seen in Mapillary 956231239982609 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_5ad96f5842b7abcd",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: buff; chimney; hedge. Seen in Mapillary 5458913307516385 (2020-09-01), sure."
+		},
+		{
+			"feature": "f_5b3c0bb53cd65b14",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: white; chimney; board fence. Seen in Mapillary 200430331922140 (2020-09-05), fairly sure."
+		},
+		{
+			"feature": "f_5df13b8766015364",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "felt",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Garage; walls: white; two garage doors. Seen in Mapillary 1911665215965870 (2024-07-04), 1227498879092077 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_5e372c8eb1b0fa26",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; chimney; clipped hedge. Seen in Mapillary 2467017400307322 (2025-02-22), 1287360852527024 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_5fb8de31f27fb5b3",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: buff-red; rooflight; hedge; sign reading The Old Police House. Seen in Mapillary 972287648443625 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_5fcbeb3889b5a283",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: red; chimneys; gabled porch; white wall. Seen in Mapillary 464529078174614 (2019-09-30), 890356998192263 (2019-09-30), sure."
+		},
+		{
+			"feature": "f_5fe19bf5c67aa430",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "House; large chimney. Seen in Mapillary 576942169945586 (2020-03-01), 1185234249903665 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_60f85abab6523530",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "slate",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Village hall; walls: red; cross on the gable; large windows; lower wing. Seen in Mapillary 1000810255333605 (2025-03-26), 1022581089933661 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_61031a5dc435e93f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: cream; chimney on party wall; board fence. Seen in Mapillary 1314475553179440 (2025-03-26), 794932006499253 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_62de83da828ff656",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: white; porch hood; chimney; white wall. Seen in Mapillary 340987780700264 (2020-01-22), 299251485020518 (2015-09-25), sure."
+		},
+		{
+			"feature": "f_63cf6a623641e9e6",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "metal",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=outbuilding"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Outbuilding; high rendered wall. Seen in Mapillary 520423426425890 (2022-04-03), 223374815863674 (2020-09-01), fairly sure."
+		},
+		{
+			"feature": "f_64a705df44090e7c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; integral garage; beech hedge. Seen in Mapillary 646736191469975 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_673a51d484cce9ed",
+			"version": "observed",
+			"set": {
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "daae7af4dc640f2bab090b5919449076ab6c162bfb8c8ab7480cc8015ac67e7f",
+			"note": "Garage; walls: white panels; timber gates. Seen in Mapillary 314191203591045 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_68b126bfd0e5bc96",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Terrace; walls: flint and brick; porch hoods; hedge. Seen in Mapillary 330043691834483 (2020-01-25), 313880676813938 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_68c17de577f28caa",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white paint over timber frame and brick; thatched porch; chimney; brick wall. Seen in Mapillary 3879463245695429 (2026-07-04), 1011443830893298 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_6b3d957139843e3f",
+			"version": "observed",
+			"set": {
+				"attrs.levels": 1.0,
+				"attrs.value": "building=retail"
+			},
+			"digest": "daae7af4dc640f2bab090b5919449076ab6c162bfb8c8ab7480cc8015ac67e7f",
+			"note": "Petrol station shop. Seen in Mapillary 1427989238183067 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_6d21f773c57aea39",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=retail"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Convenience store; walls: white; shopfront across the whole ground floor (The Co-operative); lower tiled wing. Seen in Mapillary 1173153033200206 (2020-01-25), 471661240828803 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_6d72b0e760d4eee4",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Terrace house; walls: red; cross gable; hedge; chimney. Seen in Mapillary 1199652971673969 (2025-03-26), 1321002655790655 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_6dbffa6c324cfc01",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: buff; hedge. Seen in Mapillary 949672967247939 (2025-03-26), 1474390576657280 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_6dcfad1770e3594f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: red front, flint south gable; hedge. Seen in Mapillary 1215265598916280 (2020-01-22), 184861536843074 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_6e3477e5d6319af1",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "slate",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=public"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Hall, with signs for a coffee shop; walls: red; signs on the gable. Seen in Mapillary 762068267836836 (2020-01-25), 481599503266779 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_7014ccfe126387dd",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: buff; attached garage; lawn; chain fence. Seen in Mapillary 487323952597833 (2019-09-30), sure."
+		},
+		{
+			"feature": "f_71ac05a53bd27047",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; chimney; hedge on a low wall. Seen in Mapillary 1069375351691022 (2025-03-26), 1327077621945041 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_7206bf41fc5174af",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: red; chimney on party wall; rail fence and low wall. Seen in Mapillary 1169965831264198 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_73009e0ad352f011",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; high rendered wall with a hedge. Seen in Mapillary 2090490484688454 (2025-10-12), fairly sure."
+		},
+		{
+			"feature": "f_737553e9669c80bd",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: cream; hedge; fence on a wall. Seen in Mapillary 1594313751280907 (2025-03-26), 1124500043575220 (2026-09-12), sure."
+		},
+		{
+			"feature": "f_7507788aa65d9f16",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "weatherboard",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Garage or small barn; walls: grey timber. Seen in Mapillary 1862946807812198 (2025-03-26), 1866984057438689 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_7736b66b922bdac7",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: red; chimney; hedge. Seen in Mapillary 8182268998495887 (2024-07-04), 645941228366553 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_77b25a9217822607",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; chimneys; dormers; low hipped wing; fence on a brick wall. Seen in Mapillary 24015257001397496 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_78ac9da9df9a29ab",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "House; walls: brick and flint or stone in bands; cross gables; chimneys; rooflights; high rendered wall. Seen in Mapillary 722667498905037 (2022-04-03), sure."
+		},
+		{
+			"feature": "f_79be71932bb06e3a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red, white render on the gable; chimneys; low brick wall. Seen in Mapillary 958497209702773 (2025-03-26), 650620824231988 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_79e0c985c739001c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: buff-brown; gable to the road; lawn. Seen in Mapillary 941529686663691 (2019-09-30), sure."
+		},
+		{
+			"feature": "f_7a759ee15c1cf90d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: cream; chimney on party wall; gabled dormer breaking the eaves. Seen in Mapillary 1163128918373746 (2025-03-26), 879098504301705 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_7d2107d19c38ec74",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: cream; dormers; lean-to porch. Seen in Mapillary 909456148050696 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_7f0a4239f7b1b020",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: cream; bay window; chimney. Seen in Mapillary 1474862182852774 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_7f377bfb08c71e95",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; chimney on the gable; rooflights; hedge. Seen in Mapillary 1862946807812198 (2025-03-26), 1866984057438689 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_803a9fc208eb0f07",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Garage; walls: red; two garage doors. Seen in Mapillary 1001249674900666 (2025-03-26), 1326458681731099 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_80737246595149d4",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "metal",
+				"attrs.value": "building=roof"
+			},
+			"digest": "43965d074760eb2455850bb10334ac839d995be7006d5632f255a8cb418caa80",
+			"note": "Canopy; open on all sides; red and white fascia (Murco); pumps. Seen in Mapillary 1348125366513890 (2025-03-26), 298175538439019 (2019-03-10), sure."
+		},
+		{
+			"feature": "f_8182e32148442797",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Terrace house; walls: pale yellow; chimney; railings along the stream. Seen in Mapillary 209398357468034 (2020-01-25), 1401776490163547 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_83cb6bbb7b16709b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: white, with stone-coloured bay windows; two-storey bay windows; chimney; brick wall. Seen in Mapillary 1157617874666394 (2020-01-25), 315603896621685 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_856ee41834dcfb0d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Building; walls: white; board fence on a low wall. Seen in Mapillary 9378799825537319 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_85ddd77f1ee11c29",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "metal"
+			},
+			"digest": "2b762e95366ce8fb9bccf6eeed091024809c05c6a5a836a8db24606e55362754",
+			"note": "Canopy; open on all sides; red, white and blue fascia (Murco); pumps. Seen in Mapillary 1427989238183067 (2025-03-26), 1333237507896764 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_868d8e8a535d0b2c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: cream or pale; chimney; porch. Seen in Mapillary 310193787407770 (2020-01-22), 155242909825112 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_87eefdbc1273f4ca",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Garage; walls: white; two garage doors. Seen in Mapillary 200430331922140 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_884f917d0a5fd055",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown; steep roof with one long slope; chimney; timber carport; board fence. Seen in Mapillary 1164763031776871 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_89b644a1aa3ba5e4",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; chimney; stone and brick wall. Seen in Mapillary 614943018014349 (2025-02-22), 2573170756382742 (2025-10-12), fairly sure."
+		},
+		{
+			"feature": "f_8a47f1f9f83945e1",
+			"version": "observed",
+			"set": {
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "daae7af4dc640f2bab090b5919449076ab6c162bfb8c8ab7480cc8015ac67e7f",
+			"note": "House; tall chimneys. Seen in Mapillary 761541637860996 (2020-01-22), 197860775394229 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_8a91e061f5716b52",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Terrace house; walls: white; chimney; white wall with brick piers. Seen in Mapillary 282123696939359 (2020-01-22), 4070900739653672 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_8c00a717e7b8c2c9",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown; lean-to along the front. Seen in Mapillary 3811048842517812 (2024-07-04), sure."
+		},
+		{
+			"feature": "f_8d01cb1e51daabf1",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: red. Seen in Mapillary 1157617874666394 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_8f0a3a05c279867b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: red; rail fence. Seen in Mapillary 1230887078519623 (2025-03-26), 1001249674900666 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_905c3f6ae02c3f6a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: buff front, red gable; integral garage; chimney; hedge. Seen in Mapillary 4099590603455783 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_90785673dd76baaf",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: cream; chimney on party wall; gabled dormer breaking the eaves. Seen in Mapillary 879098504301705 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_90cbd393f447c98e",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: cream; chimney; rail fence. Seen in Mapillary 1330102547495870 (2022-04-03), 1007676193288624 (2022-04-03), sure."
+		},
+		{
+			"feature": "f_93199f3a01461558",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: cream; chimney flue; hedge. Seen in Mapillary 2345066446026476 (2026-07-04), 1187251426255195 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_9350618980fc4dbe",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Terrace house; walls: white; chimneys; hedge; railings along the stream. Seen in Mapillary 209398357468034 (2020-01-25), 1401776490163547 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_938c1c652262e29c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Terrace; walls: white; red tile-hung gables; dormers. Seen in Mapillary 597663823084937 (2025-02-22), 1168031438383749 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_967e0d550fb045c7",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; chimneys; bay window; brick wall. Seen in Mapillary 535620829644752 (2025-03-26), 3928058027329734 (2026-07-04), sure."
+		},
+		{
+			"feature": "f_9816745899788340",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "House; chimney; hedge. Seen in Mapillary 309216884187363 (2020-09-05), 136889411814787 (2020-09-05), fairly sure."
+		},
+		{
+			"feature": "f_98ed4a6510950370",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: cream with quoins; pedimented door; sash windows; chimneys. Seen in Mapillary 2989715024520997 (2025-03-26), 646838417966193 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_9942df6e632c6d67",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; pillared porch; sash windows; chimneys; iron railings. Seen in Mapillary 9499165303509287 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_99cc590c62a44800",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: white; chimney stack on the gable. Seen in Mapillary 537113890800161 (2020-01-22), 340987780700264 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_9a1de530e4501bf1",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red side, cream front, dark cladding on the gable; chimney; clipped hedge on a brick wall. Seen in Mapillary 202712685024678 (2020-08-11), 916007089191063 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_9abe9a113b4db183",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; hedge; stone wall. Seen in Mapillary 2653924668276091 (2025-10-12), 1982291812181235 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_9c3bbbdeefcdebe3",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Semi; walls: cream; chimney on party wall. Seen in Mapillary 3998532900401431 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_9c8073d03575e18c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=pub"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Pub; walls: flint chequered with stone; white paint on the west end; Rose and Crown; chimneys; sign; porch; west end has a hipped red tile roof. Seen in Mapillary 680858024515937 (2025-03-26), 1164246798211787 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_9decc37bfe188e9c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: white; chimney; rooflights. Seen in Mapillary 3281469145290163 (2019-03-10), 4495420017153812 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_9e3283c94fa41b5e",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=semidetached_house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Semi; walls: red; chimney; shed; low brick wall. Seen in Mapillary 911099526343897 (2020-08-11), 502171344249023 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_9e4c742fe1d7dc80",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown; integral garage under a long slope. Seen in Mapillary 3811048842517812 (2024-07-04), sure."
+		},
+		{
+			"feature": "f_9e88452a6ad4abdf",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; sash windows; porch; iron railings; chimney. Seen in Mapillary 1333023571237191 (2025-02-22), 677917458011804 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_9ec0f83196b601bf",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; chimney. Seen in Mapillary 330370485095740 (2020-01-18), fairly sure."
+		},
+		{
+			"feature": "f_9fd2b25febb77e39",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House, formerly a shop; walls: brick and flint; shop-like window; oriel. Seen in Mapillary 507243982068500 (2025-02-22), 682098784384350 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_a0403529512677ad",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: cream; chimney; tiled canopy over the doors. Seen in Mapillary 462957621674002 (2020-09-05), fairly sure."
+		},
+		{
+			"feature": "f_a079f64666f130da",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; solar panels; white windows. Seen in Mapillary 523884657406604 (2025-02-22), 25560855166850691 (2025-10-12), fairly sure."
+		},
+		{
+			"feature": "f_a35402355dd86a58",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; chimney; porch hood; attached garage; board fence. Seen in Mapillary 672108758654280 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_a3fe9ed765ce859c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: buff; chimney; board fence on a brick wall. Seen in Mapillary 1345537680066521 (2025-03-26), 1157254449348895 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_a666734d20d28b5b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; chimney; hedge. Seen in Mapillary 675749661662610 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_a77a3d060b8d6828",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: red; porch hood; rail fence. Seen in Mapillary 1321210619146229 (2025-03-26), 668770999065123 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_a7cfc30a69916a5f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: red; porch hood; solar panels; hedge. Seen in Mapillary 652418024155652 (2025-03-26), 1650127176729498 (2026-09-12), sure."
+		},
+		{
+			"feature": "f_a92d38409f3a7ec2",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Garage; walls: pale; two garage doors. Seen in Mapillary 1218925025234360 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_a9b4a7b1d60e1a21",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; solar panels. Seen in Mapillary 958497209702773 (2025-03-26), 1625124599324369 (2026-09-12), fairly sure."
+		},
+		{
+			"feature": "f_a9ef1b4d487aa351",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: dark brown; dormers breaking the eaves; brick wall. Seen in Mapillary 280892820385090 (2020-09-05), 302073544805050 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_ab5936439e1b5154",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; small gables; chimney; board fence. Seen in Mapillary 543958315390047 (2025-03-26), 973622217699487 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_ab8a9955e3879f5b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: cream; tiled porch; block wall. Seen in Mapillary 315200573504425 (2020-09-01), 1218925025234360 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_ab945264dd3ba7ce",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: buff; rooflights; chimney. Seen in Mapillary 1728587758063585 (2025-03-26), 1908523316585093 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_ad3bccb3c5d601f0",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "f7e541e0bd5a9e93b936699ad95819a23f4c72c317ea5dd751ab9b23e103f206",
+			"note": "Semi; chimney; hedge. Seen in Mapillary 294114418867357 (2020-09-01), sure."
+		},
+		{
+			"feature": "f_ae3b74f74e06855b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Garage; walls: red-brown; hedge. Seen in Mapillary 1431190380554030 (2020-01-25), 497922811347004 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_afee8578d0b7f98a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: pale grey; chimney. Seen in Mapillary 1369037091767553 (2026-07-04), 662410102831762 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_b28572d74679e835",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; chimney; hedge. Seen in Mapillary 299251485020518 (2015-09-25), 557558861894665 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_b28f6620389eda08",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; cross gable; hedge. Seen in Mapillary 374547640608845 (2020-08-11), 889151384996515 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_b3d7efc47a0427cf",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "slate"
+			},
+			"digest": "2b762e95366ce8fb9bccf6eeed091024809c05c6a5a836a8db24606e55362754",
+			"note": "Outbuilding or house; rooflight. Seen in Mapillary 167706248523269 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_b41319551ef860e4",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "weatherboard",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Garage; walls: varnished boards. Seen in Mapillary 1104210888142075 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_b413adc92a6287d8",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; open porch; flint and brick wall. Seen in Mapillary 1207582484309695 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_b42d965f38de2343",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: red; chimney; hedge. Seen in Mapillary 522392765425175 (2019-03-10), fairly sure."
+		},
+		{
+			"feature": "f_b51e738c5466ea43",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: cream; chimney; porch; flagpole. Seen in Mapillary 310193787407770 (2020-01-22), 534233944606335 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_b5c4affd43bee083",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Bungalow; solar panels; rough stone wall; hedge. Seen in Mapillary 1328534724865776 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_b7096214cec25efe",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: pale; chimney. Seen in Mapillary 487796889219427 (2020-01-25), 298527025103769 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_b9645e9669146794",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "weatherboard",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=shed"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Open-fronted cart shed; walls: timber posts; open front. Seen in Mapillary 1697625684505567 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_b9ddf7680f131434",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Bungalow; picket fence on a retaining wall. Seen in Mapillary 1181871570248010 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_ba0f9e2eba2237e4",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "metal",
+				"attrs.cover": "metal",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=farm_auxiliary"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Farm shed; walls: weathered sheets; stands in a field. Seen in Mapillary 477356516805273 (2020-01-25), 1699337533587400 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_ba24516d0d0e81a6",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "f7e541e0bd5a9e93b936699ad95819a23f4c72c317ea5dd751ab9b23e103f206",
+			"note": "House; walls: pale, perhaps buff brick; hedge. Seen in Mapillary 1838377173736398 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_bd04aff1e061273b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Terrace; walls: white; chimneys; canopy over a door. Seen in Mapillary 2078876369656886 (2026-09-12), 674304088377804 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_be9b97e0968d60c7",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "f7e541e0bd5a9e93b936699ad95819a23f4c72c317ea5dd751ab9b23e103f206",
+			"note": "Bungalow; at a camp site. Seen in Mapillary 1104210888142075 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_bed26da9b1a5aa6d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: cream; chimney; board fence. Seen in Mapillary 816802229240320 (2019-09-30), fairly sure."
+		},
+		{
+			"feature": "f_bedc5bcb362c23af",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: flint and brick, white render at the back; chimneys; hipped bay; white wall. Seen in Mapillary 1691850628431296 (2025-02-22), 2074656949716849 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_beedf6f59adec56f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Chalet house; walls: red; rooms in the roof; chimney; rooflights over a lean-to; board fence. Seen in Mapillary 1964449544083841 (2025-03-26), 1859436538212303 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_bf8790ce547a0aa7",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "thatch",
+				"attrs.value": "building=house"
+			},
+			"digest": "43965d074760eb2455850bb10334ac839d995be7006d5632f255a8cb418caa80",
+			"note": "House; steep thatch. Seen in Mapillary 1404887470502111 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_c07f97d3b4a28d36",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "House; walls: white; dormers. Seen in Mapillary 24030745473181728 (2025-02-22), 1111549277653506 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_c0a245e90f6588d5",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; chimney; lawn. Seen in Mapillary 1177179171079253 (2025-02-22), 1341254887058743 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_c26d2e42e72fb0fa",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; rooflights. Seen in Mapillary 650620824231988 (2025-03-26), 958497209702773 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_c2a4925231d4703f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; chimney; porch hood. Seen in Mapillary 8867509976691161 (2025-02-22), 1227498879092077 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_c2e491b767d861ca",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; chimney; attached garage under a long slope; board fence. Seen in Mapillary 679882594379849 (2025-03-26), 672108758654280 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_c3f1db30aa0d269b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Terrace; walls: white; chimneys. Seen in Mapillary 468231467773932 (2020-01-22), 935238390383170 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_c4ac4afcf15e2736",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=pub"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Wing of the pub; walls: white; brick wall. Seen in Mapillary 1164246798211787 (2025-03-26), 3956871997961497 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_c4f3cc7257ca7f78",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "weatherboard",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=barn"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Derelict barn; walls: grey boards; holes in the roof. Seen in Mapillary 1846782159180673 (2024-07-04), sure."
+		},
+		{
+			"feature": "f_c51df95466e67df3",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: pale; chimney. Seen in Mapillary 309311247233731 (2020-01-25), 1955730711246560 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_c571004a35afe751",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=outbuilding"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Outbuilding; walls: white. Seen in Mapillary 1314475553179440 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_c585dfcd0083a756",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red, with dark cladding on the upper front; chimney; brick wall. Seen in Mapillary 302559318108749 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_c680e186d49232c2",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; rooflights; gabled wings. Seen in Mapillary 1161015849313673 (2025-10-12), 24714268551572997 (2025-10-12), fairly sure."
+		},
+		{
+			"feature": "f_c757c5eb15870d37",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "metal"
+			},
+			"digest": "2b762e95366ce8fb9bccf6eeed091024809c05c6a5a836a8db24606e55362754",
+			"note": "Canopy; open on all sides; red, white and blue fascia (Murco); pumps. Seen in Mapillary 801399947417487 (2020-09-01), 1137595176750443 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_c7e079415c259bfb",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: buff; chimney; hedge. Seen in Mapillary 824616135152508 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_c822a2372aec5cfb",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=outbuilding"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Outbuilding; walls: white. Seen in Mapillary 200430331922140 (2020-09-05), fairly sure."
+		},
+		{
+			"feature": "f_c83bda8a88e5d4ee",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Outbuilding or house; walls: red; paling fence. Seen in Mapillary 1060999465851579 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_c862ae6d5288905a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "slate",
+				"attrs.levels": 3.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: flint and brick; gable fronts; rooflight. Seen in Mapillary 9324149727621335 (2025-02-22), 1134573518278786 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_c8ba0d888fb1a334",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=chapel"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Chapel; walls: red, stone window surrounds; lancet windows; gabled porch; low wall with railings. Seen in Mapillary 546138641838775 (2025-03-26), 680858024515937 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_c8e4f795c281449c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: cream; chimney. Seen in Mapillary 309311247233731 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_ca1d6508ccea8f2e",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Semi; walls: pale, over red brick on the ground floor; chimney; hedge. Seen in Mapillary 472083194084262 (2020-01-25), 505179633863738 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_ccca23d08c7b3b1f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red front, cream rendered gable; chimney; porch hood; white wall. Seen in Mapillary 650362594191280 (2025-02-22), 791527470319272 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_cd26e0b5a69657d9",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; board fence. Seen in Mapillary 524767042220143 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_cd82cc2574918b6f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; sash windows; flint and brick banded wall. Seen in Mapillary 994522955970966 (2025-03-26), 554489740454636 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_d04feef0b96911f3",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: buff; bay windows; grass bank. Seen in Mapillary 649363997961094 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_d1c554557abfd509",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: white; garage doors; chimney. Seen in Mapillary 330370485095740 (2020-01-18), fairly sure."
+		},
+		{
+			"feature": "f_d2358777794fba5f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red, with tile hanging; chimneys; rendered wall with a tiled top. Seen in Mapillary 5614177368623369 (2019-03-10), 143839994376307 (2019-03-10), fairly sure."
+		},
+		{
+			"feature": "f_d23eb560a4ae12af",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown; garage. Seen in Mapillary 1291940472211039 (2024-07-04), 3705516359728354 (2024-07-04), sure."
+		},
+		{
+			"feature": "f_d312c9d0fef344a1",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: cream; hedge. Seen in Mapillary 944003664159030 (2025-02-22), 1154474586384461 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_d5e77516093d313c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: buff; chimney; integral garage; lawn. Seen in Mapillary 172790338181214 (2019-09-30), 343708183756537 (2019-09-30), sure."
+		},
+		{
+			"feature": "f_d6a64d40412a1d56",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Terrace; walls: pale blue, white and pink; bay window; chimneys. Seen in Mapillary 264742405088376 (2020-01-25), 830367714543661 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_d6dbbff4c0a5dc98",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: buff; chimney; hedge. Seen in Mapillary 5458913307516385 (2020-09-01), 1137595176750443 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_d70b56b3d203dfdb",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "felt",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=public"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Club or hall; walls: red and white; large windows. Seen in Mapillary 628018483397843 (2025-03-26), 1116497743587167 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_d7d55f28110605a1",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: buff. Seen in Mapillary 169104841710866 (2019-09-30), fairly sure."
+		},
+		{
+			"feature": "f_d7f11046daa12bb6",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: cream; chimneys; brick and flint wall. Seen in Mapillary 2166756260919730 (2026-09-12), 1208891334202605 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_d90b756592c72195",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: flint and stone, white render on the west gable; chimneys; stone wall. Seen in Mapillary 1013208384110313 (2025-03-26), 966056272305326 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_da83ea94d6432d5e",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: pale; chimney. Seen in Mapillary 180119253987743 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_db51a786f8322552",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: red-brown; chimney; low brick wall. Seen in Mapillary 152462076775332 (2020-08-11), 1133799807095677 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_dbe2f90d99891357",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: pale yellow; tiled porch; gates; hedge. Seen in Mapillary 1609081399759202 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_dc04129a723c7a0a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=public"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Doctors' surgery; walls: cream; gabled front with a sign (The Till Valley Surgery). Seen in Mapillary 2837764979777095 (2019-09-30), 298604448607285 (2019-09-30), sure."
+		},
+		{
+			"feature": "f_dcae6817e96c3f46",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate"
+			},
+			"digest": "642dec698f31fc208871ceabdf66a1153365eefd78a66684dc11acb49db90b2d",
+			"note": "Pub in 2020, mapped as disused since; walls: cream; The Bell Inn; gabled dormers; long single-storey front with many windows; rail fence. Seen in Mapillary 474841746958761 (2020-09-01), 2951594885059050 (2020-09-05), sure."
+		},
+		{
+			"feature": "f_de9d158197f5c933",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: orange-red; chimneys; single-storey wing at the front; paling fence. Seen in Mapillary 1060999465851579 (2025-03-26), 1786713002201900 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_df21d5300947e90c",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "metal",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=barn"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Barn; walls: rubble walls with a boarded gable; corrugated, rusty. Seen in Mapillary 1911665215965870 (2024-07-04), 1722013979221177 (2026-07-04), sure."
+		},
+		{
+			"feature": "f_e11d1f03f1aa98ac",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: buff; chimney; hedge. Seen in Mapillary 776709809676565 (2020-08-11), 949359455816758 (2020-08-11), fairly sure."
+		},
+		{
+			"feature": "f_e1927d4557c8f65f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; chimneys; balcony over a pillared porch; railings. Seen in Mapillary 1162287758720981 (2025-03-26), 2407771936264474 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_e200d302ed40ee4d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: pale; white wall. Seen in Mapillary 180119253987743 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_e20463b5f70e42bf",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Bungalow; walls: white; chimneys; stone wall; hedge. Seen in Mapillary 1608212689376204 (2020-01-25), 306119151121640 (2019-09-28), fairly sure."
+		},
+		{
+			"feature": "f_e26b52d3917e427b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: flint with brick; chimneys; railings. Seen in Mapillary 938582290235735 (2020-01-22), 1157617874666394 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_e30b6971a2992cfa",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "slate",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=farm_auxiliary"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Farm building; walls: pale, perhaps cob or render; stands beside the road. Seen in Mapillary 170248115096150 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_e3dff783d19bd240",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "f7e541e0bd5a9e93b936699ad95819a23f4c72c317ea5dd751ab9b23e103f206",
+			"note": "Bungalow; chimney; hedge. Seen in Mapillary 169104841710866 (2019-09-30), fairly sure."
+		},
+		{
+			"feature": "f_e44879f973ae57c6",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: buff; rail fence; hedge. Seen in Mapillary 3675409432593065 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_e46518826c7a285c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Terrace house; walls: white paint over brick; bay window; chimney. Seen in Mapillary 1369037091767553 (2026-07-04), 669275548909659 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_e65f1c6bee020e37",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Terrace; walls: white and pale yellow; chimney; white wall with brick piers. Seen in Mapillary 282123696939359 (2020-01-22), 4070900739653672 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_e73cc8ebf63658d9",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: white; chimney. Seen in Mapillary 3281469145290163 (2019-03-10), 4495420017153812 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_e7b670446bb6e7dc",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; chimneys; white rendered wall. Seen in Mapillary 2775547902632296 (2025-03-26), 546138641838775 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_e8f16dc45c6bb942",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; small front gable; chimney. Seen in Mapillary 2954733804849960 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_e97d11d92a58f66f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; beech hedge. Seen in Mapillary 949672967247939 (2025-03-26), 664738746140020 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_ea31ee1a1c3e045a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: red. Seen in Mapillary 497825791367828 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_eacc6a4d9608d16d",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=bungalow"
+			},
+			"digest": "146052c2d3660289e328fec81430c0a8c61a0fefcef2c30a0c70792e5bdfa345",
+			"note": "Bungalow; hedge and gate. Seen in Mapillary 200430331922140 (2020-09-05), fairly sure."
+		},
+		{
+			"feature": "f_eb6aaa5a93cec0cd",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; chimney; gabled wing. Seen in Mapillary 1322400865551280 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_ebbb9256e6446e34",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "grey_tile",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Bungalow; walls: white. Seen in Mapillary 1824245402309431 (2025-10-12), 1979930439160816 (2025-02-22), fairly sure."
+		},
+		{
+			"feature": "f_ebe88f495da489f5",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: cream; chimney. Seen in Mapillary 2361306877558066 (2025-02-22), 1377068267268279 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_ec13d601bf324d14",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "thatch"
+			},
+			"digest": "2b762e95366ce8fb9bccf6eeed091024809c05c6a5a836a8db24606e55362754",
+			"note": "House; chimneys; board fence and high hedge. Seen in Mapillary 509946615518315 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_ecc321357a7fc671",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House, formerly a pub; walls: red below, white render above; mullioned bay windows; named Royal Oak House. Seen in Mapillary 1615550930105896 (2026-09-12), 1036408458547344 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_ed864f00ce9c9e46",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: cream; gabled dormers; chimneys. Seen in Mapillary 1316577010205748 (2025-10-12), 1325412538505629 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_ede7d46fbc096b65",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: white; chimneys. Seen in Mapillary 2891460397808516 (2020-01-22), 483336482872398 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_edf3dcf6599f435b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "red_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: flint with brick, brick end wall; chimneys; lawn. Seen in Mapillary 1510676683670297 (2025-03-26), 1320180612368614 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_ee66eb2064e9ca2f",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 3.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "House; walls: red; door surround; iron railings on a low wall. Seen in Mapillary 885716020204759 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_eee8b2a5b2dff20a",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; integral garage; board fence; low brick wall. Seen in Mapillary 989418898466474 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_eeeae6552c83e7ba",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: red; hedge. Seen in Mapillary 645816331156523 (2025-02-22), 1161015849313673 (2025-10-12), sure."
+		},
+		{
+			"feature": "f_efb119c8c360a4b1",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "felt",
+				"attrs.levels": 1.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Shop or showroom, sign not readable; walls: white; large shop windows; railings along the stream. Seen in Mapillary 2791928847726997 (2015-09-25), fairly sure."
+		},
+		{
+			"feature": "f_efc74d0441c39ef8",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=terrace"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Terrace; walls: white; carved bargeboards; chimneys. Seen in Mapillary 1179549443526879 (2025-02-22), 280892820385090 (2020-09-05), fairly sure."
+		},
+		{
+			"feature": "f_efdb71e0e3cb85df",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: white; timber porch; chimney. Seen in Mapillary 554489740454636 (2025-03-26), 994522955970966 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_f020d25fd7338954",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown. Seen in Mapillary 513361017715661 (2024-07-04), fairly sure."
+		},
+		{
+			"feature": "f_f21b2f266cad615d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; chimney. Seen in Mapillary 1175487764078039 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_f2440a03982298d8",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Terrace house; walls: red; hedge; chimney. Seen in Mapillary 1199652971673969 (2025-03-26), 630542823114609 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_f2a014c2abe762a6",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: white; chimney; gabled porch hood. Seen in Mapillary 330370485095740 (2020-01-18), fairly sure."
+		},
+		{
+			"feature": "f_f2ad3fed9a350ecb",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "weatherboard",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=shed"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "Shed; walls: dark boards. Seen in Mapillary 1029835266345661 (2026-07-04), fairly sure."
+		},
+		{
+			"feature": "f_f2d8679a3505652e",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House, formerly a shop or pub; walls: cream; bay window; rooms in the roof; flat-roofed bay beside the thatch; chimney. Seen in Mapillary 1798179061229761 (2026-09-12), 1592838395834609 (2026-09-12), sure."
+		},
+		{
+			"feature": "f_f5f1282f1819c189",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=garage"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Garage; walls: buff-red; double garage door. Seen in Mapillary 979749527472612 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_f6b59adf5088c3c8",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: white. Seen in Mapillary 154745249993984 (2020-01-22), fairly sure."
+		},
+		{
+			"feature": "f_f70e4130b36d5e59",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "banded",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: flint and stone, with a white rendered wing; chimneys; brick wall; white palings. Seen in Mapillary 2284222862337648 (2026-09-12), 637975832419806 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_f7b46b41568d25cb",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Chalet house; walls: red; rooflights; chimney; brick wall. Seen in Mapillary 3808911399220067 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_f92dd1e458e6284b",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "b7082fc57fd49f1733a2d18b49b1819cd13c871d7f1430c1bc1fb18b482be1e0",
+			"note": "House; walls: red; white bargeboards; bay window. Seen in Mapillary 481599503266779 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_fa885954d07df27c",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: dark red-brown; gable to the road. Seen in Mapillary 684097403969801 (2025-03-26), sure."
+		},
+		{
+			"feature": "f_faa162d21d18c759",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: brown; arched brick porch; conservatory; solar panels. Seen in Mapillary 463357748094460 (2020-08-11), 1133799807095677 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_fac5a006b79447e0",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "slate",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: cream; porch; hedge and low fence. Seen in Mapillary 2345066446026476 (2026-07-04), 1187251426255195 (2025-03-26), fairly sure."
+		},
+		{
+			"feature": "f_fb29f48ca642b74d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red-brown; board fence. Seen in Mapillary 180222047332506 (2020-01-25), 310234917375880 (2020-01-25), sure."
+		},
+		{
+			"feature": "f_fb5c91f2c92340fb",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red, with a flint and stone front to the west part; rooms in the roof; dormers; oriel window; rail fence. Seen in Mapillary 1175487764078039 (2025-03-26), 1034804881818161 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_fcc04b7ff4778cfb",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red, with dark cladding on the upper front; chimney; hedge. Seen in Mapillary 335062478028924 (2020-08-11), sure."
+		},
+		{
+			"feature": "f_fcc74b80c3144f37",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "thatch",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "House; walls: white; red brick at the south-east end; thatched dormers; chimneys; slate roof on the brick end. Seen in Mapillary 1516473976950514 (2026-09-12), 1154474586384461 (2025-02-22), sure."
+		},
+		{
+			"feature": "f_fdb56f60d733f0c6",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.levels": 2.0
+			},
+			"digest": "826c7f8476acd28fc5737172ce8017875e43075842ee3254b5a4082e83a544ce",
+			"note": "Terrace house; walls: cream; chimney; porch. Seen in Mapillary 155242909825112 (2020-01-25), 409341290657091 (2020-01-22), sure."
+		},
+		{
+			"feature": "f_fdf2e269b6e6ba54",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "House; walls: red; chimney on the gable; gabled dormers breaking the eaves; hedge. Seen in Mapillary 1937991503396377 (2025-02-22), 2141475083300098 (2026-07-04), sure."
+		},
+		{
+			"feature": "f_feb70f5aafaaf21d",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 1.0,
+				"attrs.value": "building=house"
+			},
+			"digest": "51ddfb71fe2d4d30f85179eef1c421c51713c73f347c11d2d2be8405cbf75dc6",
+			"note": "Chalet house; walls: cream gable; rooms in the roof; chimney; stone wall. Seen in Mapillary 800444183911695 (2020-01-25), fairly sure."
+		},
+		{
+			"feature": "f_feff156a5065c1be",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "brown_tile",
+				"attrs.levels": 2.0
+			},
+			"digest": "b4d1d67ea480f2ccf9909eda3eeb8f7ff9f849c9fe4c3dbc46caca35db7e7d3b",
+			"note": "Semi; walls: cream; chimney; rail fence. Seen in Mapillary 1330102547495870 (2022-04-03), 1007676193288624 (2022-04-03), sure."
+		}
+	]
+}
