@@ -28,6 +28,7 @@ import {
 	type World,
 	type WorldManifestV1,
 } from "../src/data.ts";
+import { extrudeSolid } from "../src/streaming.ts";
 import { LINTEL, memoryWorld, POINTER_URL, STONE, TRILITHON, UPRIGHTS } from "./helpers.ts";
 
 const COTTAGE = "f_e74d10d5413772a2";
@@ -190,6 +191,20 @@ describe("a version 1 world", () => {
 			null,
 			"bluestone",
 		]);
+		// The eastern one narrows and leans, and its top is still within the lintel's outline.
+		const east = uprights[1]!;
+		expect([east.taper, east.lean, east.slope]).toEqual([250, [-10, 0], [0, 0]]);
+		const top = east.base + east.height;
+		const [west, , right] = lintel.bounds;
+		const { positions } = extrudeSolid(east);
+		const corners = [...positions.keys()].filter(
+			(k) => k % 3 === 0 && Math.abs(positions[k + 1]! * 100 - top) < 0.01,
+		);
+		expect(corners.length).toBeGreaterThanOrEqual(4);
+		for (const k of corners) {
+			expect(positions[k]! * 100).toBeGreaterThan(west);
+			expect(positions[k]! * 100).toBeLessThan(right);
+		}
 	});
 
 	it("says what became of a stone that is several now, where it was lost", async () => {
@@ -234,6 +249,11 @@ describe("a world in the old form", () => {
 		// Nor does it say what any stone is.
 		const blocks = vectors.flatMap((chunk) => chunk!.blocks);
 		expect(blocks.map(({ material }) => material)).toEqual(blocks.map(() => null));
+		// Nor has any a shape, so they are drawn as buildings are.
+		for (const { taper, lean, slope, ...block } of blocks) {
+			expect([taper, lean, slope]).toEqual([0, [0, 0], [0, 0]]);
+			expect(extrudeSolid({ ...block, taper, lean, slope })).toEqual(extrudeSolid(block));
+		}
 		expect(blocks.length).toBeGreaterThan(0);
 		expect(await loadRedirects(old, { fetch })).toEqual(new Map());
 

@@ -1,10 +1,32 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { describe, expect, it } from "vite-plus/test";
-import { ChunkGrid, loadTreeChunk, loadWorld, type WorldManifestV1 } from "../src/data.ts";
+import {
+	type BlockRecord,
+	ChunkGrid,
+	loadTreeChunk,
+	loadWorld,
+	type WorldManifestV1,
+} from "../src/data.ts";
 import { CollisionTerrain, LocalFrame, Walker, type WalkerOptions } from "../src/physics.ts";
-import { FeatureStreamer, InlineJobRunner, TileStreamer, treeShape } from "../src/streaming.ts";
+import {
+	FeatureStreamer,
+	InlineJobRunner,
+	type JobRunner,
+	type TerrainJobName,
+	type TerrainJobs,
+	TileStreamer,
+	treeShape,
+} from "../src/streaming.ts";
 import { syntheticHeight, WHOLE_AREA, wholeAreaHeight } from "../scripts/synthetic-world.ts";
-import { fixtureFetch, fixtureWorld, memoryWorld, plane, POINTER_URL, tick } from "./helpers.ts";
+import {
+	fixtureFetch,
+	fixtureWorld,
+	memoryWorld,
+	plane,
+	POINTER_URL,
+	tick,
+	UPRIGHTS,
+} from "./helpers.ts";
 
 const STILL = { east: 0, north: 0, run: false, jump: false };
 const DT = 1 / 60;
@@ -272,10 +294,14 @@ describe("buildings and trees", () => {
 		reconstruction: string,
 		easting: number,
 		northing: number,
-		{ first = true, ...options }: Partial<WalkerOptions> & { first?: boolean } = {},
+		{
+			first = true,
+			jobs = new InlineJobRunner(),
+			...options
+		}: Partial<WalkerOptions> & { first?: boolean; jobs?: JobRunner } = {},
 	) {
 		const world = await fixtureWorld(reconstruction);
-		const shared = { world, jobs: new InlineJobRunner(), fetch: fixtureFetch };
+		const shared = { world, jobs, fetch: fixtureFetch };
 		const streamer = new TileStreamer(shared);
 		const features = new FeatureStreamer(shared);
 		const walker = await Walker.create({ streamer, features, ...options }, easting, northing);
@@ -356,6 +382,85 @@ describe("buildings and trees", () => {
 		expect(walker.position.northing).toBeLessThan(142_208);
 		const { walker: higher } = await walkIn("present", 415_150.75, 142_210.75);
 		expect(above(higher)).toBeGreaterThan(4.5);
+	});
+
+	/** The fixture with the west upright made into another stone: 2 m square at the foot, and 4 m high. */
+	class Reshaped extends InlineJobRunner {
+		readonly #shape: Partial<BlockRecord>;
+
+		constructor(shape: Partial<BlockRecord>) {
+			super();
+			this.#shape = shape;
+		}
+
+		override async run<Name extends TerrainJobName>(
+			name: Name,
+			input: TerrainJobs[Name]["input"],
+		): Promise<TerrainJobs[Name]["output"]> {
+			const output = await super.run(name, input);
+			if (name !== "vectors") return output;
+			const { blocks } = (output as TerrainJobs["vectors"]["output"]).records;
+			const stone = blocks.find(({ id }) => id === UPRIGHTS[0]);
+			if (!stone) return output;
+			// Its foot is from 20 m to 18 m west of where the upright stood, out in the open.
+			const [west, south] = [stone.bounds[0] - 2000, stone.bounds[1]];
+			const [east, north] = [west + 200, south + 200];
+			const outer: BlockRecord["footprint"]["outer"] = [
+				[west, south],
+				[east, south],
+				[east, north],
+				[west, north],
+			];
+			const bounds: BlockRecord["bounds"] = [west - 300, south, east, north];
+			Object.assign(stone, { footprint: { outer, holes: [] }, bounds, height: 400 }, this.#shape);
+			return output;
+		}
+	}
+	const WEST = 415_130;
+	const MIDDLE = 142_211;
+
+	it("stops the player where a leaning stone hangs over, and lets them up to its back", async () => {
+		const into = async (shape: Partial<BlockRecord>, from: number, way: number) => {
+			const walked = await walkIn("present", from, MIDDLE, { jobs: new Reshaped(shape) });
+			walked.walk(way, 0, 3);
+			return walked.walker.position.easting;
+		};
+		const lean = { lean: [-300, 0] } satisfies Partial<BlockRecord>;
+		expect(await into({}, WEST - 6, 1)).toBeCloseTo(WEST - 0.3, 1);
+		// It is 1.1 m out at 1.5 m up, which is where the player's round top meets it.
+		const under = await into(lean, WEST - 6, 1);
+		expect(under).toBeLessThan(WEST - 1);
+		expect(under).toBeGreaterThan(WEST - 1.9);
+		// The other side leans away, and there is nothing but air above its foot.
+		const behind = await into(lean, WEST + 8, -1);
+		expect(behind).toBeLessThan(WEST + 2.35);
+	});
+
+	it("leaves no wall in the air beside a stone that narrows", async () => {
+		// Jumping at it, high enough that an upright wall would be met.
+		const highest = async (shape: Partial<BlockRecord>) => {
+			const jobs = new Reshaped(shape);
+			const { walker, frame } = await walkIn("present", WEST - 1, MIDDLE, { jobs, jumpSpeed: 7 });
+			let nearest = -Infinity;
+			frame({ ...STILL, jump: true });
+			for (let k = 0; k < 90; k++) {
+				frame({ ...STILL, east: 1 });
+				nearest = Math.max(nearest, walker.position.easting);
+			}
+			return nearest;
+		};
+		expect(await highest({})).toBeCloseTo(WEST - 0.3, 1);
+		expect(await highest({ taper: 900 })).toBeGreaterThan(WEST + 0.1);
+	});
+
+	it("puts a player who lands beneath an overhang on the ground", async () => {
+		const jobs = () => new Reshaped({ lean: [-300, 0] });
+		// The stone is from 2.7 m up to its top here.
+		const { walker } = await walkIn("present", WEST - 2.5, MIDDLE, { jobs: jobs() });
+		expect(above(walker)).toBeLessThan(0.1);
+		// Here it comes down to knee height, so there is no room but on the top.
+		const { walker: higher } = await walkIn("present", WEST - 0.4, MIDDLE, { jobs: jobs() });
+		expect(above(higher)).toBeGreaterThan(1.5);
 	});
 
 	it("stops a player who jumps up against a lintel", async () => {

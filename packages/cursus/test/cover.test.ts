@@ -133,6 +133,25 @@ describe("buildGroundCover", () => {
 		expect(within(9.5, 10)).toBeLessThan(within(12, 16));
 	});
 
+	it("puts nothing beneath a stone, and darkens what is beside it", () => {
+		const open = input(() => "chalk_grassland");
+		const outline: [number, number][] = [
+			[5, 5],
+			[8, 5],
+			[8, 8],
+			[5, 8],
+		];
+		const data = buildGroundCover({ ...open, stones: [{ outline, height: 4 }] })!;
+		const before = buildGroundCover(open)!;
+		const found = plants(data);
+		const away = ({ x, north }: Found) => Math.max(5 - x, x - 8, 5 - north, north - 8);
+		expect(plants(before).some((each) => away(each) < -0.01)).toBe(true);
+		expect(found.every((each) => away(each) > -0.01)).toBe(true);
+		const light = (near: (distance: number) => boolean) =>
+			mean(found.flatMap((each, n) => (near(away(each)) ? [data.ground[n * 4 + 1]!] : [])));
+		expect(light((d) => d < 0.15)).toBeLessThan(light((d) => d > 2) * 0.75);
+	});
+
 	it("keeps crops to their rows", () => {
 		// Rows run along (5, 12) / 13 and are 0.25 m apart.
 		const offsets = plants(buildGroundCover(input(() => "winter_cereal")))

@@ -452,7 +452,7 @@ describe("the ground beside stones", () => {
 		const [near, further] = [contactShade(stones, 3.1, 2.5), contactShade(stones, 3.5, 2.5)];
 		expect(near).toBeGreaterThan(further);
 		expect(further).toBeGreaterThan(0);
-		expect(contactShade(stones, 4, 2.5)).toBe(0);
+		expect(contactShade(stones, 4.2, 2.5)).toBe(0);
 		// One that lies low does not reach as far.
 		expect(contactShade([{ ...stones[0]!, height: 0.2 }], 3.5, 2.5)).toBe(0);
 	});

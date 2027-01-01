@@ -11,7 +11,7 @@ export interface StoneFoot {
 }
 
 /** Metres from a tall stone over which the ground is darker. Low ones shade less. */
-const REACH = 0.9;
+const REACH = 1.1;
 
 function reachOf({ height }: StoneFoot): number {
 	return REACH * Math.min(1, 0.35 + height * 0.3);

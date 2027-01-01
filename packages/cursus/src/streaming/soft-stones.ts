@@ -187,12 +187,16 @@ function addStone(into: Builder, block: BlockRecord, form: StoneForm, carries: b
 		around += Math.hypot(next[0] - foot[k]![0], next[1] - foot[k]![1]) / 100;
 	}
 	/** About how thick it is: the side of a square, or twice the width of a long strip. */
-	const width = Math.min(1, (ringArea(foot) / 2 / 1e4 / around) * 4);
+	const thickness = (ringArea(foot) / 2 / 1e4 / around) * 4;
+	// A great boulder is worn in proportion, but only so far.
+	const width = Math.min(1.7, thickness);
 	// Lintels were dressed square, and the rest is rougher.
 	const dressed = raised ? 0.5 : 1;
 	const radius = (form === "fine" ? 0.2 : 0.12) * width * dressed;
-	const rough = 0.055 * width * dressed;
-	const uneven = carries || raised ? 0 : Math.min(0.11 * width, height * 0.15);
+	const rough = 0.05 * width * dressed;
+	/** How far the middle of its faces stands out from a straight line between foot and top. */
+	const belly = raised ? 0 : Math.min(0.03 * width, height * 0.03);
+	const uneven = carries || raised ? 0 : Math.min(0.11 * Math.min(1, width), height * 0.15);
 	const seed = seedOf(block);
 
 	const ring = soften(foot, radius, form);
@@ -255,15 +259,23 @@ function addStone(into: Builder, block: BlockRecord, form: StoneForm, carries: b
 			const bump =
 				noise(fromX / 0.9 + 9.1, fromNorth / 0.9 + 9.7, y / 0.9 + 9.3, seed) * 0.7 +
 				noise(fromX / 0.35 + 9.1, fromNorth / 0.35 + 9.7, y / 0.35 + 9.3, seed + 2) * 0.3;
-			const out = bump * rough - inset;
+			const out = bump * rough + belly * Math.sin(Math.PI * Math.max(0, portion)) - inset;
 			const [wayX, wayNorth] = ways[k]!;
 			points.push(place([x + wayX * out, north + wayNorth * out], y));
-			corners.push({ point: points.length - 1, place: [along[k]!, y, above(y)] });
+			// Up the face by the way that the surface goes, so that the texture is not drawn out
+			// where the edge turns over.
+			const beneath = points.at(-count - 1);
+			const before = corners[start + k - count - 1];
+			const [x1, y1, z1] = points.at(-1)!;
+			const up =
+				beneath && before
+					? before.place[1] + Math.hypot(x1 - beneath[0], y1 - beneath[1], z1 - beneath[2])
+					: y;
+			corners.push({ point: points.length - 1, place: [along[k]!, up, above(y)] });
 		}
 		// The first point again, where the texture's two ends meet.
-		const [, y] = points.at(-count)!;
-		const last = corners[start]!;
-		corners.push({ point: last.point, place: [along[count]!, y - base, above(y - base)] });
+		const { point: first, place: begins } = corners[start]!;
+		corners.push({ point: first, place: [along[count]!, begins[1], begins[2]] });
 		if (start === 0) continue;
 		const under = start - count - 1;
 		for (let k = 0; k < count; k++) {
@@ -302,7 +314,7 @@ function addStone(into: Builder, block: BlockRecord, form: StoneForm, carries: b
 			];
 			return topAt(under) - worn(under) * 0.75;
 		};
-		const rings = width > 0.8 ? 2 : 1;
+		const rings = thickness > 0.8 ? 2 : 1;
 		for (let n = rings; n >= 1; n--) {
 			const size = n / (rings + 1);
 			inner = outline.map(([x, north]) => {

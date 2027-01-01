@@ -27,7 +27,7 @@ export interface CoverInput {
 }
 
 /** Share of the light that is lost where a stone meets the ground. The ground's material loses as much. */
-export const CONTACT_SHADE = 0.68;
+export const CONTACT_SHADE = 0.8;
 
 /** Plants of a patch, in the order that they go out of sight, last first. */
 export interface CoverData {
