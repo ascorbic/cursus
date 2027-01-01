@@ -27,6 +27,7 @@ import {
 	vec3,
 } from "three/tsl";
 import { DETAIL_LAYERS, DETAIL_SIZE, NOISE_LAYER } from "../streaming/detail-textures.ts";
+import { CANOPY, LITTER } from "../streaming/canopy.ts";
 import { CONTACT_SHADE, TRACK_REACH } from "../streaming/ground-cover.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
 import { GROUND_COLOURS } from "./palette.ts";
@@ -312,6 +313,16 @@ export class DetailSurfaces {
 				});
 			const across = leaning.mul(bump).mul(amount).add(rutted);
 			lean.assign(vec3(across.x, 0, across.y.negate()));
+			// Beneath trees, as `underCanopy` has it, and further away than there is any texture.
+			const ground = mix(picture, close, amount).toVar();
+			const inside = smoothstep(0.5, 0.42, edge.x.max(edge.y)).mul(this.#strength);
+			const closed = this.#windowAtLayer(at, 1).y.mul(inside).toVar();
+			const natural = shares.y.add(shares.z).oneMinus().clamp();
+			const litter = smoothstep(CANOPY.litterFrom, CANOPY.litterTo, closed)
+				.mul(CANOPY.litterMost)
+				.mul(natural);
+			const dead = vec3(...LITTER).mul(light.mul(near).mul(1.1).add(1));
+			const shaded = mix(ground, dead, litter).mul(closed.mul(CANOPY.dark).oneMinus());
 			// Little light reaches the ground at the foot of a stone. The picture has none at its
 			// edge, so it can be read beyond it.
 			const under = vec2(
@@ -319,7 +330,8 @@ export class DetailSurfaces {
 				this.#contactCorner.y.sub(positionWorld.z),
 			).div(CONTACT.size * CONTACT.spacing);
 			const shade = (texture(this.#contact, under).level(int(0)) as unknown as Node<"vec4">).x;
-			return mix(picture, close, amount).mul(shade.mul(near).mul(CONTACT_SHADE).oneMinus());
+			// Under a tree as well, each keeps its share of what light the other leaves.
+			return shaded.mul(shade.mul(near).mul(CONTACT_SHADE).oneMinus());
 		})();
 		return { colour, normal: normal.add(lean).normalize() };
 	}

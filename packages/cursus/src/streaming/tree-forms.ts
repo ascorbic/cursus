@@ -1,0 +1,137 @@
+import { TREE_TYPES, type TreeChunk } from "../data/trees.ts";
+import { scatter, smoothScatter } from "./scatter.ts";
+import { treeShape } from "./tree-instances.ts";
+
+/** Shapes of tree: beech or oak, ash, a plantation conifer, and hawthorn or blackthorn. */
+export const TREE_FORMS = ["broad", "tall", "conifer", "thorn"] as const;
+export type TreeForm = (typeof TREE_FORMS)[number];
+
+/** Different models of each form. They are numbered by form and then variant. */
+export const VARIANTS = 2;
+/** Height of the crown's base in a model, as a share of the tree's. Each tree has its own. */
+export const MODEL_BASE = 0.25;
+export const MODEL_COUNT = TREE_FORMS.length * VARIANTS;
+
+/**
+ * Chooses a form from a tree's record: its height and crown radius in metres,
+ * and its position in `TREE_TYPES`. `chance`, 0 to 1, settles what the record
+ * leaves open, which is what each tree of a mixed wood is.
+ */
+export function treeForm(height: number, crown: number, type: number, chance: number): TreeForm {
+	const name = TREE_TYPES[type];
+	if (name === "conifer" || (name === "mixed" && chance < 0.45)) return "conifer";
+	const spread = crown > 0 ? crown / height : 0.35;
+	// Nothing this low is a grown tree, and up to the height of an old hawthorn, a wide one is a thorn.
+	if (height < 5 || (height < 7.5 && spread > 0.42)) return "thorn";
+	return spread < 0.29 + (chance - 0.5) * 0.06 ? "tall" : "broad";
+}
+
+/** Trees of a chunk, ready for the detailed renderer. Columns have four values for each tree. */
+export interface TreeLayout {
+	count: number;
+	/** x, y and z of its foot from the chunk's south-west corner and datum, and its height, in metres. */
+	feet: Float32Array<ArrayBuffer>;
+	/**
+	 * Crown radius, trunk radius and height of the crown's base in metres, and its
+	 * model's number plus a fraction, which is different for each tree.
+	 */
+	shapes: Float32Array<ArrayBuffer>;
+	/** Square roots of the red, green and blue of its leaves, and how much it is in blossom. */
+	looks: Uint8Array<ArrayBuffer>;
+	sphere: [x: number, y: number, z: number, radius: number];
+}
+
+export interface TreeLayoutInput {
+	trees: Pick<TreeChunk, "count" | "east" | "north" | "ground" | "height" | "crown" | "type">;
+	/** The chunk's south-west corner in centimetres on the grid of chunks. */
+	east: number;
+	north: number;
+}
+
+type Colour = readonly [red: number, green: number, blue: number];
+
+/** Young leaves in linear light: each tree is somewhere between two colours. */
+const LEAVES: Readonly<Record<TreeForm, readonly [Colour, Colour]>> = {
+	broad: [
+		[0.09, 0.185, 0.034],
+		[0.168, 0.245, 0.052],
+	],
+	tall: [
+		[0.085, 0.165, 0.042],
+		[0.17, 0.235, 0.06],
+	],
+	conifer: [
+		[0.024, 0.056, 0.026],
+		[0.05, 0.085, 0.034],
+	],
+	thorn: [
+		[0.08, 0.15, 0.036],
+		[0.14, 0.205, 0.052],
+	],
+};
+
+/** Metres over which thorns are alike in being in flower or not. */
+const FLOWERING = 30;
+
+function crownBase(form: TreeForm, height: number, chance: number): number {
+	switch (form) {
+		case "thorn":
+			// Its leaves start below this, as the model has them.
+			return height * MODEL_BASE;
+		case "conifer":
+			return height * (0.1 + 0.16 * chance);
+		default:
+			// Cattle and deer browse whatever they can reach.
+			return Math.min(height * 0.45, Math.max(height * (0.16 + 0.1 * chance), 2.3));
+	}
+}
+
+/**
+ * Works out how each tree of a chunk looks, from its record and a hash of its
+ * position, so that it is the same tree on every visit. Meant to run in a worker.
+ */
+export function buildTreeLayout({ trees, east, north }: TreeLayoutInput): TreeLayout | undefined {
+	const { count } = trees;
+	if (count === 0) return undefined;
+	const feet = new Float32Array(count * 4);
+	const shapes = new Float32Array(count * 4);
+	const looks = new Uint8Array(count * 4);
+	const low = [Infinity, Infinity, Infinity];
+	const high = [-Infinity, -Infinity, -Infinity];
+	for (let k = 0; k < count; k++) {
+		const [x, y] = [east + trees.east[k]!, north + trees.north[k]!];
+		const random = (salt: number) => scatter(x, y, 200 + salt);
+		const height = trees.height[k]! / 100;
+		const { crownRadius, trunkRadius } = treeShape(height, trees.crown[k]! / 100, trees.type[k]!);
+		const form = treeForm(height, trees.crown[k]! / 100, trees.type[k]!, random(0));
+		const model = TREE_FORMS.indexOf(form) * VARIANTS + Math.floor(random(1) * VARIANTS);
+		const foot = [trees.east[k]! / 100, trees.ground[k]! / 100, -trees.north[k]! / 100] as const;
+		feet.set([...foot, height], k * 4);
+		// Kept from the ends, where rounding could make it another model.
+		const own = 0.001 + 0.998 * random(2);
+		shapes.set([crownRadius, trunkRadius, crownBase(form, height, random(3)), model + own], k * 4);
+		const [deep, bright] = LEAVES[form];
+		// Neighbours are often one kind, and come into leaf together.
+		const together = smoothScatter(x / 6000, y / 6000, 210);
+		const tint = Math.min(1, Math.max(0, together * 0.5 + random(4) * 0.75 - 0.12));
+		const light = 0.88 + 0.24 * random(5);
+		for (let n = 0; n < 3; n++) {
+			const value = (deep[n]! + (bright[n]! - deep[n]!) * tint) * light;
+			looks[k * 4 + n] = Math.round(Math.sqrt(value) * 255);
+		}
+		if (form === "thorn") {
+			const metres = FLOWERING * 100;
+			const flowering = smoothScatter(x / metres, y / metres, 211) * 0.6 + random(6) * 0.4;
+			looks[k * 4 + 3] = Math.round(Math.min(1, Math.max(0, (flowering - 0.42) * 5)) * 255);
+		}
+		for (let axis = 0; axis < 3; axis++) {
+			// It leans and is lopsided, so it can reach a little further than its record says.
+			const around = crownRadius * 1.3 + height * 0.08;
+			low[axis] = Math.min(low[axis]!, foot[axis]! - (axis === 1 ? 1 : around));
+			high[axis] = Math.max(high[axis]!, foot[axis]! + (axis === 1 ? height * 1.1 : around));
+		}
+	}
+	const [x, y, z] = low.map((value, axis) => (value + high[axis]!) / 2) as [number, number, number];
+	const radius = Math.hypot(high[0]! - x, high[1]! - y, high[2]! - z);
+	return { count, feet, shapes, looks, sphere: [x, y, z, radius] };
+}

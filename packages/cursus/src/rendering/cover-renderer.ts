@@ -28,7 +28,6 @@ import {
 	smoothstep,
 	sqrt,
 	textureLoad,
-	time,
 	transformNormalToView,
 	uniform,
 	varying,
@@ -42,6 +41,7 @@ import { type CoverData, countWithin, FADE_START, PATCH } from "../streaming/gro
 import { groundShade } from "./material.ts";
 import { CORNER_PIXELS, createPlantModels, KITES } from "./plant-models.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
+import { gustAt } from "./wind.ts";
 
 export interface CoverStats {
 	/** Patches in GPU memory, and those drawn this frame if they are in view. */
@@ -259,10 +259,7 @@ function createCoverMaterial(
 	);
 	const shape = turned(spine.xyz.add(side.xyz.mul(width))).mul(size);
 	const place = vec2(root.x.add(origin.x), origin.y.sub(root.z));
-	const phase = root.x.add(origin.x.mod(1000)).mul(0.7).add(root.z.mul(0.4)).add(slope.w.mul(1.5));
-	const gust = sin(phase.add(time.mul(1.7)))
-		.mul(0.6)
-		.add(sin(phase.mul(2.3).add(time.mul(3.1))).mul(0.4));
+	const gust = gustAt(root, origin, slope.w.mul(1.5));
 	const sway = spine.y.mul(spine.y).mul(size).mul(gust.mul(0.09).add(0.05));
 	// Each leans a way of its own.
 	const lean = spine.y.mul(size).mul(0.35);

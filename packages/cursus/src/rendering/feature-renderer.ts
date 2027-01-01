@@ -62,6 +62,7 @@ const NOTHING = new Float32Array(0);
 export class FeatureRenderer {
 	readonly object = new Group();
 	readonly #features: FeatureStreamer;
+	#plainTrees = true;
 	readonly #terrain: TerrainRenderer;
 	readonly #uploads: FrameBudget;
 	#solidMaterial = createSolidMaterial();
@@ -89,7 +90,17 @@ export class FeatureRenderer {
 		this.#stats.waiting = 0;
 		const { vectors, trees } = this.#features;
 		this.#follow(vectors, this.#solids, ({ mesh }) => mesh && this.#prepareSolids(mesh));
+		if (!this.#plainTrees) return;
 		this.#follow(trees, this.#trees, ({ instances }) => instances && this.#prepareTrees(instances));
+	}
+
+	/** Stops drawing trees, or starts again, for when something else draws them; see `CloseDetail`. */
+	showTrees(show: boolean): void {
+		if (show === this.#plainTrees) return;
+		this.#plainTrees = show;
+		if (show) return;
+		for (const drawn of this.#trees.values()) this.#drop(drawn);
+		this.#trees.clear();
 	}
 
 	/** Gives stones close-up detail, or takes it away; see `CloseDetail`. */

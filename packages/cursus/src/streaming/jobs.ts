@@ -15,7 +15,9 @@ import { buildSoftStones, type SoftStoneData } from "./soft-stones.ts";
 import { buildSolidMesh, type SolidMeshData } from "./solid-mesh.ts";
 import { buildContact, type ContactInput } from "./stone-contact.ts";
 import { buildTerrainMesh, type TerrainMeshData, type TerrainMeshInput } from "./terrain-mesh.ts";
+import { buildTreeLayout, type TreeLayout, type TreeLayoutInput } from "./tree-forms.ts";
 import { buildTreeInstances, type TreeInstances } from "./tree-instances.ts";
+import { buildTreeKit, type TreeKit, type TreeKitInput } from "./tree-textures.ts";
 
 /** A chunk's features, and its buildings and blocks ready to draw. */
 export interface VectorChunkData {
@@ -47,6 +49,8 @@ export interface TerrainJobs {
 	};
 	contact: { input: ContactInput; output: Uint8Array<ArrayBuffer> };
 	"detail-textures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
+	"tree-kit": { input: TreeKitInput; output: TreeKit };
+	"tree-layout": { input: TreeLayoutInput; output: TreeLayout | undefined };
 }
 
 export type TerrainJobName = keyof TerrainJobs;
@@ -120,6 +124,27 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		case "detail-textures": {
 			const output = buildDetailTextures(job.input.size);
 			return { output, transfer: [output.buffer] };
+		}
+		case "tree-kit": {
+			const output = buildTreeKit(job.input);
+			const { models, leaves, cards } = output;
+			const arrays = models.flatMap((model) => [
+				model.centres,
+				model.corners,
+				model.normals,
+				model.uvs,
+				model.index,
+				model.ranks,
+			]);
+			const transfer = [...arrays, leaves, cards.looks, cards.normals].map(({ buffer }) => buffer);
+			return { output, transfer };
+		}
+		case "tree-layout": {
+			const output = buildTreeLayout(job.input);
+			const transfer = output
+				? [output.feet.buffer, output.shapes.buffer, output.looks.buffer]
+				: [];
+			return { output, transfer };
 		}
 		case "trees": {
 			const trees = decodeTrees(job.input.buffer);

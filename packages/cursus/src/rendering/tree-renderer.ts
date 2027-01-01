@@ -1,0 +1,397 @@
+import {
+	BufferAttribute,
+	BufferGeometry,
+	DataArrayTexture,
+	DataTexture,
+	DynamicDrawUsage,
+	Frustum,
+	Group,
+	InstancedBufferAttribute,
+	InstancedBufferGeometry,
+	LinearFilter,
+	LinearMipmapLinearFilter,
+	Matrix4,
+	Mesh,
+	type MeshLambertNodeMaterial,
+	type PerspectiveCamera,
+	RepeatWrapping,
+	Sphere,
+	Vector2,
+	Vector3,
+} from "three/webgpu";
+import { uniform } from "three/tsl";
+import type { ChunkLayer, LayerChunk } from "../streaming/chunk-layer.ts";
+import { FrameBudget } from "../streaming/frame-budget.ts";
+import type { JobRunner } from "../streaming/job-runner.ts";
+import type { TreeChunkData } from "../streaming/jobs.ts";
+import type { TreeLayout } from "../streaming/tree-forms.ts";
+import { MESH_SHARES } from "../streaming/tree-levels.ts";
+import { trianglesWithin } from "../streaming/tree-models.ts";
+import { type PlacedTrees, type TreeBatch, TreeSelection } from "../streaming/tree-selection.ts";
+import { LEAF_LAYERS, type TreeKit } from "../streaming/tree-textures.ts";
+import type { DetailTier } from "./detail-tiers.ts";
+import type { TerrainRenderer } from "./terrain-renderer.ts";
+import { createTreeCardMaterial, createTreeMeshMaterial } from "./tree-materials.ts";
+
+export interface TreeStats {
+	/** Trees in GPU memory as cards, and those drawn this frame as meshes. */
+	trees: number;
+	meshes: number;
+	/** Draws of meshes, and of chunks of cards before those out of view are left out. */
+	meshDraws: number;
+	cardDraws: number;
+	/** Triangles of the meshes. Cards have two each. */
+	triangles: number;
+	/** Metres beyond which trees are cards now. */
+	reach: number;
+	gpuBytes: number;
+}
+
+/** Sizes of the models and textures, which are the same for every tier. */
+const KIT = { sprays: 1500, leafSize: 256, cell: 128 } as const;
+
+interface Cards {
+	placed: PlacedTrees;
+	mesh: Mesh<BufferGeometry, MeshLambertNodeMaterial>;
+	bytes: number;
+}
+
+interface BatchMesh {
+	readonly mesh: Mesh<InstancedBufferGeometry, MeshLambertNodeMaterial>;
+	readonly batch: TreeBatch;
+	readonly triangles: number;
+	/** Instances that there is room for on the GPU. */
+	room: number;
+}
+
+const NAMES = ["treeFoot", "treeShape", "treeLook"] as const;
+const SHARED = ["position", "treeCorner", "treeNormal", "treePlace"] as const;
+
+/**
+ * Draws trees with leaves and boughs near the viewer, and as cards further away.
+ * It takes the place of the plain trees of a `FeatureRenderer` once it is `ready`.
+ */
+export class TreeRenderer {
+	readonly object = new Group();
+	readonly #trees: ChunkLayer<TreeChunkData>;
+	readonly #jobs: JobRunner;
+	readonly #terrain: TerrainRenderer;
+	readonly #layouts = new Map<LayerChunk<TreeChunkData>, { layout?: TreeLayout | undefined }>();
+	readonly #cards = new Map<LayerChunk<TreeChunkData>, Cards>();
+	readonly #selection = new TreeSelection();
+	readonly #uploads = new FrameBudget(256 * 2 ** 10);
+	readonly #origin = uniform(new Vector2());
+	readonly #full = uniform(1);
+	readonly #most = uniform(1);
+	readonly #reach = uniform(1);
+	readonly #frustum = new Frustum();
+	readonly #matrix = new Matrix4();
+	readonly #sphere = new Sphere();
+	readonly #fresh: Mesh[] = [];
+	#tier: DetailTier["trees"];
+	#made:
+		| {
+				batches: BatchMesh[];
+				leaves: DataArrayTexture;
+				pictures: DataTexture[];
+				mesh: MeshLambertNodeMaterial;
+				card: MeshLambertNodeMaterial;
+				bytes: number;
+		  }
+		| undefined;
+	#disposed = false;
+	#ready = false;
+	#lastError: unknown;
+	#stats: TreeStats = {
+		trees: 0,
+		meshes: 0,
+		meshDraws: 0,
+		cardDraws: 0,
+		triangles: 0,
+		reach: 0,
+		gpuBytes: 0,
+	};
+
+	constructor(options: {
+		trees: ChunkLayer<TreeChunkData>;
+		jobs: JobRunner;
+		terrain: TerrainRenderer;
+		tier: DetailTier["trees"];
+	}) {
+		this.#trees = options.trees;
+		this.#jobs = options.jobs;
+		this.#terrain = options.terrain;
+		this.#tier = options.tier;
+		this.object.name = "trees";
+		this.#jobs.run("tree-kit", KIT).then(
+			(kit) => !this.#disposed && this.#make(kit),
+			(error: unknown) => (this.#lastError = error),
+		);
+	}
+
+	get stats(): Readonly<TreeStats> {
+		return this.#stats;
+	}
+
+	/** Whether the trees that have loaded can all be drawn, which stays so once it is. */
+	get ready(): boolean {
+		return this.#ready;
+	}
+
+	get lastError(): unknown {
+		return this.#lastError;
+	}
+
+	/** Changes how much is drawn. Nothing is made again. */
+	setTier(tier: DetailTier["trees"]): void {
+		this.#tier = tier;
+	}
+
+	/**
+	 * Call in every frame, after the terrain's update. Without a camera, trees
+	 * near the viewer are drawn whether or not they are in view.
+	 */
+	update(
+		eye: { easting: number; northing: number; height: number },
+		seconds: number,
+		camera?: PerspectiveCamera,
+	): void {
+		for (const mesh of this.#fresh) mesh.frustumCulled = true;
+		this.#fresh.length = 0;
+		this.#layOut();
+		if (!this.#made) return;
+		const terrain = this.#terrain;
+		const { grid } = this.#trees;
+		this.#origin.value.set(terrain.originEast, terrain.originNorth);
+		this.#uploads.beginFrame();
+		let waiting = false;
+		const corner = new Vector3();
+		for (const [chunk, { layout }] of this.#layouts) {
+			if (!layout) continue;
+			let cards = this.#cards.get(chunk);
+			if (!cards) {
+				if (!this.#uploads.take(bytesOf(layout))) {
+					waiting = true;
+					continue;
+				}
+				cards = this.#createCards(layout);
+				this.#cards.set(chunk, cards);
+			}
+			const { mesh, placed } = cards;
+			terrain.toScene(grid.toEasting(chunk.x, 0), grid.toNorthing(chunk.y, 0), 0, corner);
+			mesh.position.copy(corner);
+			placed.x = grid.toEasting(chunk.x, 0) - eye.easting;
+			placed.z = eye.northing - grid.toNorthing(chunk.y, 0);
+		}
+		if (!this.#ready) {
+			const laidOut = [...this.#layouts.values()].every((each) => "layout" in each);
+			this.#ready = laidOut && !waiting && this.#layouts.size > 0;
+		}
+		this.#select(eye, seconds, camera);
+	}
+
+	dispose(): void {
+		this.#disposed = true;
+		for (const [chunk, cards] of this.#cards) this.#dropCards(chunk, cards);
+		this.#layouts.clear();
+		if (!this.#made) return;
+		for (const { mesh } of this.#made.batches) mesh.geometry.dispose();
+		for (const each of [this.#made.leaves, ...this.#made.pictures]) each.dispose();
+		this.#made.mesh.dispose();
+		this.#made.card.dispose();
+		this.#made = undefined;
+	}
+
+	/** Has the trees of each chunk that has loaded laid out, and lets go of others. */
+	#layOut(): void {
+		for (const chunk of this.#layouts.keys()) {
+			if (chunk.data !== undefined) continue;
+			this.#layouts.delete(chunk);
+			const cards = this.#cards.get(chunk);
+			if (cards) this.#dropCards(chunk, cards);
+		}
+		const { chunkSize } = { chunkSize: this.#trees.grid.size };
+		for (const chunk of this.#trees.loaded) {
+			if (this.#layouts.has(chunk)) continue;
+			const entry: { layout?: TreeLayout | undefined } = {};
+			this.#layouts.set(chunk, entry);
+			const { count, east, north, ground, height, crown, type } = chunk.data!.trees;
+			const input = {
+				trees: { count, east, north, ground, height, crown, type },
+				east: Math.round(chunk.x * chunkSize * 100),
+				north: Math.round(chunk.y * chunkSize * 100),
+			};
+			this.#jobs.run("tree-layout", input).then(
+				(layout) => (entry.layout = layout),
+				(error: unknown) => {
+					entry.layout = undefined;
+					this.#lastError = error;
+				},
+			);
+		}
+	}
+
+	#make(kit: TreeKit): void {
+		const { models, leafSize, cards } = kit;
+		const leaves = new DataArrayTexture(kit.leaves, leafSize, leafSize, LEAF_LAYERS);
+		leaves.wrapS = leaves.wrapT = RepeatWrapping;
+		const width = cards.cell * models.length;
+		const height = cards.looks.length / 4 / width;
+		const pictures = [cards.looks, cards.normals].map(
+			(data) => new DataTexture(data, width, height),
+		);
+		let bytes = ((kit.leaves.byteLength + cards.looks.byteLength * 2) * 4) / 3;
+		for (const each of [leaves, ...pictures]) {
+			each.magFilter = LinearFilter;
+			each.minFilter = LinearMipmapLinearFilter;
+			each.generateMipmaps = true;
+			each.anisotropy = 4;
+			each.needsUpdate = true;
+		}
+		const uniforms = {
+			origin: this.#origin,
+			full: this.#full,
+			most: this.#most,
+			reach: this.#reach,
+		};
+		const mesh = createTreeMeshMaterial(leaves, uniforms);
+		const card = createTreeCardMaterial(pictures[0]!, pictures[1]!, uniforms);
+		const batches = models.flatMap((model, n) => {
+			const attributes = [
+				new BufferAttribute(model.centres, 3),
+				new BufferAttribute(model.corners, 4),
+				new BufferAttribute(model.normals, 4),
+				new BufferAttribute(model.uvs, 4),
+			];
+			for (const { array } of attributes) bytes += array.byteLength;
+			bytes += model.index.byteLength;
+			const index = new BufferAttribute(model.index, 1);
+			return MESH_SHARES.map((share, level): BatchMesh => {
+				const geometry = new InstancedBufferGeometry();
+				for (const [k, name] of SHARED.entries()) geometry.setAttribute(name, attributes[k]!);
+				geometry.setIndex(index);
+				const triangles = trianglesWithin(model, share);
+				geometry.setDrawRange(0, triangles * 3);
+				const drawn = new Mesh(geometry as BufferGeometry, mesh) as unknown as BatchMesh["mesh"];
+				// Trees out of view are left out one by one.
+				drawn.frustumCulled = false;
+				drawn.visible = false;
+				// Nearest first, and after the terrain.
+				drawn.renderOrder = 1e6 + 2 + level;
+				this.object.add(drawn);
+				const batch = this.#selection.batches[n * MESH_SHARES.length + level]!;
+				return { mesh: drawn, batch, triangles, room: 0 };
+			});
+		});
+		this.#made = { batches, leaves, pictures, mesh, card, bytes };
+	}
+
+	#select(
+		eye: { height: number; easting: number; northing: number },
+		seconds: number,
+		camera: PerspectiveCamera | undefined,
+	): void {
+		const { full, most, reach, count } = this.#tier;
+		this.#full.value = full;
+		this.#most.value = most;
+		const frustum = this.#frustum;
+		if (camera) {
+			this.#matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+			frustum.setFromProjectionMatrix(this.#matrix, camera.coordinateSystem, camera.reversedDepth);
+		}
+		// The scene's origin is a lattice sample near the viewer, not the viewer.
+		const offset = this.#terrain.toScene(eye.easting, eye.northing, 0, new Vector3());
+		const sphere = this.#sphere;
+		const inView = (x: number, y: number, z: number, height: number, radius: number) => {
+			if (!camera) return true;
+			sphere.center.set(x + offset.x, y + height / 2, z + offset.z);
+			sphere.radius = Math.hypot(height * 0.55, radius * 1.3) + 0.5;
+			return frustum.intersectsSphere(sphere);
+		};
+		const placed = Array.from(this.#cards.values(), (cards) => cards.placed);
+		const options = { full, reach, most: count, seconds };
+		this.#selection.update(placed, eye.height, options, inView);
+		this.#reach.value = Math.max(1, this.#selection.reach);
+
+		const stats = this.#stats;
+		stats.meshes = stats.meshDraws = stats.triangles = 0;
+		stats.reach = this.#selection.reach;
+		stats.cardDraws = this.#cards.size;
+		stats.gpuBytes = this.#made!.bytes;
+		for (const { bytes } of this.#cards.values()) stats.gpuBytes += bytes;
+		for (const drawn of this.#made!.batches) {
+			const { mesh, batch, triangles } = drawn;
+			mesh.visible = batch.count > 0;
+			mesh.position.set(offset.x, 0, offset.z);
+			if (drawn.room < batch.feet.length / 4) this.#makeRoom(drawn);
+			stats.gpuBytes += drawn.room * 36;
+			if (batch.count === 0) continue;
+			mesh.geometry.instanceCount = batch.count;
+			for (const name of NAMES) {
+				const attribute = mesh.geometry.getAttribute(name) as InstancedBufferAttribute;
+				attribute.clearUpdateRanges();
+				attribute.addUpdateRange(0, batch.count * 4);
+				attribute.needsUpdate = true;
+			}
+			stats.meshes += batch.count;
+			stats.meshDraws++;
+			stats.triangles += batch.count * triangles;
+		}
+	}
+
+	/** Gives a mesh new buffers, as those on the GPU cannot grow. */
+	#makeRoom(drawn: BatchMesh): void {
+		const { mesh, batch } = drawn;
+		const old = mesh.geometry;
+		const geometry = new InstancedBufferGeometry();
+		for (const name of SHARED) geometry.setAttribute(name, old.getAttribute(name));
+		geometry.setIndex(old.index);
+		geometry.setDrawRange(0, drawn.triangles * 3);
+		const arrays = [batch.feet, batch.shapes, batch.looks];
+		for (const [n, name] of NAMES.entries()) {
+			const attribute = new InstancedBufferAttribute(arrays[n]!, 4, n === 2);
+			attribute.setUsage(DynamicDrawUsage);
+			geometry.setAttribute(name, attribute);
+		}
+		mesh.geometry = geometry;
+		drawn.room = batch.feet.length / 4;
+		// Disposing a geometry destroys its buffers, so detach those that are shared.
+		for (const name of SHARED) old.deleteAttribute(name);
+		old.setIndex(null);
+		old.dispose();
+	}
+
+	#createCards(layout: TreeLayout): Cards {
+		const geometry = new InstancedBufferGeometry();
+		const corners = [-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0];
+		geometry.setAttribute("position", new BufferAttribute(new Float32Array(corners), 3));
+		geometry.setIndex([0, 1, 2, 2, 1, 3]);
+		geometry.setAttribute("treeFoot", new InstancedBufferAttribute(layout.feet, 4));
+		geometry.setAttribute("treeShape", new InstancedBufferAttribute(layout.shapes, 4));
+		geometry.setAttribute("treeLook", new InstancedBufferAttribute(layout.looks, 4, true));
+		geometry.instanceCount = layout.count;
+		const [x, y, z, radius] = layout.sphere;
+		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
+		const mesh = new Mesh(geometry as BufferGeometry, this.#made!.card);
+		// Sent to the GPU now, in view or not.
+		mesh.frustumCulled = false;
+		mesh.renderOrder = 1e6 + 9;
+		this.#fresh.push(mesh);
+		this.object.add(mesh);
+		this.#stats.trees += layout.count;
+		return { placed: { layout, x: 0, z: 0 }, mesh, bytes: bytesOf(layout) };
+	}
+
+	#dropCards(chunk: LayerChunk<TreeChunkData>, { mesh, placed }: Cards): void {
+		this.#cards.delete(chunk);
+		const fresh = this.#fresh.indexOf(mesh);
+		if (fresh >= 0) this.#fresh.splice(fresh, 1);
+		this.object.remove(mesh);
+		mesh.geometry.dispose();
+		this.#stats.trees -= placed.layout.count;
+	}
+}
+
+function bytesOf({ feet, shapes, looks }: TreeLayout): number {
+	return feet.byteLength + shapes.byteLength + looks.byteLength;
+}

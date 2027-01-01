@@ -1,4 +1,5 @@
 import type { TileLayout } from "../data/tile.ts";
+import { buildCanopy, type Crowns, underCanopy } from "./canopy.ts";
 import { type CoverRule, type CoverTable, MOST_PLANTS, type Plant, PLANTS } from "./cover-rules.ts";
 import { buildGroundColours, type GroundPalette } from "./ground-colours.ts";
 import type { GroundWindow } from "./ground-window.ts";
@@ -24,6 +25,8 @@ export interface CoverInput {
 	density: number;
 	/** What stands on the patch, from its corner in metres. Nothing grows there, and it is darker beside it. */
 	stones?: StoneFoot[];
+	/** Crowns over the patch and its margin, from the patch's corner. */
+	crowns?: Crowns | undefined;
 }
 
 /** Share of the light that is lost where a stone meets the ground. The ground's material loses as much. */
@@ -139,6 +142,7 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 			}
 		}
 	}
+	const canopy = input.crowns?.length ? buildCanopy(input.crowns, size, PATCH_MARGIN) : undefined;
 	const between = (values: ArrayLike<number>, x: number, y: number, step = 1, offset = 0) => {
 		const a = Math.floor(x);
 		const b = Math.floor(y);
@@ -185,8 +189,10 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 		if (shade === 1) return;
 		const [low, high] = rule.height;
 		const colour = [0, 1, 2, 3].map((channel) => between(picture, x, y, 4, channel) / 255);
-		// It is kept as sRGB, which is about the square root of the light.
-		for (let n = 0; n < 3; n++) colour[n]! *= Math.sqrt(1 - shade * CONTACT_SHADE);
+		for (let n = 0; n < 3; n++) colour[n] = linear(colour[n]!);
+		if (canopy) underCanopy(colour, between(canopy, x, y));
+		// Of the light that leaves let through, a stone beside it takes its share, as on the ground.
+		for (let n = 0; n < 3; n++) colour[n]! *= 1 - shade * CONTACT_SHADE;
 		sown.push({
 			x: x * spacing,
 			y: ground,
@@ -213,7 +219,9 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 		if (!ruleAt(at(Math.round(x), Math.round(y)))) return undefined;
 		const rule = ruleAt(k);
 		if (!rule) return undefined;
-		const open = 1 - between(bare, x, y);
+		// Little grows in deep shade.
+		const shade = canopy ? between(canopy, x, y) : 0;
+		const open = (1 - between(bare, x, y)) * (1 - 0.75 * shade * shade);
 		const verge = wayDistance[k]! <= PATCH_MARGIN;
 		return { rule: verge ? table.verge : rule, open };
 	};
@@ -309,7 +317,7 @@ function pack(sown: Sown[], { window, layout, spacing }: CoverInput): CoverData 
 	for (const [n, plant] of sown.entries()) {
 		feet.set([plant.x, plant.y, plant.z, plant.height], n * 4);
 		for (let channel = 0; channel < 3; channel++) {
-			ground[n * 4 + channel] = Math.round(Math.sqrt(linear(plant.colour[channel]!)) * 255);
+			ground[n * 4 + channel] = Math.round(Math.sqrt(plant.colour[channel]!) * 255);
 		}
 		ground[n * 4 + 3] = Math.round(plant.colour[3] * 255);
 		// Rounded down, as a plant must be gone by the distance that `counts` leaves it out at.
@@ -383,6 +391,8 @@ export function surfaceTable(
 }
 
 export interface SurfaceInput {
+	/** Crowns over the square, from its south-west sample. */
+	crowns?: Crowns | undefined;
 	codes: Uint8Array<ArrayBuffer>;
 	/** Samples along a side of `codes`. */
 	size: number;
@@ -398,10 +408,17 @@ const TRACK_LOOK = 5;
 /**
  * Turns a square of classes into two pictures, one after the other: the shares
  * of `SURFACES`, blended between classes as the ground's colours are, and the
- * distance from the middle of a chalk track, in red. Meant to run in a worker.
+ * distance from the middle of a chalk track, in red, with how far leaves close
+ * over the ground in green. Meant to run in a worker.
  */
-export function buildSurfaces({ codes, size, shares }: SurfaceInput): Uint8Array<ArrayBuffer> {
+export function buildSurfaces({
+	codes,
+	size,
+	shares,
+	crowns,
+}: SurfaceInput): Uint8Array<ArrayBuffer> {
 	const pictures = new Uint8Array(size * size * 4 * 2);
+	const canopy = crowns?.length ? buildCanopy(crowns, size) : undefined;
 	const inside = (n: number) => Math.min(size - 1, Math.max(0, n));
 	const isTrack = (a: number, b: number) =>
 		a >= 0 && b >= 0 && a < size && b < size && shares[codes[b * size + a]! * 4 + 1]! > 0;
@@ -421,6 +438,7 @@ export function buildSurfaces({ codes, size, shares }: SurfaceInput): Uint8Array
 			pictures[size * size * 4 + k] = Math.round(
 				(Math.min(middle, TRACK_REACH) / TRACK_REACH) * 255,
 			);
+			if (canopy) pictures[size * size * 4 + k + 1] = Math.round(canopy[b * size + a]! * 255);
 		}
 	}
 	return pictures;

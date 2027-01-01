@@ -26,6 +26,7 @@ export {
 	type TerrainMeshUserData,
 } from "./rendering/material.ts";
 export { GROUND_COLOURS, type GroundColour, groundPalette } from "./rendering/palette.ts";
+export { TreeRenderer, type TreeStats } from "./rendering/tree-renderer.ts";
 export {
 	TerrainRenderer,
 	type TerrainRendererOptions,

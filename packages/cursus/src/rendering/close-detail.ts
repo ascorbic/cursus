@@ -1,5 +1,6 @@
-import { Group } from "three/webgpu";
+import { Group, type PerspectiveCamera } from "three/webgpu";
 import { fullManifest } from "../data/chunks.ts";
+import { readCrowns } from "../streaming/canopy.ts";
 import { CoverStreamer } from "../streaming/cover-streamer.ts";
 import { surfaceTable } from "../streaming/ground-cover.ts";
 import { stonesAround } from "../streaming/stone-contact.ts";
@@ -13,6 +14,7 @@ import type { FeatureRenderer } from "./feature-renderer.ts";
 import { StoneRenderer } from "./stone-renderer.ts";
 import { groundPalette } from "./palette.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
+import { TreeRenderer, type TreeStats } from "./tree-renderer.ts";
 
 export interface CloseDetailOptions {
 	streamer: TileStreamer;
@@ -27,6 +29,8 @@ export interface CloseDetailStats extends CoverStats {
 	textureBytes: number;
 	/** Triangles of stones that stand in for the plain blocks, in view or not. */
 	stoneTriangles: number;
+	/** Undefined in a world without trees. */
+	trees: Readonly<TreeStats> | undefined;
 }
 
 /** Samples that the square of ground with close-up texture moves by. */
@@ -55,6 +59,8 @@ export class CloseDetail {
 	readonly #options: CloseDetailOptions;
 	#level: DetailLevel = "off";
 	#made: Made | undefined;
+	/** Kept from one level to another, as only how much is drawn differs. */
+	#trees: TreeRenderer | undefined;
 	#lastError: unknown;
 
 	constructor(options: CloseDetailOptions) {
@@ -76,11 +82,17 @@ export class CloseDetail {
 			gpuBytes: made.plants.stats.gpuBytes + stones.bytes,
 			textureBytes: made.surfaces.bytes,
 			stoneTriangles: stones.triangles,
+			trees: this.#trees?.stats,
 		};
 	}
 
 	get lastError(): unknown {
-		return this.#made?.cover.lastError ?? this.#made?.stones?.lastError ?? this.#lastError;
+		return (
+			this.#made?.cover.lastError ??
+			this.#made?.stones?.lastError ??
+			this.#trees?.lastError ??
+			this.#lastError
+		);
 	}
 
 	/** Changes the level. Materials are made again, so it can hold up a frame. */
@@ -93,9 +105,15 @@ export class CloseDetail {
 		if (world) this.#made = this.#make(DETAIL_TIERS[level]);
 		terrain.setDetail(this.#made?.surfaces);
 		features?.setDetail(this.#made?.surfaces);
+		this.#setTrees();
 	}
 
-	update(eye: { easting: number; northing: number; height: number }, seconds: number): void {
+	/** Without the camera, trees near the viewer are drawn whether or not they are in view. */
+	update(
+		eye: { easting: number; northing: number; height: number },
+		seconds: number,
+		camera?: PerspectiveCamera,
+	): void {
 		const made = this.#made;
 		if (!made) return;
 		const { streamer, terrain } = this.#options;
@@ -106,10 +124,29 @@ export class CloseDetail {
 		this.#follow(made, eye);
 		this.#shade(made, eye);
 		made.surfaces.update(terrain.originEast, terrain.originNorth, seconds);
+		this.#trees?.update(eye, seconds, camera);
+		// Until then there are the plain ones.
+		if (this.#trees?.ready) this.#options.features?.showTrees(false);
 	}
 
 	dispose(): void {
 		this.setLevel("off");
+	}
+
+	#setTrees(): void {
+		const { jobs, terrain, features } = this.#options;
+		if (!features) return;
+		if (this.#level === "off") {
+			features.showTrees(true);
+			if (this.#trees) this.object.remove(this.#trees.object);
+			this.#trees?.dispose();
+			this.#trees = undefined;
+			return;
+		}
+		const tier = DETAIL_TIERS[this.#level].trees;
+		if (this.#trees) return this.#trees.setTier(tier);
+		this.#trees = new TreeRenderer({ trees: features.features.trees, jobs, terrain, tier });
+		this.object.add(this.#trees.object);
 	}
 
 	#make({ reach, density, textureSize, surfaceRange, stones: ranges }: DetailTier): Made {
@@ -121,6 +158,7 @@ export class CloseDetail {
 			palette,
 			reach,
 			density,
+			trees: features?.features.trees,
 			...(features && {
 				stonesAround: (easting, northing, size) =>
 					stonesAround(features.features.vectors, easting, northing, size),
@@ -151,18 +189,23 @@ export class CloseDetail {
 
 	/** Keeps the square of ground with close-up texture around the viewer. */
 	#follow(made: Made, { easting, northing }: { easting: number; northing: number }): void {
-		const { streamer, jobs } = this.#options;
+		const { streamer, jobs, features } = this.#options;
 		const { grid } = streamer;
 		const snap = (at: number) => Math.round((at - WINDOW / 2) / MOVE) * MOVE;
 		const i = snap(grid.toI(easting));
 		const j = snap(grid.toJ(northing));
 		if (made.busy || (made.window?.i === i && made.window.j === j)) return;
 		const window = readGroundWindow(streamer, i, j, WINDOW, 0.5);
-		if (!window) return;
+		const [west, south] = [grid.toEasting(i), grid.toNorthing(j)];
+		const trees = features?.features.trees;
+		const crowns = trees
+			? readCrowns(trees, west, south, WINDOW, grid.spacing)
+			: new Float32Array();
+		if (!window || !crowns) return;
 		const shares = surfaceTable(fullManifest(streamer.world)!.classes.table);
 		made.busy = true;
 		jobs
-			.run("surfaces", { codes: window.codes, size: WINDOW, shares })
+			.run("surfaces", { codes: window.codes, size: WINDOW, shares, crowns })
 			.then(
 				(pixels) => {
 					made.window = { i, j };

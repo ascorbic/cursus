@@ -11,6 +11,16 @@ export interface DetailTier {
 	/** Metres to which the ground has close-up texture. */
 	surfaceRange: number;
 	stones: StoneRanges;
+	trees: {
+		/** Metres to which a tree has all the sprays of leaves that it ever has. */
+		full: number;
+		/** Most of a model's sprays that a tree has, 0 to 1. */
+		most: number;
+		/** Metres beyond which trees are cards. */
+		reach: number;
+		/** Most trees with leaves and boughs, in view or not. With more, cards start nearer. */
+		count: number;
+	};
 }
 
 /** Metres from the nearest stone of a chunk within which its stones have each form. */
@@ -25,6 +35,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		textureSize: 256,
 		surfaceRange: 40,
 		stones: { fine: -Infinity, coarse: 120 },
+		trees: { full: 14, most: 0.4, reach: 90, count: 400 },
 	},
 	high: {
 		reach: 45,
@@ -32,5 +43,6 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		textureSize: 512,
 		surfaceRange: 80,
 		stones: { fine: 25, coarse: 300 },
+		trees: { full: 26, most: 1, reach: 200, count: 1800 },
 	},
 };

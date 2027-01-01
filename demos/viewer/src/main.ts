@@ -292,6 +292,11 @@ async function start(): Promise<void> {
 					]
 				: []),
 			`detail ${detail.level}${close ? `, ${close.submitted} plants in ${close.shown} patches, ${close.waiting} pending, ${close.stoneTriangles} triangles of stones` : ""}`,
+			...(close?.trees
+				? [
+						`trees  ${close.trees.meshes} with leaves to ${close.trees.reach.toFixed(0)} m (${(close.trees.triangles / 1e6).toFixed(2)} M triangles)`,
+					]
+				: []),
 			`${isWebGPU ? "WebGPU" : "WebGL 2"}${settings.forceWebGL ? " (forced)" : ""}`,
 		];
 		const error =
@@ -338,7 +343,7 @@ async function start(): Promise<void> {
 			immediate: arriving,
 		});
 		standing?.update();
-		detail.update(eye, seconds);
+		detail.update(eye, seconds, camera);
 		backdrop?.update();
 		streamer.endFrame();
 		setHaze(eye.height);
