@@ -211,7 +211,7 @@ class Catalogue:
     def __init__(self, service: Service, store: LayeredStore, warn: Callable[[str], None]) -> None:
         self._service = service
         self._warn = warn
-        self._mirrored = _mirrored(store)
+        self._mirrored = mirrored(store)
         self._searches: dict[Tile, list[Survey] | ServiceError] = {}
 
     def choose(self, product: Product, tile: Tile, year: int | None) -> Survey:
@@ -257,7 +257,7 @@ class Catalogue:
         return found
 
 
-def _mirrored(store: LayeredStore) -> set[Survey]:
+def mirrored(store: LayeredStore) -> set[Survey]:
     """Surveys in the store. Keys follow from identities, so the listing is enough."""
     products = {product.id: product for product in PRODUCTS.values()}
     surveys = set()

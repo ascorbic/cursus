@@ -1,6 +1,6 @@
 # Cursus data pipeline
 
-A command-line tool, `cursus`, that turns open data into the world Cursus is built from. So far it has the foundations and the first stage, ingest: mirroring lidar, habitat, crop, tree and map data into the `source` layer. The [plan](../docs/plan.md) describes the stages still to come, and the [source register](../docs/sources.md) describes the data.
+A command-line tool, `cursus`, that turns open data into the world Cursus is built from. So far it has the foundations, the first stage, ingest (mirroring lidar, habitat, crop, tree and map data into the `source` layer), and the terrain path from mirrored lidar to published height tiles. The [plan](../docs/plan.md) describes the stages still to come, and the [source register](../docs/sources.md) describes the data.
 
 ## Setup
 
@@ -24,6 +24,11 @@ uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` list
 | `cursus status`                                      | Counts what is in each layer, locally and remotely.                  |
 | `cursus store push source/ea`                        | Copies local objects to the remote, skipping those that match.       |
 | `cursus store pull source/ea`                        | Copies remote objects to the local store, skipping those that match. |
+| `cursus terrain --tile SU14SW`                       | Runs the four terrain stages below, for tiles already mirrored.      |
+| `cursus observe terrain`                             | Writes measured terrain as cloud-optimised GeoTIFFs.                 |
+| `cursus reconstruct terrain`                         | Makes the terrain of a reconstruction. Only `present` exists.        |
+| `cursus bake terrain`                                | Bakes height tiles for a game and style.                             |
+| `cursus publish terrain`                             | Writes a finished bake to `public/` in the data directory.           |
 
 Every command has `--help`. A command that fails prints the reason and exits with a non-zero status.
 
@@ -66,6 +71,28 @@ Each object is a response exactly as it arrived. It holds every feature that tou
 - **Empty answers are kept.** All 13 zones of Living England and both regions of Trees Outside Woodland are asked about each tile. An answer of no features is stored too, which shows that the layer was asked.
 - **Releases are fixed in the code.** Where a response names its release, a different one is refused. To take a new release, add it to the code. It gets new keys, and the old objects stay.
 - **OpenStreetMap has no releases**, so its key has the retrieval date, and the record has the timestamp of the data. A tile keeps the snapshot it has unless `--refresh` is given. `features-v1` names the query, which selects by tag and leaves out routes and administrative areas. Proposed roads are included, for a later stage to drop. This data is under the Open Database Licence.
+
+### Terrain
+
+The output is described in the [terrain format](../docs/formats/terrain.md). Each stage skips what is up to date, and without `--tile` covers every tile whose terrain is mirrored.
+
+| Stage       | One task per              | Reads                                                   | Writes                                                                                   |
+| ----------- | ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Observe     | Source tile               | The most recent mirrored ZIP                            | `work/terrain/measured/tile=…/year=…/dtm.tif`                                            |
+| Reconstruct | Source tile               | The measured terrain and the list of edits              | `ground.tif` and `coverage.json` under `work/terrain/reconstruction=…/tile=…/`           |
+| Bake        | Block: a level 4 tile     | The ground of the source tiles it touches, at most four | Levels 0 to 4 of that block, under `runtime/…/heights/`                                  |
+| Bake        | Whole area, levels 5 to 8 | The level 4 tiles                                       | Levels 5 to 8                                                                            |
+| Publish     | Not a task                | Every baked tile                                        | Blobs, the manifest and then the pointer. Files already there with that content are kept |
+
+- **Blocks** nest exactly in the quadtree, so each runtime tile belongs to one. Source tiles do not: a runtime tile can straddle four.
+- **Coverage** lists the runtime tiles that a source tile has data for. Bake reads it to know which files to declare, because a tile without data is not written.
+- **Missing source tiles** are no data. When one arrives, the blocks it touches have a new input and are baked again, then the coarse levels are, and the rest is skipped.
+- **Stale work is refused.** Bake and publish stop if the terrain they would use is not what the current code and sources give, and say what to run. After a change to the code, that means running without `--tile`.
+- **Tiles that lose their data** stay in the `runtime` layer, which has no deletion, but are left out of the next manifest.
+
+To split a bake into jobs, reconstruct every tile, run `cursus bake terrain --block X,Y` for each block (x from 0 to 10, y from 0 to 6), and then `cursus bake terrain --coarse` and `cursus publish terrain`. A block with no terrain does nothing.
+
+Blobs are named by the hash of their compressed bytes, so `brotli` is pinned to an exact version and a test fixes the hash of one tile. Changing either renames every published file.
 
 ## Coordinates
 
@@ -119,7 +146,7 @@ A task declares:
 
 The task's key is a sha256 over all of that, with the content hash of each input, a hash of this package's Python source and a hash of `uv.lock`. Any change to the code or to a dependency therefore rebuilds every derived output. That is deliberate: it costs time, but never leaves something the current code would not make.
 
-Inputs are pulled to the local store to be hashed, even if the task is then skipped. A task that runs is given private copies of its inputs, and the key is taken from those copies, so the key always describes the bytes that were read.
+Inputs are pulled to the local store to be hashed, even if the task is then skipped. The terrain commands first compare the hashes that the remote has recorded, so what they skip is not pulled. A task that runs is given private copies of its inputs, and the key is taken from those copies, so the key always describes the bytes that were read.
 
 After a run, a record is written to `<layer>/_records/<task>/<key>.json`. It lists the outputs with their hashes, the timings and, for reference only, the package versions and git commit. A task is skipped when there is a valid record for its key and every output still has the recorded content. With a remote store, the remote must have it: if only the local copy is good, it is uploaded.
 

@@ -280,6 +280,23 @@ def run_task(
     return Result(key, "ran", record)
 
 
+def completed(task: Task, store: LayeredStore) -> Result | None:
+    """The result of an earlier run, if it is still what the task would give now.
+
+    Like the check that `run_task` begins with, but it goes by the hashes that the remote has
+    recorded, so it does not pull the inputs. None if the task needs to run, or an input is missing.
+    """
+    hashes = {}
+    for name, source in task.inputs.items():
+        if isinstance(source, Path):
+            hashes[name] = hash_file(source)
+        elif store.exists(source):
+            hashes[name] = store.sha256(source)
+        else:
+            return None
+    return _completed(task, store, hashes, verify=False)
+
+
 def _locate(source: str | Path, store: LayeredStore) -> Path:
     return source if isinstance(source, Path) else store.local_path(source)
 
