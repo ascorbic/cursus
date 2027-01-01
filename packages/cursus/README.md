@@ -1,14 +1,14 @@
 # @ascorbic/cursus
 
-Streaming world client for [Cursus](https://github.com/ascorbic/cursus), an open-data model of Salisbury Plain. It reads the [published terrain format](../../docs/formats/terrain.md), version 0. See the [plan](../../docs/plan.md) for what is still to come.
+Streaming world client for [Cursus](https://github.com/ascorbic/cursus), an open-data model of Salisbury Plain. It streams, draws and collides with the [published terrain format](../../docs/formats/terrain.md). The data entry point also reads the other layers of the [published world format](../../docs/formats/world.md): ground classes, features and trees. See the [plan](../../docs/plan.md) for what is still to come.
 
-| Entry point                  | Contents                                                                              | Needs     |
-| ---------------------------- | ------------------------------------------------------------------------------------- | --------- |
-| `@ascorbic/cursus/data`      | Loading manifests and tiles, lattice arithmetic, height queries. Also the main entry. | Nothing   |
-| `@ascorbic/cursus/streaming` | Requesting, decoding and evicting tiles                                               | A browser |
-| `@ascorbic/cursus/rendering` | Terrain with levels of detail                                                         | three.js  |
-| `@ascorbic/cursus/physics`   | A player who walks on the ground                                                      | Rapier    |
-| `@ascorbic/cursus/worker`    | The web worker started by `WorkerJobRunner`                                           | A browser |
+| Entry point                  | Contents                                                                                                         | Needs     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------- |
+| `@ascorbic/cursus/data`      | Loading manifests (versions 0 and 1), tiles and chunks, lattice arithmetic, height queries. Also the main entry. | Nothing   |
+| `@ascorbic/cursus/streaming` | Requesting, decoding and evicting tiles                                                                          | A browser |
+| `@ascorbic/cursus/rendering` | Terrain with levels of detail                                                                                    | three.js  |
+| `@ascorbic/cursus/physics`   | A player who walks on the ground                                                                                 | Rapier    |
+| `@ascorbic/cursus/worker`    | The web worker started by `WorkerJobRunner`                                                                      | A browser |
 
 ```ts
 import { loadWorld } from "@ascorbic/cursus/data";
@@ -32,6 +32,24 @@ renderer.render(scene, camera);
 ```
 
 [demos/viewer](../../demos/viewer) is a complete example.
+
+To read the layers that only version 1 worlds have:
+
+```ts
+import { ChunkGrid, loadVectorChunk } from "@ascorbic/cursus/data";
+
+if (world.manifest.version === 1) {
+	const grid = new ChunkGrid(world.manifest.vectors);
+	const { x, y } = grid.chunkAt(412250, 142190);
+	const features = await loadVectorChunk(world, x, y); // undefined if there are none
+	for (const building of features?.buildings ?? []) {
+		const [west, south] = building.bounds;
+		console.log(building.id, grid.toEasting(x, west), grid.toNorthing(y, south));
+	}
+}
+```
+
+`loadClassTile`, `loadTreeChunk` and `loadRedirects` work in the same way.
 
 ## Running the viewer
 

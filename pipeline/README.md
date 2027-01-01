@@ -1,6 +1,6 @@
 # Cursus data pipeline
 
-A command-line tool, `cursus`, that turns open data into the world Cursus is built from. So far it has the foundations, the first stage, ingest (mirroring lidar, habitat, crop, tree and map data into the `source` layer), and the terrain path from mirrored lidar to published height tiles. The [plan](../docs/plan.md) describes the stages still to come, and the [source register](../docs/sources.md) describes the data.
+A command-line tool, `cursus`, that turns open data into the world Cursus is built from. So far it has the foundations, the first stage, ingest (mirroring lidar, habitat, crop, tree and map data into the `source` layer), the terrain path from mirrored lidar to published height tiles, and a first thin version of everything else in a [published world](../docs/formats/world.md): features, ground classes, buildings and trees. The [plan](../docs/plan.md) describes the stages still to come, and the [source register](../docs/sources.md) describes the data.
 
 ## Setup
 
@@ -26,13 +26,15 @@ uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` list
 | `cursus store pull source/ea`                        | Copies remote objects to the local store, skipping those that match. |
 | `cursus terrain --tile SU14SW`                       | Runs the four terrain stages below, for tiles already mirrored.      |
 | `cursus observe terrain`                             | Writes measured terrain as cloud-optimised GeoTIFFs.                 |
-| `cursus reconstruct terrain`                         | Makes the terrain of a reconstruction. Only `present` exists.        |
+| `cursus reconstruct terrain`                         | Makes the bare terrain of a reconstruction, which is as measured.    |
 | `cursus bake terrain`                                | Bakes height tiles for a game and style.                             |
 | `cursus publish terrain`                             | Writes a finished bake to `public/` in the data directory.           |
 | `cursus publish terrain --to-bucket`                 | Uploads a finished bake to the bucket, for serving to browsers.      |
 | `cursus check terrain`                               | Compares what is published in the bucket with the local bake.        |
+| `cursus world --tile SU14SW`                         | Builds and publishes a whole world: every layer, in every stage.     |
+| `cursus identity append`                             | Adds new features to the identity ledger, for review in git.         |
 
-Every command has `--help`. A command that fails prints the reason and exits with a non-zero status.
+Every command has `--help`. The commands for single stages of a [whole world](#whole-worlds) are listed with it. A command that fails prints the reason and exits with a non-zero status.
 
 ### Lidar
 
@@ -81,7 +83,7 @@ The output is described in the [terrain format](../docs/formats/terrain.md). Eac
 | Stage       | One task per              | Reads                                                   | Writes                                                                                   |
 | ----------- | ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Observe     | Source tile               | The most recent mirrored ZIP                            | `work/terrain/measured/tile=…/year=…/dtm.tif`                                            |
-| Reconstruct | Source tile               | The measured terrain and the list of edits              | `ground.tif` and `coverage.json` under `work/terrain/reconstruction=…/tile=…/`           |
+| Reconstruct | Source tile               | The measured terrain                                    | `ground.tif` and `coverage.json` under `work/terrain/reconstruction=…/tile=…/`           |
 | Bake        | Block: a level 4 tile     | The ground of the source tiles it touches, at most four | Levels 0 to 4 of that block, under `runtime/…/heights/`                                  |
 | Bake        | Whole area, levels 5 to 8 | The level 4 tiles                                       | Levels 5 to 8                                                                            |
 | Publish     | Not a task                | Every baked tile                                        | Blobs, the manifest and then the pointer. Files already there with that content are kept |
@@ -96,6 +98,43 @@ To split a bake into jobs, reconstruct every tile, run `cursus bake terrain --bl
 
 Blobs are named by the hash of their compressed bytes, so `brotli` is pinned to an exact version and a test fixes the hash of one tile. Changing either renames every published file.
 
+- **A change to a module that the keys cover**, such as `heights.py` or `rasters.py`, makes every terrain task run again once. If the output is the same, publishing uploads nothing.
+
+### Whole worlds
+
+`cursus world` makes a world with every layer, as the [feature model](../docs/formats/features.md) and the [published world format](../docs/formats/world.md) describe. It publishes under the game name `patch`, as manifest version 1. `viewer` is refused, because the live viewer reads version 0, which is what `cursus terrain` publishes.
+
+```sh
+cursus world --tile SU14SW           # every layer, into public/ in the data directory
+cursus world --to-bucket --local     # for every tile whose terrain is mirrored, to the bucket
+```
+
+It needs, for each tile, terrain and surface lidar of the same year, and the OpenStreetMap snapshot that `authored/sources.json` pins.
+
+Any part can be run alone. Each command first runs whatever it needs, and skips what is up to date:
+
+| Command                                                                                                  | Module                     |
+| -------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `cursus observe osm`                                                                                     | `observe_osm.py`           |
+| `cursus observe canopy`                                                                                  | `canopy.py`                |
+| `cursus reconstruct features`                                                                            | `versions.py`              |
+| `cursus reconstruct graph`                                                                               | `waygraph.py`              |
+| `cursus reconstruct shaped`                                                                              | `terrain_edits.py`         |
+| `cursus reconstruct centrelines`, `cursus reconstruct ground`                                            | `way_profiles.py`          |
+| `cursus reconstruct solids`                                                                              | `solids.py`                |
+| `cursus reconstruct classes`                                                                             | `classes.py`               |
+| `cursus reconstruct trees`                                                                               | `trees.py`                 |
+| `cursus bake world`, with `--layer` for some of `heights`, `classes`, `vectors`, `trees` and `redirects` | `classes.py`, `vectors.py` |
+| `cursus publish world`, `cursus check world`                                                             | `world.py`, `publish.py`   |
+| `cursus identity append`, `cursus identity check`                                                        | `identity.py`              |
+
+- **`--reconstruction`** names a file in `authored/reconstructions/`. `--authored-dir` uses another directory in place of `authored/`.
+- **`--tile`** chooses the source tiles to build and release. Features and the way graph always cover every mirrored tile, and neighbours' terrain is made where a way or an edit needs it, so a tile's terrain is the same whether it is built alone or with others.
+- **Publishing is refused** while an override conflicts, or while the identity ledger does not account for a feature that has appeared or gone. The message lists everything there is to settle. Before the first release, run `cursus identity append` and commit the ledger.
+- **Nothing is deleted from the store.** A file that a build no longer makes stays in `runtime/`, and is left out of the next release.
+
+`World` in `world.py` is the place to see how the tasks fit together. `tables.py` has the columns of every table, and `authored.py` the shapes of the hand-made files.
+
 ### Publishing to the bucket
 
 `--to-bucket` publishes under `public/` in the bucket of the remote store, with the same credentials. This is not a layer of the store: the layout in the [terrain format](../docs/formats/terrain.md) starts directly below it. `--prefix` chooses another place, which cannot be inside a layer.
@@ -109,11 +148,11 @@ cursus check terrain
 - **If the bake is out of date**, as it is after a change to code that its tasks' [keys](#tasks) cover, `cursus terrain --to-bucket --local` bakes and publishes in one go.
 - **Headers** are stored with each object, for a web server to pass on. They are defined once, by `LAYOUT` in `publish.py`:
 
-  | Files        | Content-Type               | Content-Encoding | Cache-Control                         |
-  | ------------ | -------------------------- | ---------------- | ------------------------------------- |
-  | `blobs/`     | `application/octet-stream` | `br`             | `public, max-age=31536000, immutable` |
-  | `manifests/` | `application/json`         |                  | `public, max-age=31536000, immutable` |
-  | `current/`   | `application/json`         |                  | `no-cache`                            |
+  | Files        | Content-Type                                                                     | Content-Encoding | Cache-Control                         |
+  | ------------ | -------------------------------------------------------------------------------- | ---------------- | ------------------------------------- |
+  | `blobs/`     | `application/octet-stream`, or `application/json` if the name ends in `.json.br` | `br`             | `public, max-age=31536000, immutable` |
+  | `manifests/` | `application/json`                                                               |                  | `public, max-age=31536000, immutable` |
+  | `current/`   | `application/json`                                                               |                  | `no-cache`                            |
 
 - **Files already there** are kept, going by the sha256 in their metadata. Headers are not compared, so if those are wrong, delete the object and publish again.
 - **Blobs and manifests never change.** They are uploaded on condition that the key is free. One that exists with different content, or with no recorded hash, is an error. Only the pointer is replaced.
@@ -202,4 +241,4 @@ uv run mypy
 uv run pytest
 ```
 
-The tests do not use the network. Markdown here is formatted by the repository's root tooling: run `pnpm fix` from the root.
+The tests do not use the network. `tests/test_world.py` runs every stage on [a small invented world](tests/fixtures/world/README.md), and compares the result with the copy that the client's tests read. Markdown here is formatted by the repository's root tooling: run `pnpm fix` from the root.

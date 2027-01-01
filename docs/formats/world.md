@@ -4,6 +4,8 @@
 
 This document extends [version 0](terrain.md) with three more layers — ground classes, vectors and trees — plus a world-level redirect table for retired feature IDs. Terrain heights, the global lattice, coordinate reference system (`EPSG:27700`), vertical datum (`ODN`), deterministic JSON serialisation and SHA-256 hashing rules are unchanged and are not repeated here.
 
+The pipeline writes these formats in `classes.py`, `vectors.py` and `world.py`, and the client reads them in `packages/cursus/src/data/`. A small invented world in `packages/cursus/test/fixtures/synthetic-world` is written by the one and read by the other in their tests.
+
 ## Versions and the live site
 
 The deployed viewer reads only manifest version `0` and rejects any other version. Version `1` worlds are therefore published under a new game name (`patch`), leaving `viewer/plain` at version `0`. The client is updated to read both version `0` and version `1` manifests and deployed before any version `1` world is published.
@@ -12,14 +14,21 @@ The deployed viewer reads only manifest version `0` and rejects any other versio
 
 The published layout is unchanged from [version 0](terrain.md#storage-and-published-layout): content-addressed blobs under `blobs/<first two hex characters of the hash>/<sha256><suffix>`, an immutable manifest under `manifests/<game>/<style>/<reconstruction>/<sha256>.json`, and a release pointer at `current/<game>/<style>/<reconstruction>.json`. Publishing writes blobs first, then the manifest, then the pointer.
 
-Blobs carry a suffix per layer:
+All the layers of a world are in one release, so they always change together. Blobs carry a suffix per layer:
 
-| Layer          | Blob suffix | Contents                                                                   |
-| -------------- | ----------- | -------------------------------------------------------------------------- |
-| Heights        | `.u16.br`   | Raw 16-bit height tiles, Brotli-compressed (see [terrain.md](terrain.md)). |
-| Ground classes | `.u8.br`    | Raw 8-bit ground class tiles, Brotli-compressed.                           |
-| Vectors        | `.json.br`  | Per-chunk vector records as JSON, Brotli-compressed.                       |
-| Trees          | `.trees.br` | Per-chunk fixed-size binary tree records, Brotli-compressed.               |
+| Layer          | Blob suffix | Contents                                                                   | `Content-Type`             |
+| -------------- | ----------- | -------------------------------------------------------------------------- | -------------------------- |
+| Heights        | `.u16.br`   | Raw 16-bit height tiles, Brotli-compressed (see [terrain.md](terrain.md)). | `application/octet-stream` |
+| Ground classes | `.u8.br`    | Raw 8-bit ground class tiles, Brotli-compressed.                           | `application/octet-stream` |
+| Vectors        | `.json.br`  | Per-chunk vector records as JSON, Brotli-compressed.                       | `application/json`         |
+| Trees          | `.trees.br` | Per-chunk fixed-size binary tree records, Brotli-compressed.               | `application/octet-stream` |
+| Redirects      | `.json.br`  | The [redirect table](#redirect-table), Brotli-compressed.                  | `application/json`         |
+
+Every blob is served with `Content-Encoding: br` and is cacheable forever.
+
+In the pipeline's data store the baked files are in `runtime/game=<game>/style=<style>/reconstruction=<name>/`, at `heights/<L>/<x>/<y>.u16.br`, `classes/<L>/<x>/<y>.u8.br`, `vectors/<x>/<y>.json.br`, `trees/<x>/<y>.trees.br` and `redirects.json.br`.
+
+A world covers a set of source tiles. It has their ground, and the features that they [own](features.md#ownership-and-coverage), whole, wherever those reach.
 
 ## Ground classes
 
@@ -28,17 +37,35 @@ Ground classes use the terrain's exact lattice, levels (`0` to `8`), tile size (
 Each tile file holds `259` by `259` unsigned 8-bit integers (`uint8`, `67,081` raw bytes), Brotli-compressed, in the same row order as heights (`south-to-north`, `b` ascending from `-1` to `257`, and west-to-east within each row, `a` ascending from `-1` to `257`).
 
 - The value `0` means no data. A tile is not written when none of its `257` by `257` samples has data; the apron does not count.
-- Class codes are stable: one append-only table is shared by every reconstruction, carried in the manifest as a map from code to name.
-- Coarser levels are not made by decimation (dropping samples) as heights are, because dropping samples turns a three-metre track into dots. Instead, each coarse sample takes the class that covers most of the area it stands for, with ties broken by a fixed priority, computed on the global lattice so that neighbouring tiles agree.
+- Class codes are stable: one append-only table is shared by every reconstruction, and carried in the manifest as a map from code to name and priority.
+- Coarser levels are not made by decimation (dropping samples) as heights are, because dropping samples turns a three-metre track into dots. Instead, each coarse sample takes the class that covers most of the area it stands for, computed on the global lattice so that neighbouring tiles agree. For a level `L` sample at lattice position `(i, j)`, that is the level-`0` samples from `i - 2^(L-1)` up to but not including `i + 2^(L-1)`, and the same for `j`: a square of side `2^L` around it, with its west and south edges and without the others, so that every level-`0` sample counts exactly once. It is always worked out from level `0`, never from the level before. Ties go to the class with the higher priority. Samples without data do not count, unless there is nothing else.
+- So a coarse sample can have a class where the height at the same position has no data, and there can be more class tiles than height tiles.
 - Classes therefore need not agree exactly between levels. Anything that asks what the ground is underfoot uses level `0` and the way geometry, not a coarse level.
+
+The table so far:
+
+| Code | Name              | Priority |
+| ---- | ----------------- | -------- |
+| `1`  | `building`        | `120`    |
+| `2`  | `tarmac`          | `110`    |
+| `3`  | `chalk_track`     | `100`    |
+| `4`  | `path`            | `90`     |
+| `5`  | `water`           | `80`     |
+| `6`  | `woodland`        | `70`     |
+| `7`  | `chalk_grassland` | `60`     |
+| `8`  | `arable`          | `50`     |
+| `9`  | `grassland`       | `40`     |
+| `10` | `scrub`           | `30`     |
+| `11` | `bare_ground`     | `20`     |
+| `12` | `built_up`        | `10`     |
 
 ## Chunks
 
-Vectors and trees are stored per **chunk**. A chunk `(cx, cy)` is a level-`2` tile of the same quadtree: `1,024` m across (`256 * 2^2` m). Its south-west corner lies at easting `originE + cx * 1024`, northing `originN + cy * 1024`.
+Vectors and trees are stored per **chunk**. A chunk `(cx, cy)` is a level-`2` tile of the same quadtree: `1,024` m across (`256 * 2^2` m). Its south-west corner is the position of its first lattice sample: easting `originE + cx * 1024`, northing `originN + cy * 1024`. A chunk includes its west and south edges, so what is exactly on an edge belongs to the chunk to the east or north.
 
-Coordinates inside a chunk are signed integers in centimetres relative to the chunk's south-west corner. They can be negative or exceed `102,400` cm (`1,024` m) for geometry that extends beyond the chunk.
+Coordinates inside a chunk are signed integers in centimetres relative to the chunk's south-west corner. They are rounded from the lattice origin, before the corner is taken away, so that a point on an edge is at the same place in both chunks. Ties go to the even integer. Heights, widths and bounds are whole centimetres too, and heights are above the same datum as the terrain. They can be negative or exceed `102,400` cm (`1,024` m) for geometry that extends beyond the chunk.
 
-Records are written in a canonical order so that identical input gives identical bytes: by feature ID then by part for vectors, and by north then east for trees. Empty chunks are omitted from the manifest's chunk index.
+Records are written in a canonical order so that identical input gives identical bytes: by feature ID then by part for vectors, and by north then east (then ground, height, crown and type) for trees. Empty chunks are omitted from the manifest's chunk index.
 
 ## Vectors
 
@@ -48,23 +75,64 @@ JSON for vectors is a phase 2 choice. The plan calls for binary placement record
 
 ### Membership and splitting
 
-- Buildings, sites and blocks appear in every chunk they intersect; the client removes duplicates by feature ID.
-- Ways are the exception: each way is cut exactly at chunk edges, with no overlap. Every piece carries the way's feature ID, its part number, and the node identifiers at its ends, so the pieces can be joined again.
+- Buildings, sites and blocks appear whole in every chunk they intersect; the client removes duplicates by feature ID and part. Only touching a chunk's edge does not count.
+- A feature with several polygons has a record for each, numbered by `part`.
+- Ways are the exception: each way is cut exactly at chunk edges, with no overlap. Every piece carries the way's feature ID and its part number, counted from `0` along the whole way, so the pieces can be joined again.
+- A stone has a `site` record and a `block` record, with the same feature ID.
 
 ### Record types
 
-Every record carries its feature ID, `state`, the version label it came from, and a bounding box (so a client can load colliders by distance without reading the whole chunk). Records are ordered by feature ID, then by part.
+A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
 
-| Record type | Fields                                                                                                                                                                                         |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `building`  | Feature ID, footprint, base height, height, how the height was obtained (`measured` or `inferred`), class, name, `state`, version label, bounding box.                                         |
-| `way`       | Feature ID, part, centreline with a height at every vertex, node identifiers, class, width, surface, access, one-way, bridge or tunnel, name, reference, `state`, version label, bounding box. |
-| `site`      | Feature ID, outline or point, class, name, `state`, version label, bounding box.                                                                                                               |
-| `block`     | Placeholder landmark solid: feature ID, footprint, base height, height, confidence, `state`, version label, bounding box.                                                                      |
+Every record has:
+
+| Field        | Value                                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | Feature ID.                                                                                                                   |
+| `part`       | Which polygon of the feature, or which piece of the way, from `0`.                                                            |
+| `class`      | Feature class, such as `way.track`.                                                                                           |
+| `name`       | String or null.                                                                                                               |
+| `state`      | Such as `intact` or `ruin`.                                                                                                   |
+| `version`    | Label of the version that it came from.                                                                                       |
+| `confidence` | `surveyed`, `mapped`, `inferred` or `conjectural`.                                                                            |
+| `bounds`     | `[west, south, east, north]` of this record, so that a client can load colliders by distance without reading the whole chunk. |
+
+Then, by kind:
+
+| List                     | Field          | Value                                                                                                  |
+| ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
+| `buildings` and `blocks` | `footprint`    | Polygon.                                                                                               |
+|                          | `base`         | Height of the ground that it stands on, above `ODN`.                                                   |
+|                          | `height`       | Height above that.                                                                                     |
+|                          | `heightSource` | `measured`, `inferred` or `authored`.                                                                  |
+| `sites`                  | `point`        | `[east, north]`, or null if it has an outline.                                                         |
+|                          | `outline`      | Polygon, or null if it is a point.                                                                     |
+| `ways`                   | `line`         | `[east, north, height]` for each vertex. The height is above `ODN`, or null where there is no terrain. |
+|                          | `nodes`        | For each vertex, the identifier of its node, or null.                                                  |
+|                          | `width`        | Width.                                                                                                 |
+|                          | `reference`    | Road number, or null.                                                                                  |
+|                          | `surface`      | As the source gives it, or null.                                                                       |
+|                          | `access`       | As the source gives it, or null.                                                                       |
+|                          | `oneWay`       | `no`, `forward` or `backward`, along the way from part `0`.                                            |
+|                          | `bridge`       | Boolean.                                                                                               |
+|                          | `tunnel`       | Boolean.                                                                                               |
+|                          | `layer`        | Whole number, `0` for the ground.                                                                      |
+
+- A polygon is `{"outer": [[east, north], ...], "holes": [...]}`. The outer ring runs anticlockwise and the holes clockwise, and the first point is not repeated at the end.
+- Only nodes of the [way graph](features.md#the-way-graph) are named in `nodes`: those where a way ends or meets another. That is enough to rebuild the graph, as two ways join only where they have a name in common. Every other vertex is null, and so is a point where the way was cut, unless one of those nodes is exactly there.
+- Heights along a way are those of its [smoothed centreline](features.md#way-profiles). The ground beside it can differ, where the cap on smoothing was reached or the way crosses a site, so place things on the terrain and not on these heights.
 
 ### Redirect table
 
-A published world also carries, once for the whole world and not per chunk, the **redirect table** of retired feature IDs and what became of them (merged into, split into, or gone; see [features.md](features.md#identity)). Games use it to interpret old saves without silently moving saved state.
+A published world also carries, once for the whole world and not per chunk, the **redirect table** of retired feature IDs and what became of them (see [features.md](features.md#identity)). Games use it to interpret old saves without silently moving saved state.
+
+It is one JSON blob, an object from each retired ID to its `fate` (`continues`, `merged`, `split` or `gone`) and a list of the IDs that it went `into`, any of which may be retired in turn:
+
+```json
+{ "f_0123456789abcdef": { "fate": "merged", "into": ["f_fedcba9876543210"] } }
+```
+
+It is always there, and is an empty object when nothing has been retired.
 
 ## Trees
 
@@ -76,7 +144,7 @@ Each chunk's trees are stored in one binary file (`.trees.br`) of fixed-size `16
 | `4`    | `4`          | `int32-le`  | centimetres                                                  | Position north relative to the chunk's south-west corner. |
 | `8`    | `2`          | `uint16-le` | centimetres (`0`–`65535`, up to `655.35` m)                  | Ground height above `ODN`.                                |
 | `10`   | `2`          | `uint16-le` | centimetres (`0`–`65535`, up to `655.35` m)                  | Tree height.                                              |
-| `12`   | `2`          | `uint16-le` | centimetres (`0`–`65535`, up to `655.35` m)                  | Crown radius.                                             |
+| `12`   | `2`          | `uint16-le` | centimetres (`0`–`65535`, up to `655.35` m)                  | Crown radius, or `0` if it is not known.                  |
 | `14`   | `1`          | `uint8`     | `0` `unknown`, `1` `broadleaved`, `2` `conifer`, `3` `mixed` | Tree type.                                                |
 | `15`   | `1`          | `uint8`     | `0`                                                          | Padding (zeroed for deterministic bytes).                 |
 
@@ -121,9 +189,9 @@ A version `1` manifest extends [version 0](terrain.md#manifest) with `classes`, 
 		"rowOrder": "south-to-north",
 		"blobSuffix": ".u8.br",
 		"table": {
-			"1": "building",
-			"2": "tarmac",
-			"3": "chalk_track"
+			"1": { "name": "building", "priority": 120 },
+			"2": { "name": "tarmac", "priority": 110 },
+			"3": { "name": "chalk_track", "priority": 100 }
 		},
 		"tiles": { "0": { "97,19": "<sha256>" } }
 	},
@@ -148,42 +216,43 @@ A version `1` manifest extends [version 0](terrain.md#manifest) with `classes`, 
 		"blobSuffix": ".trees.br",
 		"chunks": { "24,4": "<sha256>" }
 	},
-	"redirects": "<sha256>"
+	"redirects": { "blobSuffix": ".json.br", "hash": "<sha256>" }
 }
 ```
 
 The top-level metadata, `lattice` and `heights` fields are defined in [terrain.md](terrain.md#manifest). Fields added or changed in version `1`:
 
-| Field                    | Value in version 1 | Meaning                                                                                                                      |
-| ------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `version`                | `1`                | Specification version number.                                                                                                |
-| `classes.tileIntervals`  | `256`              | Number of sample intervals across one class tile (`257` samples per side before the apron).                                  |
-| `classes.apron`          | `1`                | Number of extra samples added to each side of a class tile file.                                                             |
-| `classes.levels`         | `9`                | Number of levels of detail (`0` to `8`).                                                                                     |
-| `classes.encoding`       | `"uint8"`          | Sample binary encoding (unsigned 8-bit integer).                                                                             |
-| `classes.noData`         | `0`                | Sentinel integer value meaning no data.                                                                                      |
-| `classes.rowOrder`       | `"south-to-north"` | Order in which rows are written in each tile file (`b` ascending).                                                           |
-| `classes.blobSuffix`     | `".u8.br"`         | Filename suffix appended to the blob hash.                                                                                   |
-| `classes.table`          | Object             | Append-only mapping from class code (as a string, `"1"` upwards) to class name; codes in the example above are illustrative. |
-| `classes.tiles`          | Object             | Maps level (as a string) to an object mapping `"x,y"` to the blob's SHA-256 hex hash.                                        |
-| `vectors.chunkLevel`     | `2`                | Quadtree level defining the chunk grid.                                                                                      |
-| `vectors.chunkSize`      | `1024`             | Side length of one chunk, in metres.                                                                                         |
-| `vectors.originE`        | `385000.5`         | Easting of chunk `(0, 0)`'s south-west corner, in metres.                                                                    |
-| `vectors.originN`        | `135000.5`         | Northing of chunk `(0, 0)`'s south-west corner, in metres.                                                                   |
-| `vectors.coordinateUnit` | `"cm"`             | Unit of chunk-relative integer coordinates (centimetres).                                                                    |
-| `vectors.encoding`       | `"json"`           | Chunk payload encoding.                                                                                                      |
-| `vectors.blobSuffix`     | `".json.br"`       | Filename suffix appended to the blob hash.                                                                                   |
-| `vectors.chunks`         | Object             | Maps `"cx,cy"` to the chunk blob's SHA-256 hex hash.                                                                         |
-| `trees.chunkLevel`       | `2`                | Quadtree level defining the chunk grid.                                                                                      |
-| `trees.chunkSize`        | `1024`             | Side length of one chunk, in metres.                                                                                         |
-| `trees.originE`          | `385000.5`         | Easting of chunk `(0, 0)`'s south-west corner, in metres.                                                                    |
-| `trees.originN`          | `135000.5`         | Northing of chunk `(0, 0)`'s south-west corner, in metres.                                                                   |
-| `trees.coordinateUnit`   | `"cm"`             | Unit of chunk-relative integer coordinates (centimetres).                                                                    |
-| `trees.encoding`         | `"binary-le"`      | Chunk payload encoding (little-endian fixed-size binary records).                                                            |
-| `trees.recordBytes`      | `16`               | Size of each tree record, in bytes.                                                                                          |
-| `trees.blobSuffix`       | `".trees.br"`      | Filename suffix appended to the blob hash.                                                                                   |
-| `trees.chunks`           | Object             | Maps `"cx,cy"` to the chunk blob's SHA-256 hex hash.                                                                         |
-| `redirects`              | SHA-256 hex string | Hash of the world-level redirect table blob (`.json.br`) listing retired feature IDs.                                        |
+| Field                    | Value in version 1 | Meaning                                                                                                                                  |
+| ------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`                | `1`                | Specification version number.                                                                                                            |
+| `classes.tileIntervals`  | `256`              | Number of sample intervals across one class tile (`257` samples per side before the apron).                                              |
+| `classes.apron`          | `1`                | Number of extra samples added to each side of a class tile file.                                                                         |
+| `classes.levels`         | `9`                | Number of levels of detail (`0` to `8`).                                                                                                 |
+| `classes.encoding`       | `"uint8"`          | Sample binary encoding (unsigned 8-bit integer).                                                                                         |
+| `classes.noData`         | `0`                | Sentinel integer value meaning no data.                                                                                                  |
+| `classes.rowOrder`       | `"south-to-north"` | Order in which rows are written in each tile file (`b` ascending).                                                                       |
+| `classes.blobSuffix`     | `".u8.br"`         | Filename suffix appended to the blob hash.                                                                                               |
+| `classes.table`          | Object             | Append-only mapping from class code (as a string, `"1"` upwards) to an object with its `name` and `priority`. All of it is always there. |
+| `classes.tiles`          | Object             | Maps level (as a string) to an object mapping `"x,y"` to the blob's SHA-256 hex hash.                                                    |
+| `vectors.chunkLevel`     | `2`                | Quadtree level defining the chunk grid.                                                                                                  |
+| `vectors.chunkSize`      | `1024`             | Side length of one chunk, in metres.                                                                                                     |
+| `vectors.originE`        | `385000.5`         | Easting of chunk `(0, 0)`'s south-west corner, in metres.                                                                                |
+| `vectors.originN`        | `135000.5`         | Northing of chunk `(0, 0)`'s south-west corner, in metres.                                                                               |
+| `vectors.coordinateUnit` | `"cm"`             | Unit of chunk-relative integer coordinates (centimetres).                                                                                |
+| `vectors.encoding`       | `"json"`           | Chunk payload encoding.                                                                                                                  |
+| `vectors.blobSuffix`     | `".json.br"`       | Filename suffix appended to the blob hash.                                                                                               |
+| `vectors.chunks`         | Object             | Maps `"cx,cy"` to the chunk blob's SHA-256 hex hash.                                                                                     |
+| `trees.chunkLevel`       | `2`                | Quadtree level defining the chunk grid.                                                                                                  |
+| `trees.chunkSize`        | `1024`             | Side length of one chunk, in metres.                                                                                                     |
+| `trees.originE`          | `385000.5`         | Easting of chunk `(0, 0)`'s south-west corner, in metres.                                                                                |
+| `trees.originN`          | `135000.5`         | Northing of chunk `(0, 0)`'s south-west corner, in metres.                                                                               |
+| `trees.coordinateUnit`   | `"cm"`             | Unit of chunk-relative integer coordinates (centimetres).                                                                                |
+| `trees.encoding`         | `"binary-le"`      | Chunk payload encoding (little-endian fixed-size binary records).                                                                        |
+| `trees.recordBytes`      | `16`               | Size of each tree record, in bytes.                                                                                                      |
+| `trees.blobSuffix`       | `".trees.br"`      | Filename suffix appended to the blob hash.                                                                                               |
+| `trees.chunks`           | Object             | Maps `"cx,cy"` to the chunk blob's SHA-256 hex hash.                                                                                     |
+| `redirects.blobSuffix`   | `".json.br"`       | Filename suffix appended to the blob hash.                                                                                               |
+| `redirects.hash`         | SHA-256 hex string | Hash of the world-level redirect table blob.                                                                                             |
 
 The manifest is written deterministically following the rules in [terrain.md](terrain.md#manifest). A level with no tiles is omitted from `heights.tiles` and `classes.tiles`. A client must read these values from the manifest rather than assuming them, and must reject a manifest whose `format` or `version` it does not recognise.
 
@@ -194,4 +263,5 @@ To be settled before the format is frozen in phase 3:
 - Chunk size (`1,024` m) and whether buildings and ways move from JSON to binary placement records after the phase 3 stress test.
 - How dense vegetation behaves under streaming and memory budgets.
 - Manifest size with four layers at full extent, and whether the manifest should be split.
+- Whether the redirect table belongs in the manifest of a historic reconstruction, which then changes whenever a modern feature is retired.
 - Whether ground classes need a separate representation for narrow linear features at coarse levels.

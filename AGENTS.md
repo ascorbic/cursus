@@ -10,10 +10,10 @@ This is a pnpm workspace monorepo:
 
 - `packages/` — publishable TypeScript packages (currently `packages/cursus`, published name `@ascorbic/cursus`).
 - `demos/` — apps (currently `demos/viewer`, private, named `@demo/viewer`). `demos/viewer/worker/` is the Cloudflare Worker that serves the viewer and its world data.
-- `pipeline/` — Python data pipeline, outside the pnpm workspace (package `cursus_pipeline`, command `cursus`). Currently holds storage, the hash-keyed task runner, ingest for every source in the register, and coordinate conversion; see [pipeline/README.md](pipeline/README.md).
+- `pipeline/` — Python data pipeline, outside the pnpm workspace (package `cursus_pipeline`, command `cursus`). Currently holds storage, the hash-keyed task runner, ingest for every source in the register, coordinate conversion, the terrain path, and a thin version of every other layer of a published world; see [pipeline/README.md](pipeline/README.md).
 - `docs/` — the project plan (`plan.md`) and the data source register (`sources.md`). Update the register when a source, its licence or its download method changes.
 - `ATTRIBUTION.md` — data licence and required attribution statements for every source.
-- `authored/` — hand-made inputs kept in git: zone boundaries now, overrides and terrain edits later. GeoJSON in British National Grid (EPSG:27700), not latitude and longitude.
+- `authored/` — hand-made inputs kept in git: zone boundaries, pinned sources, reconstructions, the identity ledger, features, overrides, cover and terrain edits. GeoJSON in British National Grid (EPSG:27700), not latitude and longitude.
 - `data/` — gitignored local data cache. Bulk data lives in Cloudflare R2 and must never be committed.
 
 ## Commands
@@ -81,6 +81,9 @@ Rules for working on the pipeline:
 - Credentials come from environment variables only: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, or `CURSUS_R2_ACCESS_KEY_ID` and `CURSUS_R2_SECRET_ACCESS_KEY` (alongside `CURSUS_DATA_DIR`, `CURSUS_R2_BUCKET` and `CURSUS_R2_ENDPOINT` for store configuration). Never write credentials to code, config files, logs, records or test fixtures. A local `.env` file is gitignored.
 - Tests must not touch the network or the bucket.
 - Every conversion into British National Grid must use the Ordnance Survey OSTN15 correction grid and fail without it. Convert only through `cursus_pipeline.osgb`; the linter refuses `pyproj`, `rasterio.warp` and `rasterio.vrt` anywhere else.
+- The columns of work-layer tables are defined in `tables.py`, and the shapes of authored files in `authored.py`. Change those together with [docs/formats/features.md](docs/formats/features.md), and the published formats together with [docs/formats/world.md](docs/formats/world.md) and the client.
+- After a change to the synthetic world or to anything that alters published bytes, run `uv run python tests/bake_client_fixture.py`, which bakes the client's test fixture again. Never edit that fixture by hand.
+- No task of a reconstruction that admits no observations may have a present-day observation as an input, other than the measured terrain.
 - The `source/` layer holds responses exactly as received. Filtering and cleaning happen in later stages.
 
 ## Data licensing

@@ -4,9 +4,19 @@
 
 This document defines the work-layer data model stored in the pipeline's `work` layer and the hand-made inputs kept in git under `authored/`. It does not cover what the browser loads; that is specified in the [published world format](world.md).
 
+The columns of every table are fixed in one place in the code, `pipeline/src/cursus_pipeline/tables.py`, and the shapes of the authored files in `authored.py` beside it. Change those and this document together.
+
 ## Pinned sources
 
-A build reads only pinned source snapshots. `authored/sources.json` names, for each source, the single snapshot used across the whole area (for example, an OpenStreetMap retrieval date, the Priority Habitats Inventory's `2026-09` release, or the crop map's `2025` edition). Snapshots of one source are never mixed across tiles; a build that would mix them is refused.
+A build reads only pinned source snapshots. `authored/sources.json` names, for each [observation layer](#observation-layers), the single snapshot used across the whole area:
+
+```json
+{ "snapshots": { "osm": "2027-01-01", "habitat": "2026-09", "crops": "2025" } }
+```
+
+For OpenStreetMap the snapshot is the retrieval date. Snapshots of one source are never mixed across tiles. A tile that does not have the pinned snapshot counts as not mirrored, even if it has another one.
+
+Lidar is the exception. Each tile was flown in its own year, so there is no one snapshot to name: a tile uses the most recent mirrored terrain survey, and the surface model of that same year.
 
 Adopting a newer snapshot is a change to `authored/sources.json`, made together with an identity review (see [Identity](#identity)).
 
@@ -21,7 +31,9 @@ Vector observations are stored per layer, snapshot and source tile at:
 - `work/observe/<layer>/snapshot=<id>/tile=<tile>/observations.parquet`
 - `work/observe/<layer>/snapshot=<id>/tile=<tile>/touches.parquet`
 
-Files use **GeoParquet** (Apache Parquet storing geometries as **well-known binary**, a compact standard encoding of points, lines and polygons) in British National Grid (`EPSG:27700`). They are written with fixed row order and fixed writer settings so that identical input gives identical bytes. All coordinate conversions into British National Grid go only through the pipeline's OSTN15 utility (`cursus_pipeline.osgb`).
+`<tile>` is always the Environment Agency name, such as `SU1040`.
+
+Files use **GeoParquet** (Apache Parquet storing geometries as **well-known binary**, a compact standard encoding of points, lines and polygons) in British National Grid (`EPSG:27700`). Rows are in a fixed order, by `obs_id` and then `role`. Files in the work layer need not have the same bytes from one run to the next, only the same rows; it is [published files](world.md) that must be reproducible. All coordinate conversions into British National Grid go only through the pipeline's OSTN15 utility (`cursus_pipeline.osgb`).
 
 ### Observation layers
 
@@ -35,30 +47,47 @@ Files use **GeoParquet** (Apache Parquet storing geometries as **well-known bina
 
 Deferred beyond phase 2: Trees Outside Woodland, and barriers (fences, hedges and walls).
 
-Elements tagged as proposed are dropped in Observe.
+Only `osm` has a producer so far. Elements tagged as proposed are dropped in Observe: those where `proposed` is the value of one of the keys that the mirror selects by, or that have `proposed=yes`.
 
 ### Rows and columns
 
 `observations.parquet` holds one row per source element and role. A single OpenStreetMap element can play more than one role (for example, a barrow that is also mapped as grass, or a building that is also military land), so it yields one row per role rather than being forced into one kind.
 
-| Column           | Meaning                                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `obs_id`         | Source name plus the source's own identifier, such as `osm:way/123`.                                                                             |
-| `role`           | The part the element plays: `way`, `building`, `wood`, `site`, `water`, `landuse`, `cover`, or `crop`.                                           |
-| `source`         | Source name.                                                                                                                                     |
-| `source_version` | Release or snapshot identifier of the source.                                                                                                    |
-| `retrieved`      | When the source data was fetched.                                                                                                                |
-| `observed_from`  | Start of the period in which the source actually observed the feature, or null when unknown.                                                     |
-| `observed_to`    | End of the period in which the source actually observed the feature, or null when unknown.                                                       |
-| `observed_basis` | Where `observed_from` and `observed_to` come from.                                                                                               |
-| `class`          | Feature class from a fixed vocabulary, for example `way.track`, `way.road.minor`, `building`, `wood`, or `site.barrow`.                          |
-| `attrs`          | Normalised attributes: name, reference, surface, grade, levels, access, one-way, bridge, tunnel, layer.                                          |
-| `tags`           | The source's raw properties.                                                                                                                     |
-| `nodes`          | For ways only: the ordered list of the source's node identifiers with positions, which distinguishes a junction from two ways that merely cross. |
-| `geometry`       | Geometry as well-known binary in `EPSG:27700`.                                                                                                   |
-| `owner_tile`     | The source tile that owns this observation.                                                                                                      |
+| Column           | Meaning                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `obs_id`         | Source name plus the source's own identifier, such as `osm:way/123`.                                                                 |
+| `role`           | The part the element plays: `way`, `building`, `wood`, `site`, `water`, `landuse`, `cover`, or `crop`.                               |
+| `source`         | Source name.                                                                                                                         |
+| `source_version` | Release or snapshot identifier of the source.                                                                                        |
+| `retrieved`      | When the source data was fetched.                                                                                                    |
+| `observed_from`  | Start of the period in which the source actually observed the feature, or null when unknown.                                         |
+| `observed_to`    | End of the period in which the source actually observed the feature, or null when unknown.                                           |
+| `observed_basis` | Where `observed_from` and `observed_to` come from.                                                                                   |
+| `class`          | Feature class from a fixed vocabulary, for example `way.track`, `way.road.minor`, `building`, `wood`, or `site.barrow`.              |
+| `attrs`          | Normalised attributes, as a JSON object in a string. Names are listed below; any may be absent.                                      |
+| `tags`           | The source's raw properties, as a JSON object in a string.                                                                           |
+| `nodes`          | For ways only: a list of `{id, easting, northing}` for every vertex, which distinguishes a junction from two ways that merely cross. |
+| `geometry`       | Geometry as well-known binary in `EPSG:27700`.                                                                                       |
+| `owner_tile`     | The source tile that owns this observation.                                                                                          |
 
-`observed_from` and `observed_to` are kept separate from `source_version` and `retrieved` because a release date is not an observation date. In the Priority Habitats Inventory's September 2026 release, some chalk grassland polygons rest on surveys from the 1990s and the 1970s. An OpenStreetMap edit timestamp records when tags were edited, not when the thing was seen.
+All other columns are strings. Dates are ISO 8601, and may be a year, a year and month, or a full date.
+
+The vocabulary of classes so far:
+
+| Role       | Classes                                                                                |
+| ---------- | -------------------------------------------------------------------------------------- |
+| `way`      | `way.road.major`, `way.road.minor`, `way.road.service`, `way.track`, `way.path`        |
+| `building` | `building`                                                                             |
+| `wood`     | `wood`                                                                                 |
+| `site`     | `site.barrow`, `site.stone` (one standing or fallen stone), `site.monument` (the rest) |
+| `water`    | `water.area`, `water.line`                                                             |
+| `landuse`  | `landuse`, with the kind of land in the attribute `value`, such as `landuse=meadow`    |
+
+The names in `attrs` are `name`, `reference`, `surface`, `grade` (1 to 5), `levels`, `height` (metres), `access`, `one_way` (`forward` or `backward`, along the way as it is drawn), `bridge`, `tunnel`, `layer` and `value`. The `landuse` role is recorded, but the phase 2 ground classes do not use it.
+
+Node identifiers carry their source, such as `osm:node/123`. An element whose geometry does not suit a role, such as an archaeological site drawn as an open line, has no row for that role. It is counted in the task's record.
+
+`observed_from` and `observed_to` are kept separate from `source_version` and `retrieved` because a release date is not an observation date. In the Priority Habitats Inventory's September 2026 release, some chalk grassland polygons rest on surveys from the 1990s and the 1970s. An OpenStreetMap edit timestamp records when tags were edited, not when the thing was seen, so for `osm` both are null and `observed_basis` is `unknown`.
 
 ### Ownership and coverage
 
@@ -66,15 +95,16 @@ Ownership and coverage are different things:
 
 - `owner_tile` is the source tile containing the feature's **representative point** (a fixed point guaranteed to lie inside its geometry), with ties on a tile boundary going to the tile to the east or north (each tile includes its west and south edges).
 - Each feature is written once, in its owner's `observations.parquet`.
-- `touches.parquet` lists, for a tile, every observation that intersects the tile plus a margin, wherever it is owned. Later per-tile tasks declare `touches.parquet` as their input.
-- Observations owned by a tile that is not mirrored are reported, not silently dropped.
+- `touches.parquet` holds, for a tile, every observation that intersects the tile or a margin of `64` m around it, wherever it is owned. It has the same columns as `observations.parquet` and whole rows, so that a later per-tile task needs no other file.
+- A tile's source response has only what touches the tile itself, so Observe reads the responses of its neighbours too. They may be from different times on the same day; where they have different versions of an element, the latest counts.
+- Observations owned by a tile that is not mirrored are left out of every reconstruction. The command line says how many, and each `touches` task records which.
 
 ### Observed rasters
 
-Two rasters are observed from lidar:
+Two rasters are observed from lidar, for each source tile:
 
-- **Measured terrain:** the bare-earth digital terrain model, which already exists in the `work` layer.
-- **Canopy height model:** the first-return digital surface model minus the digital terrain model from the same flight, giving the height of trees, hedges and buildings above ground.
+- **Measured terrain**, at `work/terrain/measured/tile=<tile>/year=<year>/dtm.tif`: the bare-earth digital terrain model.
+- **Canopy height model**, at `work/terrain/canopy/tile=<tile>/year=<year>/canopy.tif`: the first-return digital surface model minus the digital terrain model from the same flight, giving the height of trees, hedges and buildings above ground. Where noise puts the surface below the ground it is `0`.
 
 ## Features and versions
 
@@ -100,6 +130,8 @@ A persistent feature has one or more versions. A change of state without a chang
 | `observed_to`   | End of the period in which the feature was observed, if any.                                                                      |
 | `kind`          | Feature kind (`way`, `building`, `wood`, `site`, or reserved `field`).                                                            |
 | `class`         | Feature class from the fixed vocabulary.                                                                                          |
+| `nodes`         | For ways only, as for observations. Without them there could be no way graph.                                                     |
+| `owner_tile`    | The source tile that owns the version, after any override has moved it.                                                           |
 | `state`         | Condition of the feature, for example `intact` or `ruin`.                                                                         |
 | `attrs`         | Normalised attributes.                                                                                                            |
 | `geometry`      | Geometry in `EPSG:27700`.                                                                                                         |
@@ -107,69 +139,133 @@ A persistent feature has one or more versions. A change of state without a chang
 | `confidence`    | One of `surveyed`, `mapped`, `inferred`, or `conjectural`.                                                                        |
 | `patched_by`    | The overrides applied to this version, if any.                                                                                    |
 
+`valid_from` and `valid_to` are structures, `attrs` is JSON in a string, and `evidence` and `patched_by` are lists of strings. `revision` covers the content and not where it came from: it leaves out `evidence`, `patched_by` and `owner_tile`. An observed version has both bounds `unknown` and the confidence `mapped`.
+
 ### Validity bounds
 
 Each validity bound (`valid_from` and `valid_to`) is a small structure rather than a nullable date, because "unknown" and "still standing" mean different things. The interval is **half-open** (includes the start, excludes the end, so consecutive versions do not overlap).
 
-| `kind`        | Fields              | Meaning                                                 |
-| ------------- | ------------------- | ------------------------------------------------------- |
-| `known`       | Value               | Exact date is known.                                    |
-| `approximate` | Earliest and latest | Date falls within an uncertain range.                   |
-| `unknown`     | None                | Date is not known.                                      |
-| `open`        | None                | No end (for `valid_to`) or no beginning (`valid_from`). |
+| `kind`        | Fields               | Meaning                                                 |
+| ------------- | -------------------- | ------------------------------------------------------- |
+| `known`       | `value`              | Exact date is known.                                    |
+| `approximate` | `earliest`, `latest` | Date falls within an uncertain range.                   |
+| `unknown`     | None                 | Date is not known.                                      |
+| `open`        | None                 | No end (for `valid_to`) or no beginning (`valid_from`). |
+
+A date that is just a year or a month stands for its first day, everywhere, so that a version that ends in `1890` and one that starts in `1890` meet without overlapping. Years have four digits, so nothing before the year 1 can be written as a date: use `open` or `unknown`.
 
 ### Authored features
 
-Authored features live as GeoJSON under `authored/features/` (in `EPSG:27700`). Each record names the feature it belongs to explicitly: either an existing feature ID, to add a version to something already known (for example, an observed building that is a ruin in an earlier reconstruction), or a new authored ID of the form `a_<name>`.
+Authored features live as GeoJSON under `authored/features/` (in `EPSG:27700`, named by a `crs` member, as in `authored/zones.geojson`). Each record names the feature it belongs to explicitly: either an existing feature ID, to add a version to something already known (for example, an observed building that is a ruin in an earlier reconstruction), or a new authored ID of the form `a_<name>`.
+
+| Property                 | Meaning                                                                                                                                   |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `feature`, `version`     | The feature ID, and the version's label. `observed` is taken.                                                                             |
+| `kind`, `class`          | As above.                                                                                                                                 |
+| `state`                  | Optional; `intact` by default.                                                                                                            |
+| `attrs`                  | Optional object, with the names listed above.                                                                                             |
+| `valid_from`, `valid_to` | Validity bounds, such as `{ "kind": "known", "value": "1841" }`.                                                                          |
+| `confidence`             | As above.                                                                                                                                 |
+| `evidence`               | Optional list of strings. The name of the file is added to it.                                                                            |
+| `nodes`                  | Optional, for ways: a node identifier or null for each vertex. A way joins another only by naming its node; other vertices get their own. |
+
+The geometry is always written out in full, even where it is the same as that of the observed feature. A reference to the observed geometry would make modern data an input of a historic reconstruction.
 
 ## Identity
 
 A feature's ID is minted deterministically from its founding observation and role: `f_` followed by the first `16` hexadecimal characters of the SHA-256 of `<obs_id>#<role>`. The same source element therefore gets the same ID in any build, with nothing carried from run to run.
 
-Deterministic minting alone is not enough, because sources change: an OpenStreetMap way can keep its identifier through a split, and a building's outline can be reused for its replacement. Identity therefore has a **ledger**, kept in git at `authored/identity/`. It records every published feature ID with its founding observation, its kind, a coarse geometry fingerprint and its status, together with the explicit decisions that connect old IDs to new ones:
+If an element comes to stand for something else, its replacement cannot have the ID that the element mints. It is founded on the same text with `#2` added (then `#3`, and so on): `osm:way/123#building#2`.
 
-| Decision    | Meaning                                           |
-| ----------- | ------------------------------------------------- |
-| `continues` | A new observation carries on an existing feature. |
-| `split`     | One feature became several.                       |
-| `merged`    | Several features became one.                      |
-| `gone`      | The feature is no longer present.                 |
+Deterministic minting alone is not enough, because sources change: an OpenStreetMap way can keep its identifier through a split, and a building's outline can be reused for its replacement. Identity therefore has a **ledger**, kept in git at `authored/identity/ledger.jsonl`. It has one JSON object a line, sorted by feature ID, for every feature of a persistent kind that has been published:
+
+| Field          | Meaning                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `feature`      | The feature ID.                                                                                                           |
+| `kind`         | Feature kind.                                                                                                             |
+| `founding`     | The observation and role that the ID was minted from, or null for an authored feature.                                    |
+| `observations` | The observations and roles that stand for the feature now. At first this is just the founding one.                        |
+| `tile`         | Source tile that owned it when it was recorded.                                                                           |
+| `at`, `size`   | A coarse fingerprint for a person to recognise it by: a position inside it, and its area or length, to the nearest metre. |
+| `status`       | `active` or `retired`.                                                                                                    |
+| `fate`, `into` | For a retired ID only: what became of it, from the table below, and a list of the IDs that it went into.                  |
+
+Decisions are edits to this file. There are two sorts:
+
+- **The ID stays.** When a source renumbers an element, put the new observation in `observations` in place of the old one. The feature keeps its ID, and nothing else has to change.
+- **The ID is retired,** with a fate:
+
+| Fate        | Goes into   | Meaning                                                                                               |
+| ----------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `continues` | One ID      | The same feature, now under another ID: for example, an authored feature that a source later records. |
+| `merged`    | One ID      | Now part of another feature.                                                                          |
+| `split`     | Two or more | One feature became several.                                                                           |
+| `gone`      | None        | The feature is no longer present.                                                                     |
 
 ### Ledger rules and snapshot review
 
-- New IDs are appended to the ledger by a command and reviewed in git like any other change.
-- Publishing fails if an active ledger ID is neither present in the build nor covered by a decision.
+- `cursus identity append` adds new IDs to the ledger, for review in git like any other change. It never changes what is there. `cursus identity check` lists what has to be decided.
+- Publishing fails if an active ledger ID is not present. Present means that the pinned snapshots or the authored files have the feature, in any version, and not that the reconstruction being published selects it: an ID may be absent from a reconstruction. IDs whose `tile` is not mirrored are not checked.
+- Publishing also fails if a feature is not in the ledger, if a retired ID turns up again, or if a feature's kind has changed.
 - Nothing is ever matched automatically by geometry.
-- Adopting a new source snapshot runs a review that compares the two snapshots and reports:
+- Adopting a new source snapshot runs a review (not built yet) that compares the two snapshots and reports:
   - observations that disappeared
   - new observations overlapping disappeared ones
   - observations that kept their identifier but changed suspiciously (moved, changed class, or changed shape beyond a threshold)
 - The review report proposes decisions; a person or agent writes them.
 
-A published world carries a **redirect table** of retired IDs and what became of them (merged into, split into, or gone), so a game can read an old save. Saved state is never carried automatically through a split, merge or replacement: the game decides what to do with it.
+A published world carries a **redirect table** of retired IDs, their fates and the IDs they went into, so a game can read an old save. It is made from the ledger alone, and is the same for every reconstruction. Saved state is never carried automatically through a split, merge or replacement: the game decides what to do with it.
 
 ## Overrides
 
-Hand corrections live under `authored/overrides/`. Each override names:
+Hand corrections live under `authored/overrides/`, as JSON files:
 
-- a feature ID
-- a version label
-- the fields it changes (attributes, geometry, or removal)
-- a digest of those fields as they were when the override was written
+```json
+{
+	"overrides": [
+		{
+			"feature": "f_e74d10d5413772a2",
+			"version": "observed",
+			"set": { "attrs.name": "Made-up Cottage" },
+			"digest": "<sha256>",
+			"note": "The source misspells it."
+		}
+	]
+}
+```
+
+- `feature` and `version` say what it corrects.
+- `set` has the new values, by `class`, `state`, `geometry` (a GeoJSON geometry) or `attrs.<name>`, where null removes the attribute. In its place, `"remove": true` removes the version.
+- `digest` is of those fields as they were when the override was written. For a removal it is the version's whole `revision`. To get it, write anything and read the right value from the conflict report.
+- `revision` is optional: the version's whole `revision` at that time, so that changes elsewhere in it can be reported.
+- `note` is optional.
 
 An override conflicts only if the fields it changes have since changed upstream. A spelling fix to a name does not invalidate a hand-drawn footprint. Changes elsewhere in the version are reported, and the override is carried forward.
 
-All conflicts are listed in one report. A conflict blocks publishing, not the rest of the run.
+All conflicts are listed in one report, at `work/reconstruct/reconstruction=<name>/features/report.json`. A conflict blocks publishing, not the rest of the run. An override that conflicts is not applied. Naming a version that does not exist is a conflict too, unless the version is `observed` and the feature's tile is not mirrored. Overrides of `observed` versions are ignored by a reconstruction that admits no observations.
 
 ## Reconstructions
 
-A reconstruction is an authored JSON file, `authored/reconstructions/<name>.json`. It holds:
+A reconstruction is an authored JSON file, `authored/reconstructions/<name>.json`:
 
-- the reconstruction name
-- a fixed target date
-- which observation layers it admits, with the window of observation dates and the precedence between sources (the default is to admit none)
-- the rule for resolving approximate validity bounds
-- for each derived layer, which producer and which evidence it uses
+```json
+{
+	"name": "present",
+	"target": "2027-01-01",
+	"dates": "possible",
+	"observations": ["osm"],
+	"layers": {
+		"classes": { "producer": "classified", "evidence": "observed", "fallback": "grassland" },
+		"vegetation": { "producer": "detected", "evidence": "observed" },
+		"buildings": { "producer": "measured", "evidence": "observed" }
+	}
+}
+```
+
+- `target` is a fixed date.
+- `observations` lists the observation layers that it admits, in order of precedence. The default is none. An observation is admitted by being in the pinned snapshot; the dates of observations are not looked at in this version.
+- `dates` is the rule for bounds that are not exactly known. With `possible`, a version is selected if it may have existed on the target date: `approximate` bounds take their widest reading, and `unknown` counts as `open`. With `certain`, it is selected only if it must have: `approximate` bounds take their narrowest reading, and `unknown` never matches.
+- `layers` declares a producer for each derived layer, and the evidence that it reads, which has to be right for that producer. A reconstruction that admits no observations cannot use a producer whose evidence is `observed`. Terrain is not listed, because every reconstruction makes it the same way.
 
 | Derived layer    | Present-day reconstruction (`present`)                                | Historic reconstruction                                                                                                       |
 | ---------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -183,31 +279,38 @@ A reconstruction is an authored JSON file, `authored/reconstructions/<name>.json
 - At most one version of a feature is selected per reconstruction.
 - An `asserted` version whose validity interval contains the target date beats an `observed` one.
 - Two `asserted` versions that both match is an error, not a choice.
-- Approximate bounds are resolved by the rule recorded in the reconstruction file.
+- Bounds that are not exactly known are resolved by the rule in the reconstruction file.
 - `present` admits `observed`-basis versions from the pinned present-day snapshots, and `asserted` versions whose interval contains its target date.
 - A historic reconstruction admits only `asserted` versions.
 
 Two automated tests guard against modern data leaking into the past:
 
 - No task of a non-present reconstruction may declare a present-day observation as an input, other than the measured terrain.
-- Changing modern evidence that a reconstruction does not admit must leave its outputs byte-for-byte identical.
+- Changing modern evidence that a reconstruction does not admit must leave its published manifest, and so every file that it refers to, the same.
+
+Modern evidence can still stop a historic reconstruction from being published, because the identity ledger is checked for all of them together. Nor are the ledger and the overrides themselves observations: the redirect table, which every world has, changes when a modern feature is retired.
 
 Selected feature versions, after overrides, are written to:
 
 - `work/reconstruct/reconstruction=<name>/features/<kind>/tile=<tile>/features.parquet`
 - `work/reconstruct/reconstruction=<name>/features/<kind>/tile=<tile>/touches.parquet`
 
-Ownership and coverage follow the same rules as observations.
+Ownership and coverage follow the same rules as observations. One task for the whole area writes them all, because an override can move a feature to another tile.
 
 ## The way graph
 
 Each reconstruction has one **way graph** for the whole area, built from that reconstruction's `way` features in a task that reads only vectors.
 
-- Nodes are the source's nodes.
+- Nodes are the source's nodes, but only those where ways end or meet. An edge is the stretch of one way between two of them.
 - Edges refer to `way` feature IDs and carry direction, access, surface and grade separation (bridge, tunnel, layer).
 - Two ways join only where they share a node.
 
-The graph is written under `work/reconstruct/reconstruction=<name>/graph/` and cut into per-tile pieces so that per-tile tasks can declare just what they read. It is kept through to the published world ([world.md](world.md)), because a driving game needs it even though phase 2 only walks one track.
+The graph is written as `nodes.parquet` and `edges.parquet`, for the whole area in `work/reconstruct/reconstruction=<name>/graph/area/` and for the ways that each tile owns in `graph/tile=<tile>/`, so that per-tile tasks can declare just what they read.
+
+- `nodes`: `node`, `easting`, `northing` and `degree` (how many edges end there, in the whole area).
+- `edges`: `way` (feature ID), `part` (position along its way, from 0), `from_node`, `to_node`, `class`, `one_way` (`no`, `forward` or `backward`), `access`, `surface`, `bridge`, `tunnel`, `layer`, `length` (metres), `nodes` (every vertex), `geometry` and `owner_tile` (of the way).
+
+It is kept through to the published world ([world.md](world.md)), because a driving game needs it even though phase 2 only walks one track.
 
 ## Terrain edits
 
@@ -217,14 +320,31 @@ Every reconstruction starts from the measured terrain. Edits apply in three clas
 2. **Landforms** — rebuild lost earthworks, such as a ploughed-down barrow (a prehistoric burial mound).
 3. **Way profiles** — smooth the ground along roads and tracks.
 
+The first two give the **shaped** terrain, at `work/reconstruct/reconstruction=<name>/shaped/tile=<tile>/shaped.tif`. All three give the finished **ground**, as `ground.tif` in `ground/tile=<tile>/` beside it, with `coverage.json`, which lists the runtime tiles that it has data for. Bare terrain without any edits, which is what the version 0 viewer shows, stays under `work/terrain/reconstruction=present/`.
+
 ### Authored edits
 
-Authored edits live as GeoJSON under `authored/terrain-edits/`. Each carries a shape, an operation, parameters, the reconstructions or validity interval it applies to, which surface its samples are taken from, and an explicit precedence where it overlaps another edit of its class. An unresolved overlap is an error.
+Authored edits live as GeoJSON under `authored/terrain-edits/`. The geometry is the edit's shape, and the properties are:
 
-| Status             | Operations                                               |
-| ------------------ | -------------------------------------------------------- |
-| Phase 2            | Fill to the surrounding surface; add a mound.            |
-| Reserved for later | Cut to a profile; replace with an authored height patch. |
+| Property          | Meaning                                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | A name, unique among the edits of a reconstruction.                                                                                           |
+| `class`           | `restoration` or `landform`.                                                                                                                  |
+| `operation`       | `fill` or `mound`.                                                                                                                            |
+| `params`          | The operation's parameters, in metres.                                                                                                        |
+| `samples_from`    | The surface that it starts from: `measured`, or `edited` by everything before it.                                                             |
+| `precedence`      | Optional whole number, `0` by default. Among edits of a class, the higher goes later. Two that overlap with the same precedence are an error. |
+| `reconstructions` | Names of the reconstructions that it applies to. In its place, `valid_from` and `valid_to` apply it wherever the target date is in between.   |
+| `confidence`      | As for versions.                                                                                                                              |
+| `evidence`        | Optional list of strings.                                                                                                                     |
+
+| Operation                                                | Shape   | Parameters         | What it does                                                                                                        |
+| -------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `fill`                                                   | Polygon | `margin`           | Replaces the inside with the mean of the ground within `margin` outside it, weighted by inverse square distance.    |
+| `mound`                                                  | Point   | `radius`, `height` | Raises a round mound, by `height` in the middle and by `height * (1 - (d / radius)^2)^2` at a distance `d` from it. |
+| Cut to a profile; replace with an authored height patch. |         |                    | Reserved for later.                                                                                                 |
+
+Each edit is worked out over its whole reach, whichever tile is being built, so the tiles that it crosses agree.
 
 ### Way profiles
 
@@ -232,23 +352,45 @@ Way profiles are generated, not authored, in four steps that keep every task loc
 
 1. Build the way graph (see [The way graph](#the-way-graph)).
 2. Per tile, compute the terrain after restorations and landforms, as its own output.
-3. Per owner tile, compute a height for each node as a fixed function of that terrain within a set radius, then smooth each edge between its two fixed ends so that no result depends on the whole network. The result is a three-dimensional centreline for each way.
+3. Per owner tile, compute a height for each node as a fixed function of that terrain within a set radius, then smooth each edge between its two fixed ends so that no result depends on the whole network. The result is a three-dimensional centreline for each way, at `centrelines/tile=<tile>/centrelines.parquet`.
 4. Per tile, apply every centreline whose buffer touches the tile, including those owned by neighbouring tiles: flatten the cross-section across a width taken from the way's class (no width data exists), and blend back to the ground over a shoulder.
+
+`centrelines.parquet` has a row for each graph edge: `way`, `part`, `class`, `width`, `shapes_terrain` (false for what is not smoothed), `stations` (a list of `{easting, northing, height, node}`, where `height` is null without terrain and `node` is null for a point put in between two vertices), `geometry` and `owner_tile`. Ways that are not smoothed are there too, because the published world needs their heights. A bridge or tunnel runs straight from one end to the other.
 
 Limits that keep way smoothing honest:
 
 - The height change is capped, starting at `0.3` m (a provisional first guess, to be tuned).
 - The edit fades to zero inside `site` polygons, so that banks and ditches of earthworks survive a track crossing them.
-- Where two ways run side by side, they are blended by distance-weighted average in a fixed order, not last writer wins.
-- The shoulder gradient is limited, and the places where the cap is hit are reported.
+- Where two ways run side by side, each counts in proportion to its share of the blend at that distance, in a fixed order, not last writer wins.
+- The gradient that a shoulder adds is limited to `1.5` times the cap over the shoulder's width. The ways that reach the cap are reported.
 - Bridges, tunnels and any way on a non-zero layer are skipped.
 - Footpaths are not smoothed.
+
+The defaults, which are all provisional and are parameters of the tasks:
+
+| Parameter                             | Default                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------- |
+| Width by class                        | Major road `7.5` m, minor road `5.5` m, service road `4` m, track `3` m, path `1.5` m |
+| Radius for the height at a point      | `3` m, as a plain mean                                                                |
+| Longest gap between stations          | `5` m                                                                                 |
+| Smoothing                             | `10` passes, each moving every point half way to the line between its neighbours      |
+| Shoulder                              | `2` m                                                                                 |
+| Cap                                   | `0.3` m                                                                               |
+| Distance over which it fades in sites | `5` m in from the edge                                                                |
 
 Phase 2 needs one convincing track and adversarial seam tests, not a general road-engineering solver.
 
 ## Derived layers, present-day producers
 
-These are the first crude producers for phase 2; they are expected to change in later phases.
+These are the first crude producers for phase 2; they are expected to change in later phases. Each writes, for a source tile, under `work/reconstruct/reconstruction=<name>/`:
+
+| Layer                | Path                                | Contents                                                                                                                                                                                                                                   |
+| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ground classes       | `classes/tile=<tile>/classes.tif`   | Class codes, with the table in [world.md](world.md#ground-classes).                                                                                                                                                                        |
+|                      | `classes/tile=<tile>/counts.npz`    | For each code, how many samples have it in each block of `8` by `8`, which is what the coarsest levels are made from.                                                                                                                      |
+|                      | `classes/tile=<tile>/coverage.json` | The runtime class tiles that it has data for.                                                                                                                                                                                              |
+| Buildings and blocks | `solids/tile=<tile>/solids.parquet` | `record` (`building` or `block`), `feature`, `part` (which polygon of the feature), `base`, `height`, `height_source` (`measured`, `inferred` or `authored`), `class`, `name`, `state`, `version`, `confidence`, `geometry`, `owner_tile`. |
+| Trees                | `trees/tile=<tile>/trees.parquet`   | `easting`, `northing`, `ground`, `height`, `crown` (`0` if unknown) and `type` (a code), in metres. Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                                     |
 
 - **Ground classes:** one class per sample of the terrain's lattice. Priority, highest first:
   1. building footprints
@@ -259,13 +401,27 @@ These are the first crude producers for phase 2; they are expected to change in 
   6. Crop Map of England (arable by crop, temporary and permanent grass, with speckle classes dropped)
   7. Living England as fallback
 
+  So far there are only building footprints, ways and the reconstruction's fallback class. Roads are tarmac unless their surface says otherwise, and tracks are chalk unless it says that they are paved. Bridges, tunnels and ways on another layer do not mark the ground.
+
   Finding bare chalk away from mapped tracks, from lidar intensity and rut relief, is a side experiment in phase 2, not a dependency.
 
-- **Buildings:** the footprint comes from the feature, the base from the reconstructed terrain, and the height from a high percentile of the canopy height model within the footprint. Where that reads implausibly low (on the first tile `15` of `1,619` buildings read under `2` m, probably built after the 2021 flight), a default by class is used and the height is marked `inferred`.
+- **Buildings:** the footprint comes from the feature, the base from the reconstructed terrain, and the height from a high percentile of the canopy height model within the footprint. Where that reads implausibly low (on the first tile `15` of `1,619` buildings read under `2` m, probably built after the 2021 flight), a default by class is used and the height is marked `inferred`. The percentile is the `95`th, `2` m is the lowest that is believed for a building and `0.5` m for a stone, and the defaults are `6` m and `2` m. Where the version has a `height` or `levels` (at `3` m each), that is used instead of the default. The base is the lowest ground under the footprint.
 
-- **Trees:** local maxima of the canopy height model, after masking building footprints, ways and sites with standing structures. Without the site mask the detector plants trees on Stonehenge, where the canopy height model reaches `6.5` m over the stones. Type comes from the National Forest Inventory where the point falls in a wood. There is no species yet. A building demolished since the flight will read as a tree.
+- **Trees:** local maxima of the canopy height model, after masking building footprints, ways and sites with standing structures. Without the site mask the detector plants trees on Stonehenge, where the canopy height model reaches `6.5` m over the stones. Type comes from the National Forest Inventory where the point falls in a wood. There is no species yet. So far every type is unknown and no crown is measured. A tree is from `3` to `45` m high, is the highest sample within `3` samples each way, and is more than `2` m from a building or a stone. A building demolished since the flight will read as a tree.
 
-- **Placeholder landmark:** the individual stones of Stonehenge are polygons in OpenStreetMap. Each is extruded as a block, with its height from the canopy height model where plausible and a default otherwise, marked `conjectural`.
+- **Placeholder landmark:** the individual stones of Stonehenge are polygons in OpenStreetMap. Each is a `site` feature of class `site.stone`, and also gives a `block` record with the same feature ID, with its height from the canopy height model where plausible and a default otherwise, marked `conjectural`.
+
+### Producers for other reconstructions
+
+`polygons` classes and `generated` vegetation both read authored cover polygons, which live as GeoJSON under `authored/cover/`. Their properties are `name`, `class` (a ground class), `precedence`, `confidence`, `evidence`, and either `reconstructions` or a validity interval, all as for terrain edits. Where polygons overlap, the later one covers the other. A polygon may also have `trees`:
+
+```json
+{ "per_hectare": 150, "lowest": 8, "highest": 16, "type": "broadleaved" }
+```
+
+There is one tree at random in each square of a grid that gives that density. Where it stands and how high it is depend only on the square and the polygon's name, so they are the same from any tile. Ways and building footprints are painted over cover polygons as they are in the present, and no tree stands on either.
+
+`authored` building heights come from the version's `height` attribute. Without one, the default is used as above and marked `inferred`.
 
 ## Dependencies and implementation
 
@@ -280,6 +436,8 @@ Within a reconstruction, derivation runs in a fixed acyclic order:
 7. vegetation
 
 Building height is measured against the measured surfaces; placement uses the reconstructed ground.
+
+Each step is a task, or one for each source tile. `World` in `world.py` works out the tasks and runs what each one needs first. Steps 1 and 2 always cover every source tile that has terrain, whatever is being built, because the ways of one tile shape the ground of the next.
 
 Libraries added for this work are `Shapely` for geometry and `pyarrow` for Parquet. DuckDB, which the plan previously named, is not needed for phase 2.
 
