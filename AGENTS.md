@@ -12,6 +12,7 @@ This is a pnpm workspace monorepo:
 - `demos/` — apps (currently `demos/viewer`, private, named `@demo/viewer`).
 - `pipeline/` — Python data pipeline, outside the pnpm workspace (not created yet).
 - `docs/` — the project plan (`plan.md`) and the data source register (`sources.md`). Update the register when a source, its licence or its download method changes.
+- `authored/` — hand-made inputs kept in git: zone boundaries now, overrides and terrain edits later. GeoJSON in British National Grid (EPSG:27700), not latitude and longitude.
 - `data/` — gitignored local data cache. Bulk data lives in Cloudflare R2 and must never be committed.
 
 ## Commands

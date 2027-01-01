@@ -10,6 +10,7 @@ Start with [docs/plan.md](docs/plan.md) for the architecture, data sources, phas
 - `demos/viewer` — walkable viewer app. Exists as an empty package.
 - `pipeline/` — Python data pipeline, outside the pnpm workspace. Not created yet (phase 0).
 - `docs/` — the project plan and the data source register, and later the format specifications.
+- `authored/` — hand-made inputs kept in git, such as the core zone boundary.
 - `data/` — local data cache, gitignored. Never committed.
 
 ## Development
