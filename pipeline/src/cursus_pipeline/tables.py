@@ -37,6 +37,7 @@ ROLES = (
     "crop",
     "listing",
     "trace",
+    "place",
 )
 # The roles that have persistent identity. Each is a kind of feature.
 KINDS = ("barrier", "building", "site", "way", "wood")
@@ -61,6 +62,7 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
         "trace.slope",
         "trace.structure",
     ),
+    "place": ("place",),
     "cover": (
         "cover.arable",
         "cover.bare_ground",
@@ -123,6 +125,10 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "cover": str,
     "wall_mapped": str,
     "cover_mapped": str,
+    "use": str,
+    "use_mapped": str,
+    "use_from": str,
+    "open": bool,
     "taper": (int, float),
     "lean_east": (int, float),
     "lean_north": (int, float),
@@ -169,6 +175,33 @@ MATERIALS = ("sarsen", "bluestone", "sandstone")
 WALLS = ("brick", "render", "banded", "weatherboard", "metal")
 COVERS = ("tile", "red_tile", "brown_tile", "grey_tile", "slate", "thatch", "metal", "felt")
 FABRIC: Mapping[str, tuple[str, ...]] = {"wall": WALLS, "cover": COVERS}
+# What a building can be used for. Without one, a client goes by its size and shape.
+USES = (
+    "house",
+    "terrace",
+    "flats",
+    "bungalow",
+    "garage",
+    "outbuilding",
+    "barn",
+    "farm_shed",
+    "industrial_shed",
+    "shop",
+    "fuel_shop",
+    "pub",
+    "church",
+    "chapel",
+    "school",
+    "hall",
+    "office",
+    "barracks",
+    "hangar",
+    "canopy",
+    "shelter",
+    "utility",
+    "tank",
+    "ruin",
+)
 # What a roof can be. A ridge runs along the middle of one that is gabled or hipped.
 ROOFS = ("flat", "gabled", "hipped", "mono-pitch")
 # What a wall or a fence can be made of.
@@ -371,6 +404,14 @@ class Solid:
     roofs: tuple[Roof, ...]
     # Of a building, the source's own word for what it is, such as `barn`, if it has one.
     type: str | None
+    # Of a building, one of USES, or None if nothing says. Then how that is known: `seen`, which an
+    # override or an authored file says, `mapped` on it, from a `point` in it, or from the `land`.
+    use: str | None
+    use_source: str | None
+    # Of a building, how many storeys it has, if anybody has said. A half is rooms in the roof.
+    storeys: float | None
+    # Whether it is a roof on posts, with no walls. `min_height` is then the underside of the roof.
+    open: bool
     # Of a building, what its walls and its roof are made of: see FABRIC. None if nobody has said.
     # Then how that is known: `seen`, which an override or an authored file says, or `mapped`.
     wall: str | None
@@ -617,6 +658,8 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "height": pa.float64(),
         "min_height": pa.float64(),
         **{name: pa.float64() for name in SHAPE},
+        "storeys": pa.float64(),
+        "open": pa.bool_(),
         "roofs": _ROOFS,
     },
 }
@@ -876,6 +919,8 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
     for name, known in PAINTED.items():
         if (mark := attrs.get(name)) is not None and mark not in known:
             raise TableError(f"{where}: {name} cannot be {mark!r}: see tables.PAINTED")
+    if (use := attrs.get("use")) is not None and use not in USES:
+        raise TableError(f"{where}: {use!r} is not a use: see tables.USES")
     if (form := attrs.get("form")) is not None and form not in FENCE_FORMS:
         raise TableError(f"{where}: {form!r} is not a form of fence: see tables.FENCE_FORMS")
 

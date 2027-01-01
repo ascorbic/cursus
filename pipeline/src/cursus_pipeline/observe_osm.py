@@ -15,7 +15,7 @@ from typing import Any
 import shapely
 from shapely.geometry.base import BaseGeometry
 
-from cursus_pipeline import geofabrik, osgb, tables
+from cursus_pipeline import geofabrik, osgb, tables, uses
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.fetching import read_json
 from cursus_pipeline.osgb import to_national_grid
@@ -143,12 +143,12 @@ def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task
 
     return Task(
         name="observe-osm",
-        version="2",
+        version="3",
         scope={"tile": tile.ea_name, "snapshot": snapshot},
         inputs=inputs,
         outputs=[owned, touching],
         run=run,
-        modules=[tables, osgb, tile_grid],
+        modules=[tables, osgb, tile_grid, uses],
     )
 
 
@@ -223,6 +223,9 @@ def roles(tags: Mapping[str, str]) -> Iterator[tuple[str, str]]:
         yield "water", "water.line"
     if _land(tags):
         yield "landuse", "landuse"
+    # Not a building itself, whose own tags say it.
+    if tags.get("building", "no") == "no" and uses.place_use(tags):
+        yield "place", "place"
 
 
 def _land(tags: Mapping[str, str]) -> str | None:
@@ -464,7 +467,7 @@ def _shape_for(role: str, class_: str, geometry: BaseGeometry) -> BaseGeometry |
     if role in ("way", "barrier") or class_ == "water.line":
         return geometry if kind == "LineString" and geometry.length > 0 else None
     if kind == "Point":
-        return geometry if role == "site" else None
+        return geometry if role in ("site", "place") else None
     if kind == "LineString":
         if not geometry.is_closed or len(geometry.coords) < 4:
             return None

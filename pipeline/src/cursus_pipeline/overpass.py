@@ -49,6 +49,9 @@ KEYS = (
     "railway",
     "waterway",
 )
+# What goes on at a place. Only extracts are read for these: Overpass is not asked, as that would
+# make every mirrored response out of date, so from there only what has one of KEYS too is seen.
+PLACE_KEYS = ("amenity", "craft", "healthcare", "office", "shop", "tourism")
 # Part of every key and identity. Raise it with any change to the query.
 QUERY_VERSION = "features-v1"
 

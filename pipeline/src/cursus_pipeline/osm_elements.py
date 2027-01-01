@@ -71,7 +71,7 @@ def elements_task(snapshot: str) -> Task:
         name="cut-osm-extracts",
         version="2",
         scope={"snapshot": snapshot},
-        params={"keys": list(overpass.KEYS), "margin": MARGIN, "reach": REACH},
+        params={"keys": [*overpass.KEYS, *overpass.PLACE_KEYS], "margin": MARGIN, "reach": REACH},
         inputs={"extract": geofabrik.source_key(snapshot)},
         outputs=list(outputs.values()),
         run=run,

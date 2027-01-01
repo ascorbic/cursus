@@ -21,7 +21,7 @@ import shapely
 from shapely.geometry.base import BaseGeometry
 
 from cursus_pipeline.fetching import Fetcher, ServiceError, TransientError, check_status, md5_of
-from cursus_pipeline.overpass import ATTRIBUTION, KEYS, LICENCE, tile_box
+from cursus_pipeline.overpass import ATTRIBUTION, KEYS, LICENCE, PLACE_KEYS, tile_box
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tables import MARGIN
 from cursus_pipeline.tasks import Ingest, Json, Result, run_ingest
@@ -244,7 +244,7 @@ def validate(day: str, path: Path) -> dict[str, Json]:
 
 def wanted() -> osmium.filter.KeyFilter:
     """Lets through the elements that have any of the tags that the pipeline reads."""
-    return osmium.filter.KeyFilter(*KEYS)
+    return osmium.filter.KeyFilter(*KEYS, *PLACE_KEYS)
 
 
 def check_header(path: Path) -> datetime:

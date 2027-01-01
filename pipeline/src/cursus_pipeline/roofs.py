@@ -16,6 +16,7 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
+from cursus_pipeline import tables
 from cursus_pipeline.rasters import Box, Mosaic
 from cursus_pipeline.tables import Roof
 
@@ -74,6 +75,9 @@ class Fitting:
     wing: float = 9.0
     narrow: float = 2.2
     wings: int = 4
+    # Walls whose directions are this many degrees apart, or more, can be those of different wings
+    # that are not square to each other. Each wing then goes by walls of its own.
+    askew: float = 8.0
     # The most ridges side by side that a shed may have, each over a strip at least this wide.
     spans: int = 4
     strip: float = 6.0
@@ -243,6 +247,81 @@ def wings(polygon: shapely.Polygon, options: Fitting = FITTING) -> list[shapely.
     if sum(part.area for part in parts) < options.covers * polygon.area:
         return whole
     return _divide(polygon, parts) or whole
+
+
+def askew(polygon: shapely.Polygon, options: Fitting = FITTING) -> list[shapely.Polygon]:
+    """A footprint cut as `wings` does, but where they need not be square to each other.
+
+    Each is the largest rectangle that is left along any of the walls. Nothing if that does not
+    cover the footprint, or if one rectangle would do.
+    """
+    angles = _directions(polygon, options)
+    if len(angles) < 2 or polygon.interiors:
+        return []
+    rest: shapely.Geometry = polygon
+    found: list[shapely.Polygon] = []
+    while len(found) < options.wings:
+        pieces = [each for each in tables.polygons(rest) if each.area >= options.wing]
+        best = max(
+            (each for piece in pieces for angle in angles if (each := _rectangle(piece, angle))),
+            key=lambda each: each.area,
+            default=None,
+        )
+        if best is None or best.area < options.wing:
+            break
+        # What sticks out past a wall is no part of it.
+        rest = rest.difference(best)
+        frame = frame_of(best, main_angle(best))
+        if 2 * min(frame.along, frame.across) >= options.narrow:
+            found.append(best)
+    if len(found) < 2 or sum(each.area for each in found) < options.covers * polygon.area:
+        return []
+    return _divide(polygon, found)
+
+
+def _directions(polygon: shapely.Polygon, options: Fitting) -> list[float]:
+    """The different directions of the walls, as `main_angle` has them, the longest walls first."""
+    steps = np.diff(shapely.get_coordinates(polygon.exterior), axis=0)
+    lengths = np.hypot(steps[:, 0], steps[:, 1])
+    turns = np.arctan2(steps[:, 1], steps[:, 0]) % (np.pi / 2)
+    found: list[float] = []
+    for k in np.argsort(-lengths, kind="stable"):
+        if lengths[k] < options.narrow:
+            break
+        apart = [abs((turns[k] - each + np.pi / 4) % (np.pi / 2) - np.pi / 4) for each in found]
+        if all(each >= np.radians(options.askew) for each in apart):
+            found.append(float(turns[k]))
+    return found[: options.wings]
+
+
+def _rectangle(polygon: shapely.Polygon, angle: float) -> shapely.Polygon | None:
+    """Nearly the largest rectangle in a polygon with a side in some direction."""
+    frame = frame_of(polygon, angle)
+    us, vs = (
+        np.linspace(-half, half, max(2, round(4 * half) + 1))
+        for half in (frame.along, frame.across)
+    )
+    if len(us) * len(vs) > 40_000:
+        return None
+    cos, sin = np.cos(angle), np.sin(angle)
+    x, y = np.meshgrid((us[1:] + us[:-1]) / 2, (vs[1:] + vs[:-1]) / 2)
+    inside = shapely.contains_xy(
+        polygon, frame.east + x * cos - y * sin, frame.north + x * sin + y * cos
+    )
+    area, (west, east, south, north) = _largest(inside, us, vs)
+    if not area:
+        return None
+    return shapely.Polygon(
+        [
+            (frame.east + u * cos - v * sin, frame.north + u * sin + v * cos)
+            for u, v in (
+                (us[west], vs[south]),
+                (us[east], vs[south]),
+                (us[east], vs[north]),
+                (us[west], vs[north]),
+            )
+        ]
+    )
 
 
 def _divide(polygon: shapely.Polygon, parts: Sequence[shapely.Polygon]) -> list[shapely.Polygon]:
@@ -479,10 +558,10 @@ def roofs_of(
 
 
 def _fitted(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> list[Roof]:
-    angle = main_angle(polygon)
+    main = main_angle(polygon)
     highest = np.inf if polygon.area >= options.large else options.ridge
 
-    def measured(part: shapely.Polygon) -> Fit | None:
+    def measured(part: shapely.Polygon, angle: float = main) -> Fit | None:
         each = fit(part, angle, returns, options)
         return each if each and each.eaves >= options.eaves and each.ridge <= highest else None
 
@@ -491,25 +570,28 @@ def _fitted(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> lis
     # A level roof is the same over every part, and needs no cutting up.
     if whole and (len(parts) == 1 or whole.form == "flat"):
         return [_roof(whole, polygon)]
+    angles = [main] * len(parts)
     if len(parts) == 1:
-        for strips in _strips(polygon, angle, options):
+        for strips in _strips(polygon, main, options):
             fits = [measured(strip) for strip in strips]
             if all(each and each.form == "gabled" for each in fits):
                 return [
                     _roof(each, strip) for each, strip in zip(fits, strips, strict=True) if each
                 ]
-        return []
+        parts = askew(polygon, options)
+        angles = [main_angle(part) for part in parts]
     found: list[Roof] = []
     first: Fit | None = None
-    for part in parts:
-        each = measured(part)
+    for part, angle in zip(parts, angles, strict=True):
+        each = measured(part, angle)
         if each:
             found.append(_roof(each, part))
             first = first or each
         elif first:
             over = returns.heights[returns.over(part.buffer(-0.2))]
             middle = float(np.median(over)) if over.size else 0.0
-            found.append(_roof(_like(first, frame_of(part, angle), middle, options), part))
+            top = float(np.percentile(over, 90)) if over.size else np.inf
+            found.append(_roof(_like(first, frame_of(part, angle), middle, options, top), part))
         else:
             return []
     return found
@@ -563,10 +645,13 @@ def _roof(fit: Fit, outline: shapely.Polygon) -> Roof:
     )
 
 
-def _like(main: Fit, frame: Frame, middle: float, options: Fitting) -> Fit:
-    """A roof for a wing that cannot be measured, as steep as what it is joined to but no higher."""
+def _like(main: Fit, frame: Frame, middle: float, options: Fitting, top: float = np.inf) -> Fit:
+    """A roof for a wing that cannot be measured, as steep as what it is joined to but no higher,
+    and no higher than `top`, which is nearly the highest thing seen over it."""
     none = (False, False)
     highest = main.eaves if main.slope == 0 else main.ridge
+    if top > max(middle, options.eaves):
+        highest = min(highest, top)
     if middle < options.eaves:
         middle = main.eaves
     middle = min(middle, highest)

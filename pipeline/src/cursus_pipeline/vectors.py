@@ -173,6 +173,10 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
         alone = len(solid.roofs) == 1
         record["roofs"] = [roof_record(chunk, roof, alone) for roof in solid.roofs]
         record["type"] = solid.type
+        record["use"], record["useSource"] = solid.use, solid.use_source
+        # In tenths, as a half is rooms in the roof.
+        record["storeys"] = None if solid.storeys is None else round(solid.storeys * 10)
+        record["open"] = solid.open
         record["wall"], record["wallSource"] = solid.wall, solid.wall_source
         record["cover"], record["coverSource"] = solid.cover, solid.cover_source
         record["listing"] = solid.list_entry and {
@@ -619,7 +623,7 @@ def vectors_task(
 
     return Task(
         name="bake-vectors",
-        version="1",
+        version="2",
         scope=build.scope,
         params={"chunk": list(chunk)},
         inputs={

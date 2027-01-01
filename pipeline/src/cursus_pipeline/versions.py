@@ -17,7 +17,7 @@ from shapely.affinity import translate
 from shapely.geometry import shape
 from shapely.geometry.base import BaseGeometry
 
-from cursus_pipeline import authored, hedges, heritage, identity, observe_heritage, tables
+from cursus_pipeline import authored, hedges, heritage, identity, observe_heritage, tables, uses
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import (
     Authored,
@@ -140,6 +140,22 @@ def observed_version(row: Observation, ledger: Ledger) -> Version:
             owner_tile="",
         )
     )
+
+
+def with_uses(rows: Sequence[Observation]) -> list[Observation]:
+    """The same rows, where each building has what the map says that it is used for."""
+    buildings = [each for each in rows if each.role == "building"]
+    found = {
+        each.founding: {"use_mapped": use[0], "use_from": use[1]}
+        for each, use in zip(buildings, uses.uses_of(buildings, rows), strict=True)
+        if use
+    }
+    return [
+        replace(each, attrs={**each.attrs, **found[each.founding]})
+        if each.role == "building" and each.founding in found
+        else each
+        for each in rows
+    ]
 
 
 def asserted_version(each: AuthoredVersion) -> Version:
@@ -381,7 +397,7 @@ def choose(
     versions. `mapped` are the source tiles that the observations are from, and `areas` shift the
     buildings among them."""
     report = Report()
-    found = heritage.standing(rows, ledger, mapped)
+    found = with_uses(heritage.standing(rows, ledger, mapped))
     observed = observed_versions(
         [row for row in found if row.role in KINDS], ledger, plan.observations
     )
@@ -491,7 +507,7 @@ def features_task(
 
     return Task(
         name="reconstruct-features",
-        version="1",
+        version="2",
         scope={"reconstruction": plan.name},
         params={"target": plan.target, "dates": plan.dates},
         inputs={**observations, **versions, **overrides, **ledger, **shifts},
@@ -505,5 +521,5 @@ def features_task(
             ),
         ],
         run=run,
-        modules=[authored, heritage, identity, observe_heritage, tables, tile_grid],
+        modules=[authored, heritage, identity, observe_heritage, tables, tile_grid, uses],
     )

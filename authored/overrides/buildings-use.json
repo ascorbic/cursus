@@ -1,0 +1,60 @@
+{
+	"overrides": [
+		{
+			"feature": "f_3fe74eb5fdc9d4c0",
+			"version": "observed",
+			"set": {
+				"attrs.use": "fuel_shop",
+				"attrs.levels": 1.5,
+				"attrs.wall": "brick",
+				"attrs.cover": "brown_tile"
+			},
+			"digest": "637625c565d9aeae4cfccb2d45846f279604a300a9881c9f8150f4c8962462bb",
+			"note": "Tilshead petrol station, the shop: brick, a tiled roof with dormers, and a shopfront under it. Mapillary 2801252153521862 (2020-09-05) and 1732593588045483 (2026-09-12)."
+		},
+		{
+			"feature": "f_80737246595149d4",
+			"version": "observed",
+			"set": {
+				"attrs.use": "canopy",
+				"attrs.open": true,
+				"attrs.cover": "metal"
+			},
+			"digest": "c16546b3999849940f94345ac7625de2ea05e16dca1b449aa8110cae1e4450d5",
+			"note": "Tilshead petrol station, the canopy over the pumps: a level roof on a row of four columns, open all round. Mapillary 1648169362044983 (2020-09-05) and 1732593588045483 (2026-09-12)."
+		},
+		{
+			"feature": "f_687ead6c1241902d",
+			"version": "observed",
+			"set": {
+				"attrs.use": "chapel",
+				"attrs.wall": "brick",
+				"attrs.cover": "red_tile"
+			},
+			"digest": "9f9946c805282ee3f3e81c539d4228627839503316aeab4b8f9c222fc9d3880d",
+			"note": "A brick chapel with lancet windows and a porch, beside the Rose and Crown. Mapillary 9459027967541528 (2025-03-26)."
+		},
+		{
+			"feature": "f_1e1faba13cbbf65e",
+			"version": "observed",
+			"set": {
+				"attrs.use": "canopy",
+				"attrs.open": true,
+				"attrs.cover": "metal"
+			},
+			"digest": "c16546b3999849940f94345ac7625de2ea05e16dca1b449aa8110cae1e4450d5",
+			"note": "Stonehenge visitor centre: a thin roof on many slim columns, over two smaller buildings that the map does not have. Mapillary 543083647369208 (2022-12-02)."
+		},
+		{
+			"feature": "f_0d4483a51a0fdbc6",
+			"version": "observed",
+			"set": {
+				"attrs.use": "canopy",
+				"attrs.open": true,
+				"attrs.cover": "metal"
+			},
+			"digest": "c16546b3999849940f94345ac7625de2ea05e16dca1b449aa8110cae1e4450d5",
+			"note": "The canopy of a petrol station at Larkhill, which was closed: a level roof on two columns. Mapillary 982496379244567 (2019-09-29). Lidar has a level top there too."
+		}
+	]
+}

@@ -10,7 +10,7 @@ import shapely
 from numpy.typing import NDArray
 
 from cursus_pipeline import decks as decking
-from cursus_pipeline import rasters, tables
+from cursus_pipeline import rasters, tables, uses
 from cursus_pipeline import roofs as roofing
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.canopy import canopy_key
@@ -164,6 +164,20 @@ def fabric(attrs: Attributes, name: str) -> tuple[str | None, str | None]:
     return None, None
 
 
+def use_of(attrs: Attributes, flat: bool) -> tuple[str | None, str | None]:
+    """What a building is used for, and how that is known. What was seen goes first."""
+    if (seen := attrs.get("use")) is not None:
+        return str(seen), "seen"
+    if (mapped := attrs.get("use_mapped")) is not None:
+        return uses.settle(str(mapped), flat), str(attrs["use_from"])
+    return None, None
+
+
+# In metres: how thick the roof of a canopy is drawn, and the least room that is left beneath it.
+CANOPY = 0.45
+HEADROOM = 2.1
+
+
 def solid_of(
     version: Version,
     part: int,
@@ -210,18 +224,32 @@ def solid_of(
     name, material = attrs.get("name"), attrs.get("material")
     wall, wall_source = (None, None) if block else fabric(attrs, "wall")
     cover, cover_source = (None, None) if block else fabric(attrs, "cover")
+    flat = all(each.form == "flat" for each in roofs)
+    use, use_source = (None, None) if block else use_of(attrs, flat)
+    is_open = False if block else bool(attrs.get("open", use == "canopy"))
+    height = float(height if height is not None else options.default(version, polygon.area))
+    if is_open and low == 0:
+        eaves = min((each.eaves for each in roofs), default=height)
+        # One that is too low to walk under is left as it is.
+        low = max(eaves - CANOPY, HEADROOM)
+        is_open = eaves > low
+        low = low if is_open else 0
     solid = Solid(
         record="block" if block else "building",
         feature=version.feature,
         part=part,
         base=base,
-        height=float(height if height is not None else options.default(version, polygon.area)),
+        height=height,
         min_height=low,
         height_source=source,
         material=str(material) if block and material is not None else None,
         **{each: float(attrs.get(each) or 0) if block else 0.0 for each in SHAPE},
         roofs=roofs,
         type=None if block else type_of(attrs.get("value")),
+        use=use,
+        use_source=use_source,
+        storeys=None if block or not (levels := attrs.get("levels")) else float(levels),
+        open=is_open,
         wall=wall,
         wall_source=wall_source,
         cover=cover,
@@ -306,12 +334,16 @@ def solids_task(
             # Of the largest part of each building, and then how many parts were measured.
             "roofs": dict(sorted(forms.items())),
             "roof_parts": dict(sorted(parts.items())),
+            "uses": dict(
+                sorted(Counter(f"{each.use} {each.use_source}" for each in buildings).items())
+            ),
+            "open": sum(each.open for each in buildings),
             "without_ground": lost,
         }
 
     return Task(
         name="reconstruct-solids",
-        version="4",
+        version="5",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params={**asdict(options), "roofs": asdict(fitting)},
         inputs={
@@ -325,5 +357,5 @@ def solids_task(
         },
         outputs=[solids_key(reconstruction, tile)],
         run=run,
-        modules=[decking, rasters, roofing, tables, tile_grid],
+        modules=[decking, rasters, roofing, tables, tile_grid, uses],
     )
