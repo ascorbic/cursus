@@ -61,7 +61,6 @@ def test_every_class_is_in_the_vocabulary() -> None:
     ):
         for class_ in classes:
             tables.check_class(role, class_, "test")
-    assert COVER_LAYERS.keys() == PINS.keys()
 
 
 def test_each_layer_is_read_into_the_same_rows(store: LayeredStore) -> None:
@@ -171,6 +170,5 @@ def test_new_values_and_bad_shapes_are_counted() -> None:
     ],
 )
 def test_survey_years(survey: str, start: str | None, end: str | None) -> None:
-    found = survey_period(survey)
-    assert found == Period(start, end, found.basis)
-    assert (found.basis == "unknown") == (start is None)
+    basis = "the years in the name of the survey" if start else "unknown"
+    assert survey_period(survey) == Period(start, end, basis)

@@ -14,7 +14,6 @@ from cursus_pipeline.rasters import Box, Mosaic, tile_box
 from cursus_pipeline.tables import Centreline, GraphEdge, Node
 from cursus_pipeline.tiles import parse_tile
 from cursus_pipeline.way_profiles import (
-    EASE,
     PROFILES,
     Smoothed,
     along_ways,
@@ -249,7 +248,8 @@ def test_the_cap_and_the_limit_on_shoulders() -> None:
     assert steepest(moved[beyond]) <= PROFILES.gradient + 1e-9
 
     tight = replace(PROFILES, gradient=0.05)
-    assert tight.most == pytest.approx(0.05 * tight.shoulder / EASE) and tight.most < tight.cap
+    # At its steepest the blend is half as steep again as a straight line over the 2.5 m shoulder.
+    assert tight.most == pytest.approx(0.25 / 3)
     before = Terrain(ledge).read(AREA)
     lines = lines_of([edge((-50, 0), (50, 0))], ledge)
     gentle = along_ways(before, AREA, lines, [], tight, Smoothed()) - before

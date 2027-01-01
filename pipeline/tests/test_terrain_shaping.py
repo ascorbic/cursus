@@ -22,18 +22,26 @@ ALWAYS = Applies(("present",), None, None)
 
 
 class Plane(Mosaic):
-    """Terrain from a formula: it rises 2 cm a metre to the east, with bumps if asked for."""
+    """Terrain from a formula: it rises 2 cm a metre to the east, with bumps if asked for, and a
+    pit 2 m deep."""
 
-    def __init__(self, bumps: float = 0, missing_from: float = np.inf) -> None:
+    def __init__(
+        self,
+        bumps: float = 0,
+        missing_from: float = np.inf,
+        pit: shapely.Geometry | None = None,
+    ) -> None:
         super().__init__({})
-        self._bumps, self._missing_from = bumps, missing_from
+        self._bumps, self._missing_from, self._pit = bumps, missing_from, pit
 
     def read(self, box: Box) -> NDArray[np.float64]:
-        x, _ = np.meshgrid(*box.positions())
+        x, y = np.meshgrid(*box.positions())
         metres: NDArray[np.float64] = (
             100 + 0.02 * (x - EAST) + self._bumps * (np.mod(np.floor(x), 6) - 2.5)
         )
         metres[x - EAST >= self._missing_from] = np.nan
+        if self._pit:
+            metres[shapely.contains_xy(self._pit, x, y)] -= 2
         return metres
 
 
@@ -52,15 +60,15 @@ def spot(x: float, y: float) -> tuple[int, int]:
 
 def test_fill_comes_level_with_the_ground_around_it() -> None:
     hole = shapely.box(EAST + 20, NORTH + 20, EAST + 30, NORTH + 30)
-    terrain = Plane()
-    before = terrain.read(AREA)
-    after = Shaper(terrain, [edit("fill", hole, margin=3)]).surface(AREA)
-    changed = after != before
-    rows, columns = np.nonzero(changed)
-    assert changed.sum() <= 100
-    assert (int(rows.min()), int(columns.min())) >= spot(20, 20)
-    # On a plane, what is around the hole is what is in it, near enough.
-    assert np.abs(after - before).max() < 0.1
+    dug = Plane(pit=hole)
+    before, level = dug.read(AREA), Plane().read(AREA)
+    after = Shaper(dug, [edit("fill", hole, margin=3)]).surface(AREA)
+    inside = np.zeros(before.shape, dtype=np.bool_)
+    (south, west), (north, east) = spot(20, 20), spot(30, 30)
+    inside[south:north, west:east] = True
+    assert np.array_equal(after != before, inside)
+    # Without the pit this is a plane, so that is what the fill should be, near enough.
+    assert np.abs(after - level).max() < 0.1
 
     with pytest.raises(TaskError, match="no ground around it"):
         Shaper(Plane(missing_from=0), [edit("fill", hole, margin=3)]).surface(AREA)
