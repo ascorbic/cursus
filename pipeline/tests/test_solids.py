@@ -3,11 +3,12 @@
 from dataclasses import replace
 from typing import Any
 
+import building_checks
 import pytest
 import shapely
 
 from cursus_pipeline import authored
-from cursus_pipeline.tables import SHAPE, Solid
+from cursus_pipeline.tables import COVERS, ROOFS, SHAPE, WALLS, Roof, Solid
 from cursus_pipeline.vectors import Chunk, solid_record
 
 CHUNK = Chunk(0, 0)
@@ -27,6 +28,8 @@ PLAIN = Solid(
     slope_east=0.0,
     slope_north=0.0,
     roofs=(),
+    wall=None,
+    cover=None,
     class_="site.stone",
     name=None,
     state="standing",
@@ -83,3 +86,42 @@ def test_every_lintel_of_stonehenge_still_rests_on_two_uprights() -> None:
                 # It has to be level.
                 assert not shape["slope_east"] and not shape["slope_north"]
         assert len(resting) == 2, lintel.feature
+
+
+def test_only_a_building_says_what_it_is_made_of() -> None:
+    cottage = replace(PLAIN, record="building", class_="building", wall="brick", cover="slate")
+    record = solid_record(CHUNK, cottage)
+    assert (record["roofs"], record["wall"], record["cover"]) == ([], "brick", "slate")
+    assert not {"roofs", "wall", "cover"} & solid_record(CHUNK, PLAIN).keys()
+
+
+def test_a_roof_is_published_in_whole_units() -> None:
+    whole = Roof("hipped", 359.97, False, True, 2.504, 5.006, "measured", 0.1, PLAIN.geometry)
+    only = replace(PLAIN, record="building", class_="building", roofs=(whole,))
+    (roof,) = solid_record(CHUNK, only)["roofs"]
+    assert roof == {
+        "form": "hipped",
+        "direction": 0,
+        "hips": [False, True],
+        "eaves": 250,
+        "ridge": 501,
+        "source": "measured",
+        # It covers everything.
+        "outline": None,
+    }
+    parts = solid_record(CHUNK, replace(only, roofs=(whole, whole)))["roofs"]
+    assert parts[1]["outline"] == [[1200, 1000], [1200, 1100], [1000, 1100], [1000, 1000]]
+
+
+def test_what_was_seen_from_the_road_is_in_words_that_are_known() -> None:
+    checks = building_checks.read()
+    assert len({each["feature"] for each in checks}) == len(checks) > 50
+    for each in checks:
+        assert each["wall"] is None or each["wall"] in WALLS
+        assert each["cover"] is None or each["cover"] in COVERS
+        assert each["form"] is None or each["form"] in ROOFS
+
+
+def test_most_roofs_are_what_was_seen_from_the_road() -> None:
+    found = building_checks.agreement(building_checks.read())
+    assert found["right"] / found.total() > 0.9, found

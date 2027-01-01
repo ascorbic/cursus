@@ -190,8 +190,9 @@ def solid_of(
     block = version.kind == "site"
     roofs: tuple[Roof, ...] = ()
     if canopy and not block and source == "measured" and low == 0:
-        roofs = roofs_of(polygon, ground, canopy, base, fitting)
+        roofs = roofs_of(polygon, ground, canopy, base, float(height or 0), fitting)
     name, material = attrs.get("name"), attrs.get("material")
+    wall, cover = attrs.get("wall"), attrs.get("cover")
     solid = Solid(
         record="block" if block else "building",
         feature=version.feature,
@@ -203,6 +204,8 @@ def solid_of(
         material=str(material) if block and material is not None else None,
         **{each: float(attrs.get(each) or 0) if block else 0.0 for each in SHAPE},
         roofs=roofs,
+        wall=None if block or wall is None else str(wall),
+        cover=None if block or cover is None else str(cover),
         class_=version.class_,
         name=None if name is None else str(name),
         state=version.state,
@@ -264,7 +267,10 @@ def solids_task(
         tables.write(context.output(solids_key(reconstruction, tile)), Solid, found)
         sources = Counter(f"{each.record} {each.height_source}" for each in found)
         buildings = [each for each in found if each.record == "building"]
-        forms = Counter(each.roofs[0].form if each.roofs else "unknown" for each in buildings)
+        forms = Counter(
+            f"{each.roofs[0].source} {each.roofs[0].form}" if each.roofs else "unknown"
+            for each in buildings
+        )
         parts = Counter(roof.source for each in buildings for roof in each.roofs)
         return {
             "solids": len(found),

@@ -94,6 +94,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "top_level": (int, float),
     "underside_level": (int, float),
     "material": str,
+    "wall": str,
+    "cover": str,
     "taper": (int, float),
     "lean_east": (int, float),
     "lean_north": (int, float),
@@ -116,6 +118,10 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
 
 # What a stone can be made of.
 MATERIALS = ("sarsen", "bluestone", "sandstone")
+# What the walls and the roof of a building can be seen to be made of.
+WALLS = ("brick", "render", "banded", "weatherboard", "metal")
+COVERS = ("red_tile", "brown_tile", "grey_tile", "slate", "thatch", "metal", "felt")
+FABRIC: Mapping[str, tuple[str, ...]] = {"wall": WALLS, "cover": COVERS}
 # What a roof can be. A ridge runs along the middle of one that is gabled or hipped.
 ROOFS = ("flat", "gabled", "hipped", "mono-pitch")
 # The attributes that shape a stone. Without them it is its outline, raised straight up.
@@ -300,6 +306,9 @@ class Solid:
     slope_north: float
     # Of a building, the largest part first. Empty if it is not known, and for a block.
     roofs: tuple[Roof, ...]
+    # Of a building, what its walls and its roof are made of: see FABRIC. None if nobody has looked.
+    wall: str | None
+    cover: str | None
     class_: str
     name: str | None
     state: str
@@ -752,6 +761,9 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
             raise TableError(f"{where}: {name} cannot be {value!r}")
     if (material := attrs.get("material")) is not None and material not in MATERIALS:
         raise TableError(f"{where}: {material!r} is not a material: see tables.MATERIALS")
+    for name, known in FABRIC.items():
+        if (made := attrs.get(name)) is not None and made not in known:
+            raise TableError(f"{where}: {made!r} is not a {name}: see tables.FABRIC")
 
 
 def check_class(role: str, class_: str, where: str) -> None:

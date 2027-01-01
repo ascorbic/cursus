@@ -75,6 +75,7 @@ def roofs(
     shape: Shape,
     over: shapely.Polygon | None = None,
     trees: Shape | None = None,
+    height: float = 9,
 ) -> tuple[Roof, ...]:
     """What is made of a building whose roof, above its base, is some shape `over` somewhere."""
     roof = over or footprint
@@ -92,7 +93,7 @@ def roofs(
     def under(easting: Metres, northing: Metres) -> Metres:
         return ground(easting - EAST, northing - NORTH)
 
-    return roofs_of(footprint, Painted(under), Painted(above), BASE)
+    return roofs_of(footprint, Painted(under), Painted(above), BASE, height)
 
 
 def only(found: tuple[Roof, ...]) -> Roof:
@@ -153,15 +154,21 @@ def test_one_slope_points_up_it(bearing: float) -> None:
     assert (roof.eaves, roof.ridge) == pytest.approx((3, 5), abs=0.1)
 
 
-def test_a_roof_half_under_a_tree_is_not_known() -> None:
+def test_a_roof_half_under_a_tree_is_a_guess() -> None:
     def tree(x: Metres, y: Metres) -> Metres:
         bumps = 2.5 * np.sin(x * 2.1) * np.cos(y * 1.7)
         boughs: Metres = np.where(x > -1, 10 - 0.15 * x**2 + bumps, 0)
         return boughs
 
     house = rectangle(12, 8)
-    assert roofs(house, pitched(5, 8, 12, 8, 90), trees=tree) == ()
-    assert roofs(house, pitched(5, 8, 12, 8, 90)) != ()
+    (roof,) = roofs(house, pitched(5, 8, 12, 8, 90), trees=tree, height=8)
+    assert (roof.form, roof.source, roof.error) == ("gabled", "inferred", None)
+    assert roof.direction % 180 == pytest.approx(90)
+    # No higher than the building is taken to be, whatever the tree is.
+    assert FITTING.eaves <= roof.eaves < roof.ridge <= 8
+    # Nothing that wide is a house, so there it is left alone.
+    hall = rectangle(24, 16)
+    assert roofs(hall, pitched(5, 8, 24, 16, 90), trees=lambda x, y: 2 * tree(x, y)) == ()
 
 
 def test_what_is_too_small_or_not_there_is_not_known() -> None:

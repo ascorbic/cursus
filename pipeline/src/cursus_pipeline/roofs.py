@@ -3,7 +3,9 @@
 A footprint is split into rectangles, and each gets the simplest of a few forms that fits what the
 laser met above it: a level top, one slope, or two slopes that meet in a ridge along the middle,
 with or without a slope at either end. It is a shape for a whole roof, and not a survey of it:
-there are no dormers, chimneys or porches. What does not fit has no roof, and is drawn level.
+there are no dormers, chimneys or porches. Where none fits, something as wide as a house whose top
+is not level is taken to have two slopes, which is marked as inferred. Anything else has no roof,
+and is drawn level.
 """
 
 from collections.abc import Iterator, Sequence
@@ -79,6 +81,11 @@ class Fitting:
     fills: float = 0.88
     # Without that, rectangles have to fill this much of it between them.
     covers: float = 0.8
+    # Where nothing fits: how steep a roof is then taken to be, which is what most houses measure,
+    # and how wide a part with one can be. Its heights have to differ by this share of its rise.
+    usual: float = 0.65
+    widths: tuple[float, float] = (3.5, 13.0)
+    uneven: float = 0.3
 
 
 FITTING = Fitting()
@@ -440,12 +447,14 @@ def roofs_of(
     ground: Mosaic,
     canopy: Mosaic,
     base: float,
+    height: float,
     options: Fitting = FITTING,
 ) -> tuple[Roof, ...]:
     """The roofs of a building whose ground is at `base`, or nothing if they cannot be told.
 
     The largest part has to fit. A wing that does not is taken to have two slopes, about the height
-    that is over it, which is marked as inferred.
+    that is over it, which is marked as inferred. So are all of the parts if the largest does not
+    fit but is like a house, going by the building's `height`.
     """
     box = Box.around(polygon.bounds, options.astray + 3)
     surface = canopy.read(box).astype(np.float64) + ground.read(box)
@@ -464,7 +473,7 @@ def roofs_of(
         other = _fitted(polygon, returns.moved(-east, -north), options)
         if other and not (found and (other[0].error or 0) > options.better * (found[0].error or 0)):
             found = other
-    return tuple(found)
+    return tuple(found or _guessed(polygon, returns, height, options))
 
 
 def _fitted(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> list[Roof]:
@@ -501,6 +510,36 @@ def _fitted(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> lis
             found.append(_roof(_like(first, frame_of(part, angle), middle, options), part))
         else:
             return []
+    return found
+
+
+def _guessed(
+    polygon: shapely.Polygon, returns: Returns, height: float, options: Fitting
+) -> list[Roof]:
+    """Two slopes over each part of something like a house whose roof cannot be made out."""
+    angle = main_angle(polygon)
+    found: list[Roof] = []
+    first: Fit | None = None
+    for part in wings(polygon, options):
+        frame = frame_of(part, angle)
+        frame = frame if frame.along >= frame.across else frame.turned()
+        over = returns.heights[returns.over(part.buffer(-0.2)) & returns.raised]
+        rise = options.usual * frame.across
+        middle = float(np.median(over)) if over.size else 0.0
+        if first is None:
+            narrowest, widest = options.widths
+            if over.size < options.samples or not narrowest <= 2 * frame.across <= widest:
+                return []
+            if np.ptp(np.percentile(over, [10, 90])) < options.uneven * rise:
+                return []
+            ridge = min(middle + rise / 2, height)
+            eaves = max(ridge - rise, options.eaves)
+            if ridge <= eaves:
+                return []
+            each = first = Fit("gabled", frame, HIPS[0], eaves, ridge, np.nan, np.nan)
+        else:
+            each = _like(first, frame, middle, options)
+        found.append(_roof(each, part))
     return found
 
 

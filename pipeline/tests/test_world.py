@@ -146,6 +146,9 @@ def test_present(built: LayeredStore) -> None:
     )
     # An override puts its spelling right.
     assert cottage["name"] == "Made-up Cottage"
+    # As somebody saw it from the road, which an override says.
+    assert (cottage["wall"], cottage["cover"]) == ("render", "thatch")
+    assert [each["form"] for each in cottage["roofs"]] == ["flat"]
     assert cottage["version"] == "observed"
     replaced = {(each, 0) for each in (*UPRIGHTS, LINTEL, STUMP)}
     assert world.records("sites").keys() == {(BARROW, 0), (STONE, 0), *replaced}
