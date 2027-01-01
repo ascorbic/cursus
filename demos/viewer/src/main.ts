@@ -80,7 +80,7 @@ async function start(): Promise<void> {
 	const terrain = new TerrainRenderer({ streamer, jobs });
 	// Only a version 1 world has anything besides bare ground.
 	const features = hasFeatures(world) ? new FeatureStreamer({ world, jobs }) : undefined;
-	const standing = features && new FeatureRenderer({ features, terrain });
+	const standing = features && new FeatureRenderer({ features, terrain, jobs });
 	const detail = new CloseDetail({
 		streamer,
 		jobs,
@@ -374,7 +374,7 @@ async function start(): Promise<void> {
 			seconds,
 			immediate: arriving,
 		});
-		guard.run(() => standing?.update());
+		guard.run(() => standing?.update(eye));
 		guard.run(() => detail.update(eye, seconds, camera));
 		guard.run(() => backdrop?.update());
 		streamer.endFrame();

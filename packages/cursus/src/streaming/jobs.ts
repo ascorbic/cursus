@@ -166,9 +166,9 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		}
 		case "barrier-detail": {
 			const output = buildBarrierDetail(job.input);
-			const transfer = output
-				? Object.values(output).flatMap((part) => (part ? Object.values(part.columns) : []))
-				: [];
+			const transfer = [output?.leaves, output?.pieces].flatMap((part) =>
+				part ? [part.columns.first, part.columns.second, part.columns.look] : [],
+			);
 			return { output, transfer: transfer.map(({ buffer }) => buffer) };
 		}
 		case "contact": {

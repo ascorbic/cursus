@@ -52,10 +52,7 @@ def stretches(barrier: Version, *others: Version, canopy: Mosaic | None = None) 
 
 def spans(found: list[Barrier]) -> list[tuple[float, float]]:
     return [
-        (
-            round(each.geometry.bounds[0] - CORNER[0], 1),
-            round(each.geometry.bounds[2] - CORNER[0], 1),
-        )
+        (round(west - CORNER[0], 1), round(east - CORNER[0], 1))
         for west, _, east, _ in (each.geometry.bounds for each in found)
     ]
 

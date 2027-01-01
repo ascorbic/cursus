@@ -1,0 +1,436 @@
+import {
+	BufferAttribute,
+	BufferGeometry,
+	type DataArrayTexture,
+	Group,
+	InstancedBufferAttribute,
+	InstancedBufferGeometry,
+	Mesh,
+	type MeshLambertNodeMaterial,
+	Sphere,
+	Vector2,
+	Vector3,
+} from "three/webgpu";
+import { uniform } from "three/tsl";
+import type { BarrierRecord } from "../data/vectors.ts";
+import {
+	BARRIER_PATCH,
+	type BarrierInstances,
+	type BarrierMeshData,
+	barriersWithin,
+} from "../streaming/barrier-mesh.ts";
+import type { LayerChunk } from "../streaming/chunk-layer.ts";
+import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
+import { FrameBudget } from "../streaming/frame-budget.ts";
+import type { JobRunner } from "../streaming/job-runner.ts";
+import type { VectorChunkData } from "../streaming/jobs.ts";
+import {
+	createBarrierMaterial,
+	createHedgeLeafMaterial,
+	createPieceMaterial,
+	keptRank,
+} from "./barrier-materials.ts";
+import type { DetailTier } from "./detail-tiers.ts";
+import type { TerrainRenderer } from "./terrain-renderer.ts";
+
+export interface BarrierStats {
+	/** Chunks of hedges and walls in GPU memory, and their triangles this frame, in view or not. */
+	chunks: number;
+	hullTriangles: number;
+	/** Patches near the viewer, with the sprays of leaves and pieces of fence that they draw. */
+	patches: number;
+	sprays: number;
+	pieces: number;
+	/** Triangles of those. */
+	triangles: number;
+	gpuBytes: number;
+	/** Chunks and patches that are still to be made or sent to the GPU. */
+	waiting: number;
+}
+
+interface Hull {
+	mesh: Mesh<BufferGeometry, MeshLambertNodeMaterial>;
+	near: BufferAttribute;
+	far: BufferAttribute;
+	bytes: number;
+}
+
+interface Part {
+	mesh: Mesh<InstancedBufferGeometry, MeshLambertNodeMaterial>;
+	counts: Uint32Array;
+	kind: "sprays" | "pieces";
+	bytes: number;
+}
+
+interface Patch {
+	readonly chunk: LayerChunk<VectorChunkData>;
+	/** Its south-west corner, in metres from that of the chunk. */
+	readonly east: number;
+	readonly north: number;
+	parts: Part[] | undefined;
+	failed: boolean;
+}
+
+/** Metres from a chunk within which its hedges have all their lumps. */
+const NEAR = 350;
+/** Patches being laid out at once. */
+const AT_ONCE = 3;
+/** Patches stay this much further away than where they start, in metres. */
+const SLACK = 24;
+
+/**
+ * Draws hedges, fences and walls. Hedges and walls are drawn as far as features
+ * are loaded. With a tier, hedges near the viewer have leaves, and there are fences.
+ */
+export class BarrierRenderer {
+	readonly object = new Group();
+	readonly #features: FeatureStreamer;
+	readonly #terrain: TerrainRenderer;
+	readonly #jobs: JobRunner | undefined;
+	readonly #origin = uniform(new Vector2());
+	readonly #reach = uniform(0);
+	readonly #hullMaterial: MeshLambertNodeMaterial;
+	readonly #pieceMaterial: MeshLambertNodeMaterial;
+	#leafMaterial: MeshLambertNodeMaterial | undefined;
+	readonly #hulls = new Map<LayerChunk<VectorChunkData>, Hull | undefined>();
+	readonly #patches = new Map<string, Patch>();
+	readonly #uploads = new FrameBudget(256 * 2 ** 10);
+	readonly #quad = quad();
+	readonly #box = box();
+	#tier: DetailTier["barriers"] | undefined;
+	#running = 0;
+	#disposed = false;
+	#lastError: unknown;
+	readonly #fresh: Mesh[] = [];
+	readonly #stats: BarrierStats = {
+		chunks: 0,
+		hullTriangles: 0,
+		patches: 0,
+		sprays: 0,
+		pieces: 0,
+		triangles: 0,
+		gpuBytes: 0,
+		waiting: 0,
+	};
+
+	constructor(options: {
+		features: FeatureStreamer;
+		terrain: TerrainRenderer;
+		/** For what is near the viewer. Without it there is none. */
+		jobs?: JobRunner | undefined;
+	}) {
+		this.#features = options.features;
+		this.#terrain = options.terrain;
+		this.#jobs = options.jobs;
+		const uniforms = { origin: this.#origin, reach: this.#reach };
+		this.#hullMaterial = createBarrierMaterial(uniforms);
+		this.#pieceMaterial = createPieceMaterial(uniforms);
+		this.object.name = "barriers";
+	}
+
+	get stats(): Readonly<BarrierStats> {
+		return this.#stats;
+	}
+
+	get lastError(): unknown {
+		return this.#lastError;
+	}
+
+	/** Changes how much is drawn near the viewer, or stops it without a tier. */
+	setTier(tier: DetailTier["barriers"] | undefined): void {
+		this.#tier = tier;
+		if (!tier) for (const key of this.#patches.keys()) this.#dropPatch(key);
+	}
+
+	/** Gives hedges their leaves. Until then they have none. */
+	setLeaves(leaves: DataArrayTexture | undefined): void {
+		if (leaves && !this.#leafMaterial) {
+			this.#leafMaterial = createHedgeLeafMaterial(leaves, {
+				origin: this.#origin,
+				reach: this.#reach,
+			});
+		} else if (!leaves && this.#leafMaterial) {
+			for (const key of this.#patches.keys()) this.#dropPatch(key);
+			this.#leafMaterial.dispose();
+			this.#leafMaterial = undefined;
+		}
+	}
+
+	/** Call in every frame, after the terrain's update. */
+	update(eye?: { easting: number; northing: number; height: number }): void {
+		for (const mesh of this.#fresh) mesh.frustumCulled = true;
+		this.#fresh.length = 0;
+		const stats = this.#stats;
+		stats.waiting = stats.hullTriangles = stats.sprays = stats.pieces = stats.triangles = 0;
+		const { originEast, originNorth } = this.#terrain;
+		this.#origin.value.set(originEast, originNorth);
+		this.#uploads.beginFrame();
+		this.#drawHulls();
+		const reach = this.#tier && this.#jobs ? this.#tier.reach : 0;
+		this.#reach.value = this.#leafMaterial ? reach : 0;
+		if (eye && reach > 0) this.#drawPatches(eye, reach);
+		stats.patches = this.#patches.size;
+	}
+
+	dispose(): void {
+		this.#disposed = true;
+		for (const key of this.#patches.keys()) this.#dropPatch(key);
+		for (const hull of this.#hulls.values()) this.#dropHull(hull);
+		this.#hulls.clear();
+		this.#quad.dispose();
+		this.#box.dispose();
+		this.#hullMaterial.dispose();
+		this.#pieceMaterial.dispose();
+		this.#leafMaterial?.dispose();
+	}
+
+	#drawHulls(): void {
+		const { vectors } = this.#features;
+		const stats = this.#stats;
+		for (const [chunk, hull] of this.#hulls) {
+			if (chunk.data !== undefined) continue;
+			this.#dropHull(hull);
+			this.#hulls.delete(chunk);
+		}
+		for (const chunk of vectors.loaded) {
+			if (!this.#hulls.has(chunk)) {
+				const { barriers } = chunk.data!;
+				if (barriers && !this.#uploads.take(bytesOf(barriers))) {
+					stats.waiting++;
+					continue;
+				}
+				this.#hulls.set(chunk, barriers && this.#createHull(barriers));
+			}
+			const hull = this.#hulls.get(chunk);
+			if (!hull) continue;
+			const { mesh, near, far } = hull;
+			const index = chunk.distance < NEAR ? near : far;
+			if (mesh.geometry.index !== index) mesh.geometry.setIndex(index);
+			stats.hullTriangles += index.count / 3;
+			this.#place(mesh, chunk, 0, 0);
+		}
+	}
+
+	#place(mesh: Mesh, { x, y }: { x: number; y: number }, east: number, north: number): void {
+		const { grid } = this.#features.vectors;
+		this.#terrain.toScene(
+			grid.toEasting(x, 0) + east,
+			grid.toNorthing(y, 0) + north,
+			0,
+			mesh.position,
+		);
+	}
+
+	#drawPatches(eye: { easting: number; northing: number; height: number }, reach: number): void {
+		const { vectors } = this.#features;
+		const { grid } = vectors;
+		const stats = this.#stats;
+		const away = (chunk: { x: number; y: number }, east: number, north: number) => {
+			const x = eye.easting - grid.toEasting(chunk.x, 0) - east;
+			const y = eye.northing - grid.toNorthing(chunk.y, 0) - north;
+			return Math.hypot(Math.max(-x, 0, x - BARRIER_PATCH), Math.max(-y, 0, y - BARRIER_PATCH));
+		};
+		for (const [key, patch] of this.#patches) {
+			if (patch.chunk.data && away(patch.chunk, patch.east, patch.north) < reach + SLACK) continue;
+			this.#dropPatch(key);
+		}
+		const wanted: { patch: Patch; key: string; distance: number }[] = [];
+		const many = grid.size / BARRIER_PATCH;
+		for (const chunk of vectors.loaded) {
+			if (chunk.distance > reach || chunk.data!.records.barriers.length === 0) continue;
+			const x = (eye.easting - grid.toEasting(chunk.x, 0)) / BARRIER_PATCH;
+			const y = (eye.northing - grid.toNorthing(chunk.y, 0)) / BARRIER_PATCH;
+			const far = reach / BARRIER_PATCH;
+			for (let j = Math.max(0, Math.floor(y - far)); j <= Math.min(many - 1, y + far); j++) {
+				for (let i = Math.max(0, Math.floor(x - far)); i <= Math.min(many - 1, x + far); i++) {
+					const [east, north] = [i * BARRIER_PATCH, j * BARRIER_PATCH];
+					const distance = away(chunk, east, north);
+					const key = `${chunk.x},${chunk.y}/${i},${j}`;
+					if (distance > reach || this.#patches.has(key)) continue;
+					const patch = { chunk, east, north, parts: undefined, failed: false };
+					wanted.push({ patch, key, distance });
+				}
+			}
+		}
+		wanted.sort((a, b) => a.distance - b.distance);
+		stats.waiting += wanted.length;
+		// There is no hurry for the leaves, but a patch is made with them or without.
+		const ready = this.#leafMaterial !== undefined;
+		for (const { patch, key } of ready ? wanted : []) {
+			if (this.#running >= AT_ONCE) break;
+			this.#start(patch, key);
+		}
+		for (const { chunk, east, north, parts } of this.#patches.values()) {
+			if (!parts) continue;
+			for (const { mesh, counts, kind } of parts) {
+				const { center, radius } = mesh.geometry.boundingSphere!;
+				const above = Math.max(0, Math.abs(eye.height - center.y) - radius);
+				const distance = Math.hypot(away(chunk, east, north), above);
+				const count = barriersWithin(counts, keptRank(distance, reach));
+				mesh.geometry.instanceCount = count;
+				mesh.visible = count > 0 || this.#fresh.includes(mesh);
+				this.#place(mesh, chunk, 0, 0);
+				stats[kind] += count;
+				stats.triangles += count * (kind === "sprays" ? 2 : 12);
+			}
+		}
+	}
+
+	#start(patch: Patch, key: string): void {
+		const { chunk, east, north } = patch;
+		this.#patches.set(key, patch);
+		const near = chunk.data!.records.barriers.filter((each) => reaches(each, east, north));
+		if (near.length === 0) {
+			patch.parts = [];
+			return;
+		}
+		this.#running++;
+		this.#jobs!.run("barrier-detail", { barriers: near, east, north })
+			.then(
+				(detail) => {
+					if (this.#disposed || this.#patches.get(key) !== patch || !this.#leafMaterial) return;
+					patch.parts = [];
+					if (detail?.leaves) {
+						patch.parts.push(this.#createPart("sprays", detail.leaves, this.#leafMaterial));
+					}
+					if (detail?.pieces) {
+						patch.parts.push(this.#createPart("pieces", detail.pieces, this.#pieceMaterial));
+					}
+				},
+				(error: unknown) => {
+					patch.failed = true;
+					this.#lastError = error;
+				},
+			)
+			.finally(() => this.#running--);
+	}
+
+	#createPart(kind: Part["kind"], data: BarrierInstances, material: MeshLambertNodeMaterial): Part {
+		const shared = kind === "sprays" ? this.#quad : this.#box;
+		const geometry = new InstancedBufferGeometry();
+		geometry.setAttribute("position", shared.getAttribute("position"));
+		if (kind === "pieces") geometry.setAttribute("normal", shared.getAttribute("normal"));
+		geometry.setIndex(shared.index);
+		const { first, second, look } = data.columns;
+		geometry.setAttribute("barrierFirst", new InstancedBufferAttribute(first, 4));
+		geometry.setAttribute("barrierSecond", new InstancedBufferAttribute(second, 4));
+		geometry.setAttribute("barrierLook", new InstancedBufferAttribute(look, 4, true));
+		geometry.instanceCount = data.count;
+		const [x, y, z, radius] = data.sphere;
+		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
+		const mesh = new Mesh(geometry as BufferGeometry, material) as unknown as Part["mesh"];
+		this.#show(mesh, 1e6 + 1);
+		const bytes = first.byteLength + second.byteLength + look.byteLength;
+		this.#stats.gpuBytes += bytes;
+		return { mesh, counts: data.counts, kind, bytes };
+	}
+
+	#createHull(data: BarrierMeshData): Hull {
+		const geometry = new BufferGeometry();
+		geometry.setAttribute("position", new BufferAttribute(data.positions, 3));
+		geometry.setAttribute("barrierSurface", new BufferAttribute(data.surfaces, 4, true));
+		geometry.setAttribute("barrierLook", new BufferAttribute(data.looks, 4, true));
+		const near = new BufferAttribute(data.near, 1);
+		const far = new BufferAttribute(data.far, 1);
+		geometry.setIndex(far);
+		const [x, y, z, radius] = data.sphere;
+		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
+		const mesh = new Mesh(geometry, this.#hullMaterial);
+		this.#show(mesh, 1e6);
+		const bytes = bytesOf(data);
+		this.#stats.gpuBytes += bytes;
+		this.#stats.chunks++;
+		return { mesh, near, far, bytes };
+	}
+
+	/** Sent to the GPU now, in view or not. */
+	#show(mesh: Mesh, order: number): void {
+		mesh.frustumCulled = false;
+		mesh.renderOrder = order;
+		this.#fresh.push(mesh);
+		this.object.add(mesh);
+	}
+
+	#dropHull(hull: Hull | undefined): void {
+		if (!hull) return;
+		this.#remove(hull.mesh, hull.bytes);
+		this.#stats.chunks--;
+		hull.mesh.geometry.dispose();
+	}
+
+	#dropPatch(key: string): void {
+		const patch = this.#patches.get(key);
+		this.#patches.delete(key);
+		for (const { mesh, bytes } of patch?.parts ?? []) {
+			this.#remove(mesh, bytes);
+			// Disposing a geometry destroys its buffers, so detach those that are shared.
+			mesh.geometry.deleteAttribute("position");
+			mesh.geometry.deleteAttribute("normal");
+			mesh.geometry.setIndex(null);
+			mesh.geometry.dispose();
+		}
+	}
+
+	#remove(mesh: Mesh, bytes: number): void {
+		const fresh = this.#fresh.indexOf(mesh);
+		if (fresh >= 0) this.#fresh.splice(fresh, 1);
+		this.object.remove(mesh);
+		this.#stats.gpuBytes -= bytes;
+	}
+}
+
+function reaches({ bounds }: BarrierRecord, east: number, north: number): boolean {
+	const [west, south, right, top] = bounds;
+	const size = BARRIER_PATCH * 100;
+	return (
+		right >= east * 100 &&
+		west <= east * 100 + size &&
+		top >= north * 100 &&
+		south <= north * 100 + size
+	);
+}
+
+function bytesOf({ positions, surfaces, looks, near, far }: BarrierMeshData): number {
+	return [positions, surfaces, looks, near, far].reduce((sum, each) => sum + each.byteLength, 0);
+}
+
+function quad(): BufferGeometry {
+	const geometry = new BufferGeometry();
+	const corners = new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]);
+	geometry.setAttribute("position", new BufferAttribute(corners, 3));
+	geometry.setIndex([0, 1, 2, 2, 1, 3]);
+	return geometry;
+}
+
+/** A box from y of 0 to 1, and from -1 to 1 across. */
+function box(): BufferGeometry {
+	const positions: number[] = [];
+	const normals: number[] = [];
+	const index: number[] = [];
+	for (let axis = 0; axis < 3; axis++) {
+		for (const side of [-1, 1]) {
+			const first = positions.length / 3;
+			for (const [a, b] of [
+				[-1, -1],
+				[1, -1],
+				[1, 1],
+				[-1, 1],
+			] as const) {
+				const at = [0, 0, 0];
+				at[axis] = side;
+				at[(axis + 1) % 3] = a * side;
+				at[(axis + 2) % 3] = b;
+				positions.push(at[0]!, (at[1]! + 1) / 2, at[2]!);
+				const normal = [0, 0, 0];
+				normal[axis] = side;
+				normals.push(...normal);
+			}
+			index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+		}
+	}
+	const geometry = new BufferGeometry();
+	geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+	geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+	geometry.setIndex(index);
+	return geometry;
+}

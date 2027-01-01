@@ -9,6 +9,7 @@ import { stonesAround } from "../streaming/stone-contact.ts";
 import { readGroundWindow } from "../streaming/ground-window.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
 import type { TileStreamer } from "../streaming/tile-streamer.ts";
+import type { BarrierStats } from "./barrier-renderer.ts";
 import { CoverRenderer, type CoverStats } from "./cover-renderer.ts";
 import { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./detail-tiers.ts";
 import { CONTACT, DetailSurfaces, WINDOW } from "./detail-surfaces.ts";
@@ -34,6 +35,8 @@ export interface CloseDetailStats extends CoverStats {
 	stoneTriangles: number;
 	/** Triangles of buildings with roofs that stand in for the plain solids, in view or not. */
 	houseTriangles: number;
+	/** Hedges, fences and walls. Undefined in a world without features. */
+	barriers: Readonly<BarrierStats> | undefined;
 	/** Undefined in a world without trees. */
 	trees: Readonly<TreeStats> | undefined;
 }
@@ -96,6 +99,7 @@ export class CloseDetail {
 			textureBytes: made.surfaces.bytes + houses.textureBytes,
 			stoneTriangles: stones.triangles,
 			houseTriangles: houses.triangles,
+			barriers: this.#options.features?.barriers.stats,
 			trees: this.#trees?.stats,
 		};
 	}
@@ -110,7 +114,8 @@ export class CloseDetail {
 			made.shading ||
 			(made.houses?.busy ?? false) ||
 			made.plants.stats.waiting > 0 ||
-			(this.#trees?.waiting ?? 0) > 0
+			(this.#trees?.waiting ?? 0) > 0 ||
+			(this.#options.features?.barriers.stats.waiting ?? 0) > 0
 		);
 	}
 
@@ -156,6 +161,7 @@ export class CloseDetail {
 		this.#shade(made, eye);
 		made.surfaces.update(terrain.originEast, terrain.originNorth, seconds);
 		this.#trees?.update(eye, seconds, camera);
+		this.#options.features?.barriers.setLeaves(this.#trees?.leaves);
 		// Until then there are the plain ones.
 		if (this.#trees?.ready) this.#options.features?.showTrees(false);
 	}
@@ -168,12 +174,15 @@ export class CloseDetail {
 		const { jobs, terrain, features } = this.#options;
 		if (!features) return;
 		if (this.#level === "off") {
+			features.barriers.setTier(undefined);
+			features.barriers.setLeaves(undefined);
 			features.showTrees(true);
 			if (this.#trees) this.object.remove(this.#trees.object);
 			this.#trees?.dispose();
 			this.#trees = undefined;
 			return;
 		}
+		features.barriers.setTier(DETAIL_TIERS[this.#level].barriers);
 		const tier = DETAIL_TIERS[this.#level].trees;
 		if (this.#trees) return this.#trees.setTier(tier);
 		this.#trees = new TreeRenderer({ trees: features.features.trees, jobs, terrain, tier });

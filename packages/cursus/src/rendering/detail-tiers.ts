@@ -27,6 +27,10 @@ export interface DetailTier {
 		/** Most trees with leaves and boughs, in view or not. With more, cards start nearer. */
 		count: number;
 	};
+	barriers: {
+		/** Metres to the furthest leaves on hedges and the furthest fences. */
+		reach: number;
+	};
 }
 
 /** Metres from the nearest stone of a chunk within which its stones have each form. */
@@ -43,6 +47,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		stones: { fine: -Infinity, coarse: 120 },
 		houses: { textureSize: 256, bumps: false },
 		trees: { full: 11, most: 0.4, reach: 90, count: 400 },
+		barriers: { reach: 70 },
 	},
 	high: {
 		reach: 45,
@@ -52,5 +57,6 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		stones: { fine: 25, coarse: 300 },
 		houses: { textureSize: 512, bumps: true },
 		trees: { full: 19, most: 1, reach: 200, count: 1800 },
+		barriers: { reach: 160 },
 	},
 };

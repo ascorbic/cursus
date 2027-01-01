@@ -49,7 +49,7 @@ const SECTION: readonly (readonly [out: number, up: number])[] = [
 /** The corners of it that the far mesh has. */
 const FAR_SECTION = [0, 2, 5, 7] as const;
 /** How much the outline wanders in and out, as a share. */
-const LUMPS = 0.2;
+const LUMPS = 0.3;
 
 type Colour = readonly [number, number, number];
 
@@ -207,7 +207,9 @@ function addHedge(mesh: Mesh, hedge: BarrierRecord): void {
 				section,
 				half,
 				out * (1 + lump(0)) * end,
-				up === 0 ? -FOOTING / Math.max(section.height, 0.5) : up * (1 + lump(1) * 0.6) * (0.4 + end * 0.6),
+				up === 0
+					? -FOOTING / Math.max(section.height, 0.5)
+					: up * (1 + lump(1) * 0.6) * (0.4 + end * 0.6),
 			);
 			// Out from a point in the middle of it, which makes the whole round.
 			const normal = [section.right[0] * out, (up - 0.35) * 1.1, section.right[1] * out] as const;
@@ -270,9 +272,14 @@ function addWall(mesh: Mesh, wall: BarrierRecord): void {
 		if (n === 0 || n === last) {
 			const way = n === 0 ? 1 : -1;
 			const normal = [-rz * way, 0, rx * way] as const;
-			const cap = ([[-1, bottom], [-1, 1], [1, 1], [1, bottom]] as const).map(([out, up]) =>
-				point(out, up, normal),
-			) as [number, number, number, number];
+			const cap = (
+				[
+					[-1, bottom],
+					[-1, 1],
+					[1, 1],
+					[1, bottom],
+				] as const
+			).map(([out, up]) => point(out, up, normal)) as [number, number, number, number];
 			if (n !== 0) cap.reverse();
 			for (const index of [mesh.near, mesh.far]) mesh.quad(index, cap[3], cap[2], cap[1], cap[0]);
 		}
@@ -295,13 +302,29 @@ export function buildBarrierMesh(barriers: readonly BarrierRecord[]): BarrierMes
 /** Metres along a side of the patches that it comes in. */
 export const BARRIER_PATCH = 32;
 /** Sprays of leaves for each square metre of hedge, close to, and half the width of one in metres. */
-const SPRAYS = 7;
-const SPRAY = 0.27;
+const SPRAYS = 30;
+const SPRAY = 0.23;
 /** Metres between posts, by how a fence is made, and its rails or wires by their share of its height. */
 const FENCES: Readonly<
-	Record<string, { post: number; thick: number; bars: readonly number[]; bar: number; colour: Colour; uprights?: number }>
+	Record<
+		string,
+		{
+			post: number;
+			thick: number;
+			bars: readonly number[];
+			bar: number;
+			colour: Colour;
+			uprights?: number;
+		}
+	>
 > = {
-	wire: { post: 3, thick: 0.1, bars: [0.32, 0.55, 0.77, 0.97], bar: 0.004, colour: MATERIALS.wood! },
+	wire: {
+		post: 3,
+		thick: 0.1,
+		bars: [0.32, 0.55, 0.77, 0.97],
+		bar: 0.004,
+		colour: MATERIALS.wood!,
+	},
 	mesh: {
 		post: 2.8,
 		thick: 0.07,
@@ -390,7 +413,8 @@ function laidOut(instances: Instance[], reach: number): BarrierInstances | undef
 			low[n] = Math.min(low[n]!, instance.first[n]! - reach);
 			high[n] = Math.max(high[n]!, instance.first[n]! + reach);
 		}
-		for (let n = Math.min(RANKS - 1, Math.floor(instance.rank * RANKS)); n < RANKS; n++) counts[n]!++;
+		for (let n = Math.min(RANKS - 1, Math.floor(instance.rank * RANKS)); n < RANKS; n++)
+			counts[n]!++;
 	}
 	const [x, y, z] = low.map((each, n) => (each + high[n]!) / 2) as [number, number, number];
 	const radius = Math.hypot(high[0]! - x, high[1]! - y, high[2]! - z);
@@ -460,7 +484,9 @@ function spray(
 				const end = axis === 0 ? next.x : next.z;
 				return start + (end - start) * t + from.right[axis]! * out * narrow;
 			}) as [number, number];
-			const swell = (random(k, 2) - 0.35) * 0.22;
+			// Long shoots stand up out of the top here and there.
+			const shoot = side === 0 && random(k, 10) < 0.14 ? 0.3 * random(k, 11) : 0;
+			const swell = (random(k, 2) - 0.35) * 0.22 + shoot;
 			const normal = [
 				from.right[0] * (side || (out / half) * 0.4) + (random(k, 3) - 0.5) * 0.7,
 				side === 0 ? 1 : 0.35 + 0.5 * share + (random(k, 4) - 0.5) * 0.5,
@@ -494,8 +520,13 @@ function fence(
 	const colour = own && own !== MATERIALS.wood ? own : wood ? WEATHERED : made.colour;
 	const thin = made.bar < 0.01;
 	const sections = sectionsOf(record, made.post);
-	const piece = (from: readonly number[], end: readonly number[], thick: number, of: Colour, rank: number) =>
-		to.push({ rank, first: [...from, thick], second: [...end, rank], look: look(of) });
+	const piece = (
+		from: readonly number[],
+		end: readonly number[],
+		thick: number,
+		of: Colour,
+		rank: number,
+	) => to.push({ rank, first: [...from, thick], second: [...end, rank], look: look(of) });
 	for (const [n, post] of sections.entries()) {
 		if (!inside(post.x, post.z)) continue;
 		const random = (salt: number) =>

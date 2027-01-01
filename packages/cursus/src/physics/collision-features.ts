@@ -1,6 +1,7 @@
 import RAPIER, { type Collider, type World as RapierWorld } from "@dimforge/rapier3d-compat";
-
+import type { BarrierRecord } from "../data/vectors.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
+import { segmentDistance } from "../streaming/polygon.ts";
 import { extrudeSolid } from "../streaming/solid-mesh.ts";
 import { roofNear, topOf } from "../streaming/roof-shape.ts";
 import { type Solid, solidDistance } from "../streaming/solid-shape.ts";
@@ -66,7 +67,12 @@ function firstTree(north: Int32Array, from: number): number {
 	return low;
 }
 
-/** Makes the buildings, blocks and tree trunks near the player solid. */
+/** Hedges and walls stop a player. Anyone can climb a fence, and where its gates are is often not known. */
+const STOPPING: readonly string[] = ["barrier.hedge", "barrier.wall"];
+/** Centimetres that hedges and walls go on below the ground, which may dip between their vertices. */
+const BARRIER_FOOT = 50;
+
+/** Makes the buildings, blocks, hedges, walls and tree trunks near the player solid. */
 export class CollisionFeatures {
 	readonly #options: CollisionFeaturesOptions;
 	readonly #placed = new Map<string, Placed>();
@@ -171,6 +177,7 @@ export class CollisionFeatures {
 		const inside = new Set<string>();
 		for (const obstacles of [
 			this.#solids(easting, northing, playerRadius),
+			this.#barriers(easting, northing, playerRadius),
 			this.#trees(easting, northing, playerRadius),
 		]) {
 			for (const { key, bottom, top, reaches } of obstacles) {
@@ -195,6 +202,9 @@ export class CollisionFeatures {
 			note(solid, solidRadius);
 		}
 		for (const tree of this.#trees(easting, northing, treeRadius + SLACK)) note(tree, treeRadius);
+		for (const barrier of this.#barriers(easting, northing, treeRadius + SLACK)) {
+			note(barrier, treeRadius);
+		}
 		this.#pending = [...pending.values()].sort((a, b) => a.distance - b.distance);
 		let removed = false;
 		for (const [key, { collider, seen }] of this.#placed) {
@@ -233,6 +243,36 @@ export class CollisionFeatures {
 						reaches: (low, high) =>
 							solidDistance(solid, east, north, low * 100, high * 100) <= reach * 100,
 						create: () => describeSolid(solid, grid.toEasting(x, 0), grid.toNorthing(y, 0)),
+					};
+				}
+			}
+		}
+	}
+
+	/** Hedges and walls within reach: a box for each stretch from one vertex to the next. */
+	*#barriers(easting: number, northing: number, reach: number): Generator<Obstacle> {
+		const { loaded, grid } = this.#options.features.vectors;
+		for (const { x, y, data } of loaded) {
+			const east = (easting - grid.toEasting(x, 0)) * 100;
+			const north = (northing - grid.toNorthing(y, 0)) * 100;
+			for (const barrier of data!.records.barriers) {
+				if (!STOPPING.includes(barrier.class)) continue;
+				const more = reach * 100 + barrier.width / 2;
+				const [west, south, right, top] = barrier.bounds;
+				if (east < west - more || east > right + more) continue;
+				if (north < south - more || north > top + more) continue;
+				for (let k = 1; k < barrier.line.length; k++) {
+					const [from, to] = [barrier.line[k - 1]!, barrier.line[k]!];
+					const middle = segmentDistance(east, north, from[0], from[1], to[0], to[1]);
+					const distance = Math.max(0, middle - barrier.width / 2) / 100;
+					if (distance > reach) continue;
+					yield {
+						key: `barrier/${barrier.id}/${barrier.part}/${k}`,
+						distance,
+						bottom: -Infinity,
+						top: Math.max(from[2] + barrier.heights[k - 1]!, to[2] + barrier.heights[k]!) / 100,
+						reaches: () => true,
+						create: () => describeStretch(barrier, k, grid.toEasting(x, 0), grid.toNorthing(y, 0)),
 					};
 				}
 			}
@@ -279,6 +319,25 @@ export class CollisionFeatures {
 			}
 		}
 	}
+}
+
+function describeStretch(barrier: BarrierRecord, k: number, easting: number, northing: number) {
+	const [from, to] = [barrier.line[k - 1]!, barrier.line[k]!];
+	const low = Math.min(from[2], to[2]) - BARRIER_FOOT;
+	const high = Math.max(from[2] + barrier.heights[k - 1]!, to[2] + barrier.heights[k]!);
+	const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+	// Turned about the vertical, from east towards north.
+	const turn = Math.atan2(to[1] - from[1], to[0] - from[0]) / 2;
+	return {
+		description: RAPIER.ColliderDesc.cuboid(
+			length / 200,
+			(high - low) / 200,
+			barrier.width / 200,
+		).setRotation({ x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) }),
+		easting: easting + (from[0] + to[0]) / 200,
+		northing: northing + (from[1] + to[1]) / 200,
+		height: (low + high) / 200,
+	};
 }
 
 function describeSolid(solid: Solid, easting: number, northing: number) {

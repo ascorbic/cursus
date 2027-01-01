@@ -12,9 +12,11 @@ import {
 import type { ChunkLayer, LayerChunk } from "../streaming/chunk-layer.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { FrameBudget } from "../streaming/frame-budget.ts";
+import type { JobRunner } from "../streaming/job-runner.ts";
 import type { TreeChunkData, VectorChunkData } from "../streaming/jobs.ts";
 import type { SolidMeshData } from "../streaming/solid-mesh.ts";
 import type { TreeInstances } from "../streaming/tree-instances.ts";
+import { BarrierRenderer } from "./barrier-renderer.ts";
 import { DeckRenderer } from "./deck-renderer.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import {
@@ -29,6 +31,8 @@ export interface FeatureRendererOptions {
 	features: FeatureStreamer;
 	/** Gives the scene its origin. Update it first in every frame. */
 	terrain: TerrainRenderer;
+	/** For leaves on hedges and for fences, which are only near the viewer. Without it there are none. */
+	jobs?: JobRunner;
 	/** Data sent to the GPU per frame, in bytes. Default 512 KiB. A larger chunk has a frame to itself. */
 	uploadBudget?: number;
 }
@@ -59,12 +63,14 @@ interface Drawn {
 }
 
 /**
- * Draws the buildings, stones, trees and decks that a feature streamer has loaded,
+ * Draws the buildings, stones, trees, decks and barriers that a feature streamer has loaded,
  * with one mesh for each chunk of each of the first three. Add `object` to the scene, and call
  * `update` in every frame after the terrain's.
  */
 export class FeatureRenderer {
 	readonly object = new Group();
+	/** Hedges, fences and walls. */
+	readonly barriers: BarrierRenderer;
 	readonly #features: FeatureStreamer;
 	#plainTrees = true;
 	readonly #terrain: TerrainRenderer;
@@ -85,14 +91,18 @@ export class FeatureRenderer {
 		this.object.name = "features";
 		this.#decks = new DeckRenderer(options.features, options.terrain);
 		this.object.add(this.#decks.object);
+		this.barriers = new BarrierRenderer(options);
+		this.object.add(this.barriers.object);
 	}
 
 	get stats(): Readonly<FeatureStats> {
 		return this.#stats;
 	}
 
-	update(): void {
+	/** Without the viewer's position, there is nothing that is only drawn near them. */
+	update(eye?: { easting: number; northing: number; height: number }): void {
 		this.#decks.update();
+		this.barriers.update(eye);
 		this.#finishUploads();
 		this.#uploads.beginFrame();
 		this.#stats.waiting = 0;
@@ -154,6 +164,7 @@ export class FeatureRenderer {
 
 	dispose(): void {
 		this.#decks.dispose();
+		this.barriers.dispose();
 		for (const drawn of [...this.#solids.values(), ...this.#trees.values()]) this.#drop(drawn);
 		this.#solids.clear();
 		this.#trees.clear();
