@@ -90,6 +90,21 @@ Each tree is one of five forms, stretched to fit its height and crown radius and
 
 Sprays of leaves are a fixed size in metres for each form, so a larger tree has more of them and not larger ones, up to the 2,000 that a model has. Only the largest trees have larger sprays, of up to 1.4 m across. Only thorns have blossom, over part of the crown: about a third have none, and few are white over.
 
+A trunk spreads into roots at its foot. Main boughs leave it low down, and divide into branches and then twigs, which end among leaves. From further away the same wood is drawn with fewer sides, and without twigs.
+
+Bark is chosen in `streaming/tree-barks.ts`: by genus where the world gives one, and otherwise by form. Each has a pattern (smooth, ridged or plated), a size in metres, and a colour for the foot of the trunk and another for the boughs. The patterns are drawn in code, and nothing is taken from a photograph, but the colours, the boughs and the ivy follow what photographs on Mapillary show beside the roads here:
+
+| Trees                                                         | What was seen                                                                                            | Photographs                                                                                            |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Avenue on the A360 north of Tilshead, sycamores by their look | Dark grey-brown trunks that fork at 2 to 3 m into many steep boughs; ivy on most, often up past the fork | `314775016857333` (April 2019), `1170150595014733` (October 2025), `1832408017746186` (September 2026) |
+| Large trees by the A303 at Winterbourne Stoke                 | Smooth, pale grey trunks, long and straight, with slender boughs                                         | `1034748387439553` (April 2022)                                                                        |
+| Young beeches by the A360 at Fargo                            | Close, thin, grey-brown stems, bare well up                                                              | `1332150350888533` (December 2022)                                                                     |
+| Lane with tall trees on banks                                 | Ivy on nearly every trunk, up into the crown                                                             | `108595114628853` (March 2019)                                                                         |
+| Pines west of Larkhill                                        | Dark needles, and trunks mostly hidden by scrub                                                          | `480695049858096` (September 2020), `320967926217632` (January 2020)                                   |
+| Hawthorn beside a chalk track                                 | Leaves almost to the ground, so that stems hardly show                                                   | `811278406183245` (August 2020)                                                                        |
+
+So about three in five trees like those of the avenue have ivy, fewer in woods, fewer beeches, and no thorns. Which ones do, and how far up it goes, comes from a hash of the tree's position. The colours of oak, birch, spruce and larch, and of a pine's upper trunk, are from general knowledge: no photograph that was looked at shows them near enough.
+
 Close to, a tree has all its leaves; they thin out and grow larger with distance, and beyond 200 m (`high`) or 90 m (`low`) it is a card, drawn in the client from the same model. Where trees are very thick, cards start nearer, so that there are never more than 1,800 or 400 of the detailed ones. The camera is only used to leave out trees that are not in view.
 
 `features.index` has every feature that is loaded, by ID. It holds each one once, though a building is in every chunk that it touches, and `wayLines` joins up a way that was cut at the edges of chunks.

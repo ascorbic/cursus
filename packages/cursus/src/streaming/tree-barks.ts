@@ -68,8 +68,8 @@ export const BARKS = {
 	},
 	thorn: {
 		pattern: "ridged",
-		low: [0.062, 0.05, 0.039],
-		high: [0.075, 0.062, 0.05],
+		low: [0.045, 0.041, 0.033],
+		high: [0.064, 0.057, 0.046],
 		size: 0.34,
 		ivy: 0,
 		algae: 0.5,

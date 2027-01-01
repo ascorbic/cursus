@@ -569,7 +569,8 @@ function spire(count: number, random: Random): Grown {
 			path: (low ? [0, 0.5, 1] : [0, 1]).map(at),
 			radii: low ? [thick, thick * 0.6, 0] : [thick, 0],
 			light: low ? [0.45, 0.6, 0.7] : [0.5, 0.7],
-			rank: 0.05 + 0.34 * (k / (seen * WHORL)),
+			// Only the lowest show from further away.
+			rank: (whorl < 2 ? 0.13 : 0.41) + 0.19 * (k / (seen * WHORL)),
 			sides: 3,
 			coarse: 3,
 			parent: 0,
@@ -736,8 +737,8 @@ export function buildTreeModel(form: TreeForm, variant: number, count: number): 
 			const scaled = (way: Vector): Vector => [way[0] * own, way[1] * own, way[2] * own];
 			const light = mixed(0.75, 1.1, random(k, 5));
 			const leaves = { across: scaled(side), along: scaled(up), normal: out, light };
-			// A few are there in the meshes for further away too.
-			const rank = k % 2 === 0 ? 0.02 : 0.14 + 0.24 * random(k, 6);
+			// Half are there in the meshes for further away too, but few conifers have any.
+			const rank = k % 2 === 0 && form !== "conifer" ? 0.02 : 0.14 + 0.24 * random(k, 6);
 			mesh.spray(fit(at), leaves, rank, IVY_SPRAY_LAYER, [radius, radius]);
 		}
 	}
