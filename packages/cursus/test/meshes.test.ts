@@ -217,9 +217,7 @@ describe("ground colours", () => {
 		for (const code of [0, 200, 77]) expect(paint(() => code)(5, 5)).toEqual(bytes("grassland"));
 	});
 
-	// A real gap: the five classes from winter_cereal to rough_grassland have no colour, and are
-	// drawn as grassland. Change this to a plain `it` once they have.
-	it.fails("has a colour for every class that the pipeline publishes", async () => {
+	it("has a colour for every class that the pipeline publishes", async () => {
 		const { manifest } = await fixtureWorld();
 		if (manifest.version !== 1) throw new Error("not version 1");
 		const names = Object.values(manifest.classes.table).map(({ name }) => name);

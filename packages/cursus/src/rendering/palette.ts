@@ -17,6 +17,13 @@ export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	chalk_grassland: { colour: "#9ba56f", varies: 1 },
 	grassland: { colour: "#6e8e4c", varies: 1 },
 	arable: { colour: "#86a355", varies: 0.6, patches: "#8d7355" },
+	// In spring, autumn-sown corn is a dense, even green, and spring-sown corn is thin over soil.
+	winter_cereal: { colour: "#6f9a45", varies: 0.3 },
+	spring_cereal: { colour: "#93a463", varies: 0.5, patches: "#8d7355" },
+	// In flower.
+	oilseed_rape: { colour: "#d8c83c", varies: 0.4, patches: "#8fa348" },
+	temporary_grass: { colour: "#79a052", varies: 0.5 },
+	rough_grassland: { colour: "#8a9460", varies: 1 },
 	scrub: { colour: "#5f7440", varies: 0.9 },
 	woodland: { colour: "#48592f", varies: 0.8 },
 	chalk_track: { colour: "#ebe6d6", varies: 0.3 },
