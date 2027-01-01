@@ -231,7 +231,8 @@ describe("TerrainLod", () => {
 			previous.clear();
 			for (const node of shown) previous.set(node, [...node.edgeMorph]);
 		}
-	});
+		// A 1,500-frame simulation: about 2 s on a laptop and over 5 s on a CI runner.
+	}, 30_000);
 
 	it("starts children in their parent's shape", () => {
 		const { lod } = run({ morphSeconds: 0.5 });
