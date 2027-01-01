@@ -36,6 +36,10 @@ July and October 2026 releases.
 
 > Contains OS data © Crown copyright and database right 2026
 
+The pipeline also carries the Ordnance Survey's OSTN15 correction grid, used to convert coordinates into British National Grid, in the form distributed with the PROJ library:
+
+> © Copyright and database rights Ordnance Survey Limited 2016. All rights reserved.
+
 ### Natural England Priority Habitats Inventory (England)
 
 September 2026 version.

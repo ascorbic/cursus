@@ -30,7 +30,7 @@ OGL is the Open Government Licence, which allows reuse and derived data with att
 
 ## Environment Agency spatial data downloads
 
-The habitat, crop and tree datasets hosted on the Environment Agency portal can be fetched by bounding box (tested) from `https://environment.data.gov.uk/spatialdata/<service>/wfs` using a standard WFS 2.0 (Web Feature Service, an HTTP interface for querying vector map features) `GetFeature` request with `srsName=EPSG:27700`, a `bbox` in the same system and `outputFormat=application/json`. Results include everything that intersects the box and are not clipped to it.
+The habitat, crop and tree datasets hosted on the Environment Agency portal can be fetched by bounding box (tested) from `https://environment.data.gov.uk/spatialdata/<service>/wfs` using a standard WFS 2.0 (Web Feature Service, an HTTP interface for querying vector map features) `GetFeature` request with `srsName=EPSG:27700`, a `bbox` in the same system and `outputFormat=application/json`. Results are not clipped to the box. The service matches on each feature's bounding box, not its shape, so a few features come back that lie wholly outside the tile, by up to 134 m in the tiles checked.
 
 One quirk: the host that the dataset pages link to for full files did not resolve; the same documents were available under <https://environment.data.gov.uk/file-management-open/data-sets/>.
 
@@ -155,7 +155,7 @@ OS Terrain 50 (July 2026), OS OpenMap Local (October 2026) and OS Open Roads (Oc
   - Woodland polygons have no conifer or broadleaf attribute, and small woods are omitted.
   - Nothing in the open products names Bulford Camp; OS Open Names records only the village of Bulford, with an extent that takes in the camp.
 - **Coverage:** Great Britain, in 100 km squares. The area of interest needs both `SU` and `ST`.
-- **Download (tested):** a keyless API, for example `https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads?area=SU&format=GeoPackage&redirect`. By area, OpenMap Local comes as shapefile (139 MB for `SU`), GML or GeoTIFF; GeoPackage is only offered for the whole of Great Britain (3.5 GB). Responses include MD5 hashes.
+- **Download (tested):** a keyless API at `https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads`, which lists the files on offer with their MD5 hashes. Ask for `area=SU` with the shapefile format; asking for GeoPackage by area returns not found. By area, OpenMap Local comes as shapefile (139 MB for `SU`), GML or GeoTIFF; GeoPackage is only offered for the whole of Great Britain (3.5 GB). Responses include MD5 hashes.
 - **Pages:** <https://api.os.uk/downloads/v1/products>, <https://www.ordnancesurvey.co.uk/opendata>
 
 ### OpenStreetMap
@@ -192,6 +192,7 @@ Its licence, ODbL, has share-alike terms. What the OpenStreetMap Foundation's gu
 
 Cursus publishes its world data — the work-layer database, the baked runtime tiles, and the hand-made inputs in `authored/` — under the [Open Database Licence (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), with its individual contents under the [Database Contents Licence (DbCL) 1.0](https://opendatacommons.org/licenses/dbcl/1-0/), credited to Matt Kane and to every source. Because the whole dataset is under ODbL, sources may be combined within a feature type; in particular, squares where OpenStreetMap is short of buildings can be filled from Ordnance Survey data. Anyone who publishes a database built from the Cursus world data must share it under the same terms and keep the credits, while game code and art are unaffected.
 
+- **Download (tested):** per tile through the Overpass API at `https://overpass-api.de/api/interpreter`, with full geometry and edit metadata. The service can return a partial result with a success status and a `remark`; the pipeline refuses those. Each snapshot is stored under its retrieval date, since OpenStreetMap has no releases.
 - **Pages:** <https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline>, <https://osmfoundation.org/wiki/Licence/Community_Guidelines/Horizontal_Map_Layers_-_Guideline>, <https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline>
 
 ## Imagery and reference

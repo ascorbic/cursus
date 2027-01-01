@@ -23,6 +23,9 @@ pnpm-debug.log*
 .env.*
 !.env.example
 
+# agent worktrees
+.claude/worktrees/
+
 # macOS-specific files
 .DS_Store
 
