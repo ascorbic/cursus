@@ -183,3 +183,15 @@ def test_what_only_touches_the_margin_is_neither_gone_nor_new() -> None:
     for new in ([], [HOUSE]):
         found = compare([HOUSE], set(), new, ledger, [], {}, set())
         assert (found.compared, found.findings, found.elsewhere) == (0, [], [])
+
+
+def test_a_feature_goes_on_while_another_source_still_has_it() -> None:
+    """Such as a barrow that is deleted from the map, and is still a scheduled monument."""
+    _, ledger = review([HOUSE], [HOUSE])
+    known = {feature(1): Known("building", HOUSE.founding, SHAPE)}
+    ledger, _ = identity.append(ledger, known)
+    (entry,) = ledger.entries.values()
+    both = (HOUSE.founding, "other:1#building")
+    _, after = review([HOUSE], [], ledger.with_rows([replace(entry, observations=both)]))
+    assert after.entries[feature(1)].active
+    assert after.entries[feature(1)].observations == ("other:1#building",)

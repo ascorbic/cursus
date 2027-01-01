@@ -34,6 +34,7 @@ uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` list
 | `cursus check terrain`                                       | Compares what is published in the bucket with the local bake.        |
 | `cursus world --tile SU14SW`                                 | Builds and publishes a whole world: every layer, in every stage.     |
 | `cursus identity append`                                     | Adds new features to the identity ledger, for review in git.         |
+| `cursus identity match --proposals rows.jsonl`               | Finds scheduled monuments that are sites the ledger has already.     |
 | `cursus identity review --to 2027-06-01`                     | Compares two snapshots, and proposes what to put in the ledger.      |
 | `cursus registration propose --tile SU14SW --into proposals` | Proposes areas whose buildings to shift, to fit the lidar.           |
 | `cursus registration accept proposals/SU14SW.geojson`        | Puts a reviewed proposal into `authored/`.                           |
@@ -158,6 +159,7 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | `cursus bake world`, with `--layer` for some of `heights`, `classes`, `vectors`, `trees`, `backdrop` and `redirects` | `classes.py`, `vectors.py` |
 | `cursus publish world`, `cursus check world`                                                                         | `world.py`, `publish.py`   |
 | `cursus identity append`, `cursus identity check`, `cursus identity apply`                                           | `identity.py`              |
+| `cursus identity match`                                                                                              | `heritage.py`              |
 | `cursus identity review`                                                                                             | `review.py`                |
 | `cursus registration propose`, `cursus registration accept`                                                          | `registration.py`          |
 
