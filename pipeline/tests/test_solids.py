@@ -1,11 +1,13 @@
 """The shapes of stones: a taper, a lean and a slope, and what each does to a published block."""
 
 from dataclasses import replace
+from typing import Any
 
 import pytest
 import shapely
 
-from cursus_pipeline.tables import Solid
+from cursus_pipeline import authored
+from cursus_pipeline.tables import SHAPE, Solid
 from cursus_pipeline.vectors import Chunk, solid_record
 
 CHUNK = Chunk(0, 0)
@@ -60,3 +62,23 @@ def test_a_slope_lowers_one_end() -> None:
     assert solid_record(CHUNK, stone)["slope"] == [250, -100]
     # A narrower top has less far to fall.
     assert replace(stone, taper=0.5).drop == pytest.approx(0.3)
+
+
+def test_every_lintel_of_stonehenge_still_rests_on_two_uprights() -> None:
+    path = authored.DIRECTORY / "features" / "stonehenge.geojson"
+    stones = [each for each in authored.read_versions(path) if each.state == "standing"]
+    lintels = [each for each in stones if "underside_level" in each.attrs]
+    assert len(lintels) == 9
+    for lintel in lintels:
+        resting = []
+        for stone in stones:
+            if stone.attrs.get("top_level") != lintel.attrs["underside_level"]:
+                continue
+            shape: dict[str, Any] = {name: float(stone.attrs.get(name) or 0) for name in SHAPE}
+            top = replace(PLAIN, geometry=stone.geometry, **shape).top
+            # A good part of its top, and not just a corner.
+            if top.intersection(lintel.geometry).area > 0.25 * top.area:
+                resting.append(stone.feature)
+                # It has to be level.
+                assert not shape["slope_east"] and not shape["slope_north"]
+        assert len(resting) == 2, lintel.feature

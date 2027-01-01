@@ -53,7 +53,7 @@ if (hasFeatures(world)) {
 }
 ```
 
-`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Give it a level, `off`, `low` or `high`:
+`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges and uneven faces, within about a decimetre of their recorded shapes, and darkens the ground at their feet, where no plants grow. What the player collides with is the recorded shape. Give it a level, `off` (which draws stones as plain blocks), `low` or `high`:
 
 ```ts
 import { CloseDetail } from "@ascorbic/cursus/rendering";

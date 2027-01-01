@@ -109,29 +109,33 @@ Every record has:
 
 Then, by kind:
 
-| List                     | Field          | Value                                                                                                  |
-| ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
-| `buildings` and `blocks` | `footprint`    | Polygon.                                                                                               |
-|                          | `base`         | Height of the lowest ground under it, above `ODN`.                                                     |
-|                          | `height`       | Height of its top above `base`.                                                                        |
-|                          | `minHeight`    | Height of its underside above `base`. `0` if it stands on the ground.                                  |
-|                          | `heightSource` | `measured`, `inferred` or `authored`.                                                                  |
-| `blocks`                 | `material`     | `sarsen`, `bluestone`, `sandstone`, or null if it is not known.                                        |
-| `sites`                  | `point`        | `[east, north]`, or null if it has an outline.                                                         |
-|                          | `outline`      | Polygon, or null if it is a point.                                                                     |
-| `ways`                   | `line`         | `[east, north, height]` for each vertex. The height is above `ODN`, or null where there is no terrain. |
-|                          | `nodes`        | For each vertex, the identifier of its node, or null.                                                  |
-|                          | `width`        | Width.                                                                                                 |
-|                          | `reference`    | Road number, or null.                                                                                  |
-|                          | `surface`      | As the source gives it, or null.                                                                       |
-|                          | `access`       | As the source gives it, or null.                                                                       |
-|                          | `oneWay`       | `no`, `forward` or `backward`, along the way from part `0`.                                            |
-|                          | `bridge`       | Boolean.                                                                                               |
-|                          | `tunnel`       | Boolean.                                                                                               |
-|                          | `layer`        | Whole number, `0` for the ground.                                                                      |
+| List                     | Field          | Value                                                                                                                         |
+| ------------------------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `buildings` and `blocks` | `footprint`    | Polygon.                                                                                                                      |
+|                          | `base`         | Height of the lowest ground under it, above `ODN`.                                                                            |
+|                          | `height`       | Height of its top above `base`.                                                                                               |
+|                          | `minHeight`    | Height of its underside above `base`. `0` if it stands on the ground.                                                         |
+|                          | `heightSource` | `measured`, `inferred` or `authored`.                                                                                         |
+| `blocks`                 | `material`     | `sarsen`, `bluestone`, `sandstone`, or null if it is not known.                                                               |
+|                          | `taper`        | By how much its top is smaller than its footprint, in thousandths. `0` if they are the same size.                             |
+|                          | `lean`         | `[east, north]`: how far the middle of its top is from the middle of its footprint. `[0, 0]` if it is upright.                |
+|                          | `slope`        | `[east, north]`: how much its top rises for each metre in each direction, in thousandths of a metre. `[0, 0]` if it is level. |
+| `sites`                  | `point`        | `[east, north]`, or null if it has an outline.                                                                                |
+|                          | `outline`      | Polygon, or null if it is a point.                                                                                            |
+| `ways`                   | `line`         | `[east, north, height]` for each vertex. The height is above `ODN`, or null where there is no terrain.                        |
+|                          | `nodes`        | For each vertex, the identifier of its node, or null.                                                                         |
+|                          | `width`        | Width.                                                                                                                        |
+|                          | `reference`    | Road number, or null.                                                                                                         |
+|                          | `surface`      | As the source gives it, or null.                                                                                              |
+|                          | `access`       | As the source gives it, or null.                                                                                              |
+|                          | `oneWay`       | `no`, `forward` or `backward`, along the way from part `0`.                                                                   |
+|                          | `bridge`       | Boolean.                                                                                                                      |
+|                          | `tunnel`       | Boolean.                                                                                                                      |
+|                          | `layer`        | Whole number, `0` for the ground.                                                                                             |
 
 - Something with a `minHeight` above `0`, such as a lintel, is held up: it is solid only from there to its top, and there is a gap below it. Chunks published before the field was added do not have it, and everything in them stands on the ground, so a client must read it as `0` where it is missing. The other fields mean what they did. A client from before the change draws a lintel as a solid block down to the ground, so deploy a client that reads the field before publishing a world that uses it.
 - Chunks published before `material` was added do not have it, and a client reads it as null there. A client must expect materials that it does not know, and draw them as it draws null.
+- A block goes from its `footprint`, at its underside, to its top in straight lines. The outline of its top is the footprint made smaller by `taper` about the centroid of its outer ring, and then moved by `lean`. The top is a plane with the given `slope`, and `height` is that of its highest corner; its lowest is always above the underside. So a block with no `taper`, `lean` or `slope` is its footprint raised straight up, which is how blocks published before the fields were added are read: a missing field is `0` or `[0, 0]`. The `bounds` of a block are around both its footprint and its top. A client from before the change draws every block straight up, and nothing else is different. How a client softens a stone's edges is its own affair, within about a decimetre of this shape.
 - A polygon is `{"outer": [[east, north], ...], "holes": [...]}`. The outer ring runs anticlockwise and the holes clockwise, and the first point is not repeated at the end.
 - Only nodes of the [way graph](features.md#the-way-graph) are named in `nodes`: those where a way ends or meets another. That is enough to rebuild the graph, as two ways join only where they have a name in common. Every other vertex is null, and so is a point where the way was cut, unless one of those nodes is exactly there.
 - Heights along a way are those of its [smoothed centreline](features.md#way-profiles). The ground beside it can differ, where the cap on smoothing was reached or the way crosses a site, so place things on the terrain and not on these heights.
