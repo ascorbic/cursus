@@ -1,0 +1,8 @@
+export { CollisionTerrain, type CollisionTerrainOptions } from "./physics/collision-terrain.ts";
+export { LocalFrame } from "./physics/local-frame.ts";
+export {
+	Walker,
+	type WalkerInput,
+	type WalkerOptions,
+	type WorldPosition,
+} from "./physics/walker.ts";

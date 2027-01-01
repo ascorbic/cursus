@@ -15,18 +15,41 @@
 		"dist"
 	],
 	"type": "module",
+	"sideEffects": [
+		"./dist/worker.js"
+	],
 	"main": "dist/index.js",
 	"exports": {
-		".": "./dist/index.js"
+		".": "./dist/index.js",
+		"./data": "./dist/data.js",
+		"./streaming": "./dist/streaming.js",
+		"./rendering": "./dist/rendering.js",
+		"./physics": "./dist/physics.js",
+		"./worker": "./dist/worker.js"
 	},
 	"scripts": {
 		"build": "vp pack",
 		"dev": "vp pack --watch",
 		"prepublishOnly": "node --run build",
-		"check:publish": "publint && attw --pack --ignore-rules=cjs-resolves-to-esm"
+		"check:publish": "publint && attw --pack --ignore-rules=cjs-resolves-to-esm",
+		"generate-world": "node scripts/generate-world.ts",
+		"check-world": "node scripts/check-world.ts"
+	},
+	"dependencies": {
+		"@dimforge/rapier3d-compat": "^0.21.0"
 	},
 	"devDependencies": {
 		"@arethetypeswrong/cli": "^0.18.2",
-		"publint": "^0.3.21"
+		"@types/three": "^0.188.0",
+		"publint": "^0.3.21",
+		"three": "^0.188.0"
+	},
+	"peerDependencies": {
+		"three": "^0.188.0"
+	},
+	"peerDependenciesMeta": {
+		"three": {
+			"optional": true
+		}
 	}
 }

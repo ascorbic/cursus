@@ -1,0 +1,420 @@
+import {
+	BufferAttribute,
+	BufferGeometry,
+	Frustum,
+	Group,
+	Matrix4,
+	Mesh,
+	type PerspectiveCamera,
+	Sphere,
+	type Vector3,
+	Vector4,
+} from "three/webgpu";
+import type { TerrainGrid } from "../data/grid.ts";
+import { tileLayout } from "../data/tile.ts";
+import { FrameBudget } from "../streaming/frame-budget.ts";
+import type { JobRunner } from "../streaming/job-runner.ts";
+import { MemoryPool } from "../streaming/memory-pool.ts";
+import { RequestQueue } from "../streaming/request-queue.ts";
+import {
+	gridIndex,
+	type TerrainMeshData,
+	type TerrainMeshInput,
+} from "../streaming/terrain-mesh.ts";
+import type { TileStreamer } from "../streaming/tile-streamer.ts";
+import { type LodNode, type LodOptions, type LodView, TerrainLod } from "./lod.ts";
+import {
+	createTerrainMaterial,
+	type TerrainMaterial,
+	type TerrainMeshUserData,
+} from "./material.ts";
+
+export interface TerrainRendererOptions {
+	streamer: TileStreamer;
+	jobs: JobRunner;
+	lod?: LodOptions;
+	/** Vertex data sent to the GPU per frame, in bytes. Default 2.25 MiB, about two tiles. */
+	uploadBudget?: number;
+	/** Budget for vertex data in GPU memory, in bytes. Default 192 MiB, about 180 tiles. */
+	memoryBudget?: number;
+	/** Mesh building jobs running at once. Default 4. */
+	meshConcurrency?: number;
+}
+
+export interface TerrainViewer {
+	/** British National Grid position of the eye; height in metres above datum. */
+	easting: number;
+	northing: number;
+	height: number;
+	/** Height of the drawing area in pixels. */
+	viewportHeight: number;
+	/** Seconds since the last frame. */
+	seconds: number;
+	/** Skips blending between levels; see `TerrainLod.update`. */
+	immediate?: boolean;
+}
+
+export interface TerrainStats {
+	/** Tiles in the current selection, and those of them inside the view. */
+	shown: number;
+	visible: number;
+	/** Meshes in GPU memory, and waiting to be built or uploaded. */
+	meshes: number;
+	waiting: number;
+	/** Triangles submitted this frame. */
+	triangles: number;
+	gpuBytes: number;
+}
+
+type TileMesh = Mesh<BufferGeometry, TerrainMaterial["material"]> & {
+	userData: TerrainMeshUserData;
+};
+
+interface TileState {
+	readonly node: LodNode;
+	data: TerrainMeshData | undefined;
+	mesh: TileMesh | undefined;
+	/** Frame in which the mesh was given to the renderer to upload. */
+	uploadFrame: number;
+	triangles: number;
+	failedFrame: number;
+}
+
+const NO_HEIGHTS = new Float32Array(0);
+const NO_NORMALS = new Int16Array(0);
+const RETRY_FRAMES = 300;
+
+/**
+ * Draws the terrain around a viewer. Add `object` to a scene, and call
+ * `update` once before each render, between the streamer's `beginFrame` and
+ * `endFrame`.
+ *
+ * The scene is relative to an origin at a lattice sample near the viewer,
+ * with x east, y up (metres above datum) and z south. `update` moves that
+ * origin along with the viewer, so place other things with `toScene` in every
+ * frame rather than once.
+ */
+export class TerrainRenderer {
+	readonly object = new Group();
+	readonly lod: TerrainLod;
+	readonly #grid: TerrainGrid;
+	readonly #streamer: TileStreamer;
+	readonly #jobs: JobRunner;
+	readonly #material: TerrainMaterial;
+	readonly #positions: BufferAttribute;
+	readonly #index: BufferAttribute;
+	readonly #states = new Map<LodNode, TileState>();
+	readonly #queue: RequestQueue<TileState>;
+	readonly #pool: MemoryPool<TileState>;
+	readonly #uploads: FrameBudget;
+	readonly #built: TileState[] = [];
+	readonly #uploading: TileState[] = [];
+	readonly #shown: TileState[] = [];
+	readonly #frustum = new Frustum();
+	readonly #matrix = new Matrix4();
+	readonly #sphere = new Sphere();
+	readonly #keep: (state: TileState) => boolean;
+	readonly #view: LodView = { easting: 0, northing: 0, height: 0, pixelScale: 1 };
+	readonly #stats: TerrainStats = {
+		shown: 0,
+		visible: 0,
+		meshes: 0,
+		waiting: 0,
+		triangles: 0,
+		gpuBytes: 0,
+	};
+	#originI = 0;
+	#originJ = 0;
+	#lastError: unknown;
+
+	constructor(options: TerrainRendererOptions) {
+		const { streamer, jobs } = options;
+		this.#streamer = streamer;
+		this.#jobs = jobs;
+		this.#grid = streamer.grid;
+		const { intervals } = this.#grid;
+		this.lod = new TerrainLod(this.#grid, streamer.world.tiles, options.lod);
+		for (const node of this.lod.nodes) {
+			this.#states.set(node, {
+				node,
+				data: undefined,
+				mesh: undefined,
+				uploadFrame: -1,
+				triangles: 0,
+				failedFrame: -RETRY_FRAMES,
+			});
+		}
+
+		this.#material = createTerrainMaterial(intervals);
+		const row = intervals + 1;
+		const positions = new Float32Array(row * row * 3);
+		for (let vertex = 0; vertex < row * row; vertex++) {
+			positions[vertex * 3] = vertex % row;
+			positions[vertex * 3 + 1] = Math.floor(vertex / row);
+		}
+		this.#positions = new BufferAttribute(positions, 3);
+		this.#index = new BufferAttribute(gridIndex(intervals), 1);
+
+		this.#uploads = new FrameBudget(options.uploadBudget ?? 2.25 * 2 ** 20);
+		this.#pool = new MemoryPool<TileState>({
+			budget: options.memoryBudget ?? 192 * 2 ** 20,
+			evict: (state) => this.#drop(state),
+		});
+		this.#keep = (state) => state.node.requiredFrame === this.lod.frame;
+		this.#queue = new RequestQueue<TileState>({
+			concurrency: options.meshConcurrency ?? 4,
+			maxPending: 128,
+			run: (state, signal) => this.#build(state, signal),
+			onError: (state, error) => {
+				state.failedFrame = this.lod.frame;
+				this.#lastError = error;
+			},
+		});
+		this.object.name = "terrain";
+	}
+
+	get stats(): Readonly<TerrainStats> {
+		return this.#stats;
+	}
+
+	/** The most recent failure to build a mesh. */
+	get lastError(): unknown {
+		return this.#lastError;
+	}
+
+	/** Converts a world position to this frame's scene coordinates. */
+	toScene(easting: number, northing: number, height: number, target: Vector3): Vector3 {
+		const { spacing } = this.#grid;
+		return target.set(
+			(this.#grid.toI(easting) - this.#originI) * spacing,
+			height,
+			-(this.#grid.toJ(northing) - this.#originJ) * spacing,
+		);
+	}
+
+	/**
+	 * Selects and requests tiles, and positions `camera` at the viewer. Set the
+	 * camera's rotation and projection first.
+	 */
+	update(camera: PerspectiveCamera, viewer: TerrainViewer): void {
+		const grid = this.#grid;
+		const frame = this.lod.frame + 1;
+		this.#finishUploads(frame);
+
+		const view = this.#view;
+		view.easting = viewer.easting;
+		view.northing = viewer.northing;
+		view.height = viewer.height;
+		view.pixelScale = (viewer.viewportHeight * camera.projectionMatrix.elements[5]!) / 2;
+		this.lod.update(view, viewer.seconds, viewer.immediate);
+
+		this.#requestTiles();
+		this.#startUploads(frame);
+
+		this.#originI = Math.round(grid.toI(viewer.easting));
+		this.#originJ = Math.round(grid.toJ(viewer.northing));
+		this.#material.setOrigin(this.#originI * grid.spacing, this.#originJ * grid.spacing);
+		this.toScene(viewer.easting, viewer.northing, viewer.height, camera.position);
+		camera.updateMatrixWorld();
+		this.#place(camera);
+
+		this.#pool.trim(frame, 4);
+		this.#stats.meshes = this.#pool.count;
+		this.#stats.gpuBytes = this.#pool.bytes;
+		this.#stats.waiting =
+			this.#queue.pendingCount +
+			this.#queue.activeCount +
+			this.#built.length +
+			this.#uploading.length;
+	}
+
+	dispose(): void {
+		this.#queue.cancelUnless(() => false);
+		this.#pool.clear();
+		this.#material.material.dispose();
+	}
+
+	/** Meshes rendered once since `#startUploads` are now in GPU memory. */
+	#finishUploads(frame: number): void {
+		for (let k = this.#uploading.length - 1; k >= 0; k--) {
+			const state = this.#uploading[k]!;
+			if (state.uploadFrame >= frame) continue;
+			const { mesh, node } = state;
+			this.#uploading[k] = this.#uploading[this.#uploading.length - 1]!;
+			this.#uploading.pop();
+			if (!mesh) continue;
+			mesh.visible = false;
+			mesh.geometry.setDrawRange(0, Infinity);
+			// The GPU has the data now, so do not keep another copy of it.
+			(mesh.geometry.getAttribute("terrainHeights") as BufferAttribute).array = NO_HEIGHTS;
+			(mesh.geometry.getAttribute("terrainNormals") as BufferAttribute).array = NO_NORMALS;
+			node.ready = true;
+		}
+	}
+
+	#requestTiles(): void {
+		const { lod } = this;
+		for (let k = 0; k < lod.requiredCount; k++) {
+			const node = lod.required[k]!;
+			if (!node.published) continue;
+			const state = this.#states.get(node)!;
+			if (state.mesh) {
+				this.#pool.touch(state, lod.frame);
+				continue;
+			}
+			if (state.data || this.#queue.isActive(state)) continue;
+			if (lod.frame - state.failedFrame < RETRY_FRAMES) continue;
+			const size = this.#grid.span(node.level) * this.#grid.spacing;
+			// Coarser tiles come first at the same distance: finer ones depend on them.
+			const priority = node.distance / size - node.level * 0.01;
+			const entry = this.#streamer.entry(node.level, node.x, node.y)!;
+			const tile = this.#streamer.want(entry, priority);
+			if (tile && node.error < 0) {
+				node.min = tile.min;
+				node.max = tile.max;
+			}
+			let parentReady = true;
+			const { parent } = node;
+			if (parent?.published) {
+				const parentEntry = this.#streamer.entry(parent.level, parent.x, parent.y)!;
+				parentReady = this.#streamer.want(parentEntry, priority) !== undefined;
+			}
+			if (tile && parentReady) this.#queue.request(state, priority);
+		}
+		this.#queue.cancelUnless(this.#keep);
+		this.#queue.pump();
+	}
+
+	async #build(state: TileState, signal: AbortSignal): Promise<void> {
+		const { node } = state;
+		const tile = this.#streamer.getTile(node.level, node.x, node.y);
+		const { parent } = node;
+		const parentTile =
+			parent?.published && this.#streamer.getTile(parent.level, parent.x, parent.y);
+		if (!tile || (parent?.published && !parentTile)) return;
+		const input: TerrainMeshInput = {
+			layout: tileLayout(this.#grid),
+			spacing: this.#grid.step(node.level) * this.#grid.spacing,
+			samples: tile.samples,
+			...(parentTile && {
+				parent: {
+					samples: parentTile.samples,
+					east: node.x % 2 === 0 ? 0 : 1,
+					north: node.y % 2 === 0 ? 0 : 1,
+				},
+			}),
+		};
+		const data = await this.#jobs.run("mesh", input);
+		if (signal.aborted) return;
+		node.error = data.error;
+		state.data = data;
+		this.#built.push(state);
+	}
+
+	#startUploads(frame: number): void {
+		this.#uploads.beginFrame();
+		// Drop what is no longer needed instead of spending the budget on it.
+		for (let k = this.#built.length - 1; k >= 0; k--) {
+			const state = this.#built[k]!;
+			if (state.node.requiredFrame === frame) continue;
+			state.data = undefined;
+			this.#removeBuilt(k);
+		}
+		while (this.#built.length > 0) {
+			let best = 0;
+			for (let k = 1; k < this.#built.length; k++) {
+				if (this.#built[k]!.node.distance < this.#built[best]!.node.distance) best = k;
+			}
+			const state = this.#built[best]!;
+			const data = state.data!;
+			const bytes =
+				data.heights.byteLength + data.normals.byteLength + (data.index?.byteLength ?? 0);
+			if (!this.#uploads.take(bytes)) return;
+			this.#removeBuilt(best);
+			state.data = undefined;
+			state.uploadFrame = frame;
+			state.mesh = this.#createMesh(data);
+			state.triangles = (data.index?.length ?? this.#index.count) / 3;
+			this.#pool.add(state, bytes, frame);
+			this.object.add(state.mesh);
+			this.#uploading.push(state);
+		}
+	}
+
+	#removeBuilt(index: number): void {
+		this.#built[index] = this.#built[this.#built.length - 1]!;
+		this.#built.pop();
+	}
+
+	#createMesh(data: TerrainMeshData): TileMesh {
+		const geometry = new BufferGeometry();
+		geometry.setAttribute("position", this.#positions);
+		geometry.setAttribute("terrainHeights", new BufferAttribute(data.heights, 2));
+		geometry.setAttribute("terrainNormals", new BufferAttribute(data.normals, 4, true));
+		geometry.setIndex(data.index ? new BufferAttribute(data.index, 1) : this.#index);
+		// Rendered once as a single triangle squashed to nothing by the zero
+		// placement below, which uploads the buffers ahead of their use.
+		geometry.setDrawRange(0, 3);
+		const mesh = new Mesh(geometry, this.#material.material) as unknown as TileMesh;
+		mesh.userData = { placement: new Vector4(), edgeMorph: new Vector4() };
+		mesh.visible = geometry.index!.count > 0;
+		mesh.frustumCulled = false;
+		mesh.matrixAutoUpdate = false;
+		return mesh;
+	}
+
+	#drop(state: TileState): void {
+		const { mesh, node } = state;
+		if (!mesh) return;
+		this.object.remove(mesh);
+		mesh.dispose();
+		// Disposing a geometry destroys all its buffers, so detach the shared ones.
+		mesh.geometry.deleteAttribute("position");
+		if (mesh.geometry.index === this.#index) mesh.geometry.setIndex(null);
+		mesh.geometry.dispose();
+		state.mesh = undefined;
+		node.ready = false;
+	}
+
+	#place(camera: PerspectiveCamera): void {
+		const { lod } = this;
+		const grid = this.#grid;
+		for (let k = 0; k < this.#shown.length; k++) {
+			const { mesh, uploadFrame } = this.#shown[k]!;
+			if (mesh && uploadFrame !== lod.frame) mesh.visible = false;
+		}
+		this.#shown.length = 0;
+		this.#matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+		this.#frustum.setFromProjectionMatrix(
+			this.#matrix,
+			camera.coordinateSystem,
+			camera.reversedDepth,
+		);
+		const stats = this.#stats;
+		stats.shown = lod.shownCount;
+		stats.visible = 0;
+		stats.triangles = 0;
+		for (let k = 0; k < lod.shownCount; k++) {
+			const node = lod.shown[k]!;
+			const state = this.#states.get(node)!;
+			const { mesh } = state;
+			if (!mesh || !node.ready || state.triangles === 0) continue;
+			const step = grid.step(node.level);
+			const span = grid.span(node.level);
+			const size = span * grid.spacing;
+			const x = (node.x * span - this.#originI) * grid.spacing;
+			const z = -(node.y * span - this.#originJ) * grid.spacing;
+			this.#sphere.center.set(x + size / 2, (node.min + node.max) / 2, z - size / 2);
+			this.#sphere.radius = Math.hypot(size, size, node.max - node.min) / 2 + 1;
+			if (!this.#frustum.intersectsSphere(this.#sphere)) continue;
+			mesh.userData.placement.set(x, z, step * grid.spacing, node.morph);
+			mesh.userData.edgeMorph.fromArray(node.edgeMorph);
+			// Nearest first, so that hidden terrain is rejected by the depth test.
+			mesh.renderOrder = Math.round(node.distance);
+			mesh.visible = true;
+			this.#shown.push(state);
+			stats.visible++;
+			stats.triangles += state.triangles;
+		}
+	}
+}

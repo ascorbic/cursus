@@ -1,5 +1,55 @@
 # @ascorbic/cursus
 
-Streaming world client for [Cursus](https://github.com/ascorbic/cursus), an open-data model of Salisbury Plain.
+Streaming world client for [Cursus](https://github.com/ascorbic/cursus), an open-data model of Salisbury Plain. It reads the [published terrain format](../../docs/formats/terrain.md), version 0. See the [plan](../../docs/plan.md) for what is still to come.
 
-Nothing is implemented yet. See the [plan](../../docs/plan.md).
+| Entry point                  | Contents                                                                              | Needs     |
+| ---------------------------- | ------------------------------------------------------------------------------------- | --------- |
+| `@ascorbic/cursus/data`      | Loading manifests and tiles, lattice arithmetic, height queries. Also the main entry. | Nothing   |
+| `@ascorbic/cursus/streaming` | Requesting, decoding and evicting tiles                                               | A browser |
+| `@ascorbic/cursus/rendering` | Terrain with levels of detail                                                         | three.js  |
+| `@ascorbic/cursus/physics`   | A player who walks on the ground                                                      | Rapier    |
+| `@ascorbic/cursus/worker`    | The web worker started by `WorkerJobRunner`                                           | A browser |
+
+```ts
+import { loadWorld } from "@ascorbic/cursus/data";
+import { Walker } from "@ascorbic/cursus/physics";
+import { TerrainRenderer } from "@ascorbic/cursus/rendering";
+import { TileStreamer, WorkerJobRunner } from "@ascorbic/cursus/streaming";
+
+const world = await loadWorld("https://example.com/current/viewer/plain/present.json");
+const jobs = new WorkerJobRunner();
+const streamer = new TileStreamer({ world, jobs });
+const terrain = new TerrainRenderer({ streamer, jobs });
+const walker = await Walker.create({ streamer }, 412250, 142190);
+scene.add(terrain.object);
+
+// In every frame:
+streamer.beginFrame();
+walker.update(seconds, input);
+terrain.update(camera, { easting, northing, height, viewportHeight, seconds });
+streamer.endFrame();
+renderer.render(scene, camera);
+```
+
+[demos/viewer](../../demos/viewer) is a complete example.
+
+## Running the viewer
+
+From the root of the repository:
+
+```sh
+pnpm install
+pnpm --filter @ascorbic/cursus generate-world   # a made-up world, in data/synthetic
+pnpm build
+pnpm --filter @demo/viewer preview              # or `dev`, while working on the viewer
+```
+
+The viewer uses the built package, so run `pnpm build` again after changing it. To use other published data, set `CURSUS_WORLD_DIR` to its directory (absolute, or relative to the root of the repository):
+
+```sh
+CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
+```
+
+The page's query string can set the start (`e`, `n`, `bearing`), a different `world` URL, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `fog` (density per metre, or 0) and `pixelratio` (the highest allowed; the default is 1.5).
+
+`pnpm --filter @ascorbic/cursus check-world [directory] [easting northing]` checks published data without a browser: it loads every tile, compares neighbouring tiles and levels, and prints heights around a position.
