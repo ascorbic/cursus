@@ -405,7 +405,7 @@ def test_download_has_a_total_time_limit(
     fake: FakeService, service: Service, clock: Clock, tmp_path: Path
 ) -> None:
     fake.failures = [httpx.Response(200, stream=Trickle(clock, 300_000))]
-    with pytest.raises(ServiceError, match="longer than the limit of 1800 s"):
+    with pytest.raises(ServiceError, match="longer than the time limit"):
         service.download(DTM, tmp_path / "x.zip")
     assert clock.now < 1900
 

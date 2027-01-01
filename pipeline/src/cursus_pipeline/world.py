@@ -175,7 +175,7 @@ class World:
                 f"{absence(self.store, snapshot, missing[0])}"
             )
         if geofabrik.is_extract(snapshot):
-            self._run(f"cut OpenStreetMap extracts of {snapshot}", elements_task(snapshot))
+            self._run(f"cut the OpenStreetMap extract of {snapshot}", elements_task(snapshot))
         names = {tile.ea_name for tile in mapped}
         for tile in mapped:
             label = f"observe osm {tile.os_name}" + ("" if pinned else f" as of {snapshot}")

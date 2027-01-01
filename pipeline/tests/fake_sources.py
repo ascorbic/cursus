@@ -14,7 +14,7 @@ from urllib.parse import parse_qs
 
 import httpx
 import numpy as np
-from extracts import Region, boundary, plain
+from extracts import Published, boundary, plain
 from numpy.typing import NDArray
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -128,9 +128,7 @@ class FakeSources:
         # What Overpass says of its slots. These requests are only counted.
         self.slots = "Rate limit: 2\n2 slots available now.\n"
         self.slot_requests = 0
-        self.extracts = {
-            region: Region(plain(), boundary()) for region in ("wiltshire", "hampshire")
-        }
+        self.extract = Published(plain(), boundary())
         self.product = load("openmap-product")
         self.downloads = load("openmap-downloads")
         self.set_zip(openmap_zip())
@@ -224,21 +222,19 @@ class FakeSources:
         return copy.deepcopy(answer)
 
     def _extract(self, url: httpx.URL) -> httpx.Response:
-        *_, folder, name = url.path.split("/")
-        region = self.extracts.get(folder) or self.extracts[name.split("-")[0]]
-        dated = f"{folder}-{region.latest[2:].replace('-', '')}.osm.pbf"
-        if name.endswith("-latest.osm.pbf"):
-            # Two steps, as the service takes: into the folder, and then to the dated file.
-            inner = name.split("-")[0]
-            there = f"/{inner}/{name}" if folder != inner else f"/{inner}/{dated}"
-            where = url.path[: url.path.index("/england") + len("/england")] + there
-            return httpx.Response(307, headers={"location": where})
-        if name == f"{folder}.poly":
-            return httpx.Response(200, content=region.boundary)
+        folder, _, name = url.path.rpartition("/")
+        assert folder == "/europe/united-kingdom/england"
+        dated = f"england-{self.extract.latest[2:].replace('-', '')}.osm.pbf"
+        if name == "england-latest.osm.pbf":
+            return httpx.Response(307, headers={"location": f"{folder}/{dated}"})
+        if name == "england.poly":
+            return httpx.Response(200, content=self.extract.boundary)
         if name == f"{dated}.md5":
-            return httpx.Response(200, text=f"{region.md5}  {dated}\n")
-        assert re.fullmatch(rf"{folder}-\d{{6}}\.osm\.pbf(\.md5)?", name), name
-        return httpx.Response(200, content=region.content) if name == dated else httpx.Response(404)
+            return httpx.Response(200, text=f"{self.extract.md5}  {dated}\n")
+        assert re.fullmatch(r"england-\d{6}\.osm\.pbf(\.md5)?", name), name
+        if name == dated:
+            return httpx.Response(200, content=self.extract.content)
+        return httpx.Response(404)
 
     def _openmap(self, url: httpx.URL) -> httpx.Response:
         if "redirect" in url.params:

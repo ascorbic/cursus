@@ -1,4 +1,4 @@
-"""Tiny regional extracts, made from elements in the form that Overpass gives them."""
+"""Tiny extracts, made from elements in the form that Overpass gives them."""
 
 import hashlib
 from collections.abc import Iterable
@@ -119,8 +119,8 @@ def plain() -> bytes:
 
 
 @dataclass
-class Region:
-    """What the service has for a region. `latest` is the day of its newest file."""
+class Published:
+    """What the service has for England. `latest` is the day of its newest file."""
 
     content: bytes
     boundary: bytes

@@ -34,7 +34,7 @@ class Session:
     store: LayeredStore
     verify: bool
     refresh: bool
-    # The day of the OpenStreetMap extracts to mirror, if a certain one is wanted.
+    # The day of the OpenStreetMap extract to mirror, if a certain one is wanted.
     day: str | None = None
 
 
@@ -92,8 +92,7 @@ def _openstreetmap_jobs(_: Tile) -> Iterable[Job]:
         fetcher, store = session.fetcher, session.store
         day = session.day or geofabrik.choose_date(fetcher, store, refresh=session.refresh)
         return [
-            ingest(region, day, fetcher, store, verify=session.verify)
-            for region in geofabrik.REGIONS
+            ingest(day, fetcher, store, verify=session.verify)
             for ingest in (geofabrik.ingest, geofabrik.ingest_boundary)
         ]
 
@@ -140,8 +139,8 @@ SOURCES = {
         _terrain50_jobs,
     ),
     geofabrik.TASK_NAME: Source(
-        "OpenStreetMap for the whole area, from the extracts of one day: about 100 MB for the two "
-        "counties, whatever the tiles (Open Database Licence)",
+        "OpenStreetMap for the whole area, from the extract of England of one day: about 1.7 GB, "
+        "whatever the tiles (Open Database Licence)",
         _openstreetmap_jobs,
     ),
     overpass.TASK_NAME: Source(
@@ -215,13 +214,13 @@ def _add_refresh(parser: Any, summary: str) -> None:  # noqa: ANN401 (nor the ty
 
 def _add_extract_options(parser: argparse.ArgumentParser) -> None:
     which = parser.add_mutually_exclusive_group()
-    _add_refresh(which, "take the latest OpenStreetMap extracts, even if there are older ones")
+    _add_refresh(which, "take the latest OpenStreetMap extract, even if there is an older one")
     which.add_argument(
         "--date",
         type=_date,
         metavar="YYYY-MM-DD",
-        help="take the OpenStreetMap extracts of this day, such as the one that is pinned "
-        "(default: the latest there are in the store, or else the latest published)",
+        help="take the OpenStreetMap extract of this day, such as the one that is pinned "
+        "(default: the latest there is in the store, or else the latest published)",
     )
 
 

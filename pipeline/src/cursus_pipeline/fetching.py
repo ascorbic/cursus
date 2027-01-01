@@ -64,9 +64,10 @@ class Fetcher:
         attempts: int = ATTEMPTS,
         first_delay: float | None = None,
         longest_delay: float = LONGEST_DELAY,
+        max_seconds: float = MAX_SECONDS,
     ) -> T:
         """Call `request` with a deadline until it works, waiting longer after each failure."""
-        deadline = self._clock() + MAX_SECONDS
+        deadline = self._clock() + max_seconds
         delay = FIRST_DELAY if first_delay is None else first_delay
         for attempt in range(1, attempts + 1):
             try:
@@ -101,7 +102,7 @@ class Fetcher:
                 raise ServiceError(f"the response is larger than the limit of {limit} bytes")
             now = self._clock()
             if now > deadline:
-                raise ServiceError(f"it took longer than the limit of {MAX_SECONDS:.0f} s")
+                raise ServiceError("it took longer than the time limit")
             if (elapsed := now - window_start) >= SLOW_WINDOW:
                 if window_bytes < SLOW_BYTES_PER_SECOND * elapsed:
                     raise TransientError(

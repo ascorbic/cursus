@@ -1,7 +1,7 @@
 """Observe OpenStreetMap: from its elements to rows for each of the roles that they play.
 
 The task for a tile writes two tables: what the tile owns, and everything that touches it or the
-margin around it. A snapshot is made of regional extracts, which have been cut into a file for each
+margin around it. A snapshot is made of an extract, which has been cut into a file for each
 tile with its margin, or else of Overpass responses. Those have only what touches the tile itself,
 so the task reads the responses of the neighbours too.
 """
@@ -60,12 +60,11 @@ def absence(store: LayeredStore, snapshot: str, tile: Tile) -> str:
     """Why a snapshot does not have a tile."""
     keys = [source_key(snapshot, tile)]
     if geofabrik.is_extract(snapshot):
-        regions = geofabrik.source_keys(snapshot), geofabrik.boundary_keys(snapshot)
-        keys = [key for each in regions for key in each.values()]
+        keys = [geofabrik.source_key(snapshot), geofabrik.boundary_key(snapshot)]
     for key in keys:
         if not store.exists(key):
             return f"there is no {key}"
-    return f"the extracts of {' and '.join(geofabrik.REGIONS)} do not cover all of {tile.os_name}"
+    return f"the extract of {geofabrik.REGION} does not cover all of {tile.os_name}"
 
 
 def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task:
