@@ -4,6 +4,7 @@
 	"dates": "possible",
 	"observations": [
 		"osm",
+		"hedges",
 		"habitat",
 		"landcover",
 		"crops",

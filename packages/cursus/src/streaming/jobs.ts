@@ -10,6 +10,13 @@ import {
 	type WayRecord,
 } from "../data/vectors.ts";
 import { type BackdropMeshData, buildBackdropMesh } from "./backdrop-mesh.ts";
+import {
+	type BarrierDetail,
+	type BarrierDetailInput,
+	type BarrierMeshData,
+	buildBarrierDetail,
+	buildBarrierMesh,
+} from "./barrier-mesh.ts";
 import { buildDetailTextures } from "./detail-textures.ts";
 import { buildGroundCover, type CoverData, type CoverInput } from "./ground-cover.ts";
 import {
@@ -31,6 +38,8 @@ import { buildTreeKit, type TreeKit, type TreeKitInput } from "./tree-textures.t
 export interface VectorChunkData {
 	records: VectorChunk;
 	mesh: SolidMeshData | undefined;
+	/** Its hedges and walls, ready to draw. */
+	barriers: BarrierMeshData | undefined;
 }
 
 /** A chunk's trees, and the same ready to draw. */
@@ -65,6 +74,7 @@ export interface TerrainJobs {
 		output: HouseMeshData | undefined;
 	};
 	"house-textures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
+	"barrier-detail": { input: BarrierDetailInput; output: BarrierDetail | undefined };
 	contact: { input: ContactInput; output: Uint8Array<ArrayBuffer> };
 	"detail-textures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
 	"tree-kit": { input: TreeKitInput; output: TreeKit };
@@ -102,8 +112,14 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		case "vectors": {
 			const records = decodeVectors(job.input.buffer);
 			const mesh = buildSolidMesh(records, job.input.chunkSize);
-			const transfer = mesh ? [mesh.positions.buffer, mesh.surfaces.buffer, mesh.index.buffer] : [];
-			return { output: { records, mesh }, transfer };
+			const barriers = buildBarrierMesh(records.barriers);
+			const transfer = [
+				...(mesh ? [mesh.positions, mesh.surfaces, mesh.index] : []),
+				...(barriers
+					? [barriers.positions, barriers.surfaces, barriers.looks, barriers.near, barriers.far]
+					: []),
+			].map(({ buffer }) => buffer);
+			return { output: { records, mesh, barriers }, transfer };
 		}
 		case "backdrop": {
 			const { edge, land, layout } = job.input;
@@ -147,6 +163,13 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		case "house-textures": {
 			const output = buildHouseTextures(job.input.size);
 			return { output, transfer: [output.buffer] };
+		}
+		case "barrier-detail": {
+			const output = buildBarrierDetail(job.input);
+			const transfer = output
+				? Object.values(output).flatMap((part) => (part ? Object.values(part.columns) : []))
+				: [];
+			return { output, transfer: transfer.map(({ buffer }) => buffer) };
 		}
 		case "contact": {
 			const output = buildContact(job.input);

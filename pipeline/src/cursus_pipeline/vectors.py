@@ -16,12 +16,14 @@ import shapely
 from numpy.typing import NDArray
 
 from cursus_pipeline import classes, heights, rasters, tables
+from cursus_pipeline.barriers import barriers_key
 from cursus_pipeline.decks import slabs_key
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.heights import ORIGIN_EAST, ORIGIN_NORTH, canonical_json
 from cursus_pipeline.rasters import Mosaic
 from cursus_pipeline.solids import solids_key
 from cursus_pipeline.tables import (
+    Barrier,
     Centreline,
     Roof,
     Slab,
@@ -58,7 +60,8 @@ TREE = np.dtype(
 assert TREE.itemsize == 16
 
 type Record = dict[str, Any]
-# The kinds of record that every chunk has a list of, by its name. One with decks has those too.
+# The kinds of record that every chunk has a list of, by its name. One with decks or barriers has
+# those too.
 RECORDS = ("blocks", "buildings", "sites", "ways")
 
 
@@ -324,17 +327,69 @@ def _highway(value: object) -> str | None:
     return kind if key == "highway" and kind else None
 
 
+def barrier_records(barrier: Barrier) -> Iterator[tuple[Chunk, Record]]:
+    """The pieces that the edges of chunks cut a barrier into, in order, without their `part`."""
+    points = np.column_stack(
+        [shapely.get_coordinates(barrier.geometry), barrier.grounds, barrier.heights]
+    )
+    for chunk, line in cut_points(points):
+        yield (
+            chunk,
+            {
+                "id": barrier.feature,
+                "class": barrier.class_,
+                "name": barrier.name,
+                "state": barrier.state,
+                "version": barrier.version,
+                "confidence": barrier.confidence,
+                "bounds": _bounds(chunk, shapely.LineString(line[:, :2])),
+                "line": [
+                    [*chunk.place(east, north), centimetres(ground)]
+                    for east, north, ground, _ in line.tolist()
+                ],
+                "heights": [centimetres(height) for height in line[:, 3].tolist()],
+                "width": centimetres(barrier.width),
+                "heightSource": barrier.height_source,
+                "form": barrier.form,
+                "material": barrier.material,
+            },
+        )
+
+
+def cut_points(points: NDArray[np.float64]) -> list[tuple[Chunk, NDArray[np.float64]]]:
+    """Cut a line exactly at the edges of chunks. Each point is an easting, a northing and values
+    that go evenly from one point to the next."""
+    pieces: list[tuple[Chunk, list[NDArray[np.float64]]]] = []
+    for start, end in pairwise(points):
+        ends = [Station(float(each[0]), float(each[1]), None, None) for each in (start, end)]
+        path = [start]
+        for crossing in _crossings(*ends):
+            place = np.array([crossing.easting, crossing.northing])
+            share = np.hypot(*(place - start[:2])) / np.hypot(*(end[:2] - start[:2]))
+            path.append(np.concatenate([place, start[2:] + share * (end[2:] - start[2:])]))
+        for one, other in pairwise([*path, end]):
+            if (one[:2] == other[:2]).all():
+                continue
+            chunk = chunk_at(*((one[:2] + other[:2]) / 2).tolist())
+            if not pieces or pieces[-1][0] != chunk:
+                pieces.append((chunk, [one]))
+            pieces[-1][1].append(other)
+    return [(chunk, np.array(line)) for chunk, line in pieces]
+
+
 def chunk_records(
     solids: Iterable[Solid],
     sites: Iterable[Version],
     ways: Iterable[Version],
     centrelines: Iterable[Centreline],
+    barriers: Iterable[Barrier] = (),
 ) -> dict[Chunk, dict[str, list[Record]]]:
     """Every record of some features, by chunk and kind, in the order that they are written."""
     chunks: dict[Chunk, dict[str, list[Record]]] = {}
 
     def add(chunk: Chunk, kind: str, record: Record) -> None:
-        chunks.setdefault(chunk, {name: [] for name in RECORDS})[kind].append(record)
+        kinds = chunks.setdefault(chunk, {name: [] for name in RECORDS})
+        kinds.setdefault(kind, []).append(record)
 
     for solid in solids:
         for chunk in chunks_of(solid.geometry):
@@ -357,6 +412,11 @@ def chunk_records(
         if way.feature in lines:
             for chunk, record in way_records(way, lines[way.feature], junctions):
                 add(chunk, "ways", record)
+    pieces: dict[str, int] = defaultdict(int)
+    for barrier in sorted(barriers, key=lambda each: (each.feature, each.part)):
+        for chunk, record in barrier_records(barrier):
+            add(chunk, "barriers", {**record, "part": pieces[barrier.feature]})
+            pieces[barrier.feature] += 1
     for kinds in chunks.values():
         for records in kinds.values():
             records.sort(key=lambda each: (each["id"], each["part"]))
@@ -483,6 +543,7 @@ def vector_sources(reconstruction: str, tile: Tile) -> dict[str, str]:
         "sites": feature_key(reconstruction, "site", tile, "features"),
         "ways": feature_key(reconstruction, "way", tile, "features"),
         "centrelines": centreline_key(reconstruction, tile),
+        "barriers": barriers_key(reconstruction, tile),
     }
 
 
@@ -494,6 +555,7 @@ def read_records(paths: Iterable[Mapping[str, Any]]) -> dict[Chunk, dict[str, li
         tables.read_all((each["sites"] for each in found), Version),
         tables.read_all((each["ways"] for each in found), Version),
         tables.read_all((each["centrelines"] for each in found), Centreline),
+        tables.read_all((each["barriers"] for each in found), Barrier),
     )
 
 

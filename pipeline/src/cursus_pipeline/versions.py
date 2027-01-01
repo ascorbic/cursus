@@ -17,7 +17,7 @@ from shapely.affinity import translate
 from shapely.geometry import shape
 from shapely.geometry.base import BaseGeometry
 
-from cursus_pipeline import authored, identity, tables
+from cursus_pipeline import authored, hedges, identity, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import (
     Authored,
@@ -134,7 +134,8 @@ def observed_version(row: Observation, ledger: Ledger) -> Version:
             nodes=row.nodes,
             geometry=row.geometry,
             evidence=(row.obs_id,),
-            confidence="mapped",
+            # What is found by a rule in a measurement is a step short of what someone drew.
+            confidence="inferred" if row.source == hedges.LAYER else "mapped",
             patched_by=(),
             owner_tile="",
         )
@@ -393,10 +394,12 @@ def features_task(
     files: Authored,
     tiles: Sequence[Tile],
     observed: Mapping[str, tuple[str, Collection[Tile]]],
+    hedged: Mapping[Tile, str] | None = None,
 ) -> Task:
     """Select the features of a reconstruction.
 
     `observed` has, for each layer that the plan admits, its snapshot and the tiles that have it.
+    `hedged` has the keys of the hedges that are found in lidar, which have no snapshot.
     """
     overrides = files.files("overrides", ".json")
     versions = files.files("features", ".geojson")
@@ -404,6 +407,9 @@ def features_task(
         f"{layer}_{tile.ea_name.lower()}": table_key(layer, snapshot, tile, "observations")
         for layer, (snapshot, available) in observed.items()
         for tile in sorted(available)
+    }
+    observations |= {
+        f"hedges_{tile.ea_name.lower()}": key for tile, key in sorted((hedged or {}).items())
     }
     # The ledger only says which feature an observation stands for.
     ledger = {"ledger": files.ledger} if observations and files.ledger.is_file() else {}

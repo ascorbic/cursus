@@ -55,6 +55,10 @@ class Detection:
     # the second for the 9, which finds the corners of flat roofs too.
     roughness: float = 0.5
     level: float = 0.1
+    # A peak this little above a hedge, as a share of its height, is the hedge. It is as wide as the
+    # hedge and this much more on each side.
+    hedge: float = 1.5
+    beside: float = 0.5
     # No tree stands this near a building or a standing stone.
     clearance: float = 2.0
 
@@ -238,6 +242,27 @@ def blocked_by(
     ]
 
 
+def in_hedges(points: Points, hedges: Sequence[Version], options: Detection) -> NDArray[np.bool_]:
+    """Which trees are only the top of a hedge. Those that stand well above it are trees."""
+    found = np.zeros(len(points[0]), dtype=np.bool_)
+    rows = [
+        (each.geometry, _size(each, "width", 1.6) / 2, _size(each, "height", 1.8))
+        for each in hedges
+        if each.class_ == "barrier.hedge"
+    ]
+    places = shapely.points(points[0], points[1])
+    shapes = np.array([shape for shape, _, _ in rows], dtype=object)
+    reach = np.array([half + options.beside for _, half, _ in rows])
+    hedge_of, tree_of = shapely.STRtree(places).query(shapes, predicate="dwithin", distance=reach)
+    highest = np.array([height * options.hedge for _, _, height in rows])
+    found[tree_of[points[2][tree_of] <= highest[hedge_of]]] = True
+    return found
+
+
+def _size(version: Version, name: str, otherwise: float) -> float:
+    return float(version.attrs.get(name) or otherwise)
+
+
 # The types of tree in the woods of the forest inventory. Other woods there give no type.
 WOOD_TYPES = {
     "cover.wood.broadleaved": "broadleaved",
@@ -358,6 +383,12 @@ def trees_task(
         with rasterio.open(context.input("ground")) as raster:
             ground = raster.read(1)[::-1][rows, columns].astype(np.float64)
         kept = np.isfinite(ground) & (blocked[rows, columns] == 0)
+        in_hedge = 0
+        if producer == "detected":
+            barriers = tables.read(context.input("barrier"), Version)
+            hedged = in_hedges(points, barriers, options)
+            in_hedge = int((hedged & kept).sum())
+            kept &= ~hedged
         points, kinds = (eastings[kept], northings[kept], tall[kept]), kinds[kept]
         details: dict[str, Json] = {}
         known = genera.nothing(len(kinds))
@@ -384,7 +415,12 @@ def trees_task(
         }
         count = tables.write_trees(context.output(trees_key(plan.name, tile)), found)
         of_type = np.bincount(found["type"], minlength=len(TREE_TYPES)).tolist()
-        return {"trees": count, "types": dict(zip(TREE_TYPES, of_type, strict=True)), **details}
+        return {
+            "trees": count,
+            "types": dict(zip(TREE_TYPES, of_type, strict=True)),
+            "in_hedges": in_hedge,
+            **details,
+        }
 
     edited = Reconstruction(plan.name, edited=True)
     return Task(
@@ -410,7 +446,12 @@ def trees_task(
             "decks": decks_key(plan.name, tile),
             **{
                 kind: feature_key(plan.name, kind, tile, "touches")
-                for kind in ("building", "way", "site")
+                for kind in (
+                    "building",
+                    "way",
+                    "site",
+                    *(("barrier",) if producer == "detected" else ()),
+                )
             },
             **{name: canopy_key(canopies[each]) for each, name in names.items()},
             **({"woods": woods} if woods else {}),

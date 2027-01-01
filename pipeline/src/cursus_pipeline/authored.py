@@ -30,7 +30,17 @@ from cursus_pipeline.tables import (
 DIRECTORY = REPOSITORY_ROOT / "authored"
 
 # Observation layers that a source can be pinned for.
-LAYERS = ("osm", "habitat", "landcover", "crops", "woods_nfi", "bareness", "species", "greenness")
+LAYERS = (
+    "osm",
+    "hedges",
+    "habitat",
+    "landcover",
+    "crops",
+    "woods_nfi",
+    "bareness",
+    "species",
+    "greenness",
+)
 
 # How a reconstruction treats dates that are not exactly known.
 type DateRule = Literal["possible", "certain"]
@@ -313,6 +323,7 @@ def read_versions(path: Path) -> Iterator[AuthoredVersion]:
 
 
 SHAPES: Mapping[str, tuple[str, ...]] = {
+    "barrier": ("LineString", "Point"),
     "way": ("LineString",),
     "building": ("Polygon", "MultiPolygon"),
     "wood": ("Polygon", "MultiPolygon"),

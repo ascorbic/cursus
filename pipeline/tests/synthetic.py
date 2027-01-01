@@ -62,6 +62,11 @@ NODES: dict[int, Point] = {
     42: (255, 57),
     51: (195, 40),
     52: (203, 76),
+    # A fence, which the track goes through and a chunk edge cuts, and a wall.
+    61: (298, 95),
+    62: (298, 165),
+    71: (64, 146),
+    72: (90, 146),
     31: (20, 20),
     32: (380, 30),
 }
@@ -91,7 +96,14 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     ),
     # As the real one is mapped: the road has no tag, and the lane is a tunnel.
     9005: ([51, 52], {"highway": "track", "tunnel": "yes", "layer": "-1"}),
+    9061: ([61, 62], {"barrier": "fence", "fence_type": "split_rail"}),
+    9071: ([71, 72], {"barrier": "wall", "wall": "brick", "height": "1.4"}),
     9090: ([31, 32], {"highway": "proposed", "proposed": "trunk"}),
+}
+
+# Single nodes: a gate in the fence, which is not one of its vertices.
+POINTS: dict[int, tuple[Point, dict[str, str]]] = {
+    9065: ((298, 110), {"barrier": "gate"}),
 }
 
 
@@ -175,6 +187,11 @@ TREES: dict[Point, float] = {
     (100.5, 70.5): 7,
     (76.5, 154.5): 7,
 }
+
+# A hedge that only the surface model shows, over the edge of the tiles: from west to east, with a
+# gateway, and how high it is. It is 2 m wide.
+HEDGE, HEDGE_HEIGHT = ((150, 228), (245, 228)), 1.9
+GATEWAY = (215, 221)
 
 # A modern ditch over the edge of the tiles, which a terrain edit fills in.
 DITCH = (185, 170, 215, 195)
@@ -320,6 +337,22 @@ def responses(snapshot: str = SNAPSHOT) -> dict[Tile, dict[str, Any]]:
             found[WEST].append(element)
         if max(x for x, _ in points) >= edge:
             found[EAST].append(element)
+    for number, ((x, y), tags) in POINTS.items():
+        (longitude,), (latitude,) = to_degrees(eastings=[CORNER[0] + x], northings=[CORNER[1] + y])
+        found[WEST if x <= WEST.bounds[2] - CORNER[0] else EAST].append(
+            {
+                "type": "node",
+                "id": number,
+                "lat": round(latitude, 7),
+                "lon": round(longitude, 7),
+                "timestamp": "2026-11-01T12:00:00Z",
+                "version": 1,
+                "changeset": 1,
+                "user": "invented",
+                "uid": 1,
+                "tags": tags,
+            }
+        )
     return {
         tile: {
             "version": 0.6,
@@ -384,6 +417,10 @@ def surface(x: Metres, y: Metres) -> Metres:
         (west, south), (east, north) = corners[0], corners[2]
         inside = (x > west) & (x < east) & (y > south) & (y < north)
         above = np.where(inside, np.maximum(above, height), above)
+    (start, middle), (end, _) = HEDGE
+    along = (x > start) & (x < end) & ~((x > GATEWAY[0]) & (x < GATEWAY[1]))
+    hedge = along & (np.abs(y - middle) < 1)
+    above = np.where(hedge, np.maximum(above, HEDGE_HEIGHT + np.mod(np.floor(x), 3) * 0.1), above)
     under_deck = (y > DECK[0]) & (y < DECK[1])
     return ground(x, y) + np.where(under_deck, cutting(x, y), 0) + above
 

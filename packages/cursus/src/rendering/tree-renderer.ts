@@ -143,6 +143,11 @@ export class TreeRenderer {
 		return this.#ready;
 	}
 
+	/** Pictures of sprays of leaves, for hedges to share, once they have been made. */
+	get leaves(): DataArrayTexture | undefined {
+		return this.#made?.leaves;
+	}
+
 	/** Chunks that have yet to be laid out or sent to the GPU, and the models until they are made. */
 	get waiting(): number {
 		if (!this.#made) return this.#failed ? 0 : 1;

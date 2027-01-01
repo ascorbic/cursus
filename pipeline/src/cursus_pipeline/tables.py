@@ -25,9 +25,9 @@ from cursus_pipeline.tiles import TILE_SIZE, Tile
 type Attributes = dict[str, str | int | float | bool | None]
 type BoundKind = Literal["known", "approximate", "unknown", "open"]
 
-ROLES = ("way", "building", "wood", "site", "water", "landuse", "cover", "crop")
+ROLES = ("way", "building", "wood", "site", "barrier", "water", "landuse", "cover", "crop")
 # The roles that have persistent identity. Each is a kind of feature.
-KINDS = ("building", "site", "way", "wood")
+KINDS = ("barrier", "building", "site", "way", "wood")
 CONFIDENCES = ("surveyed", "mapped", "inferred", "conjectural")
 
 # The fixed vocabulary of classes, by role. Extend it here and in the specification.
@@ -36,6 +36,7 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
     "building": ("building",),
     "wood": ("wood",),
     "site": ("site.barrow", "site.stone", "site.monument"),
+    "barrier": ("barrier.fence", "barrier.gate", "barrier.hedge", "barrier.wall"),
     "water": ("water.area", "water.line"),
     "landuse": ("landuse",),
     "cover": (
@@ -93,6 +94,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "min_height": (int, float),
     "top_level": (int, float),
     "underside_level": (int, float),
+    "width": (int, float),
+    "form": str,
     "material": str,
     "wall": str,
     "cover": str,
@@ -126,6 +129,20 @@ COVERS = ("tile", "red_tile", "brown_tile", "grey_tile", "slate", "thatch", "met
 FABRIC: Mapping[str, tuple[str, ...]] = {"wall": WALLS, "cover": COVERS}
 # What a roof can be. A ridge runs along the middle of one that is gabled or hipped.
 ROOFS = ("flat", "gabled", "hipped", "mono-pitch")
+# What a wall or a fence can be made of.
+BARRIER_MATERIALS = (
+    "brick",
+    "chalk",
+    "cob",
+    "concrete",
+    "flint",
+    "metal",
+    "stone",
+    "wood",
+)
+# How a fence is made: strands of wire on posts, wire mesh, two or three rails, upright bars, or
+# boards that hide what is behind.
+FENCE_FORMS = ("wire", "mesh", "rails", "bars", "boards")
 # The attributes that shape a stone. Without them it is its outline, raised straight up.
 SHAPE = ("taper", "lean_east", "lean_north", "slope_east", "slope_north")
 
@@ -345,6 +362,31 @@ class Solid:
 
 
 @dataclass(frozen=True)
+class Barrier:
+    """A stretch of a hedge, a fence or a wall without a gap in it, on the finished ground."""
+
+    feature: str
+    # Position among the stretches of its feature, from 0.
+    part: int
+    class_: str
+    name: str | None
+    state: str
+    version: str
+    confidence: str
+    # One of FENCE_FORMS and one of BARRIER_MATERIALS, where they are known.
+    form: str | None
+    material: str | None
+    width: float
+    # `measured` in lidar, `mapped` by the source, `authored`, or `inferred` from what it is.
+    height_source: str
+    # For each vertex of its line, the ground and its height above that.
+    grounds: tuple[float, ...]
+    heights: tuple[float, ...]
+    geometry: BaseGeometry
+    owner_tile: str
+
+
+@dataclass(frozen=True)
 class Deck:
     """A place where a way is carried over a gap in the terrain, or might be."""
 
@@ -514,6 +556,12 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "open": pa.list_(pa.bool_()),
         "classes": pa.list_(pa.uint8()),
     },
+    Barrier: {
+        "part": pa.int32(),
+        "width": pa.float64(),
+        "grounds": pa.list_(pa.float64()),
+        "heights": pa.list_(pa.float64()),
+    },
     Solid: {
         "part": pa.int32(),
         "base": pa.float64(),
@@ -532,6 +580,7 @@ _ORDER: Mapping[type, tuple[str, ...]] = {
     Centreline: ("way", "part"),
     Deck: ("way", "start"),
     Slab: ("way", "part"),
+    Barrier: ("feature", "part"),
     Solid: ("record", "feature", "part"),
 }
 
@@ -766,12 +815,17 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
             not isinstance(value, allowed) or (isinstance(value, bool) and allowed is not bool)
         ):
             raise TableError(f"{where}: {name} cannot be {value!r}")
-    if (material := attrs.get("material")) is not None and material not in MATERIALS:
+    if (material := attrs.get("material")) is not None and material not in (
+        *MATERIALS,
+        *BARRIER_MATERIALS,
+    ):
         raise TableError(f"{where}: {material!r} is not a material: see tables.MATERIALS")
     for name, known in FABRIC.items():
         for each in (name, f"{name}_mapped"):
             if (made := attrs.get(each)) is not None and made not in known:
                 raise TableError(f"{where}: {made!r} is not a {name}: see tables.FABRIC")
+    if (form := attrs.get("form")) is not None and form not in FENCE_FORMS:
+        raise TableError(f"{where}: {form!r} is not a form of fence: see tables.FENCE_FORMS")
 
 
 def check_class(role: str, class_: str, where: str) -> None:

@@ -37,6 +37,7 @@ export {
 } from "./data/tile.ts";
 export { decodeTrees, loadTreeChunk, TREE_TYPES, TreeChunk, type TreeType } from "./data/trees.ts";
 export {
+	type BarrierRecord,
 	type BlockRecord,
 	type BuildingRecord,
 	type Confidence,

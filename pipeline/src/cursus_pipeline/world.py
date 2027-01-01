@@ -18,10 +18,12 @@ import brotli
 from cursus_pipeline import (
     backdrop,
     bareness,
+    barriers,
     classes,
     decks,
     geofabrik,
     greenness,
+    hedges,
     heights,
     identity,
     registration,
@@ -229,6 +231,23 @@ class World:
         for tile in self.tiles:
             self.observe_leaves(tile)
 
+    def observe_hedges(self) -> dict[Tile, str]:
+        """Find the hedges of every tile that has a surface model, if the reconstruction admits
+        them. Gives the keys. Like all features, they are made for the whole area at once."""
+        if hedges.LAYER not in self.plan.observations:
+            return {}
+        found = {}
+        mapped = self.observe_osm()
+        for tile in sorted(set(self.surfaces) & set(mapped)):
+            around = {each: self.surveys[each] for each in trees.near(tile, self.surfaces)}
+            for each in sorted(around):
+                self.observe_canopy(each)
+            osm = table_key(LAYER, self.snapshot, tile, "touches")
+            task = hedges.observe_task(tile, around, osm, self.snapshot)
+            self._run(f"observe {hedges.LAYER} {tile.os_name}", task)
+            found[tile] = hedges.observations_key(self.snapshot, tile)
+        return found
+
     def _images(self, layer: str) -> tuple[str, dict[Tile, dict[str, str]]]:
         """The snapshot of satellite images that is pinned for a layer, and what each tile needs of
         it."""
@@ -328,11 +347,13 @@ class World:
 
     def features(self) -> None:
         observed = {}
-        # Only OpenStreetMap gives features their identity. Other layers will add to them.
+        # Only OpenStreetMap gives features an identity that lasts.
         if LAYER in self.plan.observations:
             self.observe_osm()
             observed[LAYER] = (self.snapshot, self.mapped)
-        task = features_task(self.plan, self.authored, sorted(self.surveys), observed)
+        task = features_task(
+            self.plan, self.authored, sorted(self.surveys), observed, self.observe_hedges()
+        )
         self._run(f"features {self.plan.name}", task)
 
     def graph(self) -> None:
@@ -434,6 +455,21 @@ class World:
         task = solids.solids_task(self.plan.name, tile, sources, canopies)
         self._run(f"solids {tile.os_name}", task)
 
+    def barriers(self, tile: Tile) -> None:
+        """The hedges, fences and walls of a tile, on the finished ground."""
+        self.features()
+        lines = [each.geometry for each in self._features("barrier", tile, "features")]
+        sources = near(self.surveys, lines, 2) | {tile}
+        for source in sorted(sources):
+            self.ground(source)
+        canopies = {}
+        if hedges.LAYER in self.plan.observations:
+            canopies = {each: self.surveys[each] for each in sources if each in self.surfaces}
+            for source in sorted(canopies):
+                self.observe_canopy(source)
+        task = barriers.barriers_task(self.plan.name, tile, sources, canopies)
+        self._run(f"barriers {tile.os_name}", task)
+
     def classes(self, tile: Tile) -> None:
         self.ground(tile)
         cover, observed = self._cover, {}
@@ -517,6 +553,7 @@ class World:
         for tile in self.tiles:
             self.solids(tile)
             self.centrelines(tile)
+            self.barriers(tile)
             keys = vectors.vector_sources(self.plan.name, tile)
             paths = {name: self.store.local_path(key) for name, key in keys.items()}
             for chunk in vectors.read_records([paths]):
@@ -638,7 +675,9 @@ class World:
             for tile in self.surveys
             for each in self._features(kind, tile, "features")
         }
-        problems += identity.misplaced(ledger, self.plan.name, selected, report["removed"])
+        # A hedge found in lidar is in no ledger, so nothing has to be said of one that goes.
+        removed = [each for each in report["removed"] if each in known]
+        problems += identity.misplaced(ledger, self.plan.name, selected, removed)
         if problems:
             listed = "\n".join(f"  {each}" for each in problems)
             raise IdentityError(

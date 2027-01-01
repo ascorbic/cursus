@@ -34,6 +34,35 @@ ROAD_CLASSES = {
     "byway": "way.track",
     **dict.fromkeys(("path", "footway", "bridleway", "cycleway", "steps"), "way.path"),
 }
+BARRIERS = {
+    "hedge": "barrier.hedge",
+    "fence": "barrier.fence",
+    "wall": "barrier.wall",
+    # Openings, which are mapped as nodes.
+    **dict.fromkeys(
+        (
+            "gate",
+            "lift_gate",
+            "swing_gate",
+            "sliding_gate",
+            "kissing_gate",
+            "stile",
+            "cattle_grid",
+            "entrance",
+        ),
+        "barrier.gate",
+    ),
+}
+# What the source's words for fences say of how they are made.
+FENCE_FORMS = {
+    **dict.fromkeys(("wire", "barbed_wire", "electric"), "wire"),
+    **dict.fromkeys(("chain_link", "chain", "metal_mesh", "wire_mesh"), "mesh"),
+    **dict.fromkeys(("split_rail", "post_and_rail", "pole", "rail"), "rails"),
+    **dict.fromkeys(("bars", "metal_bars", "railing", "metal"), "bars"),
+    **dict.fromkeys(("wood", "slatted", "panel", "slatted_screen", "corrugated_metal"), "boards"),
+}
+# And its words for what walls are made of, other than those that are the same here.
+WALL_MATERIALS = {"dry_stone": "stone", "flint_wall": "flint", "sandstone": "stone"}
 BARROWS = frozenset({"tumulus", "barrow", "round_barrow", "long_barrow"})
 # Single things, which say nothing about the land around them.
 NOT_LAND = frozenset({"wood", "water", "stone", "tree", "tree_row", "cliff", "peak", "spring"})
@@ -176,6 +205,8 @@ def roles(tags: Mapping[str, str]) -> Iterator[tuple[str, str]]:
         yield "way", road
     if tags.get("building", "no") != "no":
         yield "building", "building"
+    if (barrier := BARRIERS.get(tags.get("barrier", ""))) and tags.get("area") != "yes":
+        yield "barrier", barrier
     natural, historic = tags.get("natural"), tags.get("historic", "no")
     if natural == "wood" or tags.get("landuse") == "forest":
         yield "wood", "wood"
@@ -286,6 +317,17 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
             "wall_mapped": _material(tags, "building:material", WALL_MATERIALS),
             "cover_mapped": _material(tags, "roof:material", ROOF_MATERIALS),
         }
+    elif role == "barrier":
+        kind = tags["barrier"]
+        material = tags.get("material") or (tags.get("wall") if kind == "wall" else None)
+        material = WALL_MATERIALS.get(material or "", material)
+        found |= {
+            "value": f"barrier={kind}",
+            "height": _number(tags.get("height")),
+            "width": _number(tags.get("width")),
+            "form": FENCE_FORMS.get(tags.get("fence_type", "")) if kind == "fence" else None,
+            "material": material if material in tables.BARRIER_MATERIALS else None,
+        }
     elif role == "landuse":
         found["value"] = _land(tags)
     return {name: value for name, value in found.items() if value is not None}
@@ -378,7 +420,9 @@ def _geometry(element: Mapping[str, Any], places: Mapping[Place, Place]) -> Base
 def _shape_for(role: str, class_: str, geometry: BaseGeometry) -> BaseGeometry | None:
     """An element's geometry in the form that a role needs, or None if it has no such form."""
     kind = geometry.geom_type
-    if role == "way" or class_ == "water.line":
+    if class_ == "barrier.gate":
+        return geometry if kind == "Point" else None
+    if role in ("way", "barrier") or class_ == "water.line":
         return geometry if kind == "LineString" and geometry.length > 0 else None
     if kind == "Point":
         return geometry if role == "site" else None

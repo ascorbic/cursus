@@ -313,13 +313,17 @@ def test_a_road_is_whole_over_a_lane_across_the_edge_of_the_tiles(built: Layered
     assert beyond.any() and np.abs(now - measured)[beyond].max() <= 0.3 + 1e-4
 
 
-def test_a_world_without_decks_has_no_word_of_them(built: LayeredStore) -> None:
+def test_a_world_without_decks_or_barriers_has_no_word_of_them(built: LayeredStore) -> None:
     """So its files are what they were before there were any."""
-    for name, decked in (("present", {"29,6"}), ("past", set())):
+    for name, decked, bounded in (("present", {"29,6"}, {"29,6", "29,7"}), ("past", set(), set())):
         world = Reader(built, name)
         for key, digest in world.manifest["vectors"]["chunks"].items():
             chunk = json.loads(brotli.decompress(world.blob("vectors", digest)))
-            assert chunk.keys() == {*vectors.RECORDS, *(("decks",) if key in decked else ())}
+            assert chunk.keys() == {
+                *vectors.RECORDS,
+                *(("decks",) if key in decked else ()),
+                *(("barriers",) if key in bounded else ()),
+            }
 
 
 def test_classes(built: LayeredStore) -> None:
@@ -563,6 +567,8 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "way_profiles",
             "worn",
         },
+        "observe-hedges": {"hedges", "canopy", "rasters", "tables", "tiles"},
+        "reconstruct-barriers": {"barriers", "hedges", "rasters", "tables", "tiles"},
         "reconstruct-features": {"versions", "authored", "identity", "tables", "tiles"},
         "reconstruct-graph": {"waygraph", "tables"},
         "reconstruct-shaped": {"terrain_edits", "authored", *shared},
@@ -821,7 +827,8 @@ def test_the_repository_has_usable_authored_files() -> None:
     """The real ones, which no other test reads."""
     files = Authored()
     plan = files.plan("present")
-    assert set(plan.observations) <= files.pins().keys()
+    # Hedges are found in lidar, which each tile has from a year of its own.
+    assert set(plan.observations) - {"hedges"} <= files.pins().keys()
     assert classes.code_of(plan.fallback)
     # These raise if anything is wrong with them.
     files.versions(), files.edits(plan), files.cover(plan), files.shift_areas()
