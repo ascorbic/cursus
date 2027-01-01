@@ -13,7 +13,7 @@
 		"build": "cf build",
 		"preview": "vp preview",
 		"preview:worker": "vp preview --mode worker",
-		"deploy": "cf deploy --no-provision",
+		"deploy": "pnpm --filter @ascorbic/cursus build && cf deploy --no-provision",
 		"types": "cf workers types"
 	},
 	"dependencies": {
