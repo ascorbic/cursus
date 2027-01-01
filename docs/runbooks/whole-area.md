@@ -36,8 +36,7 @@ It should say `remote: configured` and show objects under `source/ea` in the rem
 ### 3. Mirror every source
 
 ```sh
-TILES=$(uv run cursus tiles | awk 'NR>1 {print $1}')
-uv run cursus ingest all --tile $TILES
+uv run cursus tiles | awk 'NR>1 {print $1}' | xargs uv run cursus ingest all --tile
 ```
 
 - It fetches four lidar products for each of the 45 tiles (about 9 GB), the two Ordnance Survey squares (about 255 MB), and the habitat, crop, tree, woodland and OpenStreetMap data for each tile.

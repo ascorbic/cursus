@@ -1,0 +1,127 @@
+{
+	"type": "FeatureCollection",
+	"name": "validation-patches",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"patch": "tilshead",
+				"type": "village",
+				"name": "Tilshead",
+				"status": "chosen",
+				"chosen": "2027-01-01",
+				"why": "A linear village along a road with a watercourse, a church and a military camp at its edge. Inside the September 2020 aerial photography. Lidar flown April 2021."
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[403400, 147300],
+						[404400, 147300],
+						[404400, 148300],
+						[403400, 148300],
+						[403400, 147300]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"patch": "fittleton-haxton",
+				"type": "river crossing",
+				"name": "Fittleton and Haxton",
+				"status": "chosen",
+				"chosen": "2027-01-01",
+				"why": "A road crossing of the Avon with lakes, side channels, riverside woodland and two villages. No aerial photography. Lidar flown April 2021."
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[414000, 149000],
+						[415000, 149000],
+						[415000, 150000],
+						[414000, 150000],
+						[414000, 149000]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"patch": "sidbury-hill",
+				"type": "dense woodland",
+				"name": "Sidbury Hill",
+				"status": "chosen",
+				"chosen": "2027-01-01",
+				"why": "A wooded hilltop with about 70 m of relief, mixed broadleaved and conifer, sharp edges against chalk grassland and a hillfort under the trees. Inside the September 2020 aerial photography. Lidar flown winter 2018-19."
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[421000, 150000],
+						[422000, 150000],
+						[422000, 151000],
+						[421000, 151000],
+						[421000, 150000]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"patch": "casterley-camp",
+				"type": "open downland",
+				"name": "Casterley Camp",
+				"status": "chosen",
+				"chosen": "2027-01-01",
+				"why": "Open chalk downland with the strong earthworks of a large enclosure. Inside the September 2020 aerial photography. Lidar flown winter 2018-19."
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[411000, 153000],
+						[412000, 153000],
+						[412000, 154000],
+						[411000, 154000],
+						[411000, 153000]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"patch": "imber",
+				"type": "military training terrain",
+				"name": "Imber",
+				"status": "chosen",
+				"chosen": "2027-01-01",
+				"why": "An abandoned village inside the training area, with tracks, scrub, ponds and scattered structures. No aerial photography. The only patch in the lidar flown February 2018."
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[396000, 148000],
+						[397000, 148000],
+						[397000, 149000],
+						[396000, 149000],
+						[396000, 148000]
+					]
+				]
+			}
+		}
+	]
+}
