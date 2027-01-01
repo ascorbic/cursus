@@ -7,6 +7,13 @@ data/
 # dependencies
 node_modules/
 
+# Python
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
 # logs
 npm-debug.log*
 pnpm-debug.log*

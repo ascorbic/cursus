@@ -1,0 +1,119 @@
+# Cursus data pipeline
+
+A command-line tool, `cursus`, that turns open data into the world Cursus is built from. So far it has the foundations and one real job: mirroring Environment Agency lidar into the `source` layer. The [plan](../docs/plan.md) describes the stages still to come, and the [source register](../docs/sources.md) describes the data.
+
+## Setup
+
+Install [uv](https://docs.astral.sh/uv/), then, from this directory:
+
+```sh
+uv sync
+uv run cursus --help
+```
+
+uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` lists. GDAL comes bundled with `rasterio`, so nothing else is needed.
+
+## Commands
+
+| Command                                              | What it does                                                         |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `cursus tiles`                                       | Lists the 45 tiles of the area, with both names and their bounds.    |
+| `cursus ingest ea-lidar --product dtm --tile SU14SW` | Mirrors lidar rasters. Takes several products and several tiles.     |
+| `cursus status`                                      | Counts what is in each layer, locally and remotely.                  |
+| `cursus store push source/ea`                        | Copies local objects to the remote, skipping those that match.       |
+| `cursus store pull source/ea`                        | Copies remote objects to the local store, skipping those that match. |
+
+Every command has `--help`. A command that fails prints the reason and exits with a non-zero status.
+
+### Lidar
+
+The products are `dtm` (bare earth), `dsm` (first-return surface), `intensity` and `vom` (the Vegetation Object Model).
+
+Which survey is used:
+
+- With `--year`, a survey that is already mirrored is used without asking the service.
+- Without it, the most recent year is used, out of those the service lists and those already mirrored. Mirrored tiles keep working if the service is down or stops listing them.
+
+The command says what it chose. If one tile or product fails the rest still run, and the command exits with status 1. A failure of the store itself, such as refused credentials, stops it.
+
+The service builds ZIPs on request and can answer 404 until one is ready, so a 404 for a ZIP that it lists is retried for about two and a half minutes. Downloads also have limits on size, total time and slowness.
+
+Before a ZIP enters the store it is checked:
+
+- It is undamaged, unencrypted and within limits on size and number of files, with plain file names.
+- It holds the rasters expected of that product and tile, going by their names, and no others. The vegetation model has two: canopy height, and a hillshade of it that may be missing.
+- Every raster is a GeoTIFF in EPSG:27700 with 1 m pixels and the tile's bounds, to within a millimetre.
+
+The share of missing pixels and the lowest and highest values of each raster go into the record.
+
+## Environment variables
+
+| Variable                      | Meaning                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| `CURSUS_DATA_DIR`             | Local data directory. Defaults to `data/` in the repository.              |
+| `CURSUS_R2_BUCKET`            | Bucket of the remote store. Without it, everything is local.              |
+| `CLOUDFLARE_API_TOKEN`        | Cloudflare API token that can read and write objects in the bucket.       |
+| `CLOUDFLARE_ACCOUNT_ID`       | Cloudflare account that owns the bucket.                                  |
+| `CURSUS_R2_ACCESS_KEY_ID`     | S3 access key id, instead of a token.                                     |
+| `CURSUS_R2_SECRET_ACCESS_KEY` | S3 secret access key, instead of a token.                                 |
+| `CURSUS_R2_ENDPOINT`          | S3 endpoint. Defaults to `https://<account id>.r2.cloudflarestorage.com`. |
+
+The remote store needs the bucket and one set of credentials: either the API token and account id, or the S3 key pair with an endpoint or account id. The S3 key pair wins if both are set. A bucket with an EU or FedRAMP jurisdiction has a different endpoint, so set `CURSUS_R2_ENDPOINT` for it.
+
+An API token on its own does not turn the remote store on, because it may be there for other tools. Set `CURSUS_R2_BUCKET` as well, and check with `cursus status`.
+
+[Cloudflare documents](https://developers.cloudflare.com/r2/api/tokens/) how a token becomes S3 credentials: the access key id is the token's id, and the secret is the SHA-256 digest of its value. The tool gets the id from Cloudflare's token verification endpoint, so this route makes one or two extra requests each time a command opens the store.
+
+Credentials are only ever read from the environment. Do not put them in files in this repository.
+
+## The store
+
+Objects have keys such as `source/ea/national_lidar_programme_dtm/2021/SU1040.zip`. The first part is the layer: `source` (raw downloads), `work` (the world database) or `runtime` (tiles for the browser). Locally a key is a path under the data directory; remotely it is an object in the bucket.
+
+When there is a remote store it is authoritative, and local files are copies of it:
+
+- **Reads** use the local copy if its hash matches the remote's. Otherwise the object is pulled, checked against its hash and kept.
+- **Writes** go to the remote first and then to the local store, so a failed upload leaves nothing behind to be mistaken for a finished one.
+- **Source objects never change.** Writing different content to an existing `source/` key is an error, as is a local copy that differs from the remote. Uploads to `source/` are conditional on the key being free, so two machines cannot overwrite each other.
+- **Hashes** are sha256. The remote keeps each one as object metadata, so comparing does not mean downloading.
+- **Links are refused.** The store does not follow symbolic links below the data directory, or touch anything there that is not a regular file. The data directory itself may be a link.
+
+## Tasks
+
+A task declares:
+
+- **A name and a version.** Raise the version when the meaning of the output changes.
+- **Inputs**, each under a name of its own. An input is a store key, including any neighbouring tile that is read, or a file from the repository such as an override. Order never matters. If precedence does, make it a parameter.
+- **Parameters.** `1` and `1.0` are the same; NaN and infinity are refused.
+- **A scope**: which build the outputs belong to, such as the reconstruction, game, style or tile.
+- **Outputs**, as store keys.
+
+**Output keys must contain every part of the scope** as a `name=value` segment, for example `work/ground/reconstruction=present/tile=SU1040/classes.tif`. Two builds that are both valid then never share a key. The runner refuses a key that leaves one out, and refuses `reconstruction`, `game`, `style` or `tile` as a parameter. It cannot know about other dimensions, so put any new one in the scope, not in the parameters.
+
+The task's key is a sha256 over all of that, with the content hash of each input, a hash of this package's Python source and a hash of `uv.lock`. Any change to the code or to a dependency therefore rebuilds every derived output. That is deliberate: it costs time, but never leaves something the current code would not make.
+
+Inputs are pulled to the local store to be hashed, even if the task is then skipped. A task that runs is given private copies of its inputs, and the key is taken from those copies, so the key always describes the bytes that were read.
+
+After a run, a record is written to `<layer>/_records/<task>/<key>.json`. It lists the outputs with their hashes, the timings and, for reference only, the package versions and git commit. A task is skipped when there is a valid record for its key and every output still has the recorded content. With a remote store, the remote must have it: if only the local copy is good, it is uploaded.
+
+- `force` runs the task again regardless.
+- `verify` reads the remote's bytes instead of trusting its stored hash. A damaged derived output is replaced, from the local copy or by running the task again, and read back. A damaged source object is an error.
+
+Records are in the store too, so a machine that has only the remote skips the same work. They have their own prefix, so after pushing or pulling `source/ea`, do the same for `source/_records`, or transfer the whole of `source`.
+
+### Ingest tasks
+
+These have no inputs to hash, so their key is the identity of what they fetch: source, product, year, resolution and tile. It does not depend on the code. Where the object is stored follows from the same identity. The record also holds the URL, retrieval time and response headers.
+
+A source object is never fetched twice, and there is no option to force it. The Environment Agency's ZIPs get fresh timestamps each time they are built, so a second download of the same data has a different hash.
+
+## Development
+
+```sh
+uv run ruff format
+uv run ruff check
+uv run mypy
+uv run pytest
+```
+
+The tests do not use the network. Markdown here is formatted by the repository's root tooling: run `pnpm fix` from the root.

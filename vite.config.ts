@@ -1,6 +1,14 @@
 import { defineConfig } from "vite-plus";
 
-const ignorePatterns = ["**/dist/**", "data/**"];
+const ignorePatterns = [
+	"**/dist/**",
+	"data/**",
+	"**/.venv/**",
+	"**/__pycache__/**",
+	"**/.mypy_cache/**",
+	"**/.pytest_cache/**",
+	"**/.ruff_cache/**",
+];
 
 export default defineConfig({
 	lint: {
