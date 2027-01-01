@@ -158,6 +158,49 @@ describe("a version 1 world", () => {
 		expect(pieces[1]!.way.nodes).toContain(road.nodes[0]);
 	});
 
+	it("says what a road is made of, and what lines and pavements it has", async () => {
+		const ways = [...(await chunksOf(present)).values()].flatMap((chunk) => chunk.ways);
+		const named = (name: string) => ways.find((way) => way.name === name)!;
+		expect(named("Imaginary Road")).toMatchObject({
+			ground: "tarmac",
+			highway: "unclassified",
+			lanes: null,
+			laneMarkings: false,
+			sidewalk: "left",
+			speedLimit: 30,
+			roundabout: false,
+		});
+		expect(named("Pretend Bypass")).toMatchObject({
+			highway: "secondary",
+			lanes: 2,
+			laneMarkings: true,
+			sidewalk: null,
+			speedLimit: 60,
+		});
+		expect(named("Invented Track")).toMatchObject({ ground: "chalk_track", highway: "track" });
+	});
+
+	it("reads ways from before they said so", async () => {
+		const [chunk] = (await chunksOf(present)).values();
+		const old = structuredClone(chunk!) as unknown as { ways: Record<string, unknown>[] };
+		const added = ["ground", "highway", "lanes", "laneMarkings", "sidewalk", "speedLimit"];
+		for (const way of old.ways) for (const field of [...added, "roundabout"]) delete way[field];
+		const bytes = new TextEncoder().encode(JSON.stringify(old));
+		const { ways } = decodeVectors(bytes.buffer);
+		expect(ways.length).toBeGreaterThan(0);
+		for (const way of ways) {
+			expect(added.map((field) => way[field as keyof WayRecord])).toEqual([
+				null,
+				null,
+				null,
+				true,
+				null,
+				null,
+			]);
+			expect(way.roundabout).toBe(false);
+		}
+	});
+
 	it("has trees on the ground, in order", async () => {
 		const trees = (await loadTreeChunk(past, 29, 7, { fetch }))!;
 		expect(trees.count).toBeGreaterThan(80);

@@ -298,6 +298,32 @@ def test_grass_ways_leave_grass_and_water_alone() -> None:
     assert painted("water", bridge)[20, 30] == CODES["water"]
 
 
+@pytest.mark.parametrize(
+    ("class_", "attrs", "verge"),
+    [
+        ("way.road.major", {}, 5),
+        ("way.road.minor", {}, 2.5),
+        # A way into a field has none, and nor does a road that is not sealed.
+        ("way.road.service", {}, 0),
+        ("way.road.minor", {"surface": "gravel"}, 0),
+    ],
+)
+def test_farmed_land_stops_short_of_a_sealed_road(
+    class_: str, attrs: tables.Attributes, verge: float
+) -> None:
+    road = version(class_, shapely.LineString([(X + 10, Y + 50), (X + 90, Y + 50)]), attrs)
+    half = PROFILES.widths[class_] / 2
+    for under in ("winter_cereal", "chalk_grassland"):
+        codes = np.full((TILE_SIZE, TILE_SIZE), CODES[under], dtype=np.uint8)
+        beside = paint_ways(
+            codes, TILE, [road], PROFILES.widths, PAINTING.grass_centre, verges=PAINTING.verges
+        )[50:, 50]
+        count = sum(half < n + 0.5 <= half + verge for n in range(50))
+        farmed = under == "winter_cereal"
+        assert (beside == CODES["grassland"]).sum() == (count if farmed else 0)
+        assert beside[20] == CODES[under]
+
+
 def cells(codes: dict[tuple[int, int], str]) -> list[Observation]:
     """Cells of the crop map, by column and row."""
     return [

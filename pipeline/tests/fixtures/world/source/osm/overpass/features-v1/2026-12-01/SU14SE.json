@@ -77,7 +77,10 @@
 			"tags": {
 				"highway": "unclassified",
 				"name": "Imaginary Road",
-				"ref": "X1"
+				"ref": "X1",
+				"sidewalk": "left",
+				"lane_markings": "no",
+				"maxspeed": "30 mph"
 			}
 		},
 		{
@@ -108,7 +111,9 @@
 			"tags": {
 				"highway": "secondary",
 				"name": "Pretend Bypass",
-				"ref": "X2"
+				"ref": "X2",
+				"lanes": "2",
+				"maxspeed": "60 mph"
 			}
 		},
 		{

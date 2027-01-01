@@ -8,7 +8,14 @@ import shapely
 import synthetic
 
 from cursus_pipeline import tables
-from cursus_pipeline.observe_osm import is_proposed, observations, observe_task, roles, table_key
+from cursus_pipeline.observe_osm import (
+    attributes,
+    is_proposed,
+    observations,
+    observe_task,
+    roles,
+    table_key,
+)
 from cursus_pipeline.store import LayeredStore, LocalStore
 from cursus_pipeline.tables import Notes, Observation
 from cursus_pipeline.tasks import run_task
@@ -129,3 +136,27 @@ def test_proposed() -> None:
     assert is_proposed({"highway": "proposed", "proposed": "trunk"})
     # The land is there, whatever is planned for it.
     assert not is_proposed({"landuse": "meadow", "proposed:building": "yes"})
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({}, {}),
+        ({"lanes": "2", "maxspeed": "40 mph"}, {"lanes": 2, "speed_limit": 40}),
+        # Kilometres an hour, and more than one number, are not guessed at.
+        ({"lanes": "2;3", "maxspeed": "50"}, {}),
+        ({"lane_markings": "no", "junction": "roundabout"},
+         {"lane_markings": False, "roundabout": True}),
+        ({"lane_markings": "yes"}, {}),
+        ({"sidewalk": "both"}, {"sidewalk": "both"}),
+        ({"sidewalk": "left"}, {"sidewalk": "left"}),
+        ({"sidewalk": "no"}, {"sidewalk": "no"}),
+        # One that is a way of its own is not a part of the road.
+        ({"sidewalk": "separate"}, {"sidewalk": "no"}),
+        ({"sidewalk:left": "separate", "sidewalk:right": "yes"}, {"sidewalk": "right"}),
+        ({"sidewalk:both": "yes"}, {"sidewalk": "both"}),
+    ],
+)  # fmt: skip
+def test_what_a_road_is_like(tags: dict[str, str], expected: dict[str, object]) -> None:
+    found = attributes("way", {"highway": "tertiary", **tags})
+    assert found == {"value": "highway=tertiary", **expected}

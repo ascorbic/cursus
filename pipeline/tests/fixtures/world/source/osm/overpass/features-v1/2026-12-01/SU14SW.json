@@ -106,7 +106,9 @@
 			"tags": {
 				"highway": "secondary",
 				"name": "Pretend Bypass",
-				"ref": "X2"
+				"ref": "X2",
+				"lanes": "2",
+				"maxspeed": "60 mph"
 			}
 		},
 		{

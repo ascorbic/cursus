@@ -70,13 +70,24 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     9002: ([11, 12], {"highway": "footway"}),
     9003: (
         [4, 21],
-        {"highway": "unclassified", "name": "Imaginary Road", "ref": "X1", "sidewalk": "left",
-         "lane_markings": "no", "maxspeed": "30 mph"},
+        {
+            "highway": "unclassified",
+            "name": "Imaginary Road",
+            "ref": "X1",
+            "sidewalk": "left",
+            "lane_markings": "no",
+            "maxspeed": "30 mph",
+        },
     ),
     9004: (
         [41, 42],
-        {"highway": "secondary", "name": "Pretend Bypass", "ref": "X2", "lanes": "2",
-         "maxspeed": "60 mph"},
+        {
+            "highway": "secondary",
+            "name": "Pretend Bypass",
+            "ref": "X2",
+            "lanes": "2",
+            "maxspeed": "60 mph",
+        },
     ),
     # As the real one is mapped: the road has no tag, and the lane is a tunnel.
     9005: ([51, 52], {"highway": "track", "tunnel": "yes", "layer": "-1"}),
