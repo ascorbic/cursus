@@ -198,14 +198,18 @@ describe("pickFeature", () => {
 	});
 
 	/** Looks from one place towards another, given as easting, northing and height. */
-	const look = (from: readonly number[], to: readonly number[]): Pick | undefined => {
+	const look = (
+		from: readonly number[],
+		to: readonly number[],
+		groundAt = (e: number, n: number) => ground.surfaceAt(e, n),
+	): Pick | undefined => {
 		const [east, north, up] = to.map((value, axis) => value - from[axis]!);
 		const length = Math.hypot(east!, north!, up!);
 		const ray = { easting: from[0]!, northing: from[1]!, height: from[2]! };
 		return pickFeature(
 			features,
 			{ ...ray, east: east! / length, north: north! / length, up: up! / length },
-			{ groundAt: (e, n) => ground.surfaceAt(e, n) },
+			{ groundAt },
 		);
 	};
 	const down = (easting: number, northing: number) =>
@@ -224,10 +228,15 @@ describe("pickFeature", () => {
 	});
 
 	it("does not see a building through the ground", () => {
-		const under = look([414_860, 142_204, 200], [414_860, 142_204, 0])!;
-		expect(under.feature?.id).not.toBe(COTTAGE);
-		const buried = look([414_850, 142_204, 125], [414_860, 142_204, 100])!;
+		// Uphill of the cottage, whose north wall starts below the ground there.
+		const [from, to] = [
+			[414_876, 142_220, 110],
+			[414_876, 142_208, 106.4],
+		] as const;
+		expect(look(from, to, () => undefined)!.feature!.id).toBe(COTTAGE);
+		const buried = look(from, to)!;
 		expect(buried.height).toBeCloseTo(ground.surfaceAt(buried.easting, buried.northing)!, 1);
+		expect(buried.northing).toBeGreaterThan(142_208.3);
 		expect(buried.feature?.id).not.toBe(COTTAGE);
 	});
 

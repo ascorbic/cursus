@@ -268,12 +268,17 @@ describe("Walker", () => {
 
 describe("buildings and trees", () => {
 	/** A walker in the invented world, with its features loaded first if asked. */
-	async function walkIn(reconstruction: string, easting: number, northing: number, first = true) {
+	async function walkIn(
+		reconstruction: string,
+		easting: number,
+		northing: number,
+		{ first = true, ...options }: Partial<WalkerOptions> & { first?: boolean } = {},
+	) {
 		const world = await fixtureWorld(reconstruction);
 		const shared = { world, jobs: new InlineJobRunner(), fetch: fixtureFetch };
 		const streamer = new TileStreamer(shared);
 		const features = new FeatureStreamer(shared);
-		const walker = await Walker.create({ streamer, features }, easting, northing);
+		const walker = await Walker.create({ streamer, features, ...options }, easting, northing);
 		const frame = (input = STILL) => {
 			if (first) features.update(walker.position.easting, walker.position.northing);
 			streamer.beginFrame();
@@ -306,12 +311,13 @@ describe("buildings and trees", () => {
 	});
 
 	it("still stops them after the local frame has moved", async () => {
-		const { walker, walk, frame } = await walkIn("present", 414_862, 142_204);
-		walker.frame.recentre(414_862, 143_000);
-		const shifts = walker.originShifts;
-		frame();
-		expect(walker.originShifts).toBe(shifts + 1);
-		walk(1, 0, 4);
+		const { walker, walk } = await walkIn("present", 414_850, 142_204, { shiftDistance: 5 });
+		const [origin, shifts] = [walker.frame.originI, walker.originShifts];
+		expect(walker.obstacles!.count).toBeGreaterThan(0);
+		walk(1, 0, 6);
+		expect(walker.originShifts).toBeGreaterThan(shifts);
+		expect(walker.frame.originI).toBeGreaterThan(origin + 10);
+		expect(walker.position.easting).toBeGreaterThan(414_869.5);
 		expect(walker.position.easting).toBeLessThan(414_869.72);
 	});
 
@@ -325,7 +331,7 @@ describe("buildings and trees", () => {
 	});
 
 	it("waits to know what is there before putting the player down", async () => {
-		const { walker } = await walkIn("present", 414_876, 142_204, false);
+		const { walker } = await walkIn("present", 414_876, 142_204, { first: false });
 		expect(walker.placed).toBe(false);
 	});
 
@@ -348,14 +354,20 @@ describe("buildings and trees", () => {
 		})!;
 		const [easting, northing] = place(tree);
 		const { walker, walk } = await walkIn("past", easting - 3, northing);
-		walk(1, 0, 0.9);
 		const { trunkRadius } = treeShape(
 			trees.height[tree]! / 100,
 			trees.crown[tree]! / 100,
 			trees.type[tree]!,
 		);
-		const gap = Math.hypot(walker.position.easting - easting, walker.position.northing - northing);
+		// Far enough to go right through it, and come out on the other side.
+		let gap = Infinity;
+		for (let k = 0; k < 54; k++) {
+			walk(1, 0, DT);
+			const { position } = walker;
+			gap = Math.min(gap, Math.hypot(position.easting - easting, position.northing - northing));
+		}
 		expect(gap).toBeGreaterThan(trunkRadius + walker.radius - 0.01);
+		expect(gap).toBeLessThan(trunkRadius + walker.radius + 0.1);
 		expect(walker.obstacles!.count).toBeGreaterThan(10);
 	});
 
