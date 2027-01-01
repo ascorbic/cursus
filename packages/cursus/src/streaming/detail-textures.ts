@@ -1,9 +1,16 @@
 import { scatter } from "./scatter.ts";
 
-/** Layers of the close-up texture. The first four are `SURFACES`, in the same order. */
+/** Layers of the close-up texture that are surfaces. The first four are `SURFACES`, in the same order. */
 export const DETAIL_LAYERS = ["turf", "chalk", "tarmac", "soil", "sarsen", "bluestone"] as const;
 
-/** Metres that one repeat of the texture covers. */
+/**
+ * The layer after them, which is four sorts of smooth noise about 128, one to a
+ * channel: two that are jagged, for the edges between surfaces, then two that are
+ * broad, for mixing. It is meant to be stretched over more ground than the others.
+ */
+export const NOISE_LAYER = DETAIL_LAYERS.length;
+
+/** Metres that one repeat of a surface covers. */
 export const DETAIL_SIZE = 2;
 
 /** One layer as it is made: everything repeats at the edges. */
@@ -232,16 +239,24 @@ const CONTRAST: Readonly<Record<(typeof DETAIL_LAYERS)[number], number>> = {
 	bluestone: 0.36,
 };
 
+/** Cells across, and octaves, for each channel of `NOISE_LAYER`. */
+const NOISES = [
+	[32, 3],
+	[32, 3],
+	[6, 2],
+	[10, 2],
+] as const;
+
 /**
  * Draws the close-up texture: `size` by `size` pixels for each of
  * `DETAIL_LAYERS` in turn, every one of which repeats without a seam. Red is
  * how light it is, and green and blue are how the surface leans along u and v,
  * all about a mean of 128, so that they come to nothing when seen from far
  * enough away to be averaged. Alpha is how much there is of a second colour.
- * Meant to run in a worker.
+ * `NOISE_LAYER` follows them. Meant to run in a worker.
  */
 export function buildDetailTextures(size: number): Uint8Array<ArrayBuffer> {
-	const pixels = new Uint8Array(size * size * 4 * DETAIL_LAYERS.length);
+	const pixels = new Uint8Array(size * size * 4 * (DETAIL_LAYERS.length + 1));
 	const metres = DETAIL_SIZE / size;
 	for (const [layer, name] of DETAIL_LAYERS.entries()) {
 		const { light, height, mark } = SHEETS[name](size);
@@ -264,6 +279,15 @@ export function buildDetailTextures(size: number): Uint8Array<ArrayBuffer> {
 				pixels[p + 1] = byte(u / length);
 				pixels[p + 2] = byte(v / length);
 				pixels[p + 3] = Math.round(Math.min(1, Math.max(0, mark[k]!)) * 255);
+			}
+		}
+	}
+	for (let y = 0, p = NOISE_LAYER * size * size * 4; y < size; y++) {
+		for (let x = 0; x < size; x++, p += 4) {
+			const [u, v] = [(x + 0.5) / size, (y + 0.5) / size];
+			for (const [channel, [cells, octaves]] of NOISES.entries()) {
+				pixels[p + channel] =
+					128 + Math.round(127 * waves(u, v, cells, octaves, 300 + channel * 10));
 			}
 		}
 	}

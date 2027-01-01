@@ -10,20 +10,21 @@ import {
 import {
 	abs,
 	float,
+	Fn,
+	If,
 	int,
 	mix,
-	mx_noise_float,
 	positionView,
 	positionWorld,
+	property,
 	select,
 	smoothstep,
 	texture,
 	uniform,
 	vec2,
 	vec3,
-	vec4,
 } from "three/tsl";
-import { DETAIL_LAYERS, DETAIL_SIZE } from "../streaming/detail-textures.ts";
+import { DETAIL_LAYERS, DETAIL_SIZE, NOISE_LAYER } from "../streaming/detail-textures.ts";
 import { TRACK_REACH } from "../streaming/ground-cover.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
 import { GROUND_COLOURS } from "./palette.ts";
@@ -70,7 +71,14 @@ interface Detail {
 	mark: Node<"float">;
 }
 
-/** A surface's colour, and its normal in the scene's axes. */
+/** Metres that the noise layer is stretched over: it has to go into `WRAP`, and its jagged features are half a metre. */
+const NOISE_SIZE = 17;
+
+/**
+ * A surface's colour, and its normal in the scene's axes. Both come from the same
+ * few samples, which are taken once, with the colour: three.js works out a
+ * material's colour before its lighting, so the normal can read what that left.
+ */
 export interface Surface {
 	colour: Node<"vec3">;
 	normal: Node<"vec3">;
@@ -97,7 +105,7 @@ export class DetailSurfaces {
 		const { textureSize: size, range, spacing } = options;
 		this.#range = range;
 		this.#spacing = spacing;
-		const layers = DETAIL_LAYERS.length;
+		const layers = DETAIL_LAYERS.length + 1;
 		// It has its full size from the start, as a texture cannot change its size on the GPU.
 		const pixels = new Uint8Array(size * size * 4 * layers).fill(128);
 		this.#textures = new DataArrayTexture(pixels, size, size, layers);
@@ -149,15 +157,20 @@ export class DetailSurfaces {
 		return texture(this.#textures, at).depth(layer) as unknown as Node<"vec4">;
 	}
 
+	/** One of the two pictures of the square around the viewer. They have no smaller copies. */
+	#windowAtLayer(at: Node<"vec2">, layer: number): Node<"vec4"> {
+		return texture(this.#window, at).depth(int(layer)).level(int(0)) as unknown as Node<"vec4">;
+	}
+
 	/**
 	 * Two samples at different sizes and angles, more of one here and of the
 	 * other there, so that the repeat of neither can be picked out. The angle is
 	 * that of a 3, 4, 5 triangle, which comes back to the start after `WRAP` metres.
 	 */
 	#detail(at: Node<"vec2">, layer: Node<"int">, much: Node<"float">): Detail {
-		const first = this.#sample(at.div(DETAIL_SIZE), layer);
+		const first = this.#sample(at.div(DETAIL_SIZE), layer).toVar();
 		const turned = vec2(at.x.mul(3).add(at.y.mul(4)), at.y.mul(3).sub(at.x.mul(4))).div(17);
-		const second = this.#sample(turned, layer);
+		const second = this.#sample(turned, layer).toVar();
 		const u = second.y.sub(MIDDLE);
 		const v = second.z.sub(MIDDLE);
 		const lean = vec2(u.mul(3).sub(v.mul(4)), u.mul(4).add(v.mul(3))).div(5);
@@ -177,103 +190,109 @@ export class DetailSurfaces {
 		base: (offset: Node<"vec2">, separate: (blended: Node<"vec3">) => Node<"vec3">) => Node<"vec3">,
 		normal: Node<"vec3">,
 	): Surface {
-		const place = vec2(
-			positionWorld.x.add(this.#wrapped.x),
-			this.#wrapped.y.sub(positionWorld.z),
-		).toVar();
-		const local = vec2(positionWorld.x.add(this.#corner.x), this.#corner.y.sub(positionWorld.z));
-		const distance = positionView.length();
-		const square = local.div(this.#spacing).add(0.5).div(WINDOW);
-		const edge = abs(square.sub(0.5));
-		const near = smoothstep(this.#range, this.#range * 0.45, distance)
-			.mul(smoothstep(0.5, 0.46, edge.x.max(edge.y)))
-			.mul(this.#strength)
-			.toVar();
-		const ragged = vec2(mx_noise_float(place.mul(1.9)), mx_noise_float(place.mul(1.9).add(31.7)))
-			.mul(0.32)
-			.add(mx_noise_float(place.mul(9)).mul(0.1))
-			.mul(near)
-			.toVar();
-		const at = square.add(ragged.div(this.#spacing * WINDOW));
-		const shares = texture(this.#window, at).depth(int(0)).toVar();
-		const middle = (offset: Node<"vec2">) =>
-			texture(this.#window, at.add(offset.div(WINDOW)))
-				.depth(int(1))
-				.r.mul(TRACK_REACH * this.#spacing);
+		const lean = property("vec3", "groundLean");
+		const colour = Fn(() => {
+			const place = vec2(
+				positionWorld.x.add(this.#wrapped.x),
+				this.#wrapped.y.sub(positionWorld.z),
+			).toVar();
+			const local = vec2(positionWorld.x.add(this.#corner.x), this.#corner.y.sub(positionWorld.z));
+			const square = local.div(this.#spacing).add(0.5).div(WINDOW).toVar();
+			const edge = abs(square.sub(0.5)).toVar();
+			const near = smoothstep(this.#range, this.#range * 0.45, positionView.length())
+				.mul(smoothstep(0.5, 0.46, edge.x.max(edge.y)))
+				.mul(this.#strength)
+				.toVar();
+			const noise = this.#sample(place.div(NOISE_SIZE), int(NOISE_LAYER))
+				.sub(MIDDLE)
+				.mul(2)
+				.toVar();
+			const ragged = noise.xy.mul(0.5).mul(near).toVar();
+			const at = square.add(ragged.div(this.#spacing * WINDOW)).toVar();
+			const shares = this.#windowAtLayer(at, 0).toVar();
 
-		const most = shares.x.max(shares.y).max(shares.z).max(shares.w);
-		const layer = select(
-			shares.y.greaterThanEqual(most),
-			int(1),
-			select(
-				shares.z.greaterThanEqual(most),
-				int(2),
-				select(shares.w.greaterThanEqual(most), int(3), int(0)),
-			),
-		).toVar();
-		const much = smoothstep(-0.2, 0.2, mx_noise_float(place.mul(0.37).add(7.3)));
-		const detail = this.#detail(place, layer, much);
-		// How far the surface here outweighs the others: none of it shows where two are equal, which
-		// is where the texture changes from one to the other.
-		const over = most.mul(2).sub(shares.x.add(shares.y).add(shares.z).add(shares.w)).toVar();
-		const amount = smoothstep(-0.12, 0.12, over).mul(near).toVar();
-		const light = detail.light.toVar();
-		const mark = detail.mark.toVar();
+			const most = shares.x.max(shares.y).max(shares.z).max(shares.w).toVar();
+			const isChalk = shares.y.greaterThanEqual(most).toVar();
+			const isTarmac = shares.z.greaterThanEqual(most).toVar();
+			const isSoil = shares.w.greaterThanEqual(most).toVar();
+			const layer = select(
+				isChalk,
+				int(1),
+				select(isTarmac, int(2), select(isSoil, int(3), int(0))),
+			).toVar();
+			// Every sample that depends on how far apart pixels are is taken before any branch.
+			const detail = this.#detail(place, layer, smoothstep(-0.25, 0.25, noise.z));
+			const light = detail.light.toVar();
+			const mark = detail.mark.toVar();
+			const leaning = detail.lean.toVar();
 
-		// Ways have sharp edges close up, where from far away they blend over some metres.
-		const isWay = smoothstep(0, 0.12, over).mul(near);
-		// The picture's blend is undone beside them, or their colour would spread on to the grass.
-		const spread = shares.y.add(shares.z).mul(near).mul(0.6).min(0.45);
-		const ways = WAY_CHALK.mul(shares.y)
-			.add(WAY_TARMAC.mul(shares.z))
-			.div(shares.y.add(shares.z).max(0.01));
-		const picture = base(ragged, (blended) =>
-			blended.sub(ways.mul(spread)).div(spread.oneMinus()).max(blended.mul(0.5)),
-		).toVar();
+			// How far the surface here outweighs the others: none of it shows where two are equal,
+			// which is where the texture changes from one to the other.
+			const over = most.mul(2).sub(shares.x.add(shares.y).add(shares.z).add(shares.w)).toVar();
+			const amount = smoothstep(-0.12, 0.12, over).mul(near).toVar();
 
-		// Two ruts, worn smooth, where wheels go either side of the middle.
-		const out = middle(vec2(0, 0)).toVar();
-		const rut = smoothstep(0.38, 0.1, abs(out.sub(0.85).add(ragged.x.mul(0.3)))).toVar();
-		const slope = vec2(
-			middle(vec2(0.5, 0)).sub(middle(vec2(-0.5, 0))),
-			middle(vec2(0, 0.5)).sub(middle(vec2(0, -0.5))),
-		).div(this.#spacing);
-		const side = smoothstep(0.45, 0, abs(out.sub(0.85)))
-			.mul(out.sub(0.85))
-			.mul(-1.1);
+			// Ways have sharp edges close up, where from far away they blend over some metres. The
+			// picture's blend is undone beside them, or their colour would spread on to the grass.
+			const isWay = smoothstep(0, 0.12, over).mul(near).toVar();
+			const spread = shares.y.add(shares.z).mul(near).mul(0.6).min(0.45).toVar();
+			const ways = WAY_CHALK.mul(shares.y)
+				.add(WAY_TARMAC.mul(shares.z))
+				.div(shares.y.add(shares.z).max(0.01));
+			const picture = base(ragged, (blended) =>
+				blended.sub(ways.mul(spread)).div(spread.oneMinus()).max(blended.mul(0.5)),
+			).toVar();
 
-		const turf = picture
-			.mul(light.mul(0.6).add(0.88))
-			.mul(mix(vec3(1), vec3(1.2, 1.06, 0.78), mark.mul(0.6)));
-		const worn = mix(CHALK, DAMP_CHALK, rut.mul(0.55).add(ragged.y.mul(0.5)).clamp());
-		const chalk = mix(
-			worn.mul(light.mul(0.6).add(1)),
-			FLINT.mul(light.mul(0.9).add(1)),
-			mark.mul(rut.mul(0.75).oneMinus()),
-		);
-		const dusty = smoothstep(0.95, 0.5, shares.z).mul(0.45);
-		const tarmac = mix(TARMAC, picture.mul(1.15), dusty)
-			.mul(light.mul(0.55).add(1))
-			.mul(mark.mul(0.55).oneMinus());
-		const soil = mix(picture.mul(light.mul(0.7).add(0.97)), CHALK_BIT, mark.mul(0.18));
-		const close = select(
-			layer.equal(int(1)),
-			mix(picture, chalk, isWay),
-			select(
-				layer.equal(int(2)),
-				mix(picture, tarmac, isWay),
-				select(layer.equal(int(3)), soil, turf),
-			),
-		);
-		const bump = select(layer.equal(int(0)), float(0.13), float(0.42));
-		const lean = detail.lean
-			.mul(bump)
-			.mul(amount)
-			.add(select(layer.equal(int(1)), slope.mul(side).mul(amount), vec2(0)));
-		return {
-			colour: mix(picture, close, amount),
-			normal: normal.add(vec3(lean.x, 0, lean.y.negate())).normalize(),
-		};
+			const close = vec3(0).toVar();
+			const bump = float(0.42).toVar();
+			const rutted = vec2(0).toVar();
+			If(isChalk, () => {
+				// Two ruts, worn smooth, where wheels go either side of the middle.
+				const middle = (offset: Node<"vec2">) =>
+					this.#windowAtLayer(square.add(offset.div(WINDOW)), 1).x.mul(TRACK_REACH * this.#spacing);
+				const out = middle(vec2(0, 0)).sub(0.85).toVar();
+				const rut = smoothstep(0.38, 0.1, abs(out.add(ragged.x.mul(0.3)))).toVar();
+				const slope = vec2(
+					middle(vec2(0.5, 0)).sub(middle(vec2(-0.5, 0))),
+					middle(vec2(0, 0.5)).sub(middle(vec2(0, -0.5))),
+				).div(this.#spacing);
+				rutted.assign(
+					slope
+						.mul(smoothstep(0.45, 0, abs(out)))
+						.mul(out)
+						.mul(-1.1)
+						.mul(amount),
+				);
+				const worn = mix(CHALK, DAMP_CHALK, rut.mul(0.55).add(ragged.y.mul(0.5)).clamp());
+				const chalk = mix(
+					worn.mul(light.mul(0.6).add(1)),
+					FLINT.mul(light.mul(0.9).add(1)),
+					mark.mul(rut.mul(0.75).oneMinus()),
+				);
+				close.assign(mix(picture, chalk, isWay));
+			})
+				.ElseIf(isTarmac, () => {
+					const dusty = smoothstep(0.95, 0.5, shares.z).mul(0.45);
+					const tarmac = mix(TARMAC, picture.mul(1.15), dusty)
+						.mul(light.mul(0.55).add(1))
+						.mul(mark.mul(0.55).oneMinus());
+					close.assign(mix(picture, tarmac, isWay));
+				})
+				.ElseIf(isSoil, () => {
+					close.assign(mix(picture.mul(light.mul(0.7).add(0.97)), CHALK_BIT, mark.mul(0.18)));
+				})
+				.Else(() => {
+					bump.assign(0.13);
+					close.assign(
+						picture
+							.mul(light.mul(0.6).add(0.88))
+							.mul(mix(vec3(1), vec3(1.2, 1.06, 0.78), mark.mul(0.6))),
+					);
+				});
+			const across = leaning.mul(bump).mul(amount).add(rutted);
+			lean.assign(vec3(across.x, 0, across.y.negate()));
+			return mix(picture, close, amount);
+		})();
+		return { colour, normal: normal.add(lean).normalize() };
 	}
 
 	/**
@@ -282,67 +301,72 @@ export class DetailSurfaces {
 	 * texture along its own two directions, with no unwrapping and no blending.
 	 */
 	stone(at: Node<"vec3">, normal: Node<"vec3">, kind: Node<"float">, wall: Node<"vec3">): Surface {
-		const flat = abs(normal.y).greaterThan(0.7);
-		const across = select(flat, vec3(1, 0, 0), vec3(normal.z, 0, normal.x.negate()).normalize());
-		const along = select(flat, vec3(0, 0, -1), vec3(0, 1, 0));
-		// Each way that a face can look has its own part of the texture.
-		const place = vec2(
-			at.dot(across).add(normal.x.mul(0.77)),
-			at.dot(along).add(normal.z.mul(0.61)),
-		).toVar();
-		const isBlue = kind
-			.greaterThan((SURFACE.sarsen + SURFACE.bluestone) / 2)
-			.and(kind.lessThan((SURFACE.sandstone + SURFACE.stone) / 2))
-			.toVar();
-		const isSandstone = kind.greaterThan((SURFACE.bluestone + SURFACE.sandstone) / 2);
-		const isUnknown = kind.greaterThan((SURFACE.sandstone + SURFACE.stone) / 2);
-		const layer = select(isBlue, int(5), int(4)).toVar();
-		const coarse = this.#sample(place.div(6.7), layer).toVar();
-		const middle = this.#sample(place.div(DETAIL_SIZE), layer).toVar();
-		const fine = this.#sample(place.div(0.57).add(0.37), layer).toVar();
-		// Rain runs down the sides and leaves streaks.
-		const streak = this.#sample(vec2(place.x.div(2.3), place.y.div(21)), int(4)).x.sub(MIDDLE);
-		const dark = select(flat, float(0), streak.mul(1.3));
-		const light = coarse.x
-			.sub(MIDDLE)
-			.mul(1.1)
-			.add(middle.x.sub(MIDDLE).mul(1.5))
-			.add(fine.x.sub(MIDDLE).mul(0.8))
-			.add(dark)
-			.toVar();
+		const lean = property("vec3", "stoneLean");
+		const colour = Fn(() => {
+			const flat = abs(normal.y).greaterThan(0.7);
+			const across = select(
+				flat,
+				vec3(1, 0, 0),
+				vec3(normal.z, 0, normal.x.negate()).normalize(),
+			).toVar();
+			const along = select(flat, vec3(0, 0, -1), vec3(0, 1, 0)).toVar();
+			// Each way that a face can look has its own part of the texture.
+			const place = vec2(
+				at.dot(across).add(normal.x.mul(0.77)),
+				at.dot(along).add(normal.z.mul(0.61)),
+			).toVar();
+			const isBlue = kind
+				.greaterThan((SURFACE.sarsen + SURFACE.bluestone) / 2)
+				.and(kind.lessThan((SURFACE.sandstone + SURFACE.stone) / 2))
+				.toVar();
+			const isSandstone = kind.greaterThan((SURFACE.bluestone + SURFACE.sandstone) / 2);
+			const isUnknown = kind.greaterThan((SURFACE.sandstone + SURFACE.stone) / 2);
+			const layer = select(isBlue, int(5), int(4)).toVar();
+			const coarse = this.#sample(place.div(6.7), layer).toVar();
+			const middle = this.#sample(place.div(DETAIL_SIZE), layer).toVar();
+			const fine = this.#sample(place.div(0.57).add(0.37), layer).toVar();
+			// Rain runs down the sides and leaves streaks.
+			const streak = this.#sample(vec2(place.x.div(2.3), place.y.div(21)), int(4)).x.sub(MIDDLE);
+			const dark = select(flat, float(0), streak.mul(1.3));
+			const light = coarse.x
+				.sub(MIDDLE)
+				.mul(1.1)
+				.add(middle.x.sub(MIDDLE).mul(1.5))
+				.add(fine.x.sub(MIDDLE).mul(0.8))
+				.add(dark)
+				.toVar();
 
-		const buff = smoothstep(-0.1, 0.12, coarse.x.sub(MIDDLE));
-		const grey = mix(select(isUnknown, STONE, SARSEN), SARSEN_BUFF, buff.mul(0.6)).mul(
-			light.add(1),
-		);
-		const lichen = mix(LICHEN, PALE_LICHEN, smoothstep(0.1, 0.6, coarse.w.add(fine.x.sub(MIDDLE))));
-		const growth = middle.w.mul(0.6).add(fine.w.mul(coarse.w).mul(0.5)).clamp();
-		const ochre = smoothstep(0.75, 1, fine.w.mul(middle.w.oneMinus())).mul(0.5);
-		const sarsen = mix(
-			mix(grey, lichen.mul(light.mul(0.6).add(1)), growth.mul(0.9)),
-			OCHRE_LICHEN,
-			ochre.mul(smoothstep(0.2, 0.5, coarse.w)),
-		);
-		const bluestone = mix(
-			select(isSandstone, SANDSTONE, BLUESTONE),
-			BLUESTONE_SPOT,
-			middle.w.mul(0.22).add(fine.w.mul(0.2)),
-		).mul(light.mul(0.85).add(1));
-		const lean = coarse.yz
-			.sub(MIDDLE)
-			.mul(0.7)
-			.add(middle.yz.sub(MIDDLE).mul(0.9))
-			.add(fine.yz.sub(MIDDLE).mul(0.6))
-			.mul(select(isBlue, float(0.7), float(1)));
-		const isWall = kind.lessThan(SURFACE.sarsen / 2);
-		const surface = vec4(select(isBlue, bluestone, sarsen), 1);
-		return {
-			colour: select(isWall, wall, surface.rgb),
-			normal: select(
-				isWall,
-				normal,
-				normal.add(across.mul(lean.x)).add(along.mul(lean.y)).normalize(),
-			),
-		};
+			const buff = smoothstep(-0.1, 0.12, coarse.x.sub(MIDDLE));
+			const grey = mix(select(isUnknown, STONE, SARSEN), SARSEN_BUFF, buff.mul(0.6)).mul(
+				light.add(1),
+			);
+			const lichen = mix(
+				LICHEN,
+				PALE_LICHEN,
+				smoothstep(0.1, 0.6, coarse.w.add(fine.x.sub(MIDDLE))),
+			);
+			const growth = middle.w.mul(0.6).add(fine.w.mul(coarse.w).mul(0.5)).clamp();
+			const ochre = smoothstep(0.75, 1, fine.w.mul(middle.w.oneMinus())).mul(0.5);
+			const sarsen = mix(
+				mix(grey, lichen.mul(light.mul(0.6).add(1)), growth.mul(0.9)),
+				OCHRE_LICHEN,
+				ochre.mul(smoothstep(0.2, 0.5, coarse.w)),
+			);
+			const bluestone = mix(
+				select(isSandstone, SANDSTONE, BLUESTONE),
+				BLUESTONE_SPOT,
+				middle.w.mul(0.22).add(fine.w.mul(0.2)),
+			).mul(light.mul(0.85).add(1));
+			const leaning = coarse.yz
+				.sub(MIDDLE)
+				.mul(0.7)
+				.add(middle.yz.sub(MIDDLE).mul(0.9))
+				.add(fine.yz.sub(MIDDLE).mul(0.6))
+				.mul(select(isBlue, float(0.7), float(1)));
+			const isWall = kind.lessThan(SURFACE.sarsen / 2).toVar();
+			lean.assign(select(isWall, vec3(0), across.mul(leaning.x).add(along.mul(leaning.y))));
+			return select(isWall, wall, select(isBlue, bluestone.toVar(), sarsen.toVar()));
+		})();
+		return { colour, normal: normal.add(lean).normalize() };
 	}
 }

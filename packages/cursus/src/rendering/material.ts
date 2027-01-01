@@ -53,13 +53,16 @@ export interface TerrainMaterial {
  * How much lighter or darker the ground is at a place, in metres east and north
  * on the lattice. It fades out away from the viewer.
  */
-export function mottled(place: Node<"vec2">, fineness = 0.3): Node<"float"> {
-	const distance = positionView.length();
-	const near = distance.div(60).oneMinus().clamp();
-	const middle = distance.div(900).oneMinus().clamp();
+export function mottled(place: Node<"vec2">): Node<"float"> {
+	const near = positionView.length().div(60).oneMinus().clamp();
 	const fine = mx_noise_float(place.mul(1.7)).mul(near);
-	const broad = mx_noise_float(place.mul(0.06)).mul(middle);
-	return fine.mul(fineness).add(broad.mul(0.18));
+	return fine.mul(0.3).add(broadlyMottled(place).mul(0.18));
+}
+
+/** The part of it that is broad, before it is scaled. */
+function broadlyMottled(place: Node<"vec2">): Node<"float"> {
+	const middle = positionView.length().div(900).oneMinus().clamp();
+	return mx_noise_float(place.mul(0.06)).mul(middle);
 }
 
 /** Has a picture of the ground blended between its pixels and, from a distance, averaged. */
@@ -86,17 +89,13 @@ export function groundShade(
 ): Node<"vec3"> {
 	const steep = up.oneMinus().mul(5).clamp();
 	const colour = mix(ground, vec3(0.45, 0.44, 0.26), steep.mul(varies).mul(0.7));
-	// Close up, texture and plants do most of what the fine mottling is for.
-	const mottling = mottled(place, patchy ? 0.1 : 0.3)
-		.mul(varies.mul(0.75).add(0.25))
-		.add(1);
-	if (!patchy) return colour.mul(mottling);
+	const much = varies.mul(0.75).add(0.25);
+	if (!patchy) return colour.mul(mottled(place).mul(much).add(1));
+	// Close up, texture and plants do what the fine mottling is for.
+	const broad = broadlyMottled(place).toVar();
 	const reach = positionView.length().div(1500).oneMinus().clamp();
-	const gold = mx_noise_float(place.mul(0.031))
-		.add(mx_noise_float(place.mul(0.19)).mul(0.6))
-		.mul(varies)
-		.mul(reach);
-	return colour.mul(mottling).mul(vec3(0.17, 0.05, -0.1).mul(gold).add(1));
+	const gold = mx_noise_float(place.mul(0.031)).mul(reach).add(broad.mul(0.6)).mul(varies);
+	return colour.mul(broad.mul(0.18).mul(much).add(1)).mul(vec3(0.17, 0.05, -0.1).mul(gold).add(1));
 }
 
 /**

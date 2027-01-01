@@ -53,6 +53,18 @@ if (hasFeatures(world)) {
 }
 ```
 
+`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Give it a level, `off`, `low` or `high`:
+
+```ts
+import { CloseDetail } from "@ascorbic/cursus/rendering";
+
+const detail = new CloseDetail({ streamer, jobs, terrain, features: standing, level: "high" });
+scene.add(detail.object);
+
+// In every frame, after the terrain's update and before the streamer's `endFrame`:
+detail.update({ easting, northing, height }, seconds);
+```
+
 `features.index` has every feature that is loaded, by ID. It holds each one once, though a building is in every chunk that it touches, and `wayLines` joins up a way that was cut at the edges of chunks.
 
 [demos/viewer](../../demos/viewer) is a complete example.
@@ -94,7 +106,7 @@ CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
 
 The page's query string chooses the world with `game`, `style` and `reconstruction`; the default is `viewer`, `plain` and `present`, which is bare terrain. `?game=patch` has every layer, and a short list of places to visit. Progress is kept in the browser's storage, for each game and reconstruction, by feature ID. If a feature on the list has since been retired, the list says what became of it.
 
-The query string can also set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a whole `world` URL instead of those names, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `fog` (density per metre near the ground, or 0; it thins with height) and `pixelratio` (the highest allowed; the default is 1.5).
+The query string can also set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a whole `world` URL instead of those names, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `detail` (`off`, `low` or `high` close-up detail; by default it suits the device, and steps down if frames are slow), `fog` (density per metre near the ground, or 0; it thins with height) and `pixelratio` (the highest allowed; the default is 1.5).
 
 On a touchscreen, the left thumb moves a stick that appears where it lands in the lower left: push to walk, and past the outer ring to run, or to fly four times faster. Dragging anywhere else turns the view. Buttons in the lower right jump, fly and walk on by itself, and set the speed of the last two. On small screens the readout is one line, with the position and the median, 95th percentile and worst frame times since the last reset; tap it for the rest.
 
