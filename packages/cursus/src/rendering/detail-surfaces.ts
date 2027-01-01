@@ -127,6 +127,9 @@ const SANDSTONE = colour("#737c6c");
 const STONE = colour("#7e7c76");
 /** Grass that is left to grow beneath trees. */
 const SHADED_GRASS = colour("#4d5f2d");
+/** Grass that has been cut, and how far from the edge of a road it is, in metres. */
+const CUT_GRASS = colour("#76763f");
+const CUT_STRIP = 1.1;
 /** Earth and grit beside a road, slabs and kerbs, and paint that has been driven over for years. */
 const ROADSIDE = colour("#6c5f4e");
 const GRIT = colour("#898174");
@@ -410,6 +413,8 @@ export class DetailSurfaces {
 		return {
 			scraped,
 			lush,
+			/** How much of it is beneath grass that stands tall. */
+			tall: whole.x.mul(found.x).mul(found.w.oneMinus()).mul(much),
 			noise: noiseOf(fine, broad),
 			colour(ground: Node<"vec3">): Node<"vec3"> {
 				const colour = ground.toVar();
@@ -778,7 +783,15 @@ export class DetailSurfaces {
 			const bare = smoothstep(0.5, 0.05, beside.add(noise.y.mul(0.45)).max(beside.mul(0.9)))
 				.mul(smoothstep(1.2, 0.6, offRoad))
 				.mul(near);
-			const picture = mix(green, ROADSIDE.mul(0.92), bare.mul(0.75)).toVar();
+			// The strip along a road that is cut for drivers to see is paler, down to last year's stalks.
+			const cut = smoothstep(CUT_STRIP + 0.3, CUT_STRIP - 0.2, offRoad.add(noise.y.mul(0.5)))
+				.mul(smoothstep(0.1, 0.5, offRoad))
+				.mul(natural)
+				.mul(near);
+			const grown = mix(green, mix(green, CUT_GRASS, 0.55), cut);
+			// Little light comes down between the blades of tall grass to the ground that they stand on.
+			const deep = sward ? sward.tall.mul(near).mul(cut.oneMinus()).mul(0.4).oneMinus() : float(1);
+			const picture = mix(grown, ROADSIDE.mul(0.92), bare.mul(0.75)).mul(deep).toVar();
 
 			const close = vec3(0).toVar();
 			const bump = float(0.42).toVar();
@@ -963,7 +976,10 @@ export class DetailSurfaces {
 		const local = vec2(at.x.add(this.#corner.x), this.#corner.y.sub(at.z));
 		const square = local.div(this.#spacing).add(0.5).div(WINDOW);
 		const around = this.#windowAtLayer(square, 1);
-		const closed = around.y.mul(this.#strength);
+		// The picture says nothing of what is beyond its edge, where some plants are.
+		const edge = abs(square.sub(0.5));
+		const inside = smoothstep(0.5, 0.42, edge.x.max(edge.y));
+		const closed = around.y.mul(this.#strength).mul(inside);
 		return this.#openTo(closed, around.w, this.#besideStone(at)).x;
 	}
 

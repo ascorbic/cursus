@@ -80,7 +80,7 @@ export function patternOf<T>(
 		tall: m.keep(m.ramp(0.22, 0.78, both(0, FINE_SHARE.tall))),
 		dry: m.keep(m.ramp(0.2, 0.8, both(1, FINE_SHARE.dry))),
 		drift: m.keep(both(2, FINE_SHARE.drift)),
-		scraped: m.keep(m.mul(m.ramp(0.9, 0.99, fine[3]), m.ramp(0.5, 0.85, broad[3]))),
+		scraped: m.keep(m.mul(m.ramp(0.84, 1, fine[3]), m.ramp(0.5, 0.85, broad[3]))),
 	};
 }
 
@@ -123,7 +123,7 @@ export const SWARD_COLOURS = {
 	/** Grass beside a road. */
 	lush: [0.078, 0.118, 0.03],
 	/** Shifts towards straw where it is dry, and green where it is not. */
-	straw: [1.22, 1.07, 0.84],
+	straw: [1.13, 1.06, 0.88],
 	fresh: [0.84, 0.95, 0.82],
 	/** Old tussocks hold last year's leaves, and shade each other. */
 	tussock: [0.74, 0.74, 0.7],

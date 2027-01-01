@@ -107,7 +107,7 @@ export function groundShade(
 		.mul(reach)
 		.add(broad.mul(0.6))
 		.mul(varies);
-	return colour.mul(broad.mul(0.18).mul(much).add(1)).mul(vec3(0.17, 0.05, -0.1).mul(gold).add(1));
+	return colour.mul(broad.mul(0.18).mul(much).add(1)).mul(vec3(0.11, 0.05, -0.08).mul(gold).add(1));
 }
 
 /**

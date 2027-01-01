@@ -321,7 +321,9 @@ function createCoverMaterial(
 		.mul(turnedOver);
 	// Their colours are as things look in sunlight, which is brighter than what they give back of it.
 	const flower = tint.xyz.mul(0.7).mul(mix(float(0.75), float(1.05), spine.w.clamp()));
-	material.aoNode = varying(surfaces.skyAbove(root));
+	// Less of the sky is seen from down among the blades.
+	const open = mix(float(0.55), float(1), spine.w.clamp().max(away));
+	material.aoNode = varying(surfaces.skyAbove(root).mul(open));
 	material.colorNode = varying(select(tint.w.greaterThan(0.5), leaf, flower));
 	return material;
 }
