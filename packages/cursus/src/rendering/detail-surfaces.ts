@@ -2,8 +2,10 @@ import {
 	Color,
 	DataArrayTexture,
 	LinearFilter,
+	DataTexture,
 	LinearMipmapLinearFilter,
 	type Node,
+	RedFormat,
 	RepeatWrapping,
 	Vector2,
 } from "three/webgpu";
@@ -25,7 +27,7 @@ import {
 	vec3,
 } from "three/tsl";
 import { DETAIL_LAYERS, DETAIL_SIZE, NOISE_LAYER } from "../streaming/detail-textures.ts";
-import { TRACK_REACH } from "../streaming/ground-cover.ts";
+import { CONTACT_SHADE, TRACK_REACH } from "../streaming/ground-cover.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
 import { GROUND_COLOURS } from "./palette.ts";
 
@@ -34,6 +36,9 @@ export const WINDOW = 256;
 
 /** Metres that every texture below repeats after a whole number of times, so that positions can stay small. */
 const WRAP = 1088;
+
+/** Pixels along a side of the picture of where stones darken the ground, and metres between them. */
+export const CONTACT = { size: 512, spacing: 0.25 } as const;
 
 /** Mean of the texture's channels that are about a middle value. */
 const MIDDLE = 128 / 255;
@@ -91,7 +96,11 @@ export interface Surface {
 export class DetailSurfaces {
 	readonly #textures: DataArrayTexture;
 	readonly #window: DataArrayTexture;
+	readonly #contact: DataTexture;
 	readonly #strength = uniform(0);
+	/** Lattice position of the scene's origin from the corner of the contact picture. */
+	readonly #contactCorner = uniform(new Vector2());
+	readonly #contactAt = new Vector2();
 	/** Lattice position of the scene's origin: within a wrap, and from the window's corner. */
 	readonly #wrapped = uniform(new Vector2());
 	readonly #corner = uniform(new Vector2());
@@ -116,12 +125,16 @@ export class DetailSurfaces {
 		this.#textures.anisotropy = 8;
 		this.#window = new DataArrayTexture(new Uint8Array(WINDOW * WINDOW * 8), WINDOW, WINDOW, 2);
 		this.#window.magFilter = this.#window.minFilter = LinearFilter;
-		this.#textures.needsUpdate = this.#window.needsUpdate = true;
+		const { size: across } = CONTACT;
+		this.#contact = new DataTexture(new Uint8Array(across * across), across, across, RedFormat);
+		this.#contact.magFilter = this.#contact.minFilter = LinearFilter;
+		this.#textures.needsUpdate = this.#window.needsUpdate = this.#contact.needsUpdate = true;
 	}
 
 	get bytes(): number {
 		const { width, height, depth } = this.#textures.image;
-		return Math.ceil((width * height * depth * 4 * 4) / 3) + WINDOW * WINDOW * 8;
+		const windows = WINDOW * WINDOW * 8 + CONTACT.size ** 2;
+		return Math.ceil((width * height * depth * 4 * 4) / 3) + windows;
 	}
 
 	/** Gives it what `buildDetailTextures` made. */
@@ -139,10 +152,18 @@ export class DetailSurfaces {
 		this.#placed = true;
 	}
 
+	/** Gives it what `buildContact` made, and where its south-west corner is in metres on the lattice. */
+	setContact(pixels: Uint8Array<ArrayBuffer>, east: number, north: number): void {
+		this.#contact.image.data = pixels;
+		this.#contact.needsUpdate = true;
+		this.#contactAt.set(east, north);
+	}
+
 	/** Lattice position of the scene's origin, in metres. Call in every frame. */
 	update(east: number, north: number, seconds: number): void {
 		this.#wrapped.value.set(east % WRAP, north % WRAP);
 		this.#corner.value.set(east - this.#windowAt.x, north - this.#windowAt.y);
+		this.#contactCorner.value.set(east - this.#contactAt.x, north - this.#contactAt.y);
 		if (this.#painted && this.#placed) {
 			this.#strength.value = Math.min(1, this.#strength.value + seconds / 0.8);
 		}
@@ -151,6 +172,7 @@ export class DetailSurfaces {
 	dispose(): void {
 		this.#textures.dispose();
 		this.#window.dispose();
+		this.#contact.dispose();
 	}
 
 	#sample(at: Node<"vec2">, layer: Node<"int">): Node<"vec4"> {
@@ -290,7 +312,14 @@ export class DetailSurfaces {
 				});
 			const across = leaning.mul(bump).mul(amount).add(rutted);
 			lean.assign(vec3(across.x, 0, across.y.negate()));
-			return mix(picture, close, amount);
+			// Little light reaches the ground at the foot of a stone. The picture has none at its
+			// edge, so it can be read beyond it.
+			const under = vec2(
+				positionWorld.x.add(this.#contactCorner.x),
+				this.#contactCorner.y.sub(positionWorld.z),
+			).div(CONTACT.size * CONTACT.spacing);
+			const shade = (texture(this.#contact, under).level(int(0)) as unknown as Node<"vec4">).x;
+			return mix(picture, close, amount).mul(shade.mul(near).mul(CONTACT_SHADE).oneMinus());
 		})();
 		return { colour, normal: normal.add(lean).normalize() };
 	}
@@ -299,8 +328,17 @@ export class DetailSurfaces {
 	 * A face of a solid, from where it is in metres, the way it faces and what it
 	 * is made of (a `SURFACE`). Faces are flat, so each can be covered by the
 	 * texture along its own two directions, with no unwrapping and no blending.
+	 * Where faces are round they have been unwrapped already: with `unwrapped`,
+	 * `at` is where it is in the texture and then its height above the ground, near
+	 * which the stone is darker.
 	 */
-	stone(at: Node<"vec3">, normal: Node<"vec3">, kind: Node<"float">, wall: Node<"vec3">): Surface {
+	stone(
+		at: Node<"vec3">,
+		normal: Node<"vec3">,
+		kind: Node<"float">,
+		wall: Node<"vec3">,
+		unwrapped = false,
+	): Surface {
 		const lean = property("vec3", "stoneLean");
 		const colour = Fn(() => {
 			const flat = abs(normal.y).greaterThan(0.7);
@@ -311,9 +349,10 @@ export class DetailSurfaces {
 			).toVar();
 			const along = select(flat, vec3(0, 0, -1), vec3(0, 1, 0)).toVar();
 			// Each way that a face can look has its own part of the texture.
-			const place = vec2(
-				at.dot(across).add(normal.x.mul(0.77)),
-				at.dot(along).add(normal.z.mul(0.61)),
+			const place = (
+				unwrapped
+					? at.xy
+					: vec2(at.dot(across).add(normal.x.mul(0.77)), at.dot(along).add(normal.z.mul(0.61)))
 			).toVar();
 			const isBlue = kind
 				.greaterThan((SURFACE.sarsen + SURFACE.bluestone) / 2)
@@ -365,7 +404,10 @@ export class DetailSurfaces {
 				.mul(select(isBlue, float(0.7), float(1)));
 			const isWall = kind.lessThan(SURFACE.sarsen / 2).toVar();
 			lean.assign(select(isWall, vec3(0), across.mul(leaning.x).add(along.mul(leaning.y))));
-			return select(isWall, wall, select(isBlue, bluestone.toVar(), sarsen.toVar()));
+			const face = select(isWall, wall, select(isBlue, bluestone.toVar(), sarsen.toVar()));
+			if (!unwrapped) return face;
+			const foot = smoothstep(0.75, -0.05, at.z.add(light.mul(0.5)));
+			return face.mul(mix(vec3(1), vec3(0.42, 0.47, 0.36), foot));
 		})();
 		return { colour, normal: normal.add(lean).normalize() };
 	}

@@ -66,6 +66,18 @@ export function createSolidMaterial(detail?: DetailSurfaces): MeshLambertNodeMat
 	return material;
 }
 
+/** Material for the stones that `buildSoftStones` lays out. */
+export function createStoneMaterial(detail: DetailSurfaces): MeshLambertNodeMaterial {
+	const surface = attribute<"vec4">("solidSurface", "vec4");
+	const place = varying(attribute<"vec3">("solidPlace", "vec3"));
+	const kind = varying(surface.w).mul(127);
+	const material = new MeshLambertNodeMaterial();
+	const stone = detail.stone(place, varying(surface.xyz).normalize(), kind, WALL, true);
+	material.normalNode = transformNormalToView(stone.normal).normalize();
+	material.colorNode = stone.colour;
+	return material;
+}
+
 /** Sides of a trunk. */
 const SIDES = 5;
 

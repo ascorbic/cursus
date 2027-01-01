@@ -1,16 +1,26 @@
 import { Color } from "three/webgpu";
 import { describe, expect, it } from "vite-plus/test";
-import { type BuildingRecord, type Polygon, TreeChunk, type VectorChunk } from "../src/data.ts";
+import {
+	type BlockRecord,
+	type BuildingRecord,
+	type Polygon,
+	TreeChunk,
+	type VectorChunk,
+} from "../src/data.ts";
 import type { Position } from "../src/data/vectors.ts";
 import { GROUND_COLOURS, groundPalette } from "../src/rendering/palette.ts";
 import {
 	buildGroundColours,
+	buildSoftStones,
 	buildSolidMesh,
 	buildTreeInstances,
 	extrudeSolid,
 	treeShape,
 } from "../src/streaming.ts";
+import { castToPrism, castToSolid } from "../src/streaming/pick.ts";
 import { polygonDistance } from "../src/streaming/polygon.ts";
+import { solidDistance } from "../src/streaming/solid-shape.ts";
+import { buildContact, contactShade } from "../src/streaming/stone-contact.ts";
 import { fixtureWorld } from "./helpers.ts";
 
 const square = (west: number, south: number, size: number): Position[] => [
@@ -109,6 +119,20 @@ const building = (outer: Position[]): BuildingRecord => ({
 	minHeight: 0,
 	heightSource: "measured",
 });
+const block = (outer: Position[], shape: Partial<BlockRecord> = {}): BlockRecord => ({
+	...building(outer),
+	bounds: [
+		Math.min(...outer.map(([x]) => x)),
+		Math.min(...outer.map(([, y]) => y)),
+		Math.max(...outer.map(([x]) => x)),
+		Math.max(...outer.map(([, y]) => y)),
+	],
+	material: null,
+	taper: 0,
+	lean: [0, 0],
+	slope: [0, 0],
+	...shape,
+});
 const chunkOf = (buildings: BuildingRecord[]): VectorChunk => ({
 	blocks: [],
 	buildings,
@@ -147,7 +171,7 @@ describe("buildSolidMesh", () => {
 
 	it("marks stone, and is nothing for a chunk with nothing to draw", () => {
 		const chunk = chunkOf([building(square(100, 100, 500))]);
-		chunk.blocks = [{ ...building(square(2000, 100, 100)), material: null }];
+		chunk.blocks = [block(square(2000, 100, 100))];
 		const { surfaces, count, sphere } = buildSolidMesh(chunk, 1024)!;
 		expect(count).toBe(2);
 		expect(new Set(surfaces.filter((_, k) => k % 4 === 3))).toEqual(new Set([0, 127]));
@@ -166,7 +190,7 @@ describe("buildSolidMesh", () => {
 describe("the surface of a block", () => {
 	const surfaceOf = (material: string | null) => {
 		const chunk = chunkOf([]);
-		chunk.blocks = [{ ...building(square(100, 100, 100)), material }];
+		chunk.blocks = [{ ...block(square(100, 100, 100)), material }];
 		const { surfaces } = buildSolidMesh(chunk, 1024)!;
 		const found = new Set(surfaces.filter((_, k) => k % 4 === 3));
 		expect(found.size).toBe(1);
@@ -177,6 +201,276 @@ describe("the surface of a block", () => {
 		const known = ["sarsen", "bluestone", "sandstone"].map(surfaceOf);
 		expect(new Set([0, 127, ...known]).size).toBe(5);
 		expect([surfaceOf(null), surfaceOf("granite")]).toEqual([127, 127]);
+	});
+});
+
+/** The corners of a mesh at a height in metres, as eastings and northings in metres. */
+function cornersAt(positions: Float32Array, height: number): string[] {
+	const found = new Set<string>();
+	for (let k = 0; k < positions.length; k += 3) {
+		if (Math.abs(positions[k + 1]! - height) > 1e-4) continue;
+		found.add(`${positions[k]!.toFixed(3)},${(-positions[k + 2]!).toFixed(3)}`);
+	}
+	return [...found].sort();
+}
+
+describe("the shape of a block", () => {
+	const foot = square(100, 100, 200);
+
+	it("is its footprint raised straight up, if it has no taper, lean or slope", () => {
+		const { positions, index } = extrudeSolid(block(square(0, 0, 100)));
+		// As it was written before blocks had shapes: one wall, and the roof.
+		expect(Array.from(positions.slice(0, 12), (each) => +each.toFixed(3))).toEqual([
+			0, -0.3, 0, 1, -0.3, 0, 1, 3, 0, 0, 3, 0,
+		]);
+		expect(Array.from(index.slice(0, 6))).toEqual([0, 1, 2, 0, 2, 3]);
+		expect(cornersAt(positions, 3)).toEqual(
+			["0.000,0.000", "0.000,1.000", "1.000,0.000", "1.000,1.000"].sort(),
+		);
+		const plain = { footprint: { outer: foot, holes: [] }, base: 0, height: 300, minHeight: 0 };
+		expect(extrudeSolid(block(foot))).toEqual(extrudeSolid(plain));
+	});
+
+	it("narrows about the middle of its foot, and leans", () => {
+		const { positions } = extrudeSolid(block(foot, { taper: 500, lean: [80, -30] }));
+		expect(cornersAt(positions, 3)).toEqual(
+			["2.300,1.200", "2.300,2.200", "3.300,1.200", "3.300,2.200"].sort(),
+		);
+		// At the ground, which is a tenth of the way up from the bottom of the mesh, it is its footprint.
+		const wall = positions.slice(0, 12);
+		const atGround = (axis: number) => wall[axis]! + (wall[9 + axis]! - wall[axis]!) * (0.3 / 3.3);
+		expect([atGround(0), -atGround(2)]).toEqual([expect.closeTo(1, 4), expect.closeTo(1, 4)]);
+	});
+
+	it("slopes from its highest corner, and its faces look the way that they are wound", () => {
+		const shape = { taper: 300, lean: [40, 20], slope: [500, -250] } as const;
+		const solid = block(foot, { ...shape, lean: [40, 20], slope: [500, -250] });
+		const chunk = chunkOf([]);
+		chunk.blocks = [solid];
+		const { positions, surfaces, index } = buildSolidMesh(chunk, 1024)!;
+		// The top is 1.4 m across, so it falls by 0.7 m to the west and 0.35 m to the north.
+		const roof = [...positions].filter((_, k) => k % 3 === 1).slice(-4);
+		expect(Math.max(...roof)).toBeCloseTo(3, 4);
+		expect(Math.min(...roof)).toBeCloseTo(3 - 1.05, 4);
+		for (const [k, { normal }] of triangles(positions, index).entries()) {
+			for (let n = 0; n < 3; n++) {
+				const vertex = index[k * 3 + n]!;
+				const facing = normal.reduce(
+					(sum, v, axis) => sum + (v * surfaces[vertex * 4 + axis]!) / 127,
+					0,
+				);
+				expect(facing).toBeGreaterThan(0.97);
+			}
+		}
+	});
+
+	it("leaves a tapered upright under its lintel", () => {
+		const upright = block(foot, { taper: 300 });
+		const lintel = block(
+			[
+				[150, 150],
+				[800, 150],
+				[800, 250],
+				[150, 250],
+			],
+			{ minHeight: 300, height: 400 },
+		);
+		const top = cornersAt(extrudeSolid(upright).positions, 3);
+		expect(top).toHaveLength(4);
+		const resting = top.filter((corner) => {
+			const [x, y] = corner.split(",").map((each) => Number(each) * 100);
+			return polygonDistance(lintel.footprint, x!, y!) < 50;
+		});
+		expect(resting).toHaveLength(4);
+	});
+
+	it("is found by distance at the height asked about", () => {
+		const leaning = block(foot, { lean: [300, 0] });
+		// Beyond its foot and beneath its top.
+		expect(solidDistance(leaning, 450, 200, 0, 50)).toBeGreaterThan(90);
+		expect(solidDistance(leaning, 450, 200, 200, 300)).toBe(0);
+		expect(solidDistance(leaning, 200, 200, 250, 300)).toBeGreaterThan(100);
+		expect(solidDistance(leaning, 200, 200, 300, 400)).toBe(Infinity);
+		expect(solidDistance(block(foot, { minHeight: 200 }), 200, 200, 0, 200)).toBe(Infinity);
+	});
+
+	it("is what a ray meets", () => {
+		const down = (x: number) => ({ x, y: 200, z: 1000, dx: 0, dy: 0, dz: -1 });
+		const leaning = block(foot, { lean: [300, 0] });
+		expect(castToSolid(leaning, down(550))).toBeCloseTo(700, 2);
+		// The back of it slopes away from over its foot.
+		expect(castToSolid(leaning, down(150))).toBeCloseTo(950, 2);
+		expect(castToSolid(leaning, down(650))).toBeUndefined();
+		// Triangle by triangle comes to the same as the prism.
+		const plain = block(foot);
+		const nearly = block(foot, { slope: [1e-9, 0] });
+		for (let k = 0; k < 40; k++) {
+			const angle = k / 3;
+			const [dx, dy, dz] = [Math.cos(angle) * 0.8, Math.sin(angle) * 0.8, -0.6];
+			const ray = { x: 200 - dx * 500 + k, y: 200 - dy * 500, z: 400, dx, dy, dz };
+			const expected = castToPrism(plain.footprint, 0, 300, ray);
+			const found = castToSolid(nearly, ray);
+			if (expected === undefined) expect(found).toBeUndefined();
+			else expect(found).toBeCloseTo(expected, 1);
+		}
+	});
+});
+
+describe("buildSoftStones", () => {
+	const upright = block(
+		[
+			[100, 100],
+			[300, 100],
+			[300, 200],
+			[100, 200],
+		],
+		{ id: "a", base: 1000, height: 400, taper: 200 },
+	);
+	const lintel = block(
+		[
+			[120, 110],
+			[700, 110],
+			[700, 190],
+			[120, 190],
+		],
+		{ id: "b", base: 1000, minHeight: 400, height: 480 },
+	);
+	const only = (data: NonNullable<ReturnType<typeof buildSoftStones>>, form: "fine" | "coarse") => {
+		const [start, count] = data.forms[form];
+		return data.index.slice(start, start + count);
+	};
+
+	it.each(["fine", "coarse"] as const)(
+		"closes every stone, facing outwards, near its shape: %s",
+		(form) => {
+			for (const stone of [
+				upright,
+				{ ...upright, lean: [60, 30] as Position, slope: [100, 50] as Position },
+				lintel,
+			]) {
+				const data = buildSoftStones([stone], 1024)!;
+				const index = only(data, form);
+				expect(index.length / 3).toBeLessThan(form === "fine" ? 900 : 160);
+				// Every edge is there once each way round, if vertices at the same place are one.
+				const edges = new Map<string, number>();
+				const name = (n: number) =>
+					[0, 1, 2].map((axis) => data.positions[n * 3 + axis]!.toFixed(5)).join();
+				for (let k = 0; k < index.length; k += 3) {
+					for (const [a, b] of [
+						[0, 1],
+						[1, 2],
+						[2, 0],
+					] as const) {
+						const ends = [name(index[k + a]!), name(index[k + b]!)];
+						if (ends[0] === ends[1]) continue;
+						const key = ends.join(" ");
+						const back = [...ends].reverse().join(" ");
+						if (edges.get(back)) edges.set(back, edges.get(back)! - 1);
+						else edges.set(key, (edges.get(key) ?? 0) + 1);
+					}
+				}
+				const open = [...edges].filter(([, count]) => count > 0).map(([key]) => key);
+				// A stone that stands on the ground has no underside, and nothing else is open.
+				const bottom = (stone.base - 30) / 100;
+				for (const key of open) {
+					for (const end of key.split(" "))
+						expect(Number(end.split(",")[1])).toBeCloseTo(bottom, 3);
+				}
+				expect(open.length > 0).toBe(stone.minHeight === 0);
+				let volume = 0;
+				for (const { area, normal, middle } of triangles(data.positions, index)) {
+					if (area > 1e-9)
+						volume +=
+							(area *
+								(normal[0]! * middle[0]! +
+									normal[1]! * (middle[1]! - bottom) +
+									normal[2]! * middle[2]!)) /
+							3;
+				}
+				const plain = extrudeSolid(stone);
+				let expected = 0;
+				for (const { area, normal, middle } of triangles(plain.positions, plain.index)) {
+					if (area > 1e-9)
+						expected +=
+							(area *
+								(normal[0]! * middle[0]! +
+									normal[1]! * (middle[1]! - bottom) +
+									normal[2]! * middle[2]!)) /
+							3;
+				}
+				expect(volume / expected).toBeGreaterThan(0.85);
+				expect(volume / expected).toBeLessThan(1.05);
+				// No part of it is much more than a decimetre outside its recorded shape.
+				for (const n of new Set(index)) {
+					const [x, y, z] = [0, 1, 2].map(
+						(axis) => data.positions[n * 3 + axis]! * 100,
+					) as Position & number[];
+					expect(y!).toBeLessThanOrEqual(stone.base + stone.height + 0.01);
+					const away = solidDistance(stone, x!, -z!, y! - 1, y! + 1);
+					if (y! > stone.base && away !== Infinity) expect(away).toBeLessThan(12);
+				}
+			}
+		},
+	);
+
+	it("is the same every time, and different for another stone", () => {
+		const first = buildSoftStones([upright], 1024);
+		expect(buildSoftStones([upright], 1024)).toEqual(first);
+		const other = buildSoftStones([{ ...upright, id: "c" }], 1024)!;
+		expect(other.positions).not.toEqual(first!.positions);
+	});
+
+	it("keeps the top of a stone level where a lintel rests on it, and no other", () => {
+		const highest = (stones: BlockRecord[]) => {
+			const data = buildSoftStones(stones, 1024)!;
+			const [start, count] = data.forms.fine;
+			const first = data.index.slice(start, start + count / stones.length);
+			return Math.max(...[...first].map((n) => data.positions[n * 3 + 1]!));
+		};
+		const data = buildSoftStones([upright, lintel], 1024)!;
+		// Its rim and its middle are all at 14 m, which is where the lintel's underside is.
+		expect(cornersAt(data.positions, 14).length).toBeGreaterThan(20);
+		expect(highest([upright])).toBeLessThan(13.999);
+	});
+
+	it("leaves out what another chunk draws", () => {
+		expect(
+			buildSoftStones(
+				[{ ...upright, footprint: { outer: square(-900, 100, 200), holes: [] } }],
+				1024,
+			),
+		).toBeUndefined();
+		expect(buildSoftStones([], 1024)).toBeUndefined();
+	});
+});
+
+describe("the ground beside stones", () => {
+	const stones = [{ outline: square(2, 2, 1), height: 3 }];
+
+	it("is dark at the foot of one, and not further off", () => {
+		expect(contactShade(stones, 2.5, 2.5)).toBe(1);
+		const [near, further] = [contactShade(stones, 3.1, 2.5), contactShade(stones, 3.5, 2.5)];
+		expect(near).toBeGreaterThan(further);
+		expect(further).toBeGreaterThan(0);
+		expect(contactShade(stones, 4, 2.5)).toBe(0);
+		// One that lies low does not reach as far.
+		expect(contactShade([{ ...stones[0]!, height: 0.2 }], 3.5, 2.5)).toBe(0);
+	});
+
+	it("has a picture of it, with nothing at the edge", () => {
+		const size = 20;
+		const picture = buildContact({
+			stones: [...stones, { outline: square(-1, -1, 3), height: 3 }],
+			size,
+			spacing: 0.25,
+		});
+		const at = (x: number, y: number) =>
+			picture[Math.floor(y / 0.25) * size + Math.floor(x / 0.25)]!;
+		expect(at(2.6, 2.6)).toBe(255);
+		expect(at(4.5, 4.5)).toBe(0);
+		expect(at(3.1, 2.6)).toBe(Math.round(contactShade(stones, 3.125, 2.625) * 255));
+		const edge = [...picture].filter((_, k) => k < size || k % size === 0 || k % size === size - 1);
+		expect(Math.max(...edge)).toBe(0);
 	});
 });
 

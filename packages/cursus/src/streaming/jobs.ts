@@ -1,7 +1,7 @@
 import { type BackdropLayout, decodeBackdrop } from "../data/backdrop.ts";
 import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/tile.ts";
 import { decodeTrees, type TreeChunk } from "../data/trees.ts";
-import { decodeVectors, type VectorChunk } from "../data/vectors.ts";
+import { type BlockRecord, decodeVectors, type VectorChunk } from "../data/vectors.ts";
 import { type BackdropMeshData, buildBackdropMesh } from "./backdrop-mesh.ts";
 import { buildDetailTextures } from "./detail-textures.ts";
 import {
@@ -11,7 +11,9 @@ import {
 	type CoverInput,
 	type SurfaceInput,
 } from "./ground-cover.ts";
+import { buildSoftStones, type SoftStoneData } from "./soft-stones.ts";
 import { buildSolidMesh, type SolidMeshData } from "./solid-mesh.ts";
+import { buildContact, type ContactInput } from "./stone-contact.ts";
 import { buildTerrainMesh, type TerrainMeshData, type TerrainMeshInput } from "./terrain-mesh.ts";
 import { buildTreeInstances, type TreeInstances } from "./tree-instances.ts";
 
@@ -39,6 +41,11 @@ export interface TerrainJobs {
 	};
 	cover: { input: CoverInput; output: CoverData | undefined };
 	surfaces: { input: SurfaceInput; output: Uint8Array<ArrayBuffer> };
+	stones: {
+		input: { blocks: BlockRecord[]; chunkSize: number };
+		output: SoftStoneData | undefined;
+	};
+	contact: { input: ContactInput; output: Uint8Array<ArrayBuffer> };
 	"detail-textures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
 }
 
@@ -97,6 +104,17 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		}
 		case "surfaces": {
 			const output = buildSurfaces(job.input);
+			return { output, transfer: [output.buffer] };
+		}
+		case "stones": {
+			const output = buildSoftStones(job.input.blocks, job.input.chunkSize);
+			const transfer = output
+				? [output.positions, output.surfaces, output.places, output.index]
+				: [];
+			return { output, transfer: transfer.map(({ buffer }) => buffer) };
+		}
+		case "contact": {
+			const output = buildContact(job.input);
 			return { output, transfer: [output.buffer] };
 		}
 		case "detail-textures": {

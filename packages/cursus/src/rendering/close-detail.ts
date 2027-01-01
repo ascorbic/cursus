@@ -2,13 +2,15 @@ import { Group } from "three/webgpu";
 import { fullManifest } from "../data/chunks.ts";
 import { CoverStreamer } from "../streaming/cover-streamer.ts";
 import { surfaceTable } from "../streaming/ground-cover.ts";
+import { stonesAround } from "../streaming/stone-contact.ts";
 import { readGroundWindow } from "../streaming/ground-window.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
 import type { TileStreamer } from "../streaming/tile-streamer.ts";
 import { CoverRenderer, type CoverStats } from "./cover-renderer.ts";
 import { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./detail-tiers.ts";
-import { DetailSurfaces, WINDOW } from "./detail-surfaces.ts";
+import { CONTACT, DetailSurfaces, WINDOW } from "./detail-surfaces.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
+import { StoneRenderer } from "./stone-renderer.ts";
 import { groundPalette } from "./palette.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 
@@ -23,6 +25,8 @@ export interface CloseDetailOptions {
 export interface CloseDetailStats extends CoverStats {
 	/** GPU memory for the textures, which is not in `gpuBytes`. */
 	textureBytes: number;
+	/** Triangles of stones that stand in for the plain blocks, in view or not. */
+	stoneTriangles: number;
 }
 
 /** Samples that the square of ground with close-up texture moves by. */
@@ -35,6 +39,10 @@ interface Made {
 	surfaces: DetailSurfaces;
 	window: { i: number; j: number } | undefined;
 	busy: boolean;
+	stones: StoneRenderer | undefined;
+	/** Where the picture of the ground beside stones is, and which chunks it was made from. */
+	contact: { i: number; j: number; changes: number } | undefined;
+	shading: boolean;
 }
 
 /**
@@ -61,11 +69,18 @@ export class CloseDetail {
 
 	get stats(): Readonly<CloseDetailStats> | undefined {
 		const made = this.#made;
-		return made && { ...made.plants.stats, textureBytes: made.surfaces.bytes };
+		if (!made) return undefined;
+		const stones = made.stones?.stats ?? { triangles: 0, bytes: 0 };
+		return {
+			...made.plants.stats,
+			gpuBytes: made.plants.stats.gpuBytes + stones.bytes,
+			textureBytes: made.surfaces.bytes,
+			stoneTriangles: stones.triangles,
+		};
 	}
 
 	get lastError(): unknown {
-		return this.#made?.cover.lastError ?? this.#lastError;
+		return this.#made?.cover.lastError ?? this.#made?.stones?.lastError ?? this.#lastError;
 	}
 
 	/** Changes the level. Materials are made again, so it can hold up a frame. */
@@ -87,7 +102,9 @@ export class CloseDetail {
 		const ground = streamer.heightAt(eye.easting, eye.northing);
 		made.cover.update(eye.easting, eye.northing, ground === undefined ? 0 : eye.height - ground);
 		made.plants.update(eye, seconds);
+		made.stones?.update(eye);
 		this.#follow(made, eye);
+		this.#shade(made, eye);
 		made.surfaces.update(terrain.originEast, terrain.originNorth, seconds);
 	}
 
@@ -95,15 +112,36 @@ export class CloseDetail {
 		this.setLevel("off");
 	}
 
-	#make({ reach, density, textureSize, surfaceRange }: DetailTier): Made {
-		const { streamer, jobs, terrain } = this.#options;
+	#make({ reach, density, textureSize, surfaceRange, stones: ranges }: DetailTier): Made {
+		const { streamer, jobs, terrain, features } = this.#options;
 		const palette = groundPalette(fullManifest(streamer.world)!.classes.table);
-		const cover = new CoverStreamer({ streamer, jobs, palette, reach, density });
+		const cover = new CoverStreamer({
+			streamer,
+			jobs,
+			palette,
+			reach,
+			density,
+			...(features && {
+				stonesAround: (easting, northing, size) =>
+					stonesAround(features.features.vectors, easting, northing, size),
+			}),
+		});
 		const plants = new CoverRenderer(cover, terrain);
 		const { spacing } = streamer.grid;
 		const surfaces = new DetailSurfaces({ textureSize, range: surfaceRange, spacing });
 		this.object.add(plants.object);
-		const made: Made = { cover, plants, surfaces, window: undefined, busy: false };
+		const stones = features && new StoneRenderer({ features, terrain, jobs, surfaces, ranges });
+		if (stones) this.object.add(stones.object);
+		const made: Made = {
+			cover,
+			plants,
+			surfaces,
+			window: undefined,
+			busy: false,
+			stones,
+			contact: undefined,
+			shading: false,
+		};
 		jobs.run("detail-textures", { size: textureSize }).then(
 			(pixels) => this.#made === made && surfaces.setTextures(pixels),
 			(error: unknown) => (this.#lastError = error),
@@ -139,11 +177,46 @@ export class CloseDetail {
 			.finally(() => (made.busy = false));
 	}
 
+	/** Keeps the picture of where stones darken the ground around the viewer. */
+	#shade(made: Made, { easting, northing }: { easting: number; northing: number }): void {
+		const { streamer, jobs, features } = this.#options;
+		if (!features || made.shading) return;
+		const { grid } = streamer;
+		const { vectors } = features.features;
+		const metres = CONTACT.size * CONTACT.spacing;
+		const snap = (at: number) => Math.round((at - metres / grid.spacing / 2) / MOVE) * MOVE;
+		const at = {
+			i: snap(grid.toI(easting)),
+			j: snap(grid.toJ(northing)),
+			changes: vectors.changes,
+		};
+		const { contact } = made;
+		if (contact?.i === at.i && contact.j === at.j && contact.changes === at.changes) return;
+		const stones = stonesAround(vectors, grid.toEasting(at.i), grid.toNorthing(at.j), metres);
+		if (!stones) return;
+		made.shading = true;
+		jobs
+			.run("contact", { stones, ...CONTACT })
+			.then(
+				(pixels) => {
+					if (this.#made !== made) return;
+					made.surfaces.setContact(pixels, at.i * grid.spacing, at.j * grid.spacing);
+				},
+				(error: unknown) => (this.#lastError = error),
+			)
+			.finally(() => {
+				made.contact = at;
+				made.shading = false;
+			});
+	}
+
 	#drop(): void {
 		const made = this.#made;
 		if (!made) return;
 		this.#made = undefined;
 		this.object.remove(made.plants.object);
+		if (made.stones) this.object.remove(made.stones.object);
+		made.stones?.dispose();
 		made.plants.dispose();
 		made.cover.dispose();
 		made.surfaces.dispose();

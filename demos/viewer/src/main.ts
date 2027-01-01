@@ -291,7 +291,7 @@ async function start(): Promise<void> {
 						`things ${standing.stats.solids} solid, ${standing.stats.trees} trees, ${features.vectors.waiting + features.trees.waiting + standing.stats.waiting} chunks pending`,
 					]
 				: []),
-			`detail ${detail.level}${close ? `, ${close.submitted} plants in ${close.shown} patches, ${close.waiting} pending` : ""}`,
+			`detail ${detail.level}${close ? `, ${close.submitted} plants in ${close.shown} patches, ${close.waiting} pending, ${close.stoneTriangles} triangles of stones` : ""}`,
 			`${isWebGPU ? "WebGPU" : "WebGL 2"}${settings.forceWebGL ? " (forced)" : ""}`,
 		];
 		const error =

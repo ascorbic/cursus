@@ -2,6 +2,7 @@ import type { TileLayout } from "../data/tile.ts";
 import { type CoverRule, type CoverTable, MOST_PLANTS, type Plant, PLANTS } from "./cover-rules.ts";
 import { buildGroundColours, type GroundPalette } from "./ground-colours.ts";
 import type { GroundWindow } from "./ground-window.ts";
+import { contactShade, type StoneFoot } from "./stone-contact.ts";
 import { scatter, smoothScatter } from "./scatter.ts";
 
 /** Lattice samples along the side of a patch of plants. Tiles hold a whole number of them. */
@@ -21,7 +22,12 @@ export interface CoverInput {
 	palette: GroundPalette;
 	/** Share of the plants to have, 0 to 1. Fewer are always a part of more. */
 	density: number;
+	/** What stands on the patch, from its corner in metres. Nothing grows there, and it is darker beside it. */
+	stones?: StoneFoot[];
 }
+
+/** Share of the light that is lost where a stone meets the ground. The ground's material loses as much. */
+export const CONTACT_SHADE = 0.68;
 
 /** Plants of a patch, in the order that they go out of sight, last first. */
 export interface CoverData {
@@ -92,7 +98,7 @@ interface Sown {
  * same plant whenever and wherever the patch is built. Meant to run in a worker.
  */
 export function buildGroundCover(input: CoverInput): CoverData | undefined {
-	const { window, layout, spacing, table, palette, density } = input;
+	const { window, layout, spacing, table, palette, density, stones = [] } = input;
 	const { codes, samples, size } = window;
 	const at = (a: number, b: number) => (b + PATCH_MARGIN) * size + a + PATCH_MARGIN;
 	const ruleAt = (k: number): CoverRule | undefined => table.rules[codes[k]!];
@@ -174,8 +180,13 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 	) => {
 		const ground = surface(x, y);
 		if (ground === undefined) return;
+		const shade = contactShade(stones, x * spacing, y * spacing);
+		// A stone is on top of it.
+		if (shade === 1) return;
 		const [low, high] = rule.height;
 		const colour = [0, 1, 2, 3].map((channel) => between(picture, x, y, 4, channel) / 255);
+		// It is kept as sRGB, which is about the square root of the light.
+		for (let n = 0; n < 3; n++) colour[n]! *= Math.sqrt(1 - shade * CONTACT_SHADE);
 		sown.push({
 			x: x * spacing,
 			y: ground,

@@ -5,6 +5,7 @@ import { buildGroundCover, type CoverData, PATCH, PATCH_MARGIN } from "./ground-
 import type { GroundPalette } from "./ground-colours.ts";
 import { readGroundWindow } from "./ground-window.ts";
 import type { JobRunner } from "./job-runner.ts";
+import type { StoneFoot } from "./stone-contact.ts";
 import type { TileStreamer } from "./tile-streamer.ts";
 
 /** A square of ground and the plants on it. */
@@ -30,6 +31,11 @@ export interface CoverStreamerOptions {
 	density: number;
 	/** Patches being built at once. Default 2. */
 	concurrency?: number;
+	/**
+	 * What stands on a square of ground, from its south-west corner in metres, or
+	 * `undefined` if that is not known yet, in which case the patch waits.
+	 */
+	stonesAround?: (easting: number, northing: number, size: number) => StoneFoot[] | undefined;
 }
 
 /** Metres beyond the reach at which patches are built, and at which they are let go. */
@@ -113,12 +119,15 @@ export class CoverStreamer {
 			const size = PATCH + 1 + 2 * PATCH_MARGIN;
 			const from = [patch.i - PATCH_MARGIN, patch.j - PATCH_MARGIN] as const;
 			const window = readGroundWindow(streamer, ...from, size, patch.distance / 256);
-			if (!window) {
+			const corner = [grid.toEasting(patch.i), grid.toNorthing(patch.j)] as const;
+			const { stonesAround = () => [] } = this.#options;
+			const stones = stonesAround(...corner, metres);
+			if (!window || !stones) {
 				k++;
 				continue;
 			}
 			this.#waiting.splice(k, 1);
-			void this.#build(patch, window);
+			void this.#build(patch, window, stones);
 		}
 	}
 
@@ -138,6 +147,7 @@ export class CoverStreamer {
 	async #build(
 		patch: CoverPatch,
 		window: Parameters<typeof buildGroundCover>[0]["window"],
+		stones: StoneFoot[],
 	): Promise<void> {
 		const { streamer, jobs, palette, density } = this.#options;
 		const { spacing } = streamer.grid;
@@ -151,6 +161,7 @@ export class CoverStreamer {
 				table: this.#table,
 				palette,
 				density,
+				stones,
 			});
 			if (!this.#disposed) patch.data = data;
 		} catch (error) {

@@ -30,7 +30,7 @@ interface Obstacle {
 	readonly bottom: number;
 	readonly top: number;
 	/** Whether any of it is within the reach that was asked about, between two heights above datum. */
-	reaches(low: number, high: number): boolean;
+	readonly reaches: (low: number, high: number) => boolean;
 	/** Describes its collider, and says where that goes. */
 	create(): { description: RAPIER.ColliderDesc; easting: number; northing: number; height: number };
 }

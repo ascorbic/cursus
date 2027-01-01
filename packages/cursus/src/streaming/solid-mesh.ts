@@ -181,7 +181,7 @@ export function extrudeSolid(solid: Solid): {
 	return build([{ solid, shape: triangulate(solid.footprint), surface: SURFACE.wall }]);
 }
 
-function boundingSphere(positions: Float32Array): SolidMeshData["sphere"] {
+export function boundingSphere(positions: Float32Array): SolidMeshData["sphere"] {
 	const low = [Infinity, Infinity, Infinity];
 	const high = [-Infinity, -Infinity, -Infinity];
 	for (let k = 0; k < positions.length; k++) {

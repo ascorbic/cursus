@@ -59,7 +59,9 @@ export {
 	type Ray,
 } from "./streaming/pick.ts";
 export { RequestQueue, type RequestQueueOptions } from "./streaming/request-queue.ts";
+export { buildSoftStones, type SoftStoneData, type StoneForm } from "./streaming/soft-stones.ts";
 export { buildSolidMesh, extrudeSolid, type SolidMeshData } from "./streaming/solid-mesh.ts";
+export type { StoneFoot } from "./streaming/stone-contact.ts";
 export {
 	buildTerrainMesh,
 	gridIndex,

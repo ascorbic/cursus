@@ -48,6 +48,8 @@ interface Drawn {
 	readonly bytes: number;
 	/** Buffers of its own, to let go of once the GPU has a copy. */
 	readonly buffers: BufferAttribute[];
+	/** How much of a mesh of solids is buildings. The rest of it is blocks. */
+	readonly buildingIndices: number;
 }
 
 const NOTHING = new Float32Array(0);
@@ -97,6 +99,24 @@ export class FeatureRenderer {
 		for (const drawn of this.#solids.values()) {
 			if (drawn) drawn.mesh.material = this.#solidMaterial;
 		}
+	}
+
+	/** What it draws. */
+	get features(): FeatureStreamer {
+		return this.#features;
+	}
+
+	/**
+	 * Draws the stones of a chunk as plain blocks, which is how they start, or
+	 * leaves them out. Gives `false` if the chunk is not being drawn yet.
+	 */
+	setBlocksShown(chunk: LayerChunk<VectorChunkData>, shown: boolean): boolean {
+		const drawn = this.#solids.get(chunk);
+		if (!drawn) return false;
+		const { mesh, buildingIndices } = drawn;
+		mesh.geometry.setDrawRange(0, shown ? Infinity : buildingIndices);
+		mesh.visible = shown || buildingIndices > 0;
+		return true;
 	}
 
 	dispose(): void {
@@ -160,7 +180,8 @@ export class FeatureRenderer {
 			geometry.setIndex(new BufferAttribute(data.index, 1));
 			const mesh = createMesh(geometry, this.#solidMaterial, data.sphere);
 			const buffers = [positions, surfaces];
-			return { mesh, solids: data.count, trees: 0, bytes, buffers };
+			const { buildingIndices } = data;
+			return { mesh, solids: data.count, trees: 0, bytes, buffers, buildingIndices };
 		};
 		return { bytes, create };
 	}
@@ -179,7 +200,7 @@ export class FeatureRenderer {
 			geometry.instanceCount = data.count;
 			const mesh = createMesh(geometry, this.#treeMaterial, data.sphere);
 			const buffers = [feet, shapes];
-			return { mesh, solids: 0, trees: data.count, bytes, buffers };
+			return { mesh, solids: 0, trees: data.count, bytes, buffers, buildingIndices: 0 };
 		};
 		return { bytes, create };
 	}
