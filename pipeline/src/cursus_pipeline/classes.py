@@ -138,6 +138,10 @@ STREETS = frozenset({"highway=living_street", "highway=residential"})
 CLOSED = frozenset({"agricultural", "forestry", "military", "no", "permit", "private"})
 # The classes that grass ways leave as they are, and that they turn others into.
 GRASSY = ("chalk_grassland", "grassland", "rough_grassland", "temporary_grass")
+# Classes of farmed land, which stops short of a road.
+FARMED = (
+    "arable", "winter_cereal", "spring_cereal", "oilseed_rape", "temporary_grass"
+)  # fmt: skip
 
 
 class Laid(Enum):
@@ -167,6 +171,11 @@ class Painting:
         default_factory=lambda: {"river": 10.0, "canal": 10.0, "stream": 2.0}
     )
     other_water: float = 1.5
+    # Width of the grass between a sealed road and farmed land, by the class of the road. Maps of
+    # crops go up to the road, or across it.
+    verges: Mapping[str, float] = field(
+        default_factory=lambda: {"way.road.major": 5.0, "way.road.minor": 2.5}
+    )
     # Built-up land narrower than this is the verge of a road.
     built_up: float = 15.0
     # How far edges between crops, and between kinds of land cover, are smoothed: see `soften`.
@@ -201,6 +210,12 @@ def laid(way: Version | Observation) -> Laid:
     return Laid.PATH if way.class_ == "way.path" else Laid.CHALK
 
 
+def ground_of(way: Version | Observation) -> str:
+    """The name of the ground class that a way is made of."""
+    kind = laid(way)
+    return ON_DECK.get(kind, kind.value)
+
+
 def sealed(way: Version | Observation) -> Laid:
     """How good the surface of a sealed way is, from its smoothness, then from who looks after it.
 
@@ -228,16 +243,18 @@ def paint_ways(
     grass: float,
     decks: Iterable[Deck] = (),
     outlines: Mapping[str, Sequence[shapely.Geometry]] = MappingProxyType({}),
+    verges: Mapping[str, float] = MappingProxyType({}),
 ) -> Codes:
     """Put ways on top of whatever covers a tile. Those off the ground leave no mark, other than
     bridges over a gap that is closed.
 
-    A way has the width of its class, unless `outlines` has the ground that it covers.
+    A way has the width of its class, unless `outlines` has the ground that it covers. `verges` are
+    the widths of grass that farmed land leaves beside sealed roads, by class.
     """
     ways, decks = list(ways), list(decks)
     grounded = grounded_by(decks)
     found: dict[Laid, list[shapely.Geometry]] = {kind: [] for kind in Laid}
-    lines = []
+    lines, beside = [], []
     for way in sorted(ways, key=lambda each: each.feature):
         bridge, tunnel, layer = (way.attrs.get(name) for name in ("bridge", "tunnel", "layer"))
         if not rests(way.feature, bridge, tunnel, layer, grounded):
@@ -246,6 +263,11 @@ def paint_ways(
         found[kind] += outlines.get(way.feature) or [way.geometry.buffer(widths[way.class_] / 2)]
         if kind is Laid.WHEELS:
             lines.append(way.geometry.buffer(grass))
+        if kind.is_sealed and (verge := verges.get(way.class_)):
+            beside.append(way.geometry.buffer(widths[way.class_] / 2 + verge))
+    farmed = np.isin(codes, [CODES[name] for name in FARMED])
+    uncut = burn(tile, [(each, 1) for each in beside]) == 1
+    codes = np.where(uncut & farmed, np.uint8(CODES["grassland"]), codes)
     grassed = burn(tile, [(each, 1) for each in (*found[Laid.GRASS], *found[Laid.WHEELS])]) == 1
     kept = np.isin(codes, [CODES[name] for name in (*GRASSY, "water")])
     codes = np.where(grassed & ~kept, np.uint8(CODES["grassland"]), codes)
@@ -722,10 +744,11 @@ def classes_task(
         decks = tables.read(context.input("decks"), Deck)
         slabs = tables.read(context.input("slabs"), Slab)
         cover = codes
-        codes = paint_ways(cover, tile, ways, widths, options.grass_centre, decks, outlines)
+        rest = (widths, options.grass_centre, decks, outlines, options.verges)
+        codes = paint_ways(cover, tile, ways, *rest)
         for slab in slabs:
             lower = [way for way in ways if way.feature not in slab.carries]
-            below = paint_ways(cover, tile, lower, widths, options.grass_centre, decks, outlines)
+            below = paint_ways(cover, tile, lower, *rest)
             codes = paint_beneath(codes, below, tile, slab)
         buildings = tables.read(context.input("buildings"), Version)
         codes[burn(tile, [(each.geometry, 1) for each in buildings]) == 1] = CODES["building"]

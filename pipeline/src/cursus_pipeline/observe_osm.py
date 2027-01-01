@@ -228,6 +228,12 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
             "bridge": True if tags.get("bridge", "no") != "no" else None,
             "tunnel": True if tags.get("tunnel", "no") != "no" else None,
             "layer": _whole(tags.get("layer")),
+            "lanes": _whole(tags.get("lanes")),
+            # That a road has markings goes without saying.
+            "lane_markings": False if tags.get("lane_markings") == "no" else None,
+            "sidewalk": _sidewalk(tags),
+            "speed_limit": _miles_an_hour(tags.get("maxspeed")),
+            "roundabout": True if tags.get("junction") in ("roundabout", "circular") else None,
         }
     elif role == "building":
         found |= {
@@ -238,6 +244,29 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
     elif role == "landuse":
         found["value"] = _land(tags)
     return {name: value for name, value in found.items() if value is not None}
+
+
+def _sidewalk(tags: Mapping[str, str]) -> str | None:
+    """Which sides of a road have a pavement that is part of it, along the way as it is drawn.
+
+    One that is mapped as a way of its own is not a part of this one.
+    """
+    whole = tags.get("sidewalk")
+    both = tags.get("sidewalk:both")
+    left, right = (
+        tags.get(f"sidewalk:{side}", both or ("yes" if whole in (side, "both", "yes") else whole))
+        for side in ("left", "right")
+    )
+    if left is None and right is None:
+        return None
+    sides = [name for name, side in (("left", left), ("right", right)) if side == "yes"]
+    return "both" if len(sides) == 2 else sides[0] if sides else "no"
+
+
+def _miles_an_hour(text: str | None) -> int | None:
+    """A speed limit, if it is in miles an hour as it should be here."""
+    match = re.fullmatch(r"(\d{1,2}) ?mph", text or "")
+    return int(match[1]) if match else None
 
 
 def _number(text: str | None) -> float | None:

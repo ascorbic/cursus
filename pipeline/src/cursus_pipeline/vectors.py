@@ -287,8 +287,21 @@ def way_records(
                 "bridge": bool(attrs.get("bridge")),
                 "tunnel": bool(attrs.get("tunnel")),
                 "layer": int(attrs.get("layer") or 0),
+                "ground": classes.ground_of(version),
+                "highway": _highway(attrs.get("value")),
+                "lanes": attrs.get("lanes"),
+                "laneMarkings": attrs.get("lane_markings", True),
+                "sidewalk": attrs.get("sidewalk"),
+                "speedLimit": attrs.get("speed_limit"),
+                "roundabout": bool(attrs.get("roundabout")),
             },
         )
+
+
+def _highway(value: object) -> str | None:
+    """The type of a road, out of the source's own word for the way."""
+    key, _, kind = str(value or "").partition("=")
+    return kind if key == "highway" and kind else None
 
 
 def chunk_records(
@@ -510,7 +523,7 @@ def vectors_task(
         },
         outputs=[vector_key(build, chunk)],
         run=run,
-        modules=[classes, heights, rasters, tables] if slabs else [heights, tables],
+        modules=[classes, heights, tables, *([rasters] if slabs else [])],
     )
 
 
