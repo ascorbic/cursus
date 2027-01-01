@@ -473,7 +473,7 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 					if (chance >= 0) continue;
 					const reach = clumpReach(rank, plant);
 					if (plant === "anthill") {
-						const tall = (height[0] + (height[1] - height[0]) * scatter(cellX, cellY, 111)) * 0.92;
+						const tall = (height[0] + (height[1] - height[0]) * scatter(cellX, cellY, 501)) * 0.92;
 						for (let n = 0; n < ANTHILL_TURF; n++) {
 							// Evenly over the mound, as seeds are in the head of a sunflower.
 							const out = Math.sqrt((n + 0.5) / ANTHILL_TURF);
@@ -501,15 +501,15 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 					}
 					const spread = (height[1] * 0.55) / spacing;
 					for (let n = 0; n < cluster; n++) {
-						const turn = scatter(cellX, cellY, 70 + n) * 8;
-						const out = n === 0 ? 0 : spread * (0.5 + 0.5 * scatter(cellX, cellY, 80 + n));
+						const turn = scatter(cellX, cellY, 400 + n) * 8;
+						const out = n === 0 ? 0 : spread * (0.5 + 0.5 * scatter(cellX, cellY, 420 + n));
 						// Near enough to a circle, without a function that machines differ on.
 						const [dx, dy] = around(turn);
 						const [atX, atY] = [x + dx * out, y + dy * out];
 						if (n > 0 && !growing(atX, atY, cellX, cellY)) continue;
-						const size = n === 0 ? 1 : 0.5 + 0.35 * scatter(cellX, cellY, 100 + n);
+						const size = n === 0 ? 1 : 0.5 + 0.35 * scatter(cellX, cellY, 440 + n);
 						// One bush goes out of sight together.
-						add(atX, atY, height, plant, look, rule.dry, reach, cellX, cellY, 110 + n * 5, size);
+						add(atX, atY, height, plant, look, rule.dry, reach, cellX, cellY, 500 + n * 5, size);
 					}
 					break;
 				}

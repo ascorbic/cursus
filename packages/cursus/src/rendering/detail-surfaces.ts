@@ -91,7 +91,7 @@ const STREAKS = { near: 120, far: 300, size: 32, much: 0.34 } as const;
  * are in it, as the repeat of the fine one alone could be seen from high up.
  */
 function noiseOf(fine: Node<"vec4">, broad: Node<"vec4">): GroundNoise {
-	return { broad: fine.x.sub(0.5), gold: fine.y.add(broad.y).sub(1).mul(0.7) };
+	return { broad: fine.x.sub(0.5), gold: fine.y.add(broad.y).sub(1).mul(0.35) };
 }
 
 /** Mean of the texture's channels that are about a middle value. */
@@ -668,7 +668,9 @@ export class DetailSurfaces {
 			const wayShare = shares.y.add(shares.z).toVar();
 			const inWindow = smoothstep(0.5, 0.42, edge.x.max(edge.y)).mul(this.#strength).toVar();
 			const verge = this.#windowAtLayer(square, 3).x.mul(inWindow).toVar();
-			const sward = own ? undefined : this.#sward(normal, wayShare.mul(inWindow), verge);
+			const sward = own
+				? undefined
+				: this.#sward(normal, smoothstep(0.3, 0.6, wayShare).mul(inWindow), verge);
 			/** Of the soil here, and where turf is scraped away, how much has the chalk showing. */
 			const sorts = (own?.sorts ?? this.#windowAtLayer(at, 2)).toVar();
 			if (sward) {

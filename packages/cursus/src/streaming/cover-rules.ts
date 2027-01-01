@@ -129,7 +129,7 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 			{ plant: "seeding", density: 0.5, height: [0.6, 0.95], where: "tall" },
 			{ plant: "tussock", density: 0.3, height: [0.4, 0.65], where: "tall" },
 			{ plant: "umbel", density: 0.05, height: [0.6, 1], where: "tall" },
-			{ plant: "bush", density: 0.003, height: [0.5, 1.2], cluster: 7 },
+			{ plant: "bush", density: 0.003, height: [0.5, 1.2], cluster: 13 },
 		],
 	},
 	winter_cereal: {
@@ -180,7 +180,7 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 		dry: 0.5,
 		flowers: [{ plant: "oxeye", density: 1, height: [0.3, 0.5] }],
 		clumps: [
-			{ plant: "bush", density: 0.03, height: [0.6, 1.6], cluster: 8 },
+			{ plant: "bush", density: 0.03, height: [0.6, 1.6], cluster: 13 },
 			{ plant: "seeding", density: 0.3, height: [0.55, 0.9], where: "tall" },
 			{ plant: "tussock", density: 0.2, height: [0.4, 0.65] },
 		],
@@ -192,7 +192,7 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 		height: [0.1, 0.24],
 		dry: 0.2,
 		flowers: [],
-		clumps: [{ plant: "bush", density: 0.01, height: [0.3, 0.8], cluster: 5 }],
+		clumps: [{ plant: "bush", density: 0.01, height: [0.3, 0.8], cluster: 8 }],
 	},
 	built_up: {
 		plants: ["turf"],
@@ -222,7 +222,7 @@ export const OPEN_RANGE: CoverRule = {
 		{ plant: "seeding", density: 0.5, height: [0.5, 0.85], where: "tall" },
 		{ plant: "tussock", density: 0.35, height: [0.34, 0.6], where: "tall" },
 		{ plant: "anthill", density: 0.02, height: [0.16, 0.34], where: "short" },
-		{ plant: "bush", density: 0.0012, height: [0.5, 1.3], cluster: 7 },
+		{ plant: "bush", density: 0.0012, height: [0.5, 1.3], cluster: 13 },
 	],
 };
 

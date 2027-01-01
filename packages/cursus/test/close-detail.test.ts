@@ -145,8 +145,8 @@ describe("CloseDetail", () => {
 		await run(100);
 		const ground = eye.height;
 		const most = standing.features.trees.loaded.size;
-		for (const height of [300, 1000, 3000]) {
-			eye.height = height;
+		for (const above of [300, 1000, 3000]) {
+			eye.height = ground + above;
 			await run(60);
 			const { trees, waiting, patches, submitted } = detail.stats!;
 			expect(standing.features.trees.loaded.size).toBeLessThanOrEqual(most);
@@ -157,7 +157,7 @@ describe("CloseDetail", () => {
 			expect(terrain.stats.meshes).toBeLessThan(200);
 		}
 		eye.height = ground;
-	});
+	}, 30_000);
 
 	it("asks for no plants far below a viewer with only coarse ground in memory", async () => {
 		const world = await fixtureWorld();

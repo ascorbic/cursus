@@ -1,6 +1,6 @@
 import { forClass } from "../data/classes.ts";
 import type { GroundClass } from "../data/manifest.ts";
-import { waves } from "./detail-textures.ts";
+import { scatter } from "./scatter.ts";
 
 /**
  * The pattern of the ground: where grass is tall, where it is dry, where flowers
@@ -129,7 +129,7 @@ export const SWARD_COLOURS = {
 	tussock: [0.74, 0.74, 0.7],
 	/** The haze of seed heads over tall grass. */
 	seed: [0.5, 0.43, 0.27],
-	scrape: [0.6, 0.55, 0.43],
+	scrape: [0.47, 0.41, 0.29],
 	cowslip: [0.66, 0.58, 0.12],
 	buttercup: [0.7, 0.53, 0.03],
 	daisy: [0.62, 0.63, 0.5],
@@ -193,7 +193,7 @@ export const DRILLED = { east: 5 / 13, north: 12 / 13 } as const;
  * Metres between the pairs of bare lines that a sprayer's wheels keep to, between
  * the two of a pair, and across each, with its blurred edge.
  */
-export const TRAMLINES = { apart: 24, pair: 1.9, width: 0.42, edge: 0.14 } as const;
+export const TRAMLINES = { apart: 24, pair: 1.9, width: 0.62, edge: 0.14 } as const;
 
 /** Metres across the rows of a crop, from a place in metres on the lattice. */
 export function acrossRows(east: number, north: number): number {
@@ -267,6 +267,39 @@ function evenly(values: Float32Array): Uint8Array<ArrayBuffer> {
 	);
 }
 
+/**
+ * Several sizes of smooth noise together, each twice as fine and half as strong,
+ * for a whole sheet, repeating at its edges. `cells` is how many of the largest
+ * there are along a side.
+ */
+function noise(size: number, cells: number, octaves: number, salt: number): Float32Array {
+	const values = new Float32Array(size * size);
+	for (let octave = 0; octave < octaves; octave++) {
+		const many = cells * 2 ** octave;
+		const lattice = Float32Array.from({ length: many * many }, (_, k) =>
+			scatter(k % many, Math.floor(k / many), salt + octave),
+		);
+		const places = Array.from({ length: size }, (_, k) => {
+			const at = ((k + 0.5) / size) * many;
+			const from = Math.floor(at);
+			const t = at - from;
+			return { from, to: (from + 1) % many, much: t * t * (3 - 2 * t) };
+		});
+		for (let y = 0, k = 0; y < size; y++) {
+			const { from: south, to: north, much: v } = places[y]!;
+			for (let x = 0; x < size; x++, k++) {
+				const { from: west, to: east, much: u } = places[x]!;
+				const sw = lattice[south * many + west]!;
+				const nw = lattice[north * many + west]!;
+				const low = sw + (lattice[south * many + east]! - sw) * u;
+				const high = nw + (lattice[north * many + east]! - nw) * u;
+				values[k]! += (low + (high - low) * v) / 2 ** octave;
+			}
+		}
+	}
+	return values;
+}
+
 let sheet: Uint8Array<ArrayBuffer> | undefined;
 
 /**
@@ -278,17 +311,13 @@ export function swardSheet(): Uint8Array<ArrayBuffer> {
 	if (sheet) return sheet;
 	const { size } = SHEET;
 	const pixels = new Uint8Array(size * size * 4);
-	const channels: ((u: number, v: number) => number)[] = [
-		(u, v) => waves(u, v, 14, 5, 301),
-		(u, v) => waves(u, v, 9, 4, 311),
-		(u, v) => waves(u, v, 11, 5, 321),
-		(u, v) => waves(u, v, 37, 4, 331),
+	const channels = [
+		noise(size, 14, 5, 301),
+		noise(size, 9, 4, 311),
+		noise(size, 11, 5, 321),
+		noise(size, 37, 4, 331),
 	];
-	for (const [n, at] of channels.entries()) {
-		const values = new Float32Array(size * size);
-		for (let y = 0, k = 0; y < size; y++) {
-			for (let x = 0; x < size; x++, k++) values[k] = at((x + 0.5) / size, (y + 0.5) / size);
-		}
+	for (const [n, values] of channels.entries()) {
 		for (const [k, value] of evenly(values).entries()) pixels[k * 4 + n] = value;
 	}
 	return (sheet = pixels);

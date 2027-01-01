@@ -321,7 +321,11 @@ export class CloseDetail {
 		traits.busy = true;
 		jobs
 			.run("traits", {
-				...{ ...at, size, step, table: traits.table, codes: window.codes },
+				...at,
+				size,
+				step,
+				table: traits.table,
+				codes: window.codes,
 				spacing: grid.spacing,
 				monuments,
 				range: cutOpenRange(range, at.i * step, at.j * step, size * step),

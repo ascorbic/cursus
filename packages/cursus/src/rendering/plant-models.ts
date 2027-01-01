@@ -214,7 +214,7 @@ function bush(): Kite[] {
 			base: at(0.35, -0.14),
 			middle: at(0.85, 0.02),
 			tip: at(1.2, 0.08 + random(2) * 0.08),
-			side: [Math.cos(face) * 0.2, 0.08 * (random(3) - 0.5), Math.sin(face) * 0.2],
+			side: [Math.cos(face) * 0.12, 0.08 * (random(3) - 0.5), Math.sin(face) * 0.12],
 			colour: BUSH[k % BUSH.length]!,
 		};
 	});
@@ -242,7 +242,7 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 	turfOpen: () => grass(2, { spread: 2, lean: 1, width: 0.034, droop: 0.5 }),
 	tuft: () => grass(3, { spread: 0.45, lean: 0.4, width: 0.02, droop: 0.2 }),
 	tuftOpen: () => grass(4, { spread: 0.3, lean: 0.75, width: 0.015, droop: 0.45 }),
-	cereal: () => grass(5, { spread: 0.16, lean: 0.4, width: 0.015, droop: 0.35 }),
+	cereal: () => grass(5, { spread: 0.12, lean: 0.17, width: 0.015, droop: 0.25 }),
 	rape: () => [
 		stalk([0, 0, 0], [0.02, 0.95, 0.02], 0.007),
 		stalk([0, 0.45, 0], [0.12, 0.88, 0.07], 0.005),

@@ -304,7 +304,7 @@ function createCoverMaterial(
 	const dry = kind.w.mul(slope.z).mul(spine.w).mul(away.oneMinus());
 	const fresh = mix(vec3(0.9, 1.06, 0.8), vec3(1.5, 1.22, 0.85), dry.mul(1.4).clamp());
 	// Bent over, leaves show their pale backs to the sky.
-	const turnedOver = gives.mul(spine.w.clamp()).mul(0.28).add(1);
+	const turnedOver = gives.mul(spine.w.clamp()).mul(0.4).add(1);
 	const leaf = earth
 		.mul(shade)
 		.mul(mix(fresh, vec3(1), away))

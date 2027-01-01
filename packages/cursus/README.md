@@ -79,6 +79,24 @@ The layouts are those of the Traffic Signs Manual, [chapter 3](https://assets.pu
 
 Lines are drawn by the ground's material from a list of strokes for each 4 m cell around the viewer, so they lie on the terrain at any level of detail, and on decks. They fade out by 112 m. Dead leaves lie only well inside a wood, and there is long grass beneath a row of trees.
 
+The ground has one pattern, in `streaming/sward.ts`, which says where grass is tall, where it is dry, where each flower is in a drift, and where the chalk is scraped bare. It comes from one picture of noise, read at two sizes, and goes by position alone. Plants are placed by it in a worker, and the ground's material colours by it, through the same functions, so the two agree: a drift of cowslips is a yellow cast further off. The pattern shows to 300 m (`high`) or 140 m (`low`), and is gone by 480 m or 230 m. Its colours are all in `SWARD_COLOURS`.
+
+How much of the pattern shows, and what grows, goes by the class of the ground. The rules are in `streaming/cover-rules.ts`:
+
+| Ground                                            | What grows there                                                                                                                   |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Chalk grassland on open range                     | Tussocks and grass in seed, 0.4 to 0.8 m high, with shorter turf between, cowslips and orchids, anthills, scrapes and a few bushes |
+| Other chalk grassland                             | Turf of 5 to 10 cm with small flowers, and longer patches                                                                          |
+| Rough grassland and scrub                         | As open range, with more bushes                                                                                                    |
+| Grassland, and temporary grass                    | Even green grass of 10 to 20 cm, with a few rank tufts and buttercups, or none                                                     |
+| Crops                                             | Rows, with tramlines 24 m apart. All run the same way, as no field boundaries are published                                        |
+| Woodland                                          | Dead leaves with a few low plants                                                                                                  |
+| Within 4 m of a sealed road, but for the built-up | Tall grass, cow parsley and other flowers, and shorter grass in the first 2 m                                                      |
+
+**Open range is a guess.** Nothing that is published says what is grazed. Chalk grassland in one unbroken piece of 10 km² or more is taken to be range, and the rest to be grazed or mown. Near Stonehenge the piece is about 4 km², and the training area around Tilshead is one of about 46 km². Within 90 m of a standing stone the turf is short whatever is around it, and there are no verges.
+
+Besides the grass, which reaches 45 m (`high`) or 20 m (`low`), there is a sparser layer of what stands out of it, such as tussocks, seed heads, cow parsley, bushes and anthills, to 200 m or 90 m. It goes by the classes alone, and keeps 2.5 m away from any road or track.
+
 Each tree is one of five forms, stretched to fit its height and crown radius and varied by a hash of its position. `treeForm` in `streaming/tree-forms.ts` is the one place where the form is chosen:
 
 - As its genus, if the world says what that is, as it does for many trees in woods. The genus gives the colour of its leaves too. If only the habit is known, an evergreen is a conifer and a deciduous tree is one of the others.
