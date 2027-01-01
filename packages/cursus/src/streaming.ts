@@ -19,6 +19,8 @@ export {
 	CoverStreamer,
 	type CoverStreamerOptions,
 } from "./streaming/cover-streamer.ts";
+export { DeckIndex } from "./streaming/deck-index.ts";
+export { buildDeckMesh, type DeckMeshData } from "./streaming/deck-mesh.ts";
 export {
 	type Feature,
 	FeatureIndex,

@@ -3,8 +3,10 @@ import RAPIER, {
 	type KinematicCharacterController,
 	type World as RapierWorld,
 } from "@dimforge/rapier3d-compat";
+import type { Deck } from "../data/deck.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import type { TileStreamer } from "../streaming/tile-streamer.ts";
+import { CollisionDecks } from "./collision-decks.ts";
 import { CollisionFeatures, type CollisionFeaturesOptions } from "./collision-features.ts";
 import { CollisionTerrain, type CollisionTerrainOptions } from "./collision-terrain.ts";
 import { LocalFrame } from "./local-frame.ts";
@@ -55,6 +57,8 @@ const GRAVITY = 9.81;
 const SKIN = 0.01;
 /** Solid ground needed beyond the player's own radius. */
 const MARGIN = 0.1;
+/** How far above the height asked for the surface to put a player on may be. */
+const NEARLY = 0.5;
 
 let initialised: Promise<void> | undefined;
 
@@ -66,12 +70,15 @@ export class Walker {
 	readonly collision: CollisionTerrain;
 	/** What stands on the ground, if the walker was given any features. */
 	readonly obstacles: CollisionFeatures | undefined;
+	/** What carries roads over gaps in the ground, likewise. */
+	readonly decks: CollisionDecks | undefined;
 	readonly frame: LocalFrame;
 	readonly height: number;
 	readonly radius: number;
 	readonly walkSpeed: number;
 	readonly runSpeed: number;
 	readonly #jumpSpeed: number;
+	readonly #features: FeatureStreamer | undefined;
 	readonly #world: RapierWorld;
 	readonly #controller: KinematicCharacterController;
 	readonly #collider: Collider;
@@ -83,20 +90,37 @@ export class Walker {
 	#velocityE = 0;
 	#velocityN = 0;
 	#velocityUp = 0;
+	/** Where to put the player: on the highest surface that is not above this. */
+	#from: number;
 	#placed = false;
 	#grounded = false;
 	#blocked = false;
 	#accumulator = 0;
 	#shifts = 0;
 
-	/** Loads the physics engine and creates a player. Ground is requested by `update`. */
-	static async create(options: WalkerOptions, easting: number, northing: number): Promise<Walker> {
+	/**
+	 * Loads the physics engine and creates a player. Ground is requested by
+	 * `update`. For `height`, see `teleport`.
+	 */
+	static async create(
+		options: WalkerOptions,
+		easting: number,
+		northing: number,
+		height?: number,
+	): Promise<Walker> {
 		initialised ??= RAPIER.init();
 		await initialised;
-		return new Walker(options, easting, northing);
+		return new Walker(options, easting, northing, height);
 	}
 
-	private constructor(options: WalkerOptions, easting: number, northing: number) {
+	private constructor(
+		options: WalkerOptions,
+		easting: number,
+		northing: number,
+		height = Infinity,
+	) {
+		this.#from = height;
+		this.#features = options.features;
 		this.height = options.height ?? 1.8;
 		this.radius = options.radius ?? 0.3;
 		this.walkSpeed = options.walkSpeed ?? 1.8;
@@ -124,6 +148,9 @@ export class Walker {
 				playerRadius: this.radius,
 				playerHeight: this.height,
 			});
+		this.decks =
+			options.features &&
+			new CollisionDecks({ features: options.features, frame: this.frame, world: this.#world });
 		this.#collider = this.#world.createCollider(
 			RAPIER.ColliderDesc.capsule(this.height / 2 - this.radius, this.radius),
 		);
@@ -158,8 +185,13 @@ export class Walker {
 		return this.#shifts;
 	}
 
-	/** Moves the player elsewhere. They are put on the ground, or the roof, once it has loaded. */
-	teleport(easting: number, northing: number): void {
+	/**
+	 * Moves the player elsewhere. They are put on the ground, or the roof, once
+	 * it has loaded. Where a road is carried over something, that is on the road,
+	 * unless `height`, in metres above datum, is beneath it.
+	 */
+	teleport(easting: number, northing: number, height = Infinity): void {
+		this.#from = height;
 		this.#position.easting = easting;
 		this.#position.northing = northing;
 		this.#placed = false;
@@ -168,6 +200,7 @@ export class Walker {
 		this.#velocityE = this.#velocityN = this.#velocityUp = 0;
 		this.#accumulator = 0;
 		this.obstacles?.clear();
+		this.decks?.clear();
 		this.#savePrevious();
 	}
 
@@ -180,10 +213,13 @@ export class Walker {
 		if (this.frame.recentre(position.easting, position.northing)) {
 			this.collision.reposition();
 			this.obstacles?.reposition();
+			this.decks?.reposition();
 			this.#shifts++;
 		}
 		this.collision.update(position.easting, position.northing);
+		const built = this.decks?.update(position.easting, position.northing) ?? [];
 		if (!this.#placed && !this.#place()) return;
+		for (const deck of built) this.#climbOut(deck);
 		this.obstacles?.update(position.easting, position.northing, position.height);
 
 		this.#accumulator = Math.min(this.#accumulator + seconds, MAX_STEPS * STEP);
@@ -217,7 +253,20 @@ export class Walker {
 	}
 
 	#covers(easting: number, northing: number): boolean {
-		return this.collision.covers(easting, northing, this.radius + MARGIN);
+		const margin = this.radius + MARGIN;
+		return (
+			this.collision.covers(easting, northing, margin) &&
+			(this.decks?.covers(easting, northing, margin) ?? true)
+		);
+	}
+
+	/** Puts a player on a deck that became solid around them, as they could not get out of it. */
+	#climbOut(deck: Deck): void {
+		const { easting, northing, height } = this.#position;
+		const top = deck.heightAt(easting, northing);
+		if (top === undefined || height >= top || height + this.height <= top - deck.thickness) return;
+		this.#position.height = top + SKIN;
+		this.#savePrevious();
 	}
 
 	/**
@@ -241,7 +290,15 @@ export class Walker {
 		const ground = this.collision.heightAt(easting, northing);
 		if (ground === undefined || !this.#covers(easting, northing)) return false;
 		if (this.obstacles && !this.obstacles.settledAt(easting, northing)) return false;
-		const floor = this.obstacles?.floorAt(easting, northing, ground) ?? ground;
+		const surface =
+			this.#features?.decks.floorAt(
+				easting,
+				northing,
+				ground,
+				this.#from + NEARLY,
+				this.height + MARGIN,
+			) ?? ground;
+		const floor = this.obstacles?.floorAt(easting, northing, surface) ?? surface;
 		this.#position.height = floor + SKIN;
 		this.#savePrevious();
 		this.#placed = true;

@@ -9,6 +9,7 @@ export {
 } from "./data/backdrop.ts";
 export { ChunkDecodeError, ChunkGrid } from "./data/chunks.ts";
 export { ClassTile, decodeClasses, loadClassTile } from "./data/classes.ts";
+export { Deck, type DeckPoint } from "./data/deck.ts";
 export { gridReference } from "./data/grid-reference.ts";
 export { TerrainGrid, tileId } from "./data/grid.ts";
 export { heightAt, type TileSource } from "./data/heights.ts";
@@ -37,6 +38,7 @@ export {
 	type BlockRecord,
 	type BuildingRecord,
 	type Confidence,
+	type DeckRecord,
 	decodeVectors,
 	type HeightSource,
 	loadRedirects,

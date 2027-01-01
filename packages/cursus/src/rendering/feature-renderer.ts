@@ -15,6 +15,7 @@ import { FrameBudget } from "../streaming/frame-budget.ts";
 import type { TreeChunkData, VectorChunkData } from "../streaming/jobs.ts";
 import type { SolidMeshData } from "../streaming/solid-mesh.ts";
 import type { TreeInstances } from "../streaming/tree-instances.ts";
+import { DeckRenderer } from "./deck-renderer.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import {
 	createSolidMaterial,
@@ -55,8 +56,8 @@ interface Drawn {
 const NOTHING = new Float32Array(0);
 
 /**
- * Draws the buildings, stones and trees that a feature streamer has loaded,
- * with one mesh for each chunk of each. Add `object` to the scene, and call
+ * Draws the buildings, stones, trees and decks that a feature streamer has loaded,
+ * with one mesh for each chunk of each of the first three. Add `object` to the scene, and call
  * `update` in every frame after the terrain's.
  */
 export class FeatureRenderer {
@@ -64,6 +65,7 @@ export class FeatureRenderer {
 	readonly #features: FeatureStreamer;
 	#plainTrees = true;
 	readonly #terrain: TerrainRenderer;
+	readonly #decks: DeckRenderer;
 	readonly #uploads: FrameBudget;
 	#solidMaterial = createSolidMaterial();
 	readonly #treeMaterial = createTreeMaterial();
@@ -78,6 +80,8 @@ export class FeatureRenderer {
 		this.#terrain = options.terrain;
 		this.#uploads = new FrameBudget(options.uploadBudget ?? 512 * 2 ** 10);
 		this.object.name = "features";
+		this.#decks = new DeckRenderer(options.features, options.terrain);
+		this.object.add(this.#decks.object);
 	}
 
 	get stats(): Readonly<FeatureStats> {
@@ -85,6 +89,7 @@ export class FeatureRenderer {
 	}
 
 	update(): void {
+		this.#decks.update();
 		this.#finishUploads();
 		this.#uploads.beginFrame();
 		this.#stats.waiting = 0;
@@ -103,8 +108,9 @@ export class FeatureRenderer {
 		this.#trees.clear();
 	}
 
-	/** Gives stones close-up detail, or takes it away; see `CloseDetail`. */
+	/** Gives stones and decks close-up detail, or takes it away; see `CloseDetail`. */
 	setDetail(detail: DetailSurfaces | undefined): void {
+		this.#decks.setDetail(detail);
 		this.#solidMaterial.dispose();
 		this.#solidMaterial = createSolidMaterial(detail);
 		for (const drawn of this.#solids.values()) {
@@ -131,6 +137,7 @@ export class FeatureRenderer {
 	}
 
 	dispose(): void {
+		this.#decks.dispose();
 		for (const drawn of [...this.#solids.values(), ...this.#trees.values()]) this.#drop(drawn);
 		this.#solids.clear();
 		this.#trees.clear();

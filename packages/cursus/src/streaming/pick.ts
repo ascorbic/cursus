@@ -1,3 +1,4 @@
+import type { Deck } from "../data/deck.ts";
 import type { Polygon } from "../data/vectors.ts";
 import { type Feature, siteArea, siteDistance, wayDistance } from "./feature-index.ts";
 import type { FeatureStreamer } from "./feature-streamer.ts";
@@ -168,6 +169,37 @@ function crosses(
 	return enter <= leave;
 }
 
+/** Metres between the places along a ray that are compared with a deck. None is thinner. */
+const DECK_STEP = 0.2;
+
+/** Distance along a ray to a deck, from above or from beneath, or `undefined` if it misses. */
+export function castToDeck(ray: Ray, deck: Deck, range: number): number | undefined {
+	const { grid, heights, i, j, columns, rows, thickness } = deck;
+	let enter = 0;
+	let leave = range;
+	const known = heights.filter((height) => !Number.isNaN(height));
+	for (const [from, step, low, high] of [
+		[ray.easting, ray.east, grid.toEasting(i), grid.toEasting(i + columns - 1)],
+		[ray.northing, ray.north, grid.toNorthing(j), grid.toNorthing(j + rows - 1)],
+		[ray.height, ray.up, Math.min(...known) - thickness, Math.max(...known)],
+	] as const) {
+		if (step === 0) {
+			if (from < low || from > high) return undefined;
+			continue;
+		}
+		const [a, b] = [(low - from) / step, (high - from) / step];
+		enter = Math.max(enter, Math.min(a, b));
+		leave = Math.min(leave, Math.max(a, b));
+	}
+	for (let t = enter; t <= leave; t += DECK_STEP) {
+		const top = deck.heightAt(ray.easting + ray.east * t, ray.northing + ray.north * t);
+		if (top === undefined) continue;
+		const height = ray.height + ray.up * t;
+		if (height <= top && height >= top - thickness) return t;
+	}
+	return undefined;
+}
+
 /** The building or stone that a ray meets first within `range` metres. */
 function pickSolid(features: FeatureStreamer, ray: Ray, range: number) {
 	const { grid } = features.vectors;
@@ -197,13 +229,15 @@ function pickSolid(features: FeatureStreamer, ray: Ray, range: number) {
 
 /**
  * What is on the ground at a position: a way or a point near enough, or else
- * the smallest site around it. `reach` is in metres.
+ * the smallest site around it. `reach` is in metres. With `among`, only ways
+ * with those IDs count.
  */
 export function featureOnGround(
 	features: FeatureStreamer,
 	easting: number,
 	northing: number,
 	reach = REACH,
+	among?: readonly string[],
 ): Feature | undefined {
 	const { grid } = features.vectors;
 	let id: string | undefined;
@@ -218,12 +252,14 @@ export function featureOnGround(
 			east >= west! - more && east <= far! + more && north >= south! - more && north <= top! + more;
 		for (const way of data!.records.ways) {
 			// What is under the ground is not what is being pointed at.
-			if (way.tunnel || !isNear(way.bounds, margin + way.width / 2)) continue;
+			if (among ? !among.includes(way.id) : way.tunnel) continue;
+			if (!isNear(way.bounds, margin + way.width / 2)) continue;
 			const distance = Math.max(0, wayDistance(way, east, north));
 			if (distance > reach * 100 || distance >= nearest) continue;
 			nearest = distance;
 			id = way.id;
 		}
+		if (among) continue;
 		for (const site of data!.records.sites) {
 			if (!isNear(site.bounds, margin)) continue;
 			const distance = siteDistance(site, east, north);
@@ -253,19 +289,31 @@ export function pickFeature(
 	{ groundAt, range = 2000 }: PickOptions,
 ): Pick | undefined {
 	const ground = castToGround(ray, groundAt, range);
-	const solid = pickSolid(features, ray, ground ?? range);
-	const distance = solid?.distance ?? ground;
+	let onDeck: Deck | undefined;
+	let surface = ground;
+	for (const deck of features.decks) {
+		const met = castToDeck(ray, deck, surface ?? range);
+		if (met !== undefined) [surface, onDeck] = [met, deck];
+	}
+	const solid = pickSolid(features, ray, surface ?? range);
+	const distance = solid?.distance ?? surface;
 	if (distance === undefined) return undefined;
 	const easting = ray.easting + ray.east * distance;
 	const northing = ray.northing + ray.north * distance;
-	const reach = REACH + distance * SPREAD;
+	const height = ray.height + ray.up * distance;
+	// At one position there are the ways on a deck, and those on the ground beneath.
+	let among = onDeck?.record.carries;
+	for (const deck of onDeck ? [] : features.decks.near(easting, northing)) {
+		const top = deck.heightAt(easting, northing);
+		if (top !== undefined && height < top) among = deck.record.under;
+	}
 	return {
 		feature: solid
 			? features.index.get(solid.id)
-			: featureOnGround(features, easting, northing, reach),
+			: featureOnGround(features, easting, northing, REACH + distance * SPREAD, among),
 		easting,
 		northing,
-		height: ray.height + ray.up * distance,
+		height,
 		distance,
 	};
 }

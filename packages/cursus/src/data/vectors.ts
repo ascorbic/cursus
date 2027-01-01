@@ -90,12 +90,43 @@ export interface WayRecord extends BaseRecord {
 	layer: number;
 }
 
+/**
+ * A surface that carries ways over a gap in the ground, which is as it was
+ * surveyed beneath. It is whole in every chunk that it is in. Its ID is that of
+ * a way on it, and its `part` tells it from any others on that way. `Deck` reads it.
+ */
+export interface DeckRecord extends BaseRecord {
+	/** It laps on to the road at each end, where the ground is the same surface. */
+	outline: Polygon;
+	/** Lattice position of the south-west sample. */
+	origin: [i: number, j: number];
+	/** Samples in a row. */
+	columns: number;
+	/**
+	 * Heights as the manifest encodes those of the terrain, south row first. Each
+	 * is the difference from the one before, starting from 0.
+	 */
+	heights: number[];
+	/** For each sample, 1 if the ground is lower than the deck there, and otherwise 0. */
+	open: number[];
+	/** For each sample, the code of its ground class. */
+	classes: number[];
+	/** From the surface down to the underside. */
+	thickness: number;
+	/** IDs of the ways on it, and of those that pass beneath. */
+	carries: string[];
+	under: string[];
+	heightSource: HeightSource;
+}
+
 export type VectorRecord = BuildingRecord | SiteRecord | WayRecord;
 
 /** The features in a chunk. Each list is in order of ID and then part. */
 export interface VectorChunk {
 	blocks: BlockRecord[];
 	buildings: BuildingRecord[];
+	/** Empty for a chunk from before there were any, or that has none. */
+	decks: DeckRecord[];
 	sites: SiteRecord[];
 	ways: WayRecord[];
 }
@@ -109,6 +140,9 @@ const FIELDS = {
 	sites: ["point", "outline"],
 	ways: ["line", "nodes", "width", "oneWay", "bridge", "tunnel", "layer"],
 } as const satisfies Record<(typeof KINDS)[number], readonly string[]>;
+const DECK_FIELDS = ["outline", "origin", "columns", "thickness", "carries", "under"];
+/** Lists that a deck has an entry in for each of its samples. */
+const DECK_SAMPLES = ["heights", "open", "classes"] as const;
 const COMMON = ["id", "part", "class", "name", "state", "version", "confidence", "bounds"];
 
 function parseJson(buffer: ArrayBuffer, what: string): Record<string, unknown> {
@@ -127,6 +161,24 @@ function parseJson(buffer: ArrayBuffer, what: string): Record<string, unknown> {
 	return value as Record<string, unknown>;
 }
 
+function checkRecords(
+	chunk: Record<string, unknown>,
+	kind: string,
+	fields: readonly string[],
+): void {
+	const records = chunk[kind];
+	if (!Array.isArray(records)) {
+		throw new ChunkDecodeError(`A vector chunk must have a list of ${kind}`);
+	}
+	for (const record of records as Record<string, unknown>[]) {
+		for (const field of [...COMMON, ...fields]) {
+			if (record[field] === undefined) {
+				throw new ChunkDecodeError(`A record in ${kind} has no "${field}"`);
+			}
+		}
+	}
+}
+
 /**
  * Decodes the uncompressed bytes of a vector chunk. Blobs are named by the hash
  * of their contents, so this checks that each record has the fields of its
@@ -134,23 +186,23 @@ function parseJson(buffer: ArrayBuffer, what: string): Record<string, unknown> {
  * Solids from before there was a `minHeight` all stand on the ground, and the
  * material of blocks from before there was a `material` is not known. Blocks
  * with no `taper`, `lean` or `slope` are their footprints raised straight up.
+ * Only chunks with decks have a list of them.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
 	for (const kind of KINDS) {
-		const records = chunk[kind];
-		if (!Array.isArray(records)) {
-			throw new ChunkDecodeError(`A vector chunk must have a list of ${kind}`);
-		}
-		for (const record of records as Record<string, unknown>[]) {
-			for (const field of [...COMMON, ...FIELDS[kind]]) {
-				if (record[field] === undefined) {
-					throw new ChunkDecodeError(`A record in ${kind} has no "${field}"`);
-				}
-			}
+		checkRecords(chunk, kind, FIELDS[kind]);
+	}
+	chunk.decks ??= [];
+	checkRecords(chunk, "decks", DECK_FIELDS);
+	const decoded = chunk as unknown as VectorChunk;
+	for (const deck of decoded.decks) {
+		const samples = deck.heights?.length;
+		const whole = samples % deck.columns === 0 && deck.columns >= 2 && samples >= 2 * deck.columns;
+		if (!whole || DECK_SAMPLES.some((list) => deck[list]?.length !== samples)) {
+			throw new ChunkDecodeError(`The samples of the deck ${deck.id} do not make whole rows`);
 		}
 	}
-	const decoded = chunk as unknown as VectorChunk;
 	for (const solids of [decoded.blocks, decoded.buildings]) {
 		for (const solid of solids) solid.minHeight ??= 0;
 	}

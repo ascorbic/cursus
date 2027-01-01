@@ -86,6 +86,7 @@ describe("readSettings", () => {
 			forceWebGL: true,
 			easting: 412250,
 			northing: undefined,
+			height: undefined,
 		});
 	});
 });

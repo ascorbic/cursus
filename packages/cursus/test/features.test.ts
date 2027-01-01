@@ -146,7 +146,13 @@ describe("FeatureIndex", () => {
 		const { index, south, north } = await load();
 		const way = north.ways.find(({ id }) => id === TRACK)!;
 		index.add(29, 6, { ...south, ways: south.ways.filter(({ id }) => id === TRACK) });
-		index.add(29, 7, { blocks: [], buildings: [], sites: [], ways: [{ ...way, part: 2 }] });
+		index.add(29, 7, {
+			blocks: [],
+			buildings: [],
+			decks: [],
+			sites: [],
+			ways: [{ ...way, part: 2 }],
+		});
 		expect(index.wayLines(index.get(TRACK)!)).toHaveLength(2);
 	});
 
@@ -161,7 +167,7 @@ describe("FeatureIndex", () => {
 				holes: [],
 			},
 		};
-		const copy = { blocks: [], buildings: [moved], sites: [], ways: [] };
+		const copy = { blocks: [], buildings: [moved], decks: [], sites: [], ways: [] };
 		index.add(29, 7, north);
 		index.add(30, 7, copy);
 		expect(index.get(COTTAGE)!.solids).toHaveLength(1);

@@ -136,6 +136,7 @@ const block = (outer: Position[], shape: Partial<BlockRecord> = {}): BlockRecord
 const chunkOf = (buildings: BuildingRecord[]): VectorChunk => ({
 	blocks: [],
 	buildings,
+	decks: [],
 	sites: [],
 	ways: [],
 });

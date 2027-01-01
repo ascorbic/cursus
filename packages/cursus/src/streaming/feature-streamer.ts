@@ -1,6 +1,7 @@
 import { fullManifest } from "../data/chunks.ts";
 import type { Fetch, World } from "../data/world.ts";
 import { ChunkLayer } from "./chunk-layer.ts";
+import { DeckIndex } from "./deck-index.ts";
 import { FeatureIndex } from "./feature-index.ts";
 import type { JobRunner } from "./job-runner.ts";
 import type { TreeChunkData, VectorChunkData } from "./jobs.ts";
@@ -30,6 +31,8 @@ export interface FeatureStreamerOptions {
 export class FeatureStreamer {
 	readonly world: World;
 	readonly index: FeatureIndex;
+	/** The decks in the chunks that are loaded. */
+	readonly decks: DeckIndex;
 	readonly vectors: ChunkLayer<VectorChunkData>;
 	readonly trees: ChunkLayer<TreeChunkData>;
 
@@ -52,8 +55,14 @@ export class FeatureStreamer {
 			decode: (buffer) =>
 				jobs.run("vectors", { buffer, chunkSize: manifest.vectors.chunkSize }, [buffer]),
 			size: (_, downloaded) => downloaded,
-			onLoad: ({ x, y, data }) => this.index.add(x, y, data!.records),
-			onUnload: ({ x, y, data }) => this.index.remove(x, y, data!.records),
+			onLoad: ({ x, y, data }) => {
+				this.index.add(x, y, data!.records);
+				this.decks.add(x, y, data!.records);
+			},
+			onUnload: ({ x, y, data }) => {
+				this.index.remove(x, y, data!.records);
+				this.decks.remove(data!.records);
+			},
 		});
 		this.trees = new ChunkLayer<TreeChunkData>({
 			...shared,
@@ -65,6 +74,7 @@ export class FeatureStreamer {
 			size: ({ trees }) => trees.count * (15 + 32),
 		});
 		this.index = new FeatureIndex(this.vectors.grid);
+		this.decks = new DeckIndex(this.vectors.grid, world.grid);
 	}
 
 	/** Call in every frame, with the position of the viewer. */

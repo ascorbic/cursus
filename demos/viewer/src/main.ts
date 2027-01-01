@@ -99,6 +99,7 @@ async function start(): Promise<void> {
 		},
 		settings.easting ?? place.easting,
 		settings.northing ?? place.northing,
+		settings.height,
 	);
 
 	const scene = new Scene();
@@ -192,7 +193,7 @@ async function start(): Promise<void> {
 		},
 		land() {
 			if (!flying) return;
-			walker.teleport(fly.easting, fly.northing);
+			walker.teleport(fly.easting, fly.northing, fly.height);
 			flying = false;
 			arriving = true;
 		},

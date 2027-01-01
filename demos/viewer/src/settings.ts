@@ -9,6 +9,8 @@ export interface Settings {
 	/** Starting position; chosen by `startingPlace` if not given. */
 	easting: number | undefined;
 	northing: number | undefined;
+	/** Metres above datum, to start on the ground under a bridge and not on top; see `Walker.teleport`. */
+	height: number | undefined;
 	/** Degrees clockwise from north. */
 	bearing: number;
 	/** Multiplies walking and running speeds. */
@@ -49,6 +51,7 @@ export function readSettings(pageUrl: string): Settings {
 		forceWebGL: query.get("renderer") === "webgl",
 		easting: number("e"),
 		northing: number("n"),
+		height: number("h"),
 		bearing: number("bearing") ?? 0,
 		speed: Math.max(0.1, number("speed") ?? 1),
 		autowalk: query.has("autowalk") && query.get("autowalk") !== "0",
