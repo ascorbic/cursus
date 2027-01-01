@@ -1,0 +1,53 @@
+{
+	"overrides": [
+		{
+			"feature": "f_0da9752a355265df",
+			"version": "observed",
+			"remove": true,
+			"digest": "126492b466ab90c52a06f405cabeac90abb0fc4d25413d4805b3213508c3edae",
+			"note": "One outline for 3 stones, which have features of their own."
+		},
+		{
+			"feature": "f_1646d93562f23b92",
+			"version": "observed",
+			"remove": true,
+			"digest": "0c63667674531c3a160890b19e838cb3f4b221a149bcf2e25ea3309604559a8f",
+			"note": "One outline for 3 stones, which have features of their own."
+		},
+		{
+			"feature": "f_1a33c69e9ace1d80",
+			"version": "observed",
+			"remove": true,
+			"digest": "c4b1d0fc3b7f34afae59850511b9d715744063d764ce511d0e83c973a6d0dabf",
+			"note": "One outline for 7 stones, which have features of their own."
+		},
+		{
+			"feature": "f_2f14981618cb1ebb",
+			"version": "observed",
+			"remove": true,
+			"digest": "57529b1a4053208ea17363f3bfe949cf40aebcd3cbe835e96cdcded479d2cf91",
+			"note": "One outline for 3 stones, which have features of their own."
+		},
+		{
+			"feature": "f_ad546f3423f42c51",
+			"version": "observed",
+			"remove": true,
+			"digest": "8c0dfff1b696e723756cdf9b550e9a844e1f3eb12b7cf8f858246243a3317256",
+			"note": "One outline for 3 stones, which have features of their own."
+		},
+		{
+			"feature": "f_bccd259e48ed87bd",
+			"version": "observed",
+			"remove": true,
+			"digest": "596d8ac2660b2b500e3ad2c3d96ee068062d315f6a02c0c52db718eb593d41c5",
+			"note": "One outline for 3 stones, which have features of their own."
+		},
+		{
+			"feature": "f_edd9bbcc32fa5e93",
+			"version": "observed",
+			"remove": true,
+			"digest": "4240fc30d1038acf1a763385621982f09aac30c2f1e6049e2c5af246422ed4be",
+			"note": "One outline for 3 stones, which have features of their own."
+		}
+	]
+}

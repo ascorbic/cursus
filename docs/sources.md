@@ -21,6 +21,8 @@ The area of interest is British National Grid (EPSG:27700) eastings 385000–430
 | Trees Outside Woodland v2                | Forest Research              | OGL                         | Used as a cross-check, paired with the forest inventory; measured.                 |
 | National Forest Inventory England 2025   | Forestry Commission          | OGL                         | Used for woodland type; tested.                                                    |
 | OpenStreetMap                            | OpenStreetMap                | ODbL                        | Used for roads, tracks, paths and buildings; measured.                             |
+| Plan of Stonehenge, 2008                 | Anthony Johnson              | CC BY 3.0                   | Used for the stones of Stonehenge, until an older plan replaces it.                |
+| Books on Stonehenge, 1876 and 1895       | W. Long; E. Barclay          | Out of copyright            | Used for sizes and heights of stones.                                              |
 | Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Used for optional low-frequency spring ground tint only; pixels inspected.         |
 | Land Cover Map 2025                      | UKCEH                        | Non-commercial, restrictive | Rejected.                                                                          |
 | Mapillary                                | Mapillary                    | CC BY-SA (images)           | Reference for facts only.                                                          |
@@ -242,6 +244,19 @@ Open, but it barely covers the area and does not cover the first tile.
 Street-level photographs contributed by users, under CC BY-SA. Nothing was found that addresses using them as reference for hand-made 3D models. The cautious reading: looking at photographs to learn facts such as storeys and materials is low risk; taking textures or close reconstructions from them would make the result a derivative under the same licence. The terms also ban unapproved scraping. Image coverage of the area was not checked.
 
 - **Pages:** <https://www.mapillary.com/terms>, <https://www.mapillary.com/osm>
+
+### Stonehenge
+
+The stones are authored features. Each value in `authored/features/stonehenge.geojson` and `stonehenge-johnson-plan.geojson` names its source in `evidence`.
+
+- **OpenStreetMap** has 50 outlines, which are about 2.5 m from where the lidar sees the stones. 43 are of one stone and seven of a whole lintelled group. They were moved 1.82 m east and 1.65 m south to fit the lidar (1.00 m and 1.50 m for the Heel Stone and the Slaughter Stone).
+- **National LIDAR Programme**, flown 4 April 2021, gives the tops of lintels and large fallen stones. It reads single uprights up to a metre too low, as they are narrower than the gaps between its points.
+- **Anthony Johnson, _Stone Plan_, 2008.** CC BY 3.0, so credit is required. Taken from it: stone numbers and states; for 36 stones that OpenStreetMap does not have, the centre, length, width and bearing measured from the plan; and for the 25 standing uprights of the circle and the trilithons the length and width, and for Stones 56 and 60 the bearing. No outline was copied. It is to be replaced by values from a plan that is out of copyright, if one can be had. Everything that rests on it names `Stone_Plan.jpg`, and the 36 are in a file of their own.
+- **W. Long, _Stonehenge and its Barrows_, 1876.** Out of copyright. Typical sizes of bluestones, and on pages 60 and 61 the measurements of Sir Henry James of the Ordnance Survey: average uprights and lintels of the circle, and the heights of the trilithons.
+- **E. Barclay, _Stonehenge and its Earth-Works_, 1895.** Out of copyright. The Heel Stone and the Slaughter Stone.
+- **stonesofstonehenge.org.uk** is CC BY-NC-ND, which does not allow use here. Only two single facts are taken from it, with a citation: the heights of Stones 16 and 56.
+- The date 1964, for the last stone put back up, is from secondary sources.
+- **Pages:** <https://commons.wikimedia.org/wiki/File:Stone_Plan.jpg>, <https://www.stonesofstonehenge.org.uk>
 
 ### Historic Ordnance Survey maps, National Library of Scotland
 

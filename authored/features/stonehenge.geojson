@@ -1,0 +1,3079 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_1",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 1",
+					"value": "sarsen upright",
+					"height": 4.08
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412257.59, 142203.51],
+						[412258.8, 142201.74],
+						[412259.75, 142202.38],
+						[412258.53, 142204.16],
+						[412257.59, 142203.51]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_2",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 2",
+					"value": "sarsen upright",
+					"height": 4.08
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412259.06, 142200.94],
+						[412259.95, 142198.8],
+						[412261.31, 142199.36],
+						[412260.42, 142201.5],
+						[412259.06, 142200.94]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_8dd5b3e76022cbc8",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 3",
+					"value": "sarsen upright",
+					"height": 4.05
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207752 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, one sample, so at least this high",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412260.64, 142197.79],
+						[412260.97, 142195.82],
+						[412262.22, 142196.03],
+						[412261.89, 142198.0],
+						[412260.64, 142197.79]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_4",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 4",
+					"value": "sarsen upright",
+					"height": 4.12
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412260.84, 142195.0],
+						[412260.77, 142192.83],
+						[412261.82, 142192.8],
+						[412261.89, 142194.97],
+						[412260.84, 142195.0]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_5",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 5",
+					"value": "sarsen upright",
+					"height": 4.12
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412260.67, 142191.83],
+						[412260.2, 142189.88],
+						[412261.14, 142189.65],
+						[412261.61, 142191.61],
+						[412260.67, 142191.83]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_6",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 6",
+					"value": "sarsen upright",
+					"height": 3.96
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412259.85, 142189.06],
+						[412258.82, 142186.89],
+						[412259.83, 142186.41],
+						[412260.86, 142188.58],
+						[412259.85, 142189.06]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_7",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 7",
+					"value": "sarsen upright",
+					"height": 3.96
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412258.35, 142186.16],
+						[412257.11, 142184.56],
+						[412257.98, 142183.88],
+						[412259.22, 142185.48],
+						[412258.35, 142186.16]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_f9bde668e60ddaef",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 8",
+					"value": "sarsen upright",
+					"height": 0.34
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207756 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412257.94, 142181.52],
+						[412258.62, 142181.29],
+						[412259.27, 142180.73],
+						[412258.98, 142179.8],
+						[412258.14, 142179.4],
+						[412257.38, 142179.72],
+						[412256.93, 142180.48],
+						[412257.33, 142181.2],
+						[412257.94, 142181.52]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_5e750f82524a207f",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 9a",
+					"value": "sarsen upright",
+					"height": 0.34
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207738 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412253.72, 142179.87],
+						[412254.48, 142180.52],
+						[412255.21, 142180.88],
+						[412255.45, 142180.04],
+						[412254.96, 142179.39],
+						[412253.84, 142178.99],
+						[412253.11, 142179.39],
+						[412253.72, 142179.87]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_dd800fca574a401e",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 9b",
+					"value": "sarsen upright",
+					"height": 0.2
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207733 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412255.61, 142178.47],
+						[412256.3, 142177.75],
+						[412256.02, 142177.07],
+						[412255.17, 142177.07],
+						[412254.69, 142177.95],
+						[412255.09, 142178.44],
+						[412255.61, 142178.47]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_2698ef48584f9793",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 10",
+					"value": "sarsen upright",
+					"height": 3.84
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207734 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): typical of its kind, from Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412251.62, 142181.01],
+						[412249.28, 142180.26],
+						[412249.61, 142179.21],
+						[412251.95, 142179.96],
+						[412251.62, 142181.01]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_e382315546e6e29c",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 11",
+					"value": "sarsen upright",
+					"height": 2.63
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 422721472 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, one sample, so at least this high",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412248.41, 142178.55],
+						[412247.26, 142178.42],
+						[412247.35, 142177.59],
+						[412248.51, 142177.72],
+						[412248.41, 142178.55]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_5f63cb0eeeb971d3",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 12",
+					"value": "sarsen upright",
+					"height": 0.43
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207747 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412244.59, 142179.94],
+						[412245.12, 142178.49],
+						[412245.52, 142177.0],
+						[412245.65, 142175.72],
+						[412244.64, 142174.92],
+						[412243.92, 142175.04],
+						[412243.35, 142176.07],
+						[412243.07, 142177.44],
+						[412242.71, 142178.64],
+						[412243.14, 142179.89],
+						[412243.9, 142180.05],
+						[412244.59, 142179.94]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_0d6762db543fa76a",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 14",
+					"value": "sarsen upright",
+					"height": 0.64
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207731 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412239.89, 142185.29],
+						[412239.28, 142184.38],
+						[412238.51, 142183.29],
+						[412237.52, 142182.42],
+						[412237.26, 142181.75],
+						[412237.39, 142181.37],
+						[412238.77, 142181.5],
+						[412239.99, 142182.02],
+						[412240.99, 142182.94],
+						[412241.57, 142183.91],
+						[412241.31, 142184.68],
+						[412240.57, 142185.25],
+						[412239.89, 142185.29]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_1885bdfa3df84689",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 15",
+					"value": "sarsen upright",
+					"height": 0.2
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207754 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412237.12, 142186.18],
+						[412238.08, 142186.63],
+						[412238.6, 142186.18],
+						[412238.38, 142185.13],
+						[412237.25, 142184.83],
+						[412236.67, 142185.53],
+						[412237.12, 142186.18]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_343bda8b41a87b81",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 16",
+					"value": "sarsen upright",
+					"height": 4.27
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207725 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): stonesofstonehenge.org.uk, citing the 1919 survey in Cleal et al. 1995",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412234.36, 142185.34],
+						[412233.13, 142187.23],
+						[412231.66, 142186.27],
+						[412232.89, 142184.39],
+						[412234.36, 142185.34]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_fbe209cade73320e",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 19",
+					"value": "sarsen upright",
+					"height": 0.21
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207759 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412228.39, 142195.66],
+						[412228.71, 142194.37],
+						[412228.27, 142193.53],
+						[412227.07, 142193.36],
+						[412226.18, 142194.08],
+						[412226.66, 142195.25],
+						[412227.62, 142196.58],
+						[412228.26, 142196.81],
+						[412228.39, 142195.66]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_21",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 21",
+					"value": "sarsen upright",
+					"height": 3.78
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412232.56, 142199.99],
+						[412233.19, 142201.32],
+						[412232.06, 142201.86],
+						[412231.43, 142200.53],
+						[412232.56, 142199.99]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_22",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 22",
+					"value": "sarsen upright",
+					"height": 3.78
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412233.83, 142202.55],
+						[412234.99, 142204.07],
+						[412234.14, 142204.73],
+						[412232.97, 142203.21],
+						[412233.83, 142202.55]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_43e60a67ef7a6dd1",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 23",
+					"value": "sarsen upright",
+					"height": 3.84
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207720 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): typical of its kind, from Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412235.61, 142204.76],
+						[412237.19, 142206.14],
+						[412236.7, 142206.7],
+						[412235.11, 142205.32],
+						[412235.61, 142204.76]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_54a326bcc74111c3",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 25",
+					"value": "sarsen upright",
+					"height": 0.52
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207726 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412240.93, 142210.27],
+						[412239.93, 142210.05],
+						[412238.72, 142210.03],
+						[412237.9, 142209.95],
+						[412237.45, 142209.28],
+						[412238.67, 142208.54],
+						[412239.9, 142208.4],
+						[412240.94, 142208.65],
+						[412241.63, 142209.3],
+						[412241.62, 142209.93],
+						[412240.93, 142210.27]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_f75589db2774824e",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 26",
+					"value": "sarsen upright",
+					"height": 0.24
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207736 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412244.21, 142209.94],
+						[412245.18, 142210.06],
+						[412246.06, 142210.02],
+						[412246.31, 142209.5],
+						[412246.43, 142208.74],
+						[412245.86, 142208.45],
+						[412244.74, 142208.45],
+						[412243.61, 142208.45],
+						[412243.41, 142209.09],
+						[412243.65, 142209.62],
+						[412244.21, 142209.94]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_eaa9f0bb24384474",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 27",
+					"value": "sarsen upright",
+					"height": 3.92
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207750 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, one sample, so at least this high",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412246.88, 142208.84],
+						[412249.03, 142208.56],
+						[412249.17, 142209.61],
+						[412247.01, 142209.89],
+						[412246.88, 142208.84]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_6d5c93ff1bf1c9ff",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 28",
+					"value": "sarsen upright",
+					"height": 3.84
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207729 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): typical of its kind, from Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412249.82, 142208.58],
+						[412252.12, 142207.76],
+						[412252.57, 142209.05],
+						[412250.27, 142209.86],
+						[412249.82, 142208.58]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_29",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 29",
+					"value": "sarsen upright",
+					"height": 4.09
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412252.81, 142207.33],
+						[412254.64, 142206.2],
+						[412255.33, 142207.32],
+						[412253.5, 142208.45],
+						[412252.81, 142207.33]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_30",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 30",
+					"value": "sarsen upright",
+					"height": 4.08
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from its place at 12 degree spacing on a circle fitted to the six uprights that OpenStreetMap maps alone; turned along the circle",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): the lidar height of the lintel less the average depth of a lintel, 2 ft 8 in (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412255.24, 142205.65],
+						[412256.93, 142204.04],
+						[412257.96, 142205.11],
+						[412256.27, 142206.73],
+						[412255.24, 142205.65]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_972a57f4a488c13e",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 31",
+					"value": "bluestone",
+					"height": 1.22
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721468 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412256.44, 142200.56],
+						[412256.14, 142200.82],
+						[412255.83, 142200.73],
+						[412255.83, 142200.33],
+						[412256.14, 142200.03],
+						[412256.49, 142200.03],
+						[412256.63, 142200.33],
+						[412256.44, 142200.56]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_c0eb3d129c4cac8b",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 32",
+					"value": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721469 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): OpenStreetMap",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412258.47, 142195.94],
+						[412256.69, 142195.93],
+						[412256.59, 142195.59],
+						[412256.78, 142195.09],
+						[412258.42, 142195.26],
+						[412258.54, 142195.62],
+						[412258.47, 142195.94]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_b1e0176427b98dc7",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 34",
+					"value": "bluestone",
+					"height": 1.22
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721471 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412252.1, 142183.07],
+						[412252.31, 142183.51],
+						[412252.05, 142183.79],
+						[412251.65, 142183.72],
+						[412251.44, 142183.47],
+						[412251.44, 142183.21],
+						[412251.66, 142182.92],
+						[412252.1, 142183.07]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_23919c6925b5ea8c",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 37",
+					"value": "bluestone",
+					"height": 1.22
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721475 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412244.16, 142183.43],
+						[412243.73, 142183.75],
+						[412243.31, 142183.75],
+						[412242.98, 142183.37],
+						[412243.12, 142182.96],
+						[412243.55, 142182.81],
+						[412243.92, 142182.67],
+						[412244.3, 142182.96],
+						[412244.16, 142183.43]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_95057c2b9f6e78b8",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 41",
+					"value": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721473 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412233.17, 142190.51],
+						[412234.2, 142191.96],
+						[412234.19, 142192.47],
+						[412233.77, 142192.51],
+						[412232.88, 142191.15],
+						[412232.79, 142190.79],
+						[412233.17, 142190.51]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_267a6f32faeb5580",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 45",
+					"value": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721474 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412243.07, 142204.74],
+						[412243.17, 142205.3],
+						[412242.93, 142206.32],
+						[412242.46, 142206.7],
+						[412242.18, 142206.42],
+						[412242.32, 142205.72],
+						[412242.6, 142204.79],
+						[412243.07, 142204.74]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_faa3902c84a1d7e3",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 46",
+					"value": "bluestone",
+					"height": 1.22
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721464 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412250.48, 142205.55],
+						[412250.1, 142205.51],
+						[412250.17, 142205.08],
+						[412250.62, 142204.83],
+						[412250.78, 142205.25],
+						[412250.48, 142205.55]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_9c87e53022220786",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 47",
+					"value": "bluestone",
+					"height": 1.22
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721465 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412252.02, 142205.15],
+						[412251.6, 142204.94],
+						[412251.61, 142204.6],
+						[412251.89, 142204.32],
+						[412252.38, 142204.32],
+						[412252.44, 142204.71],
+						[412252.4, 142205.04],
+						[412252.02, 142205.15]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_1ed7ecdad0329c69",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 48",
+					"value": "bluestone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721466 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412253.17, 142203.31],
+						[412252.78, 142203.33],
+						[412252.59, 142203.1],
+						[412252.62, 142202.82],
+						[412253.04, 142202.63],
+						[412253.36, 142202.8],
+						[412253.41, 142203.1],
+						[412253.17, 142203.31]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_6df62fca594958a7",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 49",
+					"value": "bluestone",
+					"height": 1.22
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721467 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): typical of its kind, from W. Long, Stonehenge and its Barrows, 1876",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412254.87, 142202.59],
+						[412254.58, 142202.87],
+						[412254.18, 142202.82],
+						[412254.07, 142202.63],
+						[412254.09, 142202.19],
+						[412254.56, 142202.12],
+						[412254.84, 142202.29],
+						[412254.87, 142202.59]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_51",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 51",
+					"value": "trilithon upright",
+					"height": 5.03
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207728 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412254.42, 142191.17],
+						[412256.12, 142192.96],
+						[412255.17, 142193.86],
+						[412253.47, 142192.07],
+						[412254.42, 142191.17]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_52",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 52",
+					"value": "trilithon upright",
+					"height": 5.03
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207728 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412252.41, 142188.83],
+						[412254.15, 142190.66],
+						[412252.98, 142191.77],
+						[412251.24, 142189.94],
+						[412252.41, 142188.83]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_53",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 53",
+					"value": "trilithon upright",
+					"height": 5.23
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207713 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412248.28, 142186.24],
+						[412250.2, 142187.27],
+						[412249.68, 142188.23],
+						[412247.76, 142187.2],
+						[412248.28, 142186.24]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_54",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 54",
+					"value": "trilithon upright",
+					"height": 5.23
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207713 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412245.7, 142184.47],
+						[412247.84, 142185.62],
+						[412247.01, 142187.18],
+						[412244.87, 142186.03],
+						[412245.7, 142184.47]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_e07068f2748dd810",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 55a",
+					"value": "trilithon upright",
+					"height": 0.85
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207735 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412242.04, 142187.73],
+						[412241.17, 142186.8],
+						[412240.05, 142186.12],
+						[412238.95, 142186.73],
+						[412238.98, 142187.6],
+						[412239.69, 142188.5],
+						[412240.57, 142189.47],
+						[412241.27, 142189.85],
+						[412242.11, 142189.41],
+						[412242.72, 142188.5],
+						[412242.04, 142187.73]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_dcddf38ed1310047",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 55b",
+					"value": "trilithon upright",
+					"height": 1.03
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207722 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412242.95, 142192.21],
+						[412243.63, 142192.83],
+						[412244.41, 142192.81],
+						[412244.89, 142192.16],
+						[412244.56, 142190.94],
+						[412244.29, 142190.27],
+						[412243.36, 142189.2],
+						[412243.07, 142189.06],
+						[412242.23, 142189.56],
+						[412241.67, 142190.16],
+						[412241.71, 142190.66],
+						[412242.95, 142192.21]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_ceb6a2fd5a4eb8c2",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 56",
+					"value": "trilithon upright",
+					"height": 6.55
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length, width and bearing measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207718 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): stonesofstonehenge.org.uk, citing the 1919 survey in Cleal et al. 1995",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412237.91, 142190.58],
+						[412239.4, 142189.03],
+						[412240.1, 142189.7],
+						[412238.61, 142191.26],
+						[412237.91, 142190.58]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_57",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 57",
+					"value": "trilithon upright",
+					"height": 5.23
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207723 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412238.4, 142194.04],
+						[412239.83, 142196.07],
+						[412239.02, 142196.64],
+						[412237.59, 142194.61],
+						[412238.4, 142194.04]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_58",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 58",
+					"value": "trilithon upright",
+					"height": 5.23
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length and width measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from under the end of its lintel, in OpenStreetMap way 99207723 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group; turned along the trilithon",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412239.99, 142196.23],
+						[412241.47, 142198.34],
+						[412240.6, 142198.95],
+						[412239.12, 142196.84],
+						[412239.99, 142196.23]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_cffed8c36cf084cc",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 59a",
+					"value": "trilithon upright",
+					"height": 1.04
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207741 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412243.08, 142201.96],
+						[412243.62, 142201.58],
+						[412244.27, 142201.07],
+						[412245.08, 142200.54],
+						[412246.32, 142199.31],
+						[412245.8, 142198.74],
+						[412244.77, 142198.0],
+						[412244.38, 142198.03],
+						[412243.62, 142198.57],
+						[412242.92, 142199.19],
+						[412242.35, 142199.88],
+						[412242.03, 142200.46],
+						[412242.38, 142201.33],
+						[412243.08, 142201.96]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_5e0279eb949ebaed",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 59b",
+					"value": "trilithon upright",
+					"height": 0.24
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 227605772 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412245.06, 142197.13],
+						[412246.16, 142197.44],
+						[412247.16, 142197.74],
+						[412246.99, 142198.48],
+						[412244.89, 142197.83],
+						[412245.06, 142197.13]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_9a35a2ca5235b8a6",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 59c",
+					"value": "trilithon upright",
+					"height": 0.2
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 227605773 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412247.5, 142197.47],
+						[412245.91, 142196.38],
+						[412246.27, 142195.82],
+						[412247.9, 142196.78],
+						[412247.5, 142197.47]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_af7a88a5f18b078b",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 60",
+					"value": "trilithon upright",
+					"height": 5.03
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length, width and bearing measured on A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0; centre from OpenStreetMap way 99207745 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412244.34, 142201.92],
+						[412246.56, 142203.09],
+						[412245.96, 142204.22],
+						[412243.74, 142203.04],
+						[412244.34, 142201.92]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_fc7dff602d50917b",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Altar Stone",
+					"value": "altar stone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 227236258 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): OpenStreetMap",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412244.63, 142191.1],
+						[412243.83, 142192.0],
+						[412242.42, 142194.19],
+						[412242.95, 142194.86],
+						[412244.32, 142192.59],
+						[412245.16, 142191.44],
+						[412244.63, 142191.1]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_9b83158205f65b6c",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Station Stone 91",
+					"value": "station stone",
+					"height": 0.23
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 377365047 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): OpenStreetMap",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): OpenStreetMap",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412288.03, 142173.16],
+						[412288.03, 142173.59],
+						[412287.63, 142174.1],
+						[412287.0, 142174.6],
+						[412286.35, 142174.93],
+						[412285.87, 142174.93],
+						[412285.43, 142174.62],
+						[412285.38, 142174.11],
+						[412285.67, 142173.36],
+						[412286.41, 142172.88],
+						[412287.35, 142172.68],
+						[412287.81, 142172.77],
+						[412288.03, 142173.16]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_244c615687ac681d",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Station Stone 93",
+					"value": "station stone",
+					"height": 0.82
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 377367000 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): OpenStreetMap",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, one sample, so at least this high",
+					"number (mapped): OpenStreetMap",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412208.29, 142213.8],
+						[412207.73, 142213.62],
+						[412207.49, 142213.3],
+						[412207.32, 142212.94],
+						[412207.44, 142212.44],
+						[412207.7, 142212.18],
+						[412208.12, 142212.12],
+						[412208.44, 142212.45],
+						[412208.67, 142212.89],
+						[412208.58, 142213.59],
+						[412208.29, 142213.8]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_b1d617a13757ef9d",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Slaughter Stone",
+					"value": "slaughter stone",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 133262443 moved +1.00 m east and -1.50 m north, to where the lidar sees the stones",
+					"state (mapped): E. Barclay, Stonehenge and its Earth-Works, 1895",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): OpenStreetMap",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412281.45, 142224.16],
+						[412279.54, 142222.61],
+						[412278.09, 142220.83],
+						[412278.39, 142219.7],
+						[412279.09, 142219.33],
+						[412281.62, 142221.39],
+						[412283.03, 142223.35],
+						[412282.98, 142223.79],
+						[412281.45, 142224.16]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_b4f73585c71761aa",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "leaning",
+				"attrs": {
+					"name": "Heel Stone",
+					"value": "heel stone",
+					"height": 4.88
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 133262440 moved +1.00 m east and -1.50 m north, to where the lidar sees the stones",
+					"state (mapped): E. Barclay, Stonehenge and its Earth-Works, 1895",
+					"height (inferred): E. Barclay, Stonehenge and its Earth-Works, 1895",
+					"number (mapped): OpenStreetMap",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412305.86, 142245.29],
+						[412305.09, 142244.78],
+						[412304.79, 142243.91],
+						[412305.29, 142242.8],
+						[412306.49, 142242.32],
+						[412307.79, 142243.17],
+						[412307.68, 142244.55],
+						[412305.86, 142245.29]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_101",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 101",
+					"value": "lintel",
+					"height": 4.89,
+					"min_height": 4.08
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"min_height (inferred): rests on stones 30 and 1",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412256.97, 142205.77],
+						[412257.36, 142205.38],
+						[412257.74, 142204.98],
+						[412258.1, 142204.57],
+						[412258.45, 142204.14],
+						[412258.79, 142203.7],
+						[412259.11, 142203.25],
+						[412258.23, 142202.65],
+						[412257.93, 142203.07],
+						[412257.62, 142203.48],
+						[412257.29, 142203.87],
+						[412256.95, 142204.26],
+						[412256.6, 142204.63],
+						[412256.23, 142204.99],
+						[412256.97, 142205.77]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_102",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 102",
+					"value": "lintel",
+					"height": 4.89,
+					"min_height": 4.08
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"min_height (inferred): rests on stones 1 and 2",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412259.11, 142203.25],
+						[412259.41, 142202.79],
+						[412259.7, 142202.32],
+						[412259.97, 142201.84],
+						[412260.22, 142201.35],
+						[412260.46, 142200.86],
+						[412260.68, 142200.35],
+						[412259.69, 142199.94],
+						[412259.49, 142200.41],
+						[412259.27, 142200.88],
+						[412259.03, 142201.33],
+						[412258.78, 142201.78],
+						[412258.51, 142202.22],
+						[412258.23, 142202.65],
+						[412259.11, 142203.25]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_105",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 105",
+					"value": "lintel",
+					"height": 4.93,
+					"min_height": 4.12
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"min_height (inferred): rests on stones 4 and 5",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412261.87, 142193.89],
+						[412261.84, 142193.34],
+						[412261.8, 142192.79],
+						[412261.73, 142192.24],
+						[412261.65, 142191.7],
+						[412261.55, 142191.15],
+						[412261.43, 142190.61],
+						[412260.39, 142190.87],
+						[412260.5, 142191.37],
+						[412260.6, 142191.87],
+						[412260.67, 142192.38],
+						[412260.73, 142192.89],
+						[412260.77, 142193.4],
+						[412260.8, 142193.92],
+						[412261.87, 142193.89]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_107",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 107",
+					"value": "lintel",
+					"height": 4.77,
+					"min_height": 3.96
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"min_height (inferred): rests on stones 6 and 7",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412260.32, 142187.5],
+						[412260.07, 142187.01],
+						[412259.81, 142186.53],
+						[412259.53, 142186.05],
+						[412259.23, 142185.59],
+						[412258.92, 142185.13],
+						[412258.59, 142184.69],
+						[412257.74, 142185.34],
+						[412258.05, 142185.76],
+						[412258.34, 142186.18],
+						[412258.62, 142186.61],
+						[412258.88, 142187.06],
+						[412259.13, 142187.51],
+						[412259.36, 142187.97],
+						[412260.32, 142187.5]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_122",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 122",
+					"value": "lintel",
+					"height": 4.59,
+					"min_height": 3.78
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"min_height (inferred): rests on stones 21 and 22",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412231.83, 142201.15],
+						[412232.07, 142201.65],
+						[412232.34, 142202.13],
+						[412232.62, 142202.61],
+						[412232.92, 142203.07],
+						[412233.23, 142203.52],
+						[412233.56, 142203.97],
+						[412234.41, 142203.31],
+						[412234.1, 142202.9],
+						[412233.81, 142202.48],
+						[412233.53, 142202.04],
+						[412233.27, 142201.6],
+						[412233.02, 142201.15],
+						[412232.79, 142200.69],
+						[412231.83, 142201.15]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_130",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 130",
+					"value": "lintel",
+					"height": 4.89,
+					"min_height": 4.08
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): an arc 3 ft 6 in wide between the middles of its uprights (Sir Henry James, quoted in W. Long, Stonehenge and its Barrows, 1876, pp. 60-61)",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"min_height (inferred): rests on stones 29 and 30",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412254.35, 142207.78],
+						[412254.82, 142207.49],
+						[412255.27, 142207.17],
+						[412255.71, 142206.85],
+						[412256.14, 142206.5],
+						[412256.56, 142206.14],
+						[412256.97, 142205.77],
+						[412256.23, 142204.99],
+						[412255.85, 142205.34],
+						[412255.46, 142205.68],
+						[412255.06, 142206.0],
+						[412254.65, 142206.3],
+						[412254.22, 142206.6],
+						[412253.79, 142206.87],
+						[412254.35, 142207.78]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_16115305e22006be",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 150",
+					"value": "bluestone (lintel)",
+					"height": 0.3
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "conjectural",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 422721470 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (conjectural): a guess for a low fallen stone",
+					"number (mapped): OpenStreetMap",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412258.04, 142197.23],
+						[412257.71, 142197.1],
+						[412257.57, 142196.83],
+						[412257.95, 142196.47],
+						[412258.28, 142196.68],
+						[412258.3, 142197.08],
+						[412258.04, 142197.23]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_152",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 152",
+					"value": "lintel",
+					"height": 6.0,
+					"min_height": 5.03
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length as James or Long gives it and 4 ft wide, along OpenStreetMap way 99207728 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"min_height (inferred): rests on stones 51 and 52",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412252.4, 142189.11],
+						[412255.97, 142192.87],
+						[412255.08, 142193.71],
+						[412251.52, 142189.95],
+						[412252.4, 142189.11]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_154",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 154",
+					"value": "lintel",
+					"height": 6.42,
+					"min_height": 5.23
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length as James or Long gives it and 4 ft wide, along OpenStreetMap way 99207713 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"min_height (inferred): rests on stones 53 and 54",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412245.71, 142184.78],
+						[412250.21, 142187.2],
+						[412249.63, 142188.27],
+						[412245.13, 142185.86],
+						[412245.71, 142184.78]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_1bba611e9aa1b267",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 156",
+					"value": "lintel",
+					"height": 1.09
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "mapped",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 99207761 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04, the second-highest sample",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412241.25, 142192.23],
+						[412241.81, 142193.61],
+						[412242.38, 142194.71],
+						[412242.9, 142195.51],
+						[412243.69, 142195.47],
+						[412243.85, 142194.94],
+						[412243.71, 142194.4],
+						[412243.22, 142193.36],
+						[412242.72, 142192.43],
+						[412242.58, 142191.95],
+						[412242.28, 142191.41],
+						[412241.75, 142191.14],
+						[412241.1, 142191.42],
+						[412241.25, 142192.23]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_stonehenge_158",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "standing",
+				"attrs": {
+					"name": "Stone 158",
+					"value": "lintel",
+					"height": 6.28,
+					"min_height": 5.23
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (inferred): length as James or Long gives it and 4 ft wide, along OpenStreetMap way 99207723 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones, which is one outline for the whole group",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (surveyed): Environment Agency National LIDAR Programme, flown 2021-04-04",
+					"min_height (inferred): rests on stones 57 and 58",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412238.6, 142194.12],
+						[412241.41, 142198.11],
+						[412240.41, 142198.81],
+						[412237.6, 142194.82],
+						[412238.6, 142194.12]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_140c0b98cf534d4e",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 160a",
+					"value": "lintel",
+					"height": 0.2
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 227605776 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412247.26, 142198.59],
+						[412246.73, 142199.23],
+						[412246.91, 142199.67],
+						[412247.23, 142199.85],
+						[412247.82, 142199.32],
+						[412247.59, 142198.92],
+						[412247.26, 142198.59]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_920a1db505ae44f1",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 160b",
+					"value": "lintel",
+					"height": 0.2
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 227605775 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412248.51, 142197.47],
+						[412248.06, 142198.04],
+						[412248.41, 142198.45],
+						[412248.97, 142198.7],
+						[412249.3, 142198.26],
+						[412249.39, 142197.96],
+						[412249.04, 142197.61],
+						[412248.51, 142197.47]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_fb792aa16f0d851f",
+				"version": "since-1964",
+				"kind": "site",
+				"class": "site.stone",
+				"state": "fallen",
+				"attrs": {
+					"name": "Stone 160c",
+					"value": "lintel",
+					"height": 0.2
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1964"
+				},
+				"valid_to": {
+					"kind": "open"
+				},
+				"confidence": "inferred",
+				"evidence": [
+					"footprint (mapped): OpenStreetMap way 227605774 moved +1.82 m east and -1.65 m north, to where the lidar sees the stones",
+					"state (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"height (inferred): Environment Agency National LIDAR Programme, flown 2021-04-04, barely above the noise of the ground: at least 0.2 m is assumed",
+					"number (mapped): A. Johnson, Stone_Plan.jpg, Wikimedia Commons, 2008, CC BY 3.0",
+					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
+				]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[412249.33, 142196.05],
+						[412249.46, 142195.56],
+						[412249.75, 142195.05],
+						[412250.31, 142195.2],
+						[412250.72, 142195.49],
+						[412250.21, 142196.5],
+						[412249.64, 142196.4],
+						[412249.33, 142196.05]
+					]
+				]
+			}
+		}
+	]
+}
