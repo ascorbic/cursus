@@ -30,6 +30,7 @@ import {
 	createPieceMaterial,
 	keptRank,
 } from "./barrier-materials.ts";
+import { inSunlight } from "./daylight.ts";
 import type { DetailTier } from "./detail-tiers.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 
@@ -116,7 +117,7 @@ export class BarrierRenderer {
 	constructor(options: { features: FeatureStreamer; terrain: TerrainRenderer }) {
 		this.#features = options.features;
 		this.#terrain = options.terrain;
-		const uniforms = { origin: this.#origin, reach: this.#reach };
+		const uniforms = { origin: this.#origin, reach: this.#reach, viewer: this.#terrain.viewer };
 		this.#hullMaterial = createBarrierMaterial(uniforms);
 		this.#pieceMaterial = createPieceMaterial(uniforms);
 		this.object.name = "barriers";
@@ -145,6 +146,7 @@ export class BarrierRenderer {
 			this.#leafMaterial = createHedgeLeafMaterial(leaves, {
 				origin: this.#origin,
 				reach: this.#reach,
+				viewer: this.#terrain.viewer,
 			});
 		} else if (!leaves && this.#leafMaterial) {
 			for (const key of this.#patches.keys()) this.#dropPatch(key);
@@ -318,6 +320,8 @@ export class BarrierRenderer {
 		const [x, y, z, radius] = data.sphere;
 		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
 		const mesh = new Mesh(geometry as BufferGeometry, material) as unknown as Part["mesh"];
+		// Too fine for the maps that reach far, where the hedge behind the leaves casts alone.
+		inSunlight(mesh, "near");
 		this.#show(mesh, 1e6 + 1);
 		const bytes = first.byteLength + second.byteLength + look.byteLength;
 		this.#stats.gpuBytes += bytes;
@@ -335,6 +339,7 @@ export class BarrierRenderer {
 		const [x, y, z, radius] = data.sphere;
 		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
 		const mesh = new Mesh(geometry, this.#hullMaterial);
+		inSunlight(mesh);
 		this.#show(mesh, 1e6);
 		const bytes = bytesOf(data);
 		this.#stats.gpuBytes += bytes;

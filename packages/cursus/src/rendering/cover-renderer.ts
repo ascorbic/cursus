@@ -15,7 +15,6 @@ import {
 } from "three/webgpu";
 import {
 	attribute,
-	cameraPosition,
 	cos,
 	float,
 	int,
@@ -42,6 +41,7 @@ import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { groundShade } from "./material.ts";
 import { CORNER_PIXELS, createPlantModels, KITES, SOLID } from "./plant-models.ts";
 import { releaseValues } from "./release.ts";
+import { quickShadows } from "./shadow-filters.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 import { gustAt, gustFront } from "./wind.ts";
 
@@ -92,7 +92,13 @@ export class CoverRenderer {
 	constructor(cover: CoverStreamer, terrain: TerrainRenderer, surfaces: DetailSurfaces) {
 		this.#cover = cover;
 		this.#terrain = terrain;
-		this.#material = createCoverMaterial(this.#models, this.#origin, cover.reach, surfaces);
+		this.#material = createCoverMaterial(
+			this.#models,
+			this.#origin,
+			cover.reach,
+			terrain.viewer,
+			surfaces,
+		);
 		// The place of a corner is looked up by its number.
 		const corners = new Float32Array(KITES * 4 * 3);
 		const index: number[] = [];
@@ -184,6 +190,8 @@ export class CoverRenderer {
 		mesh.userData = { grown: 0, counts: data.counts, bytes, plants: data.count };
 		// Sent to the GPU now, in view or not.
 		mesh.frustumCulled = false;
+		// They cast none: there are too many, and the ground has their shade in its texture.
+		mesh.receiveShadow = true;
 		mesh.renderOrder = 1e6 + 1;
 		this.#fresh.push(mesh);
 		this.object.add(mesh);
@@ -224,6 +232,7 @@ function createCoverMaterial(
 	models: DataTexture,
 	origin: Node<"vec2">,
 	reach: number,
+	viewer: Node<"vec3">,
 	surfaces: DetailSurfaces,
 ): MeshLambertNodeMaterial {
 	const foot = attribute<"vec4">("coverFoot", "vec4");
@@ -242,7 +251,7 @@ function createCoverMaterial(
 	const tint = pixel(2);
 
 	const root = modelWorldMatrix.mul(vec4(foot.xyz, 1)).xyz;
-	const distance = root.distance(cameraPosition);
+	const distance = root.distance(viewer);
 	const far = distance.div(reach);
 	const end = kind.y.max(0.004);
 	const seen = smoothstep(0, 1, end.sub(far).div(end.mul(1 - FADE_START)));
@@ -278,6 +287,7 @@ function createCoverMaterial(
 	const downhill = x.mul(slope.x).add(z.mul(slope.y)).div(up);
 
 	const material = new MeshLambertNodeMaterial({ side: DoubleSide });
+	material.contextNode = quickShadows();
 	material.positionNode = foot.xyz.add(vec3(x, shape.y.sub(downhill), z));
 
 	const normal = vec3(slope.x, up, slope.y);
@@ -309,7 +319,9 @@ function createCoverMaterial(
 		.mul(shade)
 		.mul(mix(fresh, vec3(1), away))
 		.mul(turnedOver);
-	const flower = tint.xyz.mul(mix(float(0.75), float(1.05), spine.w.clamp()));
+	// Their colours are as things look in sunlight, which is brighter than what they give back of it.
+	const flower = tint.xyz.mul(0.7).mul(mix(float(0.75), float(1.05), spine.w.clamp()));
+	material.aoNode = varying(surfaces.skyAbove(root));
 	material.colorNode = varying(select(tint.w.greaterThan(0.5), leaf, flower));
 	return material;
 }

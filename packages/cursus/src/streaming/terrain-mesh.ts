@@ -36,6 +36,8 @@ export interface TerrainMeshData {
 	index: Uint32Array<ArrayBuffer> | undefined;
 	/** Furthest that the parent level's surface is from this tile's, in metres. */
 	error: number;
+	/** Upward part of the unit normal where the ground is steepest, which is 1 if it is all level. */
+	steepest: number;
 	/** A pixel of colour per sample in the tile's file; see `buildGroundColours`. */
 	ground: Uint8Array<ArrayBuffer> | undefined;
 }
@@ -91,10 +93,12 @@ export function buildTerrainMesh(input: TerrainMeshInput): TerrainMeshData {
 		if (before === noData) return after === noData ? 0 : 2 * (after - here);
 		return after === noData ? 2 * (here - before) : after - before;
 	};
+	let steepest = 1;
 	const writeNormal = (from: Uint16Array, k: number, distance: number, target: number) => {
 		const x = (-slope(from, k, 1) * scale) / (2 * distance);
 		const z = (slope(from, k, stride) * scale) / (2 * distance);
 		const length = Math.sqrt(x * x + z * z + 1);
+		steepest = Math.min(steepest, 1 / length);
 		normals[target] = Math.round((x / length) * 32767);
 		normals[target + 1] = Math.round((z / length) * 32767);
 	};
@@ -157,5 +161,5 @@ export function buildTerrainMesh(input: TerrainMeshInput): TerrainMeshData {
 		);
 	}
 	const ground = input.ground && buildGroundColours(input.ground, layout);
-	return { heights, normals, index, error, ground };
+	return { heights, normals, index, error, steepest, ground };
 }

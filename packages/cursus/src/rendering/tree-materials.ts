@@ -5,16 +5,16 @@ import {
 	ZeroFactor,
 	type DataArrayTexture,
 	type DataTexture,
-	MeshLambertNodeMaterial,
+	type MeshLambertNodeMaterial,
 	type Node,
 	DoubleSide,
+	NodeMaterial,
 	Vector4,
 } from "three/webgpu";
 import {
 	abs,
 	asin,
 	attribute,
-	cameraPosition,
 	cos,
 	cross,
 	dFdx,
@@ -29,6 +29,7 @@ import {
 	modelWorldMatrix,
 	positionGeometry,
 	positionView,
+	positionWorld,
 	screenCoordinate,
 	select,
 	sin,
@@ -59,6 +60,7 @@ import {
 import { BARK_NAMES, BARK_PATTERNS, BARKS } from "../streaming/tree-barks.ts";
 import { BARK_LAYER, IVY_LAYER, IVY_SPRAY_LAYER } from "../streaming/tree-models.ts";
 import { CARD, CARD_ANGLES } from "../streaming/tree-textures.ts";
+import { FoliageMaterial } from "./foliage-light.ts";
 import { gustAt } from "./wind.ts";
 
 /** What all the trees' materials read, which changes from frame to frame or with the tier. */
@@ -70,6 +72,8 @@ export interface TreeUniforms {
 	most: Node<"float">;
 	/** Metres beyond which a tree is a card. */
 	reach: Node<"float">;
+	/** Where the viewer is in the scene, whatever is being drawn. */
+	viewer: Node<"vec3">;
 }
 
 function colour(css: string) {
@@ -90,7 +94,7 @@ const BARK_HIGH = uniformArray<"vec4">(
 	"vec4",
 );
 /** Ivy is dark and a little glossy, and algae are a dull yellow green. */
-const IVY = vec3(0.024, 0.039, 0.0135);
+const IVY = vec3(0.03, 0.046, 0.016);
 const ALGAE = vec3(0.085, 0.115, 0.035);
 /** Half the width of a spray of ivy, and how far ivy makes a trunk thicker, in metres. */
 const IVY_SPRAY = 0.3;
@@ -98,8 +102,8 @@ const IVY_DEPTH = 0.045;
 /** Share of a tree's height over which its ivy thins out. */
 const IVY_EDGE = 0.07;
 /** Hawthorn in flower is cream, and in the shade it takes up the green of the leaves around it. */
-const BLOSSOM = colour("#f1eeda");
-const BLOSSOM_SHADE = colour("#9fb17a");
+const BLOSSOM = colour("#cfccba");
+const BLOSSOM_SHADE = colour("#78865b");
 
 const foot = attribute<"vec4">("treeFoot", "vec4");
 const shape = attribute<"vec4">("treeShape", "vec4");
@@ -107,6 +111,8 @@ const look = attribute<"vec4">("treeLook", "vec4");
 const wood = attribute<"vec4">("treeWood", "vec4");
 const barkLow = BARK_LOW.element(int(wood.x.mul(255).add(0.5))) as unknown as Node<"vec4">;
 const barkHigh = BARK_HIGH.element(int(wood.x.mul(255).add(0.5))) as unknown as Node<"vec4">;
+/** What a leaf gives back of the light on it. A tree's own colour is as its leaves look with the light through them too. */
+export const leafColour = (packed: Node<"vec3">): Node<"vec3"> => packed.mul(packed).mul(0.56);
 const model = shape.w.floor();
 /** Random numbers from 0 to 1, which are the tree's own. */
 const own = shape.w.fract();
@@ -169,14 +175,6 @@ function treeColour(
 	return mix(green, bark, seen.z).mul(seen.x.mul(2));
 }
 
-/**
- * Light from the sky and through other leaves, which reaches all sides of a tree.
- * Without it, the side away from a low sun would be almost black.
- */
-function glow(colour: Node<"vec3">): Node<"vec3"> {
-	return colour.mul(vec3(0.2, 0.23, 0.2));
-}
-
 /** How thick ivy is at a share of a tree's height, 0 to 1, if it goes up to `top`, or is 0 and there is none. */
 function ivied(top: Node<"float">, rise: Node<"float">, ragged: Node<"float">): Node<"float"> {
 	const left = smoothstep(-IVY_EDGE, IVY_EDGE * 0.3, top.sub(rise).add(ragged));
@@ -211,7 +209,7 @@ function relief(
 }
 
 function createMaterial(): MeshLambertNodeMaterial {
-	const material = new MeshLambertNodeMaterial({ side: DoubleSide });
+	const material = new FoliageMaterial({ side: DoubleSide });
 	// Soft edges to leaves, from the samples that there are at every pixel anyway.
 	material.alphaToCoverage = true;
 	// Their alpha is only for that, and must not make the page show through the canvas.
@@ -223,22 +221,22 @@ function createMaterial(): MeshLambertNodeMaterial {
 	return material;
 }
 
-/** Material for the trees near the viewer, for what `buildTreeModel` makes. */
-export function createTreeMeshMaterial(
-	leaves: DataArrayTexture,
-	{ origin, full, most, reach }: TreeUniforms,
-): MeshLambertNodeMaterial {
+/** The layers of a tree's textures as its leaves are looked up in them. */
+const isBarkLayer = (layer: Node<"float">) => layer.greaterThan(BARK_LAYER - 0.5);
+
+/** Where the corners of a tree are, for what `buildTreeModel` makes, and some of what it takes to work that out. */
+function treeShape({ origin, full, most, viewer }: TreeUniforms) {
 	const corner = attribute<"vec4">("treeCorner", "vec4");
 	const facing = attribute<"vec4">("treeNormal", "vec4");
 	const place = attribute<"vec4">("treePlace", "vec4");
-	const centre = positionGeometry;
+	const centre = positionGeometry as Node<"vec3">;
 	const height = foot.w;
 	const radius = shape.x;
-	const isWood = place.z.greaterThan(BARK_LAYER - 0.5);
+	const isWood = isBarkLayer(place.z);
 	const isIvy = place.z.sub(IVY_SPRAY_LAYER).abs().lessThan(0.5);
 
 	const root = modelWorldMatrix.mul(vec4(foot.xyz, 1)).xyz;
-	const distance = root.distance(cameraPosition);
+	const distance = root.distance(viewer);
 	// As `foliageOf` has it.
 	const numbers = (form: TreeForm) => {
 		const { proportion, spray, cover } = FOLIAGE[form];
@@ -315,7 +313,7 @@ export function createTreeMeshMaterial(
 		),
 	);
 	// Leaves in the viewer's face would hide everything.
-	const near = modelWorldMatrix.mul(vec4(middle, 1)).xyz.distance(cameraPosition);
+	const near = modelWorldMatrix.mul(vec4(middle, 1)).xyz.distance(viewer);
 	const clear = select(isWood, float(1), smoothstep(0.5, 2, near));
 	const outward = turned(facing.xyz);
 	// A trunk is as thick as its leaves of ivy, and sprays of those stand on it where it has any.
@@ -341,11 +339,23 @@ export function createTreeMeshMaterial(
 		cos(time.mul(3.1).add(shake.mul(1.3))),
 	).mul(flutter);
 
+	const position = middle.add(offset).add(shaken);
+	return { position, facing, place, centre, isWood, isIvy, distance, scale, up, outward };
+}
+
+/** Material for the trees near the viewer, for what `buildTreeModel` makes. */
+export function createTreeMeshMaterial(
+	leaves: DataArrayTexture,
+	uniforms: TreeUniforms,
+): MeshLambertNodeMaterial {
+	const { reach } = uniforms;
+	const shaped = treeShape(uniforms);
+	const { facing, place, centre, isWood, isIvy, distance, scale, up, outward } = shaped;
 	const material = createMaterial();
-	material.positionNode = middle.add(offset).add(shaken);
+	material.positionNode = shaped.position;
 
 	// Together, as there can be only so many values from a corner to a pixel.
-	const leaf = varying(vec4(select(isIvy, IVY, look.xyz.mul(look.xyz)), flowering(centre, look.w)));
+	const leaf = varying(vec4(select(isIvy, IVY, leafColour(look.xyz)), flowering(centre, look.w)));
 	const bark = varying(vec4(barkAt(up), facing.w));
 	// The damp side is away from the sun.
 	const damp = outward
@@ -378,7 +388,7 @@ export function createTreeMeshMaterial(
 			place.xyz,
 		),
 	);
-	const isBark = at.z.greaterThan(BARK_LAYER - 0.5);
+	const isBark = isBarkLayer(at.z);
 	const seen = texture(leaves, at.xy)
 		.depth(int(at.z.add(0.5)))
 		.toVar() as unknown as Node<"vec4">;
@@ -418,26 +428,27 @@ export function createTreeMeshMaterial(
 	material.opacityNode = select(isBark, 1, seen.w.mul(smoothstep(0.18, 0.5, turnedAway)));
 	const round = varying(transformNormalToView(outward));
 	material.normalNode = relief(round, isBark, at.xy, seen);
-	material.emissiveNode = glow(material.colorNode as Node<"vec3">);
+	// Leaves are not in the shade of those right beside them, which would be all dark or all light.
+	material.receivedShadowPositionNode = positionWorld.add(
+		varying(outward.mul(select(isWood, float(0), float(0.35)))),
+	);
 	// Averaged from further away, gaps between leaves would otherwise eat the leaves.
 	material.alphaTestNode = mix(float(0.4), float(0.2), grown.y.div(70).clamp());
 	return material;
 }
 
-/** Material for the cards that stand in for trees further away, for what `buildTreeCards` makes. */
-export function createTreeCardMaterial(
-	looks: DataTexture,
-	normals: DataTexture,
-	{ origin, reach }: TreeUniforms,
-): MeshLambertNodeMaterial {
+/** Where the foot of a tree is in the scene. */
+const rootOf = () => modelWorldMatrix.mul(vec4(foot.xyz, 1)).xyz;
+
+/**
+ * Where a card is that faces some way, tilted back if that is upwards, and where in
+ * its picture a pixel is. `chance` is from 0 to 1, and picks between the two pictures
+ * from nearest the angle that it is seen from.
+ */
+function cardShape(origin: Node<"vec2">, facingTo: Node<"vec3">, chance: Node<"float">) {
 	const height = foot.w;
 	const radius = shape.x;
-	const root = modelWorldMatrix.mul(vec4(foot.xyz, 1)).xyz;
-	const distance = root.distance(cameraPosition);
-	const mesh = meshShare(distance, reach);
-
-	// It faces the viewer, tilted back if that is from above.
-	const towards = cameraPosition.sub(root.add(vec3(0, height.mul(0.5), 0))).toVar();
+	const towards = facingTo.toVar();
 	const length = towards.length().max(0.01);
 	const steepest = (CARD_ANGLES.at(-1)! * Math.PI) / 180;
 	const angle = asin(towards.y.div(length).clamp(0, 1)).min(steepest).toVar();
@@ -451,20 +462,16 @@ export function createTreeCardMaterial(
 	const high = height.mul(cosine).add(radius.mul(cosine.mul(CARD.above).add(sine.mul(CARD.wide))));
 	const corner = positionGeometry;
 	const along = mix(low, high, corner.y);
-	const gust = gustAt(root, origin, second.mul(1.5));
+	const gust = gustAt(rootOf(), origin, second.mul(1.5));
 	const bend = corner.y.mul(corner.y).mul(height).mul(gust.mul(0.011).add(0.006));
 	const wide = third.sub(0.5).mul(0.12).add(1);
 
-	const material = createMaterial();
-	material.positionNode = foot.xyz.add(
-		right
-			.mul(corner.x.mul(CARD.wide).mul(radius).mul(wide))
-			.add(upward.mul(along))
-			// Seen from above, its foot would otherwise be underground.
-			.add(facing.mul(sine.mul(radius).mul(CARD.wide)))
-			.add(vec3(bend, 0, bend.mul(0.5)))
-			.mul(select(mesh.greaterThanEqual(1), float(0), float(1))),
-	);
+	const offset = right
+		.mul(corner.x.mul(CARD.wide).mul(radius).mul(wide))
+		.add(upward.mul(along))
+		.add(vec3(bend, 0, bend.mul(0.5)));
+	/** How far to bring it forward, as its foot would otherwise be underground when seen from above. */
+	const forward = sine.mul(radius).mul(CARD.wide);
 
 	const flip = select(second.greaterThan(0.5), float(1), float(-1));
 	// Each tree changes from one picture to the next at angles of its own, and pixel by pixel.
@@ -480,10 +487,8 @@ export function createTreeCardMaterial(
 		float(0),
 	);
 	// Together, as there can be only so many values from a corner to a pixel.
-	const which = varying(vec4(corner.x.mul(flip).mul(0.5).add(0.5), model, mesh, picture));
-	const [across, column, share, wanted] = [which.x, which.y, which.z, which.w];
-	const tint = varying(vec4(look.xyz.mul(look.xyz), look.w));
-	const bark = varying(vec4(barkAt(float(0.2)), wood.y));
+	const which = varying(vec3(corner.x.mul(flip).mul(0.5).add(0.5), model, picture));
+	const [across, column, wanted] = [which.x, which.y, which.z];
 	// The height that a pixel is at, and how much of the picture's height is the tree's.
 	const span = varying(
 		vec4(
@@ -511,7 +516,7 @@ export function createTreeCardMaterial(
 	})().toVar();
 	const cells = vec2(MODEL_COUNT, CARD_ANGLES.length);
 	const row = wanted
-		.add(fract(pixelNoise.mul(7.13).add(0.31)))
+		.add(chance)
 		.floor()
 		.clamp(0, CARD_ANGLES.length - 1);
 	const at = vec2(column.add(0.5).floor(), row).add(local).div(cells);
@@ -520,23 +525,84 @@ export function createTreeCardMaterial(
 			dFdx(local).div(cells),
 			dFdy(local).div(cells),
 		) as unknown as Node<"vec4">;
+	return { offset, forward, facing, right, upward, flip, across, rise, sample };
+}
+
+/** Material for the cards that stand in for trees further away, for what `buildTreeCards` makes. */
+export function createTreeCardMaterial(
+	looks: DataTexture,
+	normals: DataTexture,
+	{ origin, reach, viewer }: TreeUniforms,
+): MeshLambertNodeMaterial {
+	const [height, radius] = [foot.w, shape.x];
+	const root = rootOf();
+	const mesh = meshShare(root.distance(viewer), reach);
+	const chance = fract(pixelNoise.mul(7.13).add(0.31));
+	const card = cardShape(origin, viewer.sub(root.add(vec3(0, height.mul(0.5), 0))), chance);
+	const { facing, right, upward, flip, across, rise, sample } = card;
+
+	const material = createMaterial();
+	material.positionNode = foot.xyz.add(
+		card.offset
+			.add(facing.mul(card.forward))
+			.mul(select(mesh.greaterThanEqual(1), float(0), float(1))),
+	);
+	// Together, as there can be only so many values from a corner to a pixel.
+	const tint = varying(vec4(leafColour(look.xyz), look.w));
+	const bark = varying(vec4(barkAt(float(0.2)), wood.y));
+	const size = varying(vec2(mesh, radius));
 	const seen = sample(looks);
 	material.colorNode = Fn(() => {
-		Discard(pixelNoise.lessThan(share));
+		Discard(pixelNoise.lessThan(size.x));
 		const at = vec3(across.sub(0.5).mul(2 * CARD.wide), rise.clamp(), 0);
 		const climbed = ivied(bark.w, rise, pixelNoise.sub(0.5).mul(0.05));
 		const covered = mix(bark.xyz, IVY, climbed);
 		return treeColour(seen.xyz, tint.xyz, flowering(at, tint.w), covered);
 	})();
 	material.opacityNode = seen.w;
-	material.emissiveNode = glow(material.colorNode as Node<"vec3">);
 	material.alphaTestNode = float(0.22);
-	const bent = sample(normals).xyz.mul(2).sub(1);
-	material.normalNode = transformNormalToView(
-		varying(right)
-			.mul(bent.x.mul(varying(flip)))
-			.add(varying(upward).mul(bent.y))
-			.add(varying(facing).mul(bent.z)),
-	).normalize();
+	const bent = sample(normals).xyz.mul(2).sub(1).toVar();
+	const outward = varying(right)
+		.mul(bent.x.mul(varying(flip)))
+		.add(varying(upward).mul(bent.y))
+		.add(varying(facing).mul(bent.z));
+	material.normalNode = transformNormalToView(outward).normalize();
+	// It is flat, but its shade is that of something round.
+	material.receivedShadowPositionNode = positionWorld.add(
+		varying(facing).mul(bent.z.mul(size.y).mul(0.8)),
+	);
 	return material;
+}
+
+/** A material that is only for casting shadows, with holes wherever `solid` is false. */
+function createCaster(position: Node<"vec3">, solid: Node<"bool">): NodeMaterial {
+	const material = new NodeMaterial();
+	material.side = DoubleSide;
+	material.positionNode = position;
+	material.maskShadowNode = solid;
+	return material;
+}
+
+/** For the shadows of trees near the viewer: the same as they are drawn, but that what they have left at a distance may be less. */
+export function createTreeMeshCaster(
+	leaves: DataArrayTexture,
+	uniforms: TreeUniforms,
+): NodeMaterial {
+	const { position, place } = treeShape(uniforms);
+	const at = varying(place.xyz);
+	const seen = texture(leaves, at.xy).depth(int(at.z.add(0.5))) as unknown as Node<"vec4">;
+	return createCaster(position, isBarkLayer(at.z).or(seen.w.greaterThan(0.4)));
+}
+
+/** For the shadows of trees further away: cards that face the sun. `sun` is the way to it. */
+export function createTreeCardCaster(
+	looks: DataTexture,
+	{ origin }: TreeUniforms,
+	sun: Node<"vec3">,
+): NodeMaterial {
+	const card = cardShape(origin, sun, second);
+	// How near it is to the sun makes no difference to where its shadow falls, but leaves that are
+	// nearer than it are lit.
+	const position = foot.xyz.add(card.offset).sub(sun.mul(shape.x.mul(0.25)));
+	return createCaster(position, card.sample(looks).w.greaterThan(0.35));
 }

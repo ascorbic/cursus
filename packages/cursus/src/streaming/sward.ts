@@ -121,22 +121,22 @@ type Rgb = readonly [red: number, green: number, blue: number];
  */
 export const SWARD_COLOURS = {
 	/** Grass beside a road. */
-	lush: [0.125, 0.21, 0.052],
+	lush: [0.078, 0.118, 0.03],
 	/** Shifts towards straw where it is dry, and green where it is not. */
 	straw: [1.22, 1.07, 0.84],
 	fresh: [0.84, 0.95, 0.82],
 	/** Old tussocks hold last year's leaves, and shade each other. */
 	tussock: [0.74, 0.74, 0.7],
 	/** The haze of seed heads over tall grass. */
-	seed: [0.5, 0.43, 0.27],
-	scrape: [0.47, 0.41, 0.29],
-	cowslip: [0.66, 0.58, 0.12],
-	buttercup: [0.7, 0.53, 0.03],
-	daisy: [0.62, 0.63, 0.5],
+	seed: [0.3, 0.262, 0.165],
+	scrape: [0.3, 0.265, 0.19],
+	cowslip: [0.43, 0.37, 0.075],
+	buttercup: [0.45, 0.34, 0.02],
+	daisy: [0.4, 0.405, 0.32],
 	/** Shift of a cereal, which is bluer than grass in May. */
 	cereal: [0.9, 0.95, 1.16],
 	/** Bare earth in a tramline. */
-	tramline: [0.23, 0.17, 0.1],
+	tramline: [0.145, 0.11, 0.065],
 } as const satisfies Record<string, Rgb>;
 /** The most that each of those shows, where it is strongest. */
 const SHOWS = { seed: 0.3, scrape: 0.85, cowslip: 0.11, buttercup: 0.09, daisy: 0.12 } as const;

@@ -4,6 +4,7 @@ export {
 	type CloseDetailOptions,
 	type CloseDetailStats,
 } from "./rendering/close-detail.ts";
+export { Daylight, DAYLIGHT, inSunlight, type ShadowTier } from "./rendering/daylight.ts";
 export { DeckRenderer } from "./rendering/deck-renderer.ts";
 export { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./rendering/detail-tiers.ts";
 export {

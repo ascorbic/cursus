@@ -9,9 +9,10 @@ import {
 	type PerspectiveCamera,
 	Sphere,
 	SRGBColorSpace,
-	type Vector3,
+	Vector3,
 	Vector4,
 } from "three/webgpu";
+import { uniform } from "three/tsl";
 import { fullManifest } from "../data/chunks.ts";
 import type { TerrainGrid } from "../data/grid.ts";
 import { tileLayout } from "../data/tile.ts";
@@ -26,6 +27,7 @@ import {
 	type TerrainMeshInput,
 } from "../streaming/terrain-mesh.ts";
 import type { TileStreamer } from "../streaming/tile-streamer.ts";
+import { CASTS, type Daylight } from "./daylight.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { type LodNode, type LodOptions, type LodView, TerrainLod } from "./lod.ts";
 import {
@@ -41,6 +43,8 @@ export interface TerrainRendererOptions {
 	streamer: TileStreamer;
 	jobs: JobRunner;
 	lod?: LodOptions;
+	/** What lights the scene, if the ground is to cast shadows. */
+	light?: Daylight;
 	/**
 	 * Data sent to the GPU per frame, in bytes. The default is about two tiles:
 	 * 2.25 MiB, or 3 MiB for a world with ground classes.
@@ -91,6 +95,8 @@ interface TileState {
 	/** Frame in which the mesh was given to the renderer to upload. */
 	uploadFrame: number;
 	triangles: number;
+	/** Upward part of the normal where it is steepest. */
+	steepest: number;
 	failedFrame: number;
 }
 
@@ -110,6 +116,12 @@ const RETRY_FRAMES = 300;
 export class TerrainRenderer {
 	readonly object = new Group();
 	readonly lod: TerrainLod;
+	/**
+	 * Where the viewer is in the scene. Materials must measure distances from this, and
+	 * never from three.js's `cameraPosition`, which is the sun's while shadows are drawn.
+	 */
+	readonly viewer = uniform(new Vector3());
+	readonly #light: Daylight | undefined;
 	readonly #grid: TerrainGrid;
 	readonly #streamer: TileStreamer;
 	readonly #jobs: JobRunner;
@@ -145,6 +157,7 @@ export class TerrainRenderer {
 	constructor(options: TerrainRendererOptions) {
 		const { streamer, jobs } = options;
 		this.#streamer = streamer;
+		this.#light = options.light;
 		this.#jobs = jobs;
 		this.#grid = streamer.grid;
 		const { intervals } = this.#grid;
@@ -156,6 +169,7 @@ export class TerrainRenderer {
 				mesh: undefined,
 				uploadFrame: -1,
 				triangles: 0,
+				steepest: 1,
 				failedFrame: -RETRY_FRAMES,
 			});
 		}
@@ -252,6 +266,7 @@ export class TerrainRenderer {
 		this.#material.setOrigin(this.#originI * grid.spacing, this.#originJ * grid.spacing);
 		this.toScene(viewer.easting, viewer.northing, viewer.height, camera.position);
 		camera.updateMatrixWorld();
+		this.viewer.value.copy(camera.position);
 		this.#place(camera);
 
 		this.#pool.trim(frame, 4);
@@ -387,6 +402,7 @@ export class TerrainRenderer {
 			state.data = undefined;
 			state.uploadFrame = frame;
 			state.mesh = this.#createMesh(data);
+			state.steepest = data.steepest;
 			state.triangles = (data.index?.length ?? this.#index.count) / 3;
 			this.#pool.add(state, bytes, frame);
 			this.object.add(state.mesh);
@@ -412,6 +428,7 @@ export class TerrainRenderer {
 		mesh.userData = { placement: new Vector4(), edgeMorph: new Vector4() };
 		if (data.ground) mesh.userData.ground = this.#createPicture(data.ground);
 		mesh.visible = geometry.index!.count > 0;
+		mesh.receiveShadow = true;
 		mesh.frustumCulled = false;
 		mesh.matrixAutoUpdate = false;
 		return mesh;
@@ -470,13 +487,21 @@ export class TerrainRenderer {
 			const z = -(node.y * span - this.#originJ) * grid.spacing;
 			this.#sphere.center.set(x + size / 2, (node.min + node.max) / 2, z - size / 2);
 			this.#sphere.radius = Math.hypot(size, size, node.max - node.min) / 2 + 1;
-			if (!this.#frustum.intersectsSphere(this.#sphere)) continue;
+			const inView = this.#frustum.intersectsSphere(this.#sphere);
+			// Ground that is nowhere steeper than the sun's rays is never in its own shadow.
+			const light = this.#light;
+			const casts =
+				light !== undefined && node.distance < light.reach && state.steepest < light.grazing;
+			if (!inView && !casts) continue;
+			mesh.castShadow = casts;
+			mesh.layers.mask = (inView ? 1 : 0) | (casts ? CASTS : 0);
 			mesh.userData.placement.set(x, z, step * grid.spacing, node.morph);
 			mesh.userData.edgeMorph.fromArray(node.edgeMorph);
 			// Nearest first, so that hidden terrain is rejected by the depth test.
 			mesh.renderOrder = Math.round(node.distance);
 			mesh.visible = true;
 			this.#shown.push(state);
+			if (!inView) continue;
 			stats.visible++;
 			stats.triangles += state.triangles;
 		}

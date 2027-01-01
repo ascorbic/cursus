@@ -2,6 +2,7 @@ import {
 	BufferAttribute,
 	BufferGeometry,
 	Color,
+	DoubleSide,
 	IcosahedronGeometry,
 	MeshLambertNodeMaterial,
 } from "three/webgpu";
@@ -24,15 +25,15 @@ function colour(css: string) {
 	return vec3(r, g, b);
 }
 
-const WALL = colour("#aba08d");
-const STONE = colour("#98978f");
-const SARSEN = colour("#a5a298");
-const BLUESTONE = colour("#66717d");
-const SANDSTONE = colour("#98a48e");
+const WALL = colour("#8b8273");
+const STONE = colour("#7e7c76");
+const SARSEN = colour("#86837a");
+const BLUESTONE = colour("#4e5659");
+const SANDSTONE = colour("#737c6c");
 const TRUNK = colour("#6b5b49");
-const LEAVES = colour("#587c40");
-const YELLOWER_LEAVES = colour("#78934c");
-const NEEDLES = colour("#35573c");
+const LEAVES = colour("#4e6334");
+const YELLOWER_LEAVES = colour("#65753c");
+const NEEDLES = colour("#2f4a34");
 
 /** Material for the meshes that `buildSolidMesh` lays out, with textured stones if given `detail`. */
 export function createSolidMaterial(detail?: DetailSurfaces): MeshLambertNodeMaterial {
@@ -42,8 +43,7 @@ export function createSolidMaterial(detail?: DetailSurfaces): MeshLambertNodeMat
 		const at = varying(positionGeometry);
 		const kind = varying(surface.w).mul(127);
 		const stone = detail.stone(at, varying(surface.xyz).normalize(), kind, WALL);
-		material.normalNode = transformNormalToView(stone.normal).normalize();
-		material.colorNode = stone.colour;
+		stone.light(material);
 		return material;
 	}
 	material.normalNode = transformNormalToView(varying(surface.xyz)).normalize();
@@ -72,9 +72,10 @@ export function createStoneMaterial(detail: DetailSurfaces): MeshLambertNodeMate
 	const place = varying(attribute<"vec3">("solidPlace", "vec3"));
 	const kind = varying(surface.w).mul(127);
 	const material = new MeshLambertNodeMaterial();
+	// From the back alone, light would get in under a stone with rounded feet.
+	material.shadowSide = DoubleSide;
 	const stone = detail.stone(place, varying(surface.xyz).normalize(), kind, WALL, true);
-	material.normalNode = transformNormalToView(stone.normal).normalize();
-	material.colorNode = stone.colour;
+	stone.light(material);
 	return material;
 }
 

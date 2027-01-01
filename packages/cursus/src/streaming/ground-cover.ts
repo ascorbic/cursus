@@ -89,7 +89,7 @@ const VERGE_RISES = 2.2;
 /** Metres from a way, by its class, within which there are no clumps, as they go by the classes alone. */
 const CLUMPS_OFF = 2.5;
 
-/** Share of the light that is lost where a stone meets the ground. The ground's material loses as much. */
+/** Share of the sky's light that is lost where a stone meets the ground, by the ground and what grows there. */
 export const CONTACT_SHADE = 0.8;
 
 /** Plants of a patch, in the order that they go out of sight, last first. */
@@ -305,8 +305,6 @@ export function buildGroundCover(input: CoverInput): CoverData | undefined {
 		colour.push(between(picture, x, y, 4, 3) / 255);
 		const inside = setting ? between(setting.woods, x, y) : 1;
 		if (canopy) underCanopy(colour, between(canopy, x, y), inside);
-		// Of the light that leaves let through, a stone beside it takes its share, as on the ground.
-		for (let n = 0; n < 3; n++) colour[n]! *= 1 - shade * CONTACT_SHADE;
 		sown.push({
 			x: x * spacing,
 			y: ground + rise,

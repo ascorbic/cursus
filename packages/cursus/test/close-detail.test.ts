@@ -2,6 +2,7 @@ import { type BufferAttribute, type Mesh, type Object3D, PerspectiveCamera } fro
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import {
 	CloseDetail,
+	Daylight,
 	type DetailLevel,
 	FeatureRenderer,
 	TerrainRenderer,
@@ -34,6 +35,7 @@ describe("CloseDetail", () => {
 	let detail: CloseDetail;
 	let standing: FeatureRenderer;
 	let terrain: TerrainRenderer;
+	let light: Daylight;
 
 	beforeAll(async () => {
 		const world = await fixtureWorld();
@@ -51,15 +53,17 @@ describe("CloseDetail", () => {
 		const options = { world, jobs, fetch: fixtureFetch };
 		const streamer = new TileStreamer(options);
 		const features = new FeatureStreamer(options);
-		terrain = new TerrainRenderer({ streamer, jobs });
+		light = new Daylight();
+		terrain = new TerrainRenderer({ streamer, jobs, light });
 		standing = new FeatureRenderer({ features, terrain });
-		detail = new CloseDetail({ streamer, jobs, terrain, features: standing, level: "high" });
+		detail = new CloseDetail({ streamer, jobs, terrain, features: standing, light, level: "high" });
 		// Beside the trilithon.
 		eye = { easting: 415_153, northing: 142_205, height: 120 };
 		step = async () => {
 			streamer.beginFrame();
 			features.update(eye.easting, eye.northing);
 			terrain.update(camera, { ...eye, viewportHeight: 800, seconds: 0.1, immediate: true });
+			light.update(camera, terrain);
 			standing.update(eye);
 			detail.update(eye, 0.1, camera);
 			streamer.endFrame();
@@ -115,6 +119,22 @@ describe("CloseDetail", () => {
 		detail.setLevel("low");
 		await run(20);
 	}, 30_000);
+
+	it("has everything in the sun's light, with casters that are never seen themselves", async () => {
+		detail.setLevel("high");
+		await run(60);
+		let casters = 0;
+		for (const object of [terrain.object, standing.object, detail.object]) {
+			object.traverse((each) => {
+				if (!(each as Mesh).isMesh) return;
+				if (each.layers.test(camera.layers)) expect(each.receiveShadow).toBe(true);
+				else if (each.castShadow) casters++;
+			});
+		}
+		expect(casters).toBeGreaterThan(0);
+		const suns = light.object.children.filter((each) => each.castShadow);
+		expect(suns).toHaveLength(1);
+	});
 
 	it("keeps the types of what it has sent to the GPU, which a new material needs", async () => {
 		const before = types(terrain.object, standing.object, detail.object);

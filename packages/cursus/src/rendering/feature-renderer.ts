@@ -16,6 +16,7 @@ import type { TreeChunkData, VectorChunkData } from "../streaming/jobs.ts";
 import type { SolidMeshData } from "../streaming/solid-mesh.ts";
 import type { TreeInstances } from "../streaming/tree-instances.ts";
 import { BarrierRenderer } from "./barrier-renderer.ts";
+import { inSunlight } from "./daylight.ts";
 import { DeckRenderer } from "./deck-renderer.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import {
@@ -289,6 +290,7 @@ function createMesh(
 ): Drawn["mesh"] {
 	geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
 	const mesh = new Mesh(geometry, material);
+	inSunlight(mesh);
 	// Drawn at first even if out of view, so that it goes to the GPU now, and not at some later
 	// moment along with everything else that the viewer has turned towards.
 	mesh.frustumCulled = false;

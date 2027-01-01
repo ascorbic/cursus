@@ -3,6 +3,7 @@ import { Walker, type WalkerInput, type WorldPosition } from "@ascorbic/cursus/p
 import {
 	BackdropRenderer,
 	CloseDetail,
+	Daylight,
 	FeatureRenderer,
 	TerrainRenderer,
 } from "@ascorbic/cursus/rendering";
@@ -19,6 +20,7 @@ import { DetailGovernor, measureRefresh, startingDetail } from "./detail.ts";
 import { Explorer } from "./explorer.ts";
 import { FrameGuard, rememberState } from "./frame-guard.ts";
 import { FrameStats } from "./frame-stats.ts";
+import { GpuTime } from "./gpu-time.ts";
 import { bindKeyboardAndMouse } from "./keyboard-mouse.ts";
 import { compactReadout, detailLine, Panels, watchScreenSize } from "./panels.ts";
 import { readSettings } from "./settings.ts";
@@ -77,7 +79,9 @@ async function start(): Promise<void> {
 
 	const jobs = new WorkerJobRunner();
 	const streamer = new TileStreamer({ world, jobs });
-	const terrain = new TerrainRenderer({ streamer, jobs });
+	const daylight = new Daylight();
+	daylight.prepare(renderer);
+	const terrain = new TerrainRenderer({ streamer, jobs, light: daylight });
 	// Only a version 1 world has anything besides bare ground.
 	const features = hasFeatures(world) ? new FeatureStreamer({ world, jobs }) : undefined;
 	const standing = features && new FeatureRenderer({ features, terrain });
@@ -86,6 +90,7 @@ async function start(): Promise<void> {
 		jobs,
 		terrain,
 		...(standing && { features: standing }),
+		light: daylight,
 		level:
 			settings.detail ??
 			startingDetail({
@@ -110,8 +115,8 @@ async function start(): Promise<void> {
 	const scene = new Scene();
 	scene.add(terrain.object);
 	if (standing) scene.add(standing.object);
-	scene.add(detail.object);
-	const setHaze = addSky(scene, settings.fog);
+	scene.add(detail.object, daylight.object);
+	const setHaze = addSky(scene, daylight, settings.fog);
 	let backdrop: BackdropRenderer | undefined;
 	// Nothing waits for it: the land beyond the edge only adds to the view.
 	loadBackdrop(world, jobs).then(
@@ -156,6 +161,8 @@ async function start(): Promise<void> {
 	const panels = new Panels(watchScreenSize(() => showState()));
 	const stats = new FrameStats();
 	const guard = new FrameGuard();
+	const gpu = new GpuTime(renderer);
+	gpu.on = settings.gpu;
 	const resetRenderer = rememberState(renderer);
 	const onDeviceLost = renderer.onDeviceLost.bind(renderer);
 	renderer.onDeviceLost = (info) => {
@@ -216,6 +223,7 @@ async function start(): Promise<void> {
 		faster: () => controls.stepSpeed(1, flying),
 		slower: () => controls.stepSpeed(-1, flying),
 		reset: () => stats.reset(),
+		gpu: () => (gpu.on = !gpu.on),
 		hide: () => panels.toggleAll(),
 		help: () => (panels.help = !panels.help),
 		expand: () => panels.toggleExpanded(),
@@ -298,6 +306,7 @@ async function start(): Promise<void> {
 			`  last 600     ${ms(recent.median)} ${ms(recent.p95)} ${ms(recent.worst)}`,
 			`  since reset  ${ms(run.median)} ${ms(run.p95)} ${ms(run.worst)}`,
 			`  ${stats.runFrames} frames, ${(stats.runMissedShare * 100).toFixed(1)}% missed a refresh, ${stats.runFramesOver50} over 50 ms; script ${work.toFixed(1)} ms`,
+			`  ${gpu.describe()}`,
 			`tiles  ${tiles.loaded} loaded, ${tiles.pending + tiles.active} pending${tiles.failed ? `, ${tiles.failed} failed` : ""}`,
 			`meshes ${drawn.meshes} loaded, ${drawn.waiting} pending, ${drawn.visible} drawn (${(drawn.triangles / 1e6).toFixed(1)} M triangles)`,
 			...(standing && features
@@ -337,7 +346,7 @@ async function start(): Promise<void> {
 	function frame(time: number): void {
 		const began = performance.now();
 		guard.run(() => advance(time));
-		guard.run(() => renderer.render(scene, camera), resetRenderer);
+		guard.run(() => gpu.around(() => renderer.render(scene, camera)), resetRenderer);
 		guard.run(() => afterDrawing(time));
 		work = work * 0.95 + (performance.now() - began) * 0.05;
 	}
@@ -374,6 +383,7 @@ async function start(): Promise<void> {
 			seconds,
 			immediate: arriving,
 		});
+		daylight.update(camera, terrain);
 		guard.run(() => standing?.update(eye));
 		guard.run(() => detail.update(eye, seconds, camera));
 		guard.run(() => backdrop?.update());
@@ -429,6 +439,7 @@ async function start(): Promise<void> {
 			features,
 			standing,
 			detail,
+			daylight,
 			scene,
 			explorer,
 			camera,

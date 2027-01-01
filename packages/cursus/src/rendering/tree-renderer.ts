@@ -12,7 +12,7 @@ import {
 	LinearMipmapLinearFilter,
 	Matrix4,
 	Mesh,
-	type MeshLambertNodeMaterial,
+	type NodeMaterial,
 	type PerspectiveCamera,
 	RepeatWrapping,
 	Sphere,
@@ -28,9 +28,15 @@ import type { TreeLayout } from "../streaming/tree-forms.ts";
 import { MESH_SHARES, SPRAYS } from "../streaming/tree-levels.ts";
 import { type PlacedTrees, type TreeBatch, TreeSelection } from "../streaming/tree-selection.ts";
 import { LEAF_LAYERS, type TreeKit } from "../streaming/tree-textures.ts";
+import { type Daylight, onlyCasts } from "./daylight.ts";
 import type { DetailTier } from "./detail-tiers.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
-import { createTreeCardMaterial, createTreeMeshMaterial } from "./tree-materials.ts";
+import {
+	createTreeCardCaster,
+	createTreeCardMaterial,
+	createTreeMeshCaster,
+	createTreeMeshMaterial,
+} from "./tree-materials.ts";
 
 export interface TreeStats {
 	/** Trees in GPU memory as cards, and those drawn this frame as meshes. */
@@ -51,12 +57,14 @@ const KIT = { sprays: SPRAYS, leafSize: 256, cell: 128 } as const;
 
 interface Cards {
 	placed: PlacedTrees;
-	mesh: Mesh<BufferGeometry, MeshLambertNodeMaterial>;
+	mesh: Mesh<BufferGeometry, NodeMaterial>;
+	/** Casts their shadows, if there are any, and is never seen. */
+	caster: Mesh | undefined;
 	bytes: number;
 }
 
 interface BatchMesh {
-	readonly mesh: Mesh<InstancedBufferGeometry, MeshLambertNodeMaterial>;
+	readonly mesh: Mesh<InstancedBufferGeometry, NodeMaterial>;
 	readonly batch: TreeBatch;
 	/** Where its part of the index starts. */
 	readonly start: number;
@@ -66,6 +74,8 @@ interface BatchMesh {
 }
 
 const NAMES = ["treeFoot", "treeShape", "treeLook", "treeWood"] as const;
+/** Trees near the viewer have at most these shares of their sprays when it is their shadows that are drawn. */
+const CASTING = { full: 9, most: 0.4 } as const;
 const SHARED = ["position", "treeCorner", "treeNormal", "treePlace"] as const;
 
 /**
@@ -80,6 +90,9 @@ export class TreeRenderer {
 	readonly #layouts = new Map<LayerChunk<TreeChunkData>, { layout?: TreeLayout | undefined }>();
 	readonly #cards = new Map<LayerChunk<TreeChunkData>, Cards>();
 	readonly #selection = new TreeSelection();
+	/** Trees whose shadows are drawn leaf by leaf, in view or not. */
+	readonly #casting = new TreeSelection();
+	readonly #light: Daylight | undefined;
 	readonly #uploads = new FrameBudget(256 * 2 ** 10);
 	readonly #origin = uniform(new Vector2());
 	readonly #full = uniform(1);
@@ -95,8 +108,12 @@ export class TreeRenderer {
 				batches: BatchMesh[];
 				leaves: DataArrayTexture;
 				pictures: DataTexture[];
-				mesh: MeshLambertNodeMaterial;
-				card: MeshLambertNodeMaterial;
+				/** Those that only cast shadows. */
+				casting: BatchMesh[];
+				mesh: NodeMaterial;
+				card: NodeMaterial;
+				meshCaster: NodeMaterial | undefined;
+				cardCaster: NodeMaterial | undefined;
 				bytes: number;
 		  }
 		| undefined;
@@ -119,7 +136,9 @@ export class TreeRenderer {
 		jobs: JobRunner;
 		terrain: TerrainRenderer;
 		tier: DetailTier["trees"];
+		light?: Daylight | undefined;
 	}) {
+		this.#light = options.light;
 		this.#trees = options.trees;
 		this.#jobs = options.jobs;
 		this.#terrain = options.terrain;
@@ -200,6 +219,7 @@ export class TreeRenderer {
 			const { mesh, placed } = cards;
 			terrain.toScene(grid.toEasting(chunk.x, 0), grid.toNorthing(chunk.y, 0), 0, corner);
 			mesh.position.copy(corner);
+			cards.caster?.position.copy(corner);
 			placed.x = grid.toEasting(chunk.x, 0) - eye.easting;
 			placed.z = eye.northing - grid.toNorthing(chunk.y, 0);
 		}
@@ -215,10 +235,10 @@ export class TreeRenderer {
 		for (const [chunk, cards] of this.#cards) this.#dropCards(chunk, cards);
 		this.#layouts.clear();
 		if (!this.#made) return;
-		for (const { mesh } of this.#made.batches) mesh.geometry.dispose();
-		for (const each of [this.#made.leaves, ...this.#made.pictures]) each.dispose();
-		this.#made.mesh.dispose();
-		this.#made.card.dispose();
+		const { batches, casting, leaves, pictures, mesh, card, meshCaster, cardCaster } = this.#made;
+		for (const { mesh } of [...batches, ...casting]) mesh.geometry.dispose();
+		for (const each of [leaves, ...pictures]) each.dispose();
+		for (const each of [mesh, card, meshCaster, cardCaster]) each?.dispose();
 		this.#made = undefined;
 	}
 
@@ -274,10 +294,22 @@ export class TreeRenderer {
 			full: this.#full,
 			most: this.#most,
 			reach: this.#reach,
+			viewer: this.#terrain.viewer,
 		};
+		const light = this.#light;
+		const meshCaster =
+			light &&
+			createTreeMeshCaster(leaves, {
+				...uniforms,
+				full: uniform(CASTING.full),
+				most: uniform(CASTING.most),
+			});
+		const cardCaster = light && createTreeCardCaster(pictures[0]!, uniforms, light.towardsSun);
 		const mesh = createTreeMeshMaterial(leaves, uniforms);
 		const card = createTreeCardMaterial(pictures[0]!, pictures[1]!, uniforms);
-		const batches = models.flatMap((model, n) => {
+		const batches: BatchMesh[] = [];
+		const casting: BatchMesh[] = [];
+		for (const [n, model] of models.entries()) {
 			const attributes = [
 				new BufferAttribute(model.centres, 3),
 				new BufferAttribute(model.corners, 4),
@@ -287,23 +319,46 @@ export class TreeRenderer {
 			for (const { array } of attributes) bytes += array.byteLength;
 			bytes += model.index.byteLength;
 			const index = new BufferAttribute(model.index, 1);
-			return model.meshes.map(({ start, count }, level): BatchMesh => {
+			const make = (level: number, material: NodeMaterial, selection: TreeSelection): BatchMesh => {
+				const { start, count } = model.meshes[level]!;
 				const geometry = new InstancedBufferGeometry();
 				for (const [k, name] of SHARED.entries()) geometry.setAttribute(name, attributes[k]!);
 				geometry.setIndex(index);
 				geometry.setDrawRange(start, count);
-				const drawn = new Mesh(geometry as BufferGeometry, mesh) as unknown as BatchMesh["mesh"];
+				const drawn = new Mesh(
+					geometry as BufferGeometry,
+					material,
+				) as unknown as BatchMesh["mesh"];
 				// Trees out of view are left out one by one.
 				drawn.frustumCulled = false;
 				drawn.visible = false;
 				// Nearest first, and after the terrain.
 				drawn.renderOrder = 1e6 + 2 + level;
 				this.object.add(drawn);
-				const batch = this.#selection.batches[n * MESH_SHARES.length + level]!;
+				const batch = selection.batches[n * MESH_SHARES.length + level]!;
 				return { mesh: drawn, batch, start, triangles: count / 3, room: 0 };
-			});
-		});
-		this.#made = { batches, leaves, pictures, mesh, card, bytes };
+			};
+			for (const level of MESH_SHARES.keys()) {
+				const seen = make(level, mesh, this.#selection);
+				seen.mesh.receiveShadow = true;
+				batches.push(seen);
+				if (!meshCaster) continue;
+				const casts = make(level, meshCaster, this.#casting);
+				onlyCasts(casts.mesh, true);
+				casting.push(casts);
+			}
+		}
+		this.#made = {
+			batches,
+			casting,
+			leaves,
+			pictures,
+			mesh,
+			card,
+			meshCaster,
+			cardCaster,
+			bytes,
+		};
 	}
 
 	#select(
@@ -322,12 +377,13 @@ export class TreeRenderer {
 		// The scene's origin is a lattice sample near the viewer, not the viewer.
 		const offset = this.#terrain.toScene(eye.easting, eye.northing, 0, new Vector3());
 		const sphere = this.#sphere;
-		const inView = (x: number, y: number, z: number, height: number, radius: number) => {
-			if (!camera) return true;
+		const around = (x: number, y: number, z: number, height: number, radius: number) => {
 			sphere.center.set(x + offset.x, y + height / 2, z + offset.z);
 			sphere.radius = Math.hypot(height * 0.55, radius * 1.3) + 0.5;
-			return frustum.intersectsSphere(sphere);
+			return sphere;
 		};
+		const inView = (...tree: Parameters<typeof around>) =>
+			!camera || frustum.intersectsSphere(around(...tree));
 		const placed = Array.from(this.#cards.values(), (cards) => cards.placed);
 		const options = { full, reach, share: most, most: count, seconds };
 		this.#selection.update(placed, eye.height, options, inView);
@@ -339,13 +395,40 @@ export class TreeRenderer {
 		stats.cardDraws = this.#cards.size;
 		stats.gpuBytes = this.#made!.bytes;
 		for (const { bytes } of this.#cards.values()) stats.gpuBytes += bytes;
+		const light = this.#light;
+		const casts = light?.leavesReach ?? 0;
+		if (light && casts > 0) {
+			const options = {
+				...CASTING,
+				reach: casts,
+				share: CASTING.most,
+				most: count,
+				seconds: Infinity,
+			};
+			this.#casting.update(placed, eye.height, options, (...tree) =>
+				light.wantsLeaves(around(...tree)),
+			);
+		} else {
+			for (const batch of this.#casting.batches) batch.count = 0;
+		}
 		for (const drawn of this.#made!.batches) {
-			const { mesh, batch, triangles } = drawn;
-			mesh.visible = batch.count > 0;
-			mesh.position.set(offset.x, 0, offset.z);
-			if (drawn.room < batch.feet.length / 4) this.#makeRoom(drawn);
-			stats.gpuBytes += drawn.room * 40;
+			stats.gpuBytes += this.#show(drawn, offset);
+			const { batch, triangles } = drawn;
 			if (batch.count === 0) continue;
+			stats.meshes += batch.count;
+			stats.meshDraws++;
+			stats.triangles += batch.count * triangles;
+		}
+		for (const drawn of this.#made!.casting) stats.gpuBytes += this.#show(drawn, offset);
+	}
+
+	/** Gives a mesh the trees that were chosen for it. Returns the bytes that it takes up. */
+	#show(drawn: BatchMesh, offset: Vector3): number {
+		const { mesh, batch } = drawn;
+		mesh.visible = batch.count > 0;
+		mesh.position.set(offset.x, 0, offset.z);
+		if (drawn.room < batch.feet.length / 4) this.#makeRoom(drawn);
+		if (batch.count > 0) {
 			mesh.geometry.instanceCount = batch.count;
 			for (const name of NAMES) {
 				const attribute = mesh.geometry.getAttribute(name) as InstancedBufferAttribute;
@@ -353,10 +436,8 @@ export class TreeRenderer {
 				attribute.addUpdateRange(0, batch.count * 4);
 				attribute.needsUpdate = true;
 			}
-			stats.meshes += batch.count;
-			stats.meshDraws++;
-			stats.triangles += batch.count * triangles;
 		}
+		return drawn.room * 40;
 	}
 
 	/** Gives a mesh new buffers, as those on the GPU cannot grow. */
@@ -397,13 +478,21 @@ export class TreeRenderer {
 		// Sent to the GPU now, in view or not.
 		mesh.frustumCulled = false;
 		mesh.renderOrder = 1e6 + 9;
+		mesh.receiveShadow = true;
 		this.#fresh.push(mesh);
 		this.object.add(mesh);
+		let caster: Mesh | undefined;
+		if (this.#made!.cardCaster) {
+			caster = new Mesh(geometry as BufferGeometry, this.#made!.cardCaster);
+			onlyCasts(caster, false);
+			this.object.add(caster);
+		}
 		this.#stats.trees += layout.count;
-		return { placed: { layout, x: 0, z: 0 }, mesh, bytes: bytesOf(layout) };
+		return { placed: { layout, x: 0, z: 0 }, mesh, caster, bytes: bytesOf(layout) };
 	}
 
-	#dropCards(chunk: LayerChunk<TreeChunkData>, { mesh, placed }: Cards): void {
+	#dropCards(chunk: LayerChunk<TreeChunkData>, { mesh, caster, placed }: Cards): void {
+		if (caster) this.object.remove(caster);
 		this.#cards.delete(chunk);
 		const fresh = this.#fresh.indexOf(mesh);
 		if (fresh >= 0) this.#fresh.splice(fresh, 1);

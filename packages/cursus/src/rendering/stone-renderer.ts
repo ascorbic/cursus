@@ -11,6 +11,7 @@ import type { LayerChunk } from "../streaming/chunk-layer.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
 import type { VectorChunkData } from "../streaming/jobs.ts";
 import type { SoftStoneData, StoneForm } from "../streaming/soft-stones.ts";
+import { inSunlight } from "./daylight.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import type { StoneRanges } from "./detail-tiers.ts";
 import { createStoneMaterial } from "./feature-materials.ts";
@@ -147,6 +148,7 @@ export class StoneRenderer {
 			const [x, y, z, radius] = made.sphere;
 			geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
 			const mesh = new Mesh(geometry, this.#material);
+			inSunlight(mesh);
 			// After the terrain, as the feature renderer's are.
 			mesh.renderOrder = 1e6;
 			mesh.visible = false;

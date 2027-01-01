@@ -5,6 +5,7 @@ import {
 	DataTexture,
 	FloatType,
 	LinearMipmapLinearFilter,
+	type MeshLambertNodeMaterial,
 	NearestFilter,
 	type Node,
 	RedFormat,
@@ -34,6 +35,7 @@ import {
 	smoothstep,
 	texture,
 	textureLoad,
+	transformNormalToView,
 	uniform,
 	vec2,
 	vec3,
@@ -63,6 +65,7 @@ import {
 	TRAMLINES,
 	VERGE_TRAITS,
 } from "../streaming/sward.ts";
+import type { Daylight } from "./daylight.ts";
 import { GROUND_COLOURS } from "./palette.ts";
 import type { DetailTier } from "./detail-tiers.ts";
 import type { GroundNoise } from "./material.ts";
@@ -106,30 +109,30 @@ function colour(css: string) {
 const WAY_CHALK = colour(GROUND_COLOURS.chalk_track!.colour);
 const TARMAC = colour(GROUND_COLOURS.tarmac!.colour);
 const WORN_TARMAC = colour(GROUND_COLOURS.worn_tarmac!.colour);
-const CHALK = colour("#e4dfcd");
-const DAMP_CHALK = colour("#b3a589");
-const FLINT = colour("#4d5056");
+const CHALK = colour("#a8a497");
+const DAMP_CHALK = colour("#908672");
+const FLINT = colour("#43464b");
 /** Ground that is worn bare on the chalk, and the earth that is trodden into it. */
 const WORN_GROUND = colour(GROUND_COLOURS.bare_ground!.colour);
-const EARTH = colour("#a08d6c");
-const CHALK_BIT = colour("#d9d2bd");
-const SARSEN = colour("#a39e92");
-const SARSEN_BUFF = colour("#b0a183");
-const LICHEN = colour("#8c9774");
-const PALE_LICHEN = colour("#c3c5b4");
-const OCHRE_LICHEN = colour("#b08f3d");
-const BLUESTONE = colour("#5a656b");
-const BLUESTONE_SPOT = colour("#909a98");
-const SANDSTONE = colour("#8d9a83");
-const STONE = colour("#98978f");
+const EARTH = colour("#7c6e57");
+const CHALK_BIT = colour("#aeaa99");
+const SARSEN = colour("#847f76");
+const SARSEN_BUFF = colour("#8e826c");
+const LICHEN = colour("#737c5f");
+const PALE_LICHEN = colour("#9e9f90");
+const OCHRE_LICHEN = colour("#957935");
+const BLUESTONE = colour("#4e5659");
+const BLUESTONE_SPOT = colour("#777d7c");
+const SANDSTONE = colour("#737c6c");
+const STONE = colour("#7e7c76");
 /** Grass that is left to grow beneath trees. */
-const SHADED_GRASS = colour("#5d7d3c");
+const SHADED_GRASS = colour("#4d5f2d");
 /** Earth and grit beside a road, slabs and kerbs, and paint that has been driven over for years. */
-const ROADSIDE = colour("#7d6d55");
-const GRIT = colour("#a59c8b");
-const PAVEMENT = colour("#9b9994");
-const KERB = colour("#b3b0a8");
-const PAINT = colour("#dedcd2");
+const ROADSIDE = colour("#6c5f4e");
+const GRIT = colour("#898174");
+const PAVEMENT = colour("#898681");
+const KERB = colour("#9b9992");
+const PAINT = colour("#cbcac0");
 
 /** Metres from the viewer at which painted lines start to fade, and are gone. */
 const LINES_FADE = [75, 112] as const;
@@ -164,7 +167,17 @@ const NOISE_SIZE = 17;
 export interface Surface {
 	colour: Node<"vec3">;
 	normal: Node<"vec3">;
+	/** Gives a material both, and what keeps light from the surface. */
+	light(material: MeshLambertNodeMaterial): void;
 }
+
+/**
+ * Share of the sky's light that is lost beneath leaves, at the edge of a wood or under
+ * a single tree and inside a wood. What they keep of the sun's is for shadows to say.
+ */
+const UNDER_LEAVES = { outside: 0.25, woods: 0.5 } as const;
+/** Share of the sun's that is lost there, for where it is too far away for shadows. */
+const FAR_SHADE = { outside: 0.6, woods: 0.88 } as const;
 
 /**
  * The close-up look of the ground and of stone, as textures shared by their
@@ -195,6 +208,7 @@ export class DetailSurfaces {
 	/** Lattice position of the scene's origin: within a wrap, and from the window's corner. */
 	readonly #wrapped = uniform(new Vector2());
 	readonly #corner = uniform(new Vector2());
+	readonly #light: Daylight | undefined;
 	readonly #range: number;
 	readonly #pattern: DetailTier["pattern"];
 	readonly #spacing: number;
@@ -208,7 +222,9 @@ export class DetailSurfaces {
 		range: number;
 		spacing: number;
 		pattern: DetailTier["pattern"];
+		light?: Daylight | undefined;
 	}) {
+		this.#light = options.light;
 		this.#pattern = options.pattern;
 		const { textureSize: size, range, spacing } = options;
 		this.#range = range;
@@ -636,6 +652,8 @@ export class DetailSurfaces {
 		own?: { shares: Node<"vec4">; sorts: Node<"vec4"> },
 	): Surface {
 		const lean = property("vec3", "groundLean");
+		/** Shares of the light of the sky, and of the sun beyond the shadows, that reach it. */
+		const open = property("vec2", "groundOpen");
 		const colour = Fn(() => {
 			const place = vec2(
 				positionWorld.x.add(this.#wrapped.x),
@@ -880,7 +898,7 @@ export class DetailSurfaces {
 			});
 			const across = leaning.mul(bump).mul(amount).add(rutted);
 			lean.assign(vec3(across.x, 0, across.y.negate()));
-			// Beneath trees, as `underCanopy` has it, and further away than there is any texture.
+			// It reaches further away than there is any texture.
 			const ground = mix(picture, close, amount).toVar();
 			const lined = smoothstep(LINES_FADE[1], LINES_FADE[0], positionView.length())
 				.mul(inWindow)
@@ -898,25 +916,55 @@ export class DetailSurfaces {
 				ground.mulAssign(painted.z.mul(lined).add(1));
 				ground.assign(mix(ground, PAINT, painted.x.mul(left).mul(lined)));
 			});
+			// As `underCanopy` has it.
 			const litter = smoothstep(CANOPY.litterFrom, CANOPY.litterTo, closed)
 				.mul(CANOPY.litterMost)
 				.mul(woods)
 				.mul(natural);
 			const dead = vec3(...LITTER).mul(light.mul(near).mul(1.1).add(1));
-			const shaded = mix(ground, dead, litter).mul(
-				closed.mul(mix(CANOPY.darkOutside, CANOPY.dark, woods)).oneMinus(),
-			);
-			// Little light reaches the ground at the foot of a stone. The picture has none at its
-			// edge, so it can be read beyond it.
-			const under = vec2(
-				positionWorld.x.add(this.#contactCorner.x),
-				this.#contactCorner.y.sub(positionWorld.z),
-			).div(CONTACT.size * CONTACT.spacing);
-			const shade = (texture(this.#contact, under).level(int(0)) as unknown as Node<"vec4">).x;
-			// Under a tree as well, each keeps its share of what light the other leaves.
-			return shaded.mul(shade.mul(near).mul(CONTACT_SHADE).oneMinus());
+			const shaded = mix(ground, dead, litter);
+			open.assign(this.#openTo(closed, woods, this.#besideStone(positionWorld).mul(near)));
+			return shaded;
 		})();
-		return { colour, normal: normal.add(lean).normalize() };
+		const leaning = normal.add(lean).normalize();
+		const light = (material: MeshLambertNodeMaterial) => {
+			material.normalNode = transformNormalToView(leaning);
+			material.aoNode = open.x;
+			const beyond = this.#light?.beyond();
+			material.colorNode = beyond ? colour : colour.mul(open.y);
+			// Its type leaves out that it is given the shadow that there would be.
+			const standIn = (shadow: Node<"float">) =>
+				shadow.mul(mix(float(1), open.y, beyond ?? float(0)));
+			material.receivedShadowNode = beyond
+				? (standIn as unknown as MeshLambertNodeMaterial["receivedShadowNode"])
+				: null;
+		};
+		return { colour, normal: leaning, light };
+	}
+
+	/** How much a stone keeps the light of the sky from the ground beside it. The picture has none at its edge. */
+	#besideStone(at: Node<"vec3">): Node<"float"> {
+		const under = vec2(at.x.add(this.#contactCorner.x), this.#contactCorner.y.sub(at.z)).div(
+			CONTACT.size * CONTACT.spacing,
+		);
+		return (texture(this.#contact, under).level(int(0)) as unknown as Node<"vec4">).x;
+	}
+
+	/** Shares of the light of the sky, and of the sun where it is too far away for shadows, that get through. */
+	#openTo(closed: Node<"float">, woods: Node<"float">, beside: Node<"float">): Node<"vec2"> {
+		const lost = (by: { outside: number; woods: number }) =>
+			closed.mul(mix(by.outside, by.woods, woods)).oneMinus();
+		// Each keeps its share of what light the other leaves.
+		return vec2(lost(UNDER_LEAVES), lost(FAR_SHADE)).mul(beside.mul(CONTACT_SHADE).oneMinus());
+	}
+
+	/** Share of the sky's light that reaches what stands on the ground at a place in the scene, for a vertex. */
+	skyAbove(at: Node<"vec3">): Node<"float"> {
+		const local = vec2(at.x.add(this.#corner.x), this.#corner.y.sub(at.z));
+		const square = local.div(this.#spacing).add(0.5).div(WINDOW);
+		const around = this.#windowAtLayer(square, 1);
+		const closed = around.y.mul(this.#strength);
+		return this.#openTo(closed, around.w, this.#besideStone(at)).x;
 	}
 
 	/**
@@ -1002,8 +1050,13 @@ export class DetailSurfaces {
 			const face = select(isWall, wall, select(isBlue, bluestone.toVar(), sarsen.toVar()));
 			if (!unwrapped) return face;
 			const foot = smoothstep(0.75, -0.05, at.z.add(light.mul(0.5)));
-			return face.mul(mix(vec3(1), vec3(0.42, 0.47, 0.36), foot));
+			return face.mul(mix(vec3(1), vec3(0.6, 0.64, 0.54), foot));
 		})();
-		return { colour, normal: normal.add(lean).normalize() };
+		const leaning = normal.add(lean).normalize();
+		const light = (material: MeshLambertNodeMaterial) => {
+			material.normalNode = transformNormalToView(leaning).normalize();
+			material.colorNode = colour;
+		};
+		return { colour, normal: leaning, light };
 	}
 }

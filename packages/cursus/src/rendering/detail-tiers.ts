@@ -1,4 +1,5 @@
 import type { StoneForm } from "../streaming/soft-stones.ts";
+import type { ShadowTier } from "./daylight.ts";
 
 /** How much is drawn close to the viewer. */
 export interface DetailTier {
@@ -46,6 +47,7 @@ export interface DetailTier {
 		/** Metres to the furthest leaves on hedges and the furthest fences. */
 		reach: number;
 	};
+	shadows: ShadowTier;
 }
 
 /** Metres from the nearest stone of a chunk within which its stones have each form. */
@@ -66,6 +68,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		houses: { textureSize: 256, bumps: false },
 		trees: { full: 11, most: 0.4, reach: 90, count: 400 },
 		barriers: { reach: 70 },
+		shadows: { cascades: [{ to: 80, leaves: false }], mapSize: 1536 },
 	},
 	high: {
 		reach: 45,
@@ -79,5 +82,12 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		houses: { textureSize: 512, bumps: true },
 		trees: { full: 19, most: 1, reach: 200, count: 1800 },
 		barriers: { reach: 160 },
+		shadows: {
+			cascades: [
+				{ to: 42, leaves: true },
+				{ to: 220, leaves: false },
+			],
+			mapSize: 2048,
+		},
 	},
 };

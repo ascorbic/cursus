@@ -11,7 +11,6 @@ import {
 } from "three/webgpu";
 import {
 	attribute,
-	cameraPosition,
 	mix,
 	modelPosition,
 	positionGeometry,
@@ -31,6 +30,7 @@ import { buildSurfaces, SURFACE_PICTURES, surfaceTable } from "../streaming/grou
 import { buildRoadField } from "../streaming/road-field.ts";
 import { RoadWays } from "../streaming/road-ways.ts";
 import { joinRoads } from "../streaming/roads.ts";
+import { inSunlight } from "./daylight.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { groundShade } from "./material.ts";
 import { groundPalette } from "./palette.ts";
@@ -44,7 +44,7 @@ import type { TerrainRenderer } from "./terrain-renderer.ts";
  */
 const NEARER = 0.0015;
 
-const CONCRETE = new Color("#8f8b82");
+const CONCRETE = new Color("#75716a");
 
 interface Drawn {
 	readonly top: Mesh<BufferGeometry, MeshLambertNodeMaterial>;
@@ -241,7 +241,7 @@ export class DeckRenderer {
 
 	#createTopMaterial(detail?: DetailSurfaces): MeshLambertNodeMaterial {
 		const material = new MeshLambertNodeMaterial();
-		material.positionNode = nearer();
+		material.positionNode = nearer(this.#terrain.viewer);
 		const ground = varying(attribute<"vec4">("deckGround", "vec4"));
 		const normal = varying(attribute<"vec3">("normal", "vec3")).normalize();
 		const place = vec2(
@@ -256,8 +256,7 @@ export class DeckRenderer {
 				normal,
 				{ shares, sorts },
 			);
-			material.normalNode = transformNormalToView(surface.normal);
-			material.colorNode = surface.colour;
+			surface.light(material);
 		} else {
 			material.normalNode = transformNormalToView(normal);
 			material.colorNode = groundShade(ground.rgb, ground.a, place, normal.y, false);
@@ -266,8 +265,8 @@ export class DeckRenderer {
 	}
 }
 
-function nearer(): Node<"vec3"> {
-	return mix(positionGeometry, cameraPosition.sub(modelPosition), NEARER);
+function nearer(viewer: Node<"vec3">): Node<"vec3"> {
+	return mix(positionGeometry, viewer.sub(modelPosition), NEARER);
 }
 
 function createBodyMaterial(): MeshLambertNodeMaterial {
@@ -288,6 +287,7 @@ function createMesh(
 		geometry.boundingBox!.getSize(new Vector3()).length() / 2,
 	);
 	const mesh = new Mesh(geometry, material);
+	inSunlight(mesh);
 	// After the terrain, like other features.
 	mesh.renderOrder = 1e6;
 	return mesh;

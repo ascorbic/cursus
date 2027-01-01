@@ -95,7 +95,7 @@ export function groundShade(
 	patchy: boolean | GroundNoise,
 ): Node<"vec3"> {
 	const steep = up.oneMinus().mul(5).clamp();
-	const colour = mix(ground, vec3(0.45, 0.44, 0.26), steep.mul(varies).mul(0.7));
+	const colour = mix(ground, vec3(0.22, 0.21, 0.115), steep.mul(varies).mul(0.7));
 	const much = varies.mul(0.75).add(0.25);
 	if (!patchy) return colour.mul(mottled(place).mul(much).add(1));
 	// Close up, texture and plants do what the fine mottling is for.
@@ -198,10 +198,10 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 				const ground = picture(offset).toVar();
 				return groundShade(separate(ground.rgb), ground.a, place(), normal.y, noise ?? true);
 			}, normal);
-			material.normalNode = transformNormalToView(surface.normal);
-			material.colorNode = surface.colour;
+			surface.light(material);
 			return;
 		}
+		material.aoNode = material.receivedShadowNode = null;
 		material.normalNode = transformNormalToView(normal);
 		// Plain chalk grassland: greener in hollows and on the flat, paler where
 		// steep, with faint mottling near the viewer to give a sense of movement.
@@ -211,7 +211,7 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 				return groundShade(ground.rgb, ground.a, place(), normalWorld.y, false);
 			}
 			const steep = normalWorld.y.oneMinus().mul(5).clamp();
-			const grass = mix(vec3(0.16, 0.22, 0.075), vec3(0.42, 0.4, 0.25), steep);
+			const grass = mix(vec3(0.1, 0.13, 0.042), vec3(0.22, 0.21, 0.115), steep);
 			return grass.mul(mottled(place()).add(1));
 		})();
 	}

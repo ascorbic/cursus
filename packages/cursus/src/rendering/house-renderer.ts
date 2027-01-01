@@ -16,6 +16,7 @@ import type { HouseMeshData } from "../streaming/house-mesh.ts";
 import { HOUSE_LAYERS } from "../streaming/house-textures.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
 import type { VectorChunkData } from "../streaming/jobs.ts";
+import { inSunlight } from "./daylight.ts";
 import type { DetailTier } from "./detail-tiers.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
 import { createHouseMaterial } from "./house-materials.ts";
@@ -71,7 +72,7 @@ export class HouseRenderer {
 		this.#textures.generateMipmaps = true;
 		this.#textures.anisotropy = 8;
 		this.#textures.needsUpdate = true;
-		this.#material = createHouseMaterial(this.#textures, bumps);
+		this.#material = createHouseMaterial(this.#textures, bumps, options.terrain.viewer);
 		this.object.name = "houses";
 		options.jobs
 			.run("house-textures", { size })
@@ -181,6 +182,7 @@ export class HouseRenderer {
 		const [x, y, z, radius] = made.sphere;
 		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
 		const mesh = new Mesh(geometry, this.#material);
+		inSunlight(mesh);
 		// After the terrain, and sent to the GPU now, as the feature renderer's are.
 		mesh.renderOrder = 1e6;
 		mesh.frustumCulled = false;

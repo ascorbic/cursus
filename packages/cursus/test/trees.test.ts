@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { decodeTrees, TreeChunk, type TreeKinds } from "../src/data.ts";
 import { DETAIL_TIERS } from "../src/rendering/detail-tiers.ts";
 import { InlineJobRunner } from "../src/streaming.ts";
-import { buildCanopy, CANOPY, LITTER, underCanopy } from "../src/streaming/canopy.ts";
+import { buildCanopy, LITTER, underCanopy } from "../src/streaming/canopy.ts";
 import {
 	blossomOf,
 	buildTreeLayout,
@@ -670,7 +670,7 @@ describe("canopy", () => {
 		for (const [k, value] of other.entries()) expect(value).toBeCloseTo(closed[k]!, 5);
 	});
 
-	it("darkens the ground, and turns it to dead leaves only where it is closed", () => {
+	it("turns the ground to dead leaves only where it is closed, and leaves the shade to the light", () => {
 		const grass = [0.2, 0.3, 0.1];
 		const open = [...grass];
 		underCanopy(open, 0, 1);
@@ -679,6 +679,10 @@ describe("canopy", () => {
 		underCanopy(wood, 1, 1);
 		expect(wood[1]).toBeLessThan(grass[1]!);
 		expect(wood[0]! / wood[1]!).toBeGreaterThan(1);
-		expect(wood[0]).toBeGreaterThan(LITTER[0] * (1 - CANOPY.dark) * 0.9);
+		for (const [n, value] of wood.entries()) {
+			const [least, most] = [Math.min(grass[n]!, LITTER[n]!), Math.max(grass[n]!, LITTER[n]!)];
+			expect(value).toBeGreaterThanOrEqual(least);
+			expect(value).toBeLessThanOrEqual(most);
+		}
 	});
 });

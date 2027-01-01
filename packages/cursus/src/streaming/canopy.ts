@@ -125,14 +125,8 @@ export function buildWoods(
 	return woods;
 }
 
-/**
- * Light that is lost beneath leaves, at the edge of a wood or a single tree and
- * inside a wood, and how much of the ground in a wood is dead leaves. The
- * ground's material agrees.
- */
+/** How much of the ground in a wood is dead leaves. The ground's material agrees. */
 export const CANOPY = {
-	darkOutside: 0.3,
-	dark: 0.62,
 	litterFrom: 0.58,
 	litterTo: 0.95,
 	litterMost: 0.85,
@@ -140,15 +134,17 @@ export const CANOPY = {
 /** Last year's beech leaves, in linear light. */
 export const LITTER: readonly [number, number, number] = [0.2, 0.128, 0.068];
 
-/** Changes a colour in linear light to what it is beneath a canopy, and as far inside a wood as `buildWoods` has it. */
+/**
+ * Changes a colour in linear light to what the ground has beneath a canopy, and as far inside
+ * a wood as `buildWoods` has it. How dark it is there is for the light and its shadows to say.
+ */
 export function underCanopy(colour: number[], closed: number, inside: number): void {
 	const t = Math.min(
 		1,
 		Math.max(0, (closed - CANOPY.litterFrom) / (CANOPY.litterTo - CANOPY.litterFrom)),
 	);
 	const litter = t * t * (3 - 2 * t) * CANOPY.litterMost * inside;
-	const dark = CANOPY.darkOutside + (CANOPY.dark - CANOPY.darkOutside) * inside;
 	for (let n = 0; n < 3; n++) {
-		colour[n] = (colour[n]! + (LITTER[n]! - colour[n]!) * litter) * (1 - dark * closed);
+		colour[n]! += (LITTER[n]! - colour[n]!) * litter;
 	}
 }

@@ -53,12 +53,45 @@ if (hasFeatures(world)) {
 }
 ```
 
-`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges and uneven faces, within about a decimetre of their recorded shapes, and darkens the ground at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and shades the ground beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
+`Daylight` is the sun, the light of the sky and the sun's shadows. Colours throughout the package are the share of light that things give back, which is darker than they look, so they need its light and its exposure to look right:
+
+```ts
+import { Daylight } from "@ascorbic/cursus/rendering";
+
+const light = new Daylight();
+// The exposure, the tone curve (ACES) and shadow maps.
+light.prepare(renderer);
+scene.add(light.object);
+// Give it to the terrain and to `CloseDetail`, which decides what shadows there are.
+const terrain = new TerrainRenderer({ streamer, jobs, light });
+
+// In every frame, after the terrain's update and before those of features and `CloseDetail`:
+light.update(camera, terrain);
+```
+
+`DAYLIGHT` has all the numbers: the sun of about 4.30 pm on 1 May, and open shade about a seventh as bright as sunlight on a road, and bluer. `light.setSun(bearing, elevation)` moves the sun, and `light.towardsSun` is the one place that everything reads it from. Shadows depend on the level of `CloseDetail`:
+
+| Level  | Shadows                                                                                   | What trees cast                                                              |
+| ------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `high` | Two maps of 2048 pixels: to 42 m, with pixels of 6 cm, and to 220 m, with pixels of 28 cm | Leaves and boughs in the first, and pictures that face the sun in the second |
+| `low`  | One map of 1536 pixels, to 80 m, with pixels of 14 cm                                     | Pictures. Fences cast none                                                   |
+| `off`  | None. The light and the exposure are the same                                             |                                                                              |
+
+Beyond the shadows, ground beneath trees is darkened instead. Grass and flowers take shadows and cast none. Ground casts them only where a tile is somewhere steeper than the sun's rays. A material of your own in the same scene must measure distances from `terrain.viewer`, and not from three.js's `cameraPosition`, which is the sun's while shadows are drawn. Have a mesh of your own cast shadows with `inSunlight(mesh)`.
+
+`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges and uneven faces, within about a decimetre of their recorded shapes, and dims the light of the sky at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and dims the light of the sky beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
 
 ```ts
 import { CloseDetail } from "@ascorbic/cursus/rendering";
 
-const detail = new CloseDetail({ streamer, jobs, terrain, features: standing, level: "high" });
+const detail = new CloseDetail({
+	streamer,
+	jobs,
+	terrain,
+	features: standing,
+	light,
+	level: "high",
+});
 scene.add(detail.object);
 
 // In every frame, after the terrain's update and before the streamer's `endFrame`:
@@ -168,7 +201,7 @@ CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
 
 The page's query string chooses the world with `game`, `style` and `reconstruction`; the default is `viewer`, `plain` and `present`, which is bare terrain. `?game=patch` has every layer, and a short list of places to visit. Progress is kept in the browser's storage, for each game and reconstruction, by feature ID. If a feature on the list has since been retired, the list says what became of it.
 
-The query string can also set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a height to start at (`h`, in metres above datum: only needed to start on the ground under a bridge, as the default is on top), a whole `world` URL instead of those names, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `detail` (`off`, `low` or `high` close-up detail; by default it suits the device, steps down if frames stay slow while nothing is loading, and steps up again after half a minute of good ones, at most twice for each level), `fog` (density per metre near the ground, or 0; it thins with height) and `pixelratio` (the highest allowed; the default is 1.5).
+The query string can also set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a height to start at (`h`, in metres above datum: only needed to start on the ground under a bridge, as the default is on top), a whole `world` URL instead of those names, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `detail` (`off`, `low` or `high` close-up detail; by default it suits the device, steps down if frames stay slow while nothing is loading, and steps up again after half a minute of good ones, at most twice for each level), `fog` (density per metre near the ground, or 0; it thins with height) `pixelratio` (the highest allowed; the default is 1.5) and `gpu=1` to time the GPU from the start, which the T key also turns on and off. That time is in the full readout, and is how long each frame keeps the GPU busy, which the time between frames hides while it is less than the display's. It works on WebGPU where the device can time its passes, and on WebGL 2 where the browser allows it.
 
 On a touchscreen, the left thumb moves a stick that appears where it lands in the lower left: push to walk, and past the outer ring to run, or to fly four times faster. Dragging anywhere else turns the view. Buttons in the lower right jump, fly and walk on by itself, and set the speed of the last two. On small screens the readout is one line, with the position and the median, 95th percentile and worst frame times since the last reset; tap it for the rest.
 

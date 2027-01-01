@@ -1,0 +1,309 @@
+import {
+	ACESFilmicToneMapping,
+	Color,
+	Group,
+	HemisphereLight,
+	type Mesh,
+	type Node,
+	type NodeBuilder,
+	type NodeFrame,
+	type OrthographicCamera,
+	type PerspectiveCamera,
+	type RenderTarget,
+	type Scene,
+	type Sphere,
+	UnsignedShortType,
+	Vector2,
+	Vector3,
+	type Vector4,
+	type WebGPURenderer,
+} from "three/webgpu";
+import { positionView, smoothstep, uniform } from "three/tsl";
+import { SunLight } from "three/addons/lights/SunLight.js";
+import { SunLightNode } from "three/addons/lights/SunLightNode.js";
+import { SunLightShadow } from "three/addons/lights/SunLightShadow.js";
+import { SunShadowNode } from "three/addons/lights/SunShadowNode.js";
+import { softEdges } from "./shadow-filters.ts";
+import { fitCascade, lightAxes, type ViewShape } from "./cascades.ts";
+
+/**
+ * Light on a bright afternoon in spring. Everything that is drawn is lit by these
+ * numbers and nothing else, so colours elsewhere are those of the things
+ * themselves: the share of light that they give back, in linear light.
+ */
+export const DAYLIGHT = {
+	/** Where the sun is: degrees clockwise from north, and above the horizon, as at about 4.30 pm on 1 May. */
+	bearing: 245,
+	elevation: 35,
+	sun: { colour: [1, 0.9, 0.74], strength: 10.6 },
+	/** From straight above, and off the ground. */
+	sky: [1.2, 1.44, 1.8],
+	bounce: [0.8, 0.82, 0.42],
+	/** What light of 1 is multiplied by before the tone curve. */
+	exposure: 1,
+} as const;
+
+/** A shadow map, and what casts into it. */
+export interface CascadeTier {
+	/** Metres from the viewer to which it reaches. */
+	to: number;
+	/** Whether trees cast the shadows of their leaves, or those of flat pictures, which cost little. */
+	leaves: boolean;
+}
+
+/** Shadows of the sun for a level of detail. */
+export interface ShadowTier {
+	/** From the nearest outwards. Two at most. */
+	cascades: readonly CascadeTier[];
+	/** Pixels along a side of each map. */
+	mapSize: number;
+}
+
+/**
+ * Layers of what casts shadows: into maps that have leaves, and into those that do
+ * not. Cameras see layer 0 alone, so what is only on these is never drawn itself.
+ */
+const LEAVES = 1;
+const PICTURES = 2;
+/** Both of them, as a mask. */
+export const CASTS = (1 << LEAVES) | (1 << PICTURES);
+/** Metres towards the sun, beyond what a map covers, from which things cast shadows into it. */
+const CASTERS = 250;
+/** Share of the last map over which its shadows fade out, as `SunLightShadow` has it. */
+const FADE = 0.1;
+
+/** Has a mesh take shadows, and cast them: into both sorts of map, or only into that near the viewer. */
+export function inSunlight(mesh: Mesh, where: "near" | "everywhere" = "everywhere"): void {
+	mesh.receiveShadow = mesh.castShadow = true;
+	mesh.layers.mask |= where === "near" ? 1 << LEAVES : CASTS;
+}
+
+/** Makes a mesh one that is never seen, and only casts shadows into maps of one sort. */
+export function onlyCasts(mesh: Mesh, leaves: boolean): void {
+	mesh.castShadow = true;
+	mesh.receiveShadow = false;
+	mesh.layers.set(leaves ? LEAVES : PICTURES);
+}
+
+/** What `SunShadowNode` reads of a `SunLightShadow`, which the types leave out. */
+interface Internals {
+	_cameras: OrthographicCamera[];
+	_matrices: unknown[];
+	_frustums: unknown[];
+	_viewports: Vector4[];
+	_cascadeData: Vector4[];
+	_viewportCount: number;
+	_frameExtents: Vector2;
+	_updateMatrix(camera: OrthographicCamera, matrix: unknown, frustum: unknown, at: Vector4): void;
+}
+
+/**
+ * Shadow maps with reaches of their own, for a scene whose origin moves.
+ * `SunLightShadow` keeps its pixels in step with the scene's origin, so its
+ * shadows would crawl whenever that moved on.
+ */
+class SunShadow extends SunLightShadow {
+	readonly tier: ShadowTier;
+	readonly origin = { east: 0, north: 0 };
+
+	constructor(tier: ShadowTier) {
+		super();
+		this.tier = tier;
+		this.mapSize.set(tier.mapSize, tier.mapSize);
+		(this as unknown as { filterNode: unknown }).filterNode = softEdges;
+		// In shares of how deep a map is, so there is more where pixels are larger.
+		this.bias = -0.00015;
+		this.normalBias = 0.04;
+		this.#own._viewportCount = tier.cascades.length;
+		this.#own._frameExtents.set(tier.cascades.length, 1);
+		for (const [n, { leaves }] of tier.cascades.entries()) {
+			this.getCamera(n).layers.set(leaves ? LEAVES : PICTURES);
+		}
+	}
+
+	get #own(): Internals {
+		return this as unknown as Internals;
+	}
+
+	override updateMatrices(light: SunLight, viewer?: PerspectiveCamera): void {
+		if (!viewer) return;
+		const own = this.#own;
+		const { cascades, mapSize } = this.tier;
+		const axes = lightAxes(light.position);
+		const [across, , , , , tall] = viewer.projectionMatrix.elements as unknown as number[];
+		const view: ViewShape = {
+			eye: new Vector3().setFromMatrixPosition(viewer.matrixWorld),
+			forward: new Vector3(0, 0, -1).transformDirection(viewer.matrixWorld),
+			slope: Math.hypot(1 / across!, 1 / tall!),
+		};
+		// Kept clear around each map, so that soft edges are not read from the one beside it.
+		const margin = 3 / mapSize;
+		let from = 0;
+		for (const [n, { to }] of cascades.entries()) {
+			own._viewports[n]!.set(n + margin, margin, 1 - 2 * margin, 1 - 2 * margin);
+			const pixels = mapSize * (1 - 2 * margin);
+			const { x, y, z, radius } = fitCascade(view, from, to, axes, this.origin, pixels);
+			const camera = this.getCamera(n);
+			camera.position
+				.copy(axes.right)
+				.multiplyScalar(x)
+				.addScaledVector(axes.up, y)
+				.addScaledVector(axes.towards, z + radius + CASTERS);
+			camera.matrix.makeBasis(axes.right, axes.up, axes.towards);
+			camera.quaternion.setFromRotationMatrix(camera.matrix);
+			camera.left = camera.bottom = -radius;
+			camera.right = camera.top = radius;
+			camera.near = 0;
+			camera.far = 2 * radius + CASTERS;
+			camera.coordinateSystem = this.camera.coordinateSystem;
+			(camera as unknown as { _reversedDepth: boolean })._reversedDepth = this.camera.reversedDepth;
+			camera.updateProjectionMatrix();
+			camera.updateMatrixWorld();
+			own._updateMatrix(camera, own._matrices[n], own._frustums[n], own._viewports[n]!);
+			// Each reaches back over the fade of the one before, so that the two can be blended.
+			const fade = to - FADE * (to - (n === 0 ? 0 : cascades[n - 1]!.to));
+			own._cascadeData[n]!.set(n === 0 ? -1e10 : from, to, fade, 0);
+			from = fade;
+		}
+	}
+}
+
+/**
+ * Draws the maps with as little going to and from memory as there can be, which is most
+ * of what they cost: `SunShadowNode` clears them in a pass of its own, and has depths of 32 bits.
+ */
+class SunShadowMaps extends SunShadowNode {
+	override setupRenderTarget(shadow: SunLightShadow, builder: NodeBuilder) {
+		const made = super.setupRenderTarget(shadow, builder);
+		// Light in parallel rays has depths that are even, so 16 bits are a centimetre or so.
+		made.depthTexture.type = UnsignedShortType;
+		return made;
+	}
+
+	override renderShadow(frame: NodeFrame): void {
+		const { renderer, scene, camera } = frame as unknown as {
+			renderer: WebGPURenderer;
+			scene: Scene;
+			camera: PerspectiveCamera;
+		};
+		const shadow = this.shadow as unknown as SunShadow;
+		const target = (this as unknown as { shadowMap: RenderTarget }).shadowMap;
+		const { mapSize, cascades } = shadow.tier;
+		shadow.updateMatrices(this.light as unknown as SunLight, camera);
+		for (const n of cascades.keys()) {
+			const { x, y, z, w } = shadow.getViewport(n);
+			const size = mapSize;
+			target.viewport.set(size * x, size * (1 - y - w), size * z, size * w);
+			// The first clears them all.
+			renderer.autoClear = n === 0;
+			renderer.render(scene, shadow.getCamera(n));
+		}
+	}
+}
+
+/**
+ * The sun, the light of the sky and what the ground throws back, and the sun's
+ * shadows. Add `object` to the scene, have `prepare` set up the renderer, and call
+ * `update` in every frame after the terrain's update and before that of `CloseDetail`,
+ * which decides what shadows there are.
+ */
+export class Daylight {
+	readonly object = new Group();
+	/** Unit vector towards the sun. Change it with `setSun`. */
+	readonly towardsSun = uniform(new Vector3());
+	/** Metres from the viewer over which shadows fade out. Both are 0 when there are none. */
+	readonly #fade = uniform(new Vector2());
+	#sun = new SunLight();
+	#shadow: SunShadow | undefined;
+
+	constructor() {
+		SunLight.registerNode(SunLightNode);
+		this.object.name = "daylight";
+		const sky = new HemisphereLight(new Color(...DAYLIGHT.sky), new Color(...DAYLIGHT.bounce), 1);
+		this.object.add(sky);
+		this.setShadows(undefined);
+		this.setSun(DAYLIGHT.bearing, DAYLIGHT.elevation);
+	}
+
+	/** Gives a renderer the exposure and the tone curve that the light is made for, and shadows. */
+	prepare(renderer: WebGPURenderer): void {
+		renderer.toneMapping = ACESFilmicToneMapping;
+		renderer.toneMappingExposure = DAYLIGHT.exposure;
+		renderer.shadowMap.enabled = true;
+	}
+
+	/** Puts the sun somewhere: degrees clockwise from north, and above the horizon. */
+	setSun(bearing: number, elevation: number): void {
+		const [around, up] = [(bearing * Math.PI) / 180, (elevation * Math.PI) / 180];
+		const level = Math.cos(up);
+		const towards = this.towardsSun.value;
+		towards.set(Math.sin(around) * level, Math.sin(up), -Math.cos(around) * level);
+		this.#sun.position.copy(towards);
+	}
+
+	/** What shadows there are, if any. Materials are compiled again, so it can hold up a frame. */
+	setShadows(tier: ShadowTier | undefined): void {
+		// How many maps there are is part of every material, so it takes a new light.
+		this.object.remove(this.#sun);
+		this.#sun.dispose();
+		const { colour, strength } = DAYLIGHT.sun;
+		const sun = new SunLight(new Color(...colour), strength);
+		sun.position.copy(this.towardsSun.value);
+		sun.castShadow = tier !== undefined;
+		this.#shadow = tier && new SunShadow(tier);
+		if (this.#shadow) {
+			sun.shadow = this.#shadow;
+			const maps = new SunShadowMaps(sun, this.#shadow);
+			(sun.shadow as unknown as { shadowNode: SunShadowMaps }).shadowNode = maps;
+		}
+		this.#sun = sun;
+		this.object.add(sun);
+		const to = tier?.cascades.at(-1)?.to ?? 0;
+		const before = tier?.cascades.at(-2)?.to ?? 0;
+		this.#fade.value.set(to - FADE * (to - before), to);
+	}
+
+	/** Metres from the viewer to which there are shadows. */
+	get reach(): number {
+		return this.#fade.value.y;
+	}
+
+	/** Fits the shadow maps to a view. `origin` is the terrain, which says where the scene's origin is. */
+	update(camera: PerspectiveCamera, origin: { originEast: number; originNorth: number }): void {
+		const shadow = this.#shadow;
+		if (!shadow) return;
+		shadow.origin.east = origin.originEast;
+		shadow.origin.north = origin.originNorth;
+		shadow.updateMatrices(this.#sun, camera);
+	}
+
+	/** Whether something in the scene could cast the shadow of its leaves. */
+	wantsLeaves(sphere: Sphere): boolean {
+		const shadow = this.#shadow;
+		if (!shadow) return false;
+		return shadow.tier.cascades.some(
+			({ leaves }, n) => leaves && shadow.getFrustum(n).intersectsSphere(sphere),
+		);
+	}
+
+	/** Metres from the viewer beyond which nothing casts the shadow of its leaves, or 0 if nothing does. */
+	get leavesReach(): number {
+		const near = this.#shadow?.tier.cascades.find(({ leaves }) => leaves);
+		// A ball around the view goes further than its depth, and a tall tree's shadow is a long one.
+		return near ? near.to * 1.5 + 30 / Math.max(0.2, this.towardsSun.value.y) : 0;
+	}
+
+	/** Lowest upward part of a surface's normal that could still be in no shadow of its own. */
+	get grazing(): number {
+		return Math.cos(Math.asin(Math.min(1, Math.max(0, this.towardsSun.value.y))));
+	}
+
+	/** At a pixel, how far beyond the shadows it is, from 0 to 1: where something has to stand in for them. */
+	beyond(): Node<"float"> {
+		return smoothstep(this.#fade.x, this.#fade.y, positionView.z.negate());
+	}
+
+	dispose(): void {
+		this.#sun.dispose();
+	}
+}

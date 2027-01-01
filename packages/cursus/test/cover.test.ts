@@ -152,7 +152,7 @@ describe("buildGroundCover", () => {
 		expect(within(9.5, 10)).toBeLessThan(within(12, 16));
 	});
 
-	it("puts nothing beneath a stone, and darkens what is beside it", () => {
+	it("puts nothing beneath a stone, and leaves the shade beside it to the light", () => {
 		const open = input(() => "chalk_grassland");
 		const outline: [number, number][] = [
 			[5, 5],
@@ -166,44 +166,12 @@ describe("buildGroundCover", () => {
 		const away = ({ x, north }: Found) => Math.max(5 - x, x - 8, 5 - north, north - 8);
 		expect(plants(before).some((each) => away(each) < -0.01)).toBe(true);
 		expect(found.every((each) => away(each) > -0.01)).toBe(true);
-		const light = (near: (distance: number) => boolean) =>
-			mean(found.flatMap((each, n) => (near(away(each)) ? [data.ground[n * 4 + 1]!] : [])));
-		expect(light((d) => d < 0.15)).toBeLessThan(light((d) => d > 2) * 0.75);
-	});
-
-	it("darkens what is beside a stone as much under a tree as in the open", () => {
-		const outline: [number, number][] = [
-			[5, 5],
-			[8, 5],
-			[8, 8],
-			[5, 8],
-		];
-		const stones = [{ outline, height: 4 }];
-		const crowns = new Float32Array([6.5, 6.5, 12]);
-		const base = input(() => "chalk_grassland");
-		/** Linear green of each plant that there is, by where it stands. */
-		const greens = (more: Partial<CoverInput>) => {
-			const data = buildGroundCover({ ...base, ...more })!;
-			return new Map(
-				plants(data).map(({ x, north }, n) => [
-					`${x},${north}`,
-					(data.ground[n * 4 + 1]! / 255) ** 2,
-				]),
-			);
-		};
-		const [open, stone, tree, both] = [
-			greens({}),
-			greens({ stones }),
-			greens({ crowns }),
-			greens({ stones, crowns }),
-		];
-		expect(both.size).toBeLessThan(Math.min(stone.size, tree.size));
-		expect(both.size).toBeGreaterThan(100);
-		for (const [place, green] of both) {
-			expect(stone.has(place) && tree.has(place)).toBe(true);
-			expect(green).toBeCloseTo((stone.get(place)! * tree.get(place)!) / open.get(place)!, 1);
-			expect(green).toBeLessThanOrEqual(tree.get(place)!);
-		}
+		// The ground's texture says how much of the sky is hidden there, for the plants as well.
+		const colours = (from: CoverData) =>
+			new Map(plants(from).map(({ x, north }, n) => [`${x},${north}`, from.ground[n * 4 + 1]!]));
+		const [bare, beside] = [colours(before), colours(data)];
+		expect(beside.size).toBeGreaterThan(100);
+		for (const [place, green] of beside) expect(green).toBe(bare.get(place));
 	});
 
 	it("keeps crops to their rows", () => {

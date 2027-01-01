@@ -8,6 +8,7 @@ const ACTIONS: Readonly<Record<string, Action>> = {
 	KeyG: "land",
 	KeyP: "autowalk",
 	KeyR: "reset",
+	KeyT: "gpu",
 	KeyH: "hide",
 	KeyL: "checklist",
 };

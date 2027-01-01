@@ -2,7 +2,6 @@ import { Color, type DataArrayTexture, MeshLambertNodeMaterial, type Node } from
 import {
 	abs,
 	attribute,
-	cameraPosition,
 	cos,
 	cross,
 	float,
@@ -61,17 +60,21 @@ const SKY = colour("#93a7b6");
 const LICHEN = colour("#8f8d6b");
 const MOSS = colour("#5d6138");
 
+/** The colours here are as things look in sunlight. This share of them is what they give back of it. */
+const GIVEN_BACK = 0.62;
+
 /** Metres between the ribs of sheets, and the height of a board. */
 const RIB = 0.2;
 const BOARD = 0.17;
 
 /**
  * Material for the meshes that `buildHouseMesh` lays out. Everything is drawn by the
- * shader, windows and doors too. Without `bumps` surfaces are smooth, which costs less.
+ * shader, windows and doors too. `viewer` is where the viewer is in the scene. Without `bumps` surfaces are smooth, which costs less.
  */
 export function createHouseMaterial(
 	textures: DataArrayTexture,
 	bumps: boolean,
+	viewer: Node<"vec3">,
 ): MeshLambertNodeMaterial {
 	const place = varying(attribute<"vec4">("housePlace", "vec4"));
 	// These are the same all over a face, but for what interpolation does to them.
@@ -245,10 +248,10 @@ export function createHouseMaterial(
 			});
 
 		If(what.lessThanEqual(int(WALL.metal)), () => {
-			// Damp at the foot, and little light beneath the eaves.
+			// Damp at the foot, and less of the sky beneath the eaves. The sun's shadows are real.
 			const foot = smoothstep(0.9, -0.1, v.add(stain.mul(0.6)));
 			face.mulAssign(mix(vec3(1), vec3(0.62, 0.64, 0.56), foot));
-			face.mulAssign(smoothstep(-0.12, 0.5, below).mul(0.42).add(0.58));
+			face.mulAssign(smoothstep(-0.12, 0.5, below).mul(0.25).add(0.75));
 
 			const kind = opening.x.add(0.5).floor().toVar();
 			const bays = opening.y.add(0.5).floor().toVar();
@@ -330,7 +333,7 @@ export function createHouseMaterial(
 						.max(bar(up.sub(0.34).mul(tall), 0.014))
 						.max(bar(up.sub(0.67).mul(tall), 0.012)),
 				);
-				const view = cameraPosition.sub(positionWorld).normalize();
+				const view = viewer.sub(positionWorld).normalize();
 				const glance = view.dot(normal).abs().oneMinus().pow(3);
 				const glass = mix(
 					GLASS,
@@ -388,6 +391,6 @@ export function createHouseMaterial(
 
 	const material = new MeshLambertNodeMaterial();
 	material.normalNode = transformNormalToView(normal.add(lean)).normalize();
-	material.colorNode = drawn;
+	material.colorNode = drawn.mul(GIVEN_BACK);
 	return material;
 }

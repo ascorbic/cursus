@@ -23,6 +23,8 @@ export interface Settings {
 	pixelRatio: number;
 	/** How much is drawn close up; chosen to suit the device if not given. */
 	detail: DetailLevel | undefined;
+	/** Measures the GPU's time from the start; otherwise a key turns that on. */
+	gpu: boolean;
 }
 
 /** What `world` is made from, and the values that it has if the address does not say. */
@@ -39,6 +41,7 @@ export function readSettings(pageUrl: string): Settings {
 		const value = Number(text);
 		return Number.isFinite(value) ? value : undefined;
 	};
+	const flag = (name: string): boolean => query.has(name) && query.get(name) !== "0";
 	// A name that could not be one is ignored, so that it cannot lead out of the world's directory.
 	const name = (part: keyof typeof WORLD): string => {
 		const text = query.get(part);
@@ -54,9 +57,10 @@ export function readSettings(pageUrl: string): Settings {
 		height: number("h"),
 		bearing: number("bearing") ?? 0,
 		speed: Math.max(0.1, number("speed") ?? 1),
-		autowalk: query.has("autowalk") && query.get("autowalk") !== "0",
+		autowalk: flag("autowalk"),
 		fog: Math.max(0, number("fog") ?? 0.00022),
 		pixelRatio: Math.max(0.25, number("pixelratio") ?? 1.5),
 		detail: detail === "off" || detail === "low" || detail === "high" ? detail : undefined,
+		gpu: flag("gpu"),
 	};
 }

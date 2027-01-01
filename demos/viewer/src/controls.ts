@@ -27,6 +27,7 @@ export type Action =
 	| "faster"
 	| "slower"
 	| "reset"
+	| "gpu"
 	| "hide"
 	| "help"
 	| "expand"

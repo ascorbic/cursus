@@ -16,6 +16,7 @@ import type { BarrierStats } from "./barrier-renderer.ts";
 import { CoverRenderer, type CoverStats } from "./cover-renderer.ts";
 import { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./detail-tiers.ts";
 import { CONTACT, DetailSurfaces, TRAIT_PICTURE, WINDOW } from "./detail-surfaces.ts";
+import type { Daylight } from "./daylight.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
 import { HouseRenderer } from "./house-renderer.ts";
 import { StoneRenderer } from "./stone-renderer.ts";
@@ -28,6 +29,8 @@ export interface CloseDetailOptions {
 	jobs: JobRunner;
 	terrain: TerrainRenderer;
 	features?: FeatureRenderer;
+	/** What lights the scene. Without it, nothing has a shadow. */
+	light?: Daylight;
 	level: DetailLevel;
 }
 
@@ -160,6 +163,8 @@ export class CloseDetail {
 		if (level === this.#level) return;
 		this.#drop();
 		this.#level = world ? level : "off";
+		// Before the materials, which have to know of it.
+		this.#options.light?.setShadows(world ? DETAIL_TIERS[level].shadows : undefined);
 		if (world) this.#made = this.#make(DETAIL_TIERS[level]);
 		terrain.setDetail(this.#made?.surfaces);
 		features?.setDetail(this.#made?.surfaces);
@@ -199,7 +204,7 @@ export class CloseDetail {
 	}
 
 	#setTrees(): void {
-		const { jobs, terrain, features } = this.#options;
+		const { jobs, terrain, features, light } = this.#options;
 		if (!features) return;
 		if (this.#level === "off") {
 			features.barriers.setTier(undefined);
@@ -213,7 +218,7 @@ export class CloseDetail {
 		features.barriers.setTier(DETAIL_TIERS[this.#level].barriers, jobs);
 		const tier = DETAIL_TIERS[this.#level].trees;
 		if (this.#trees) return this.#trees.setTier(tier);
-		this.#trees = new TreeRenderer({ trees: features.features.trees, jobs, terrain, tier });
+		this.#trees = new TreeRenderer({ trees: features.features.trees, jobs, terrain, tier, light });
 		this.object.add(this.#trees.object);
 	}
 
@@ -251,6 +256,7 @@ export class CloseDetail {
 			anisotropy: tier.anisotropy,
 			spacing,
 			pattern: tier.pattern,
+			light: this.#options.light,
 		});
 		const layers = [grass, clumps].map((cover) => ({
 			cover,

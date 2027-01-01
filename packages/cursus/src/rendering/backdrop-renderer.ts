@@ -39,9 +39,9 @@ export interface BackdropRendererOptions {
 }
 
 /** Plain chalk grassland, as the terrain is drawn without ground classes. */
-const GRASS = new Color(0.16, 0.22, 0.075);
+const GRASS = new Color(0.1, 0.13, 0.042);
 /** A mixture of the colours of grassland, crops and woods in `GROUND_COLOURS`. */
-const FARMLAND = new Color("#76894c");
+const FARMLAND = new Color("#535e36");
 /** Shares of the way out at which the land starts and ends losing colour, and fading away. */
 const MUTED = [0, 0.1] as const;
 const FADING = [0.65, 1] as const;
@@ -110,7 +110,7 @@ function backdropMaterial(
 
 	// Paler where steep, as the terrain is, and greyer further out, as far land looks.
 	const steep = float(1).sub(shape.xyz.normalize().y).mul(5).clamp();
-	const near = mix(color(ground), vec3(0.42, 0.4, 0.25), steep.mul(0.7));
+	const near = mix(color(ground), vec3(0.22, 0.21, 0.115), steep.mul(0.7));
 	const grey = vec3(luminance(near));
 	// The terrain's own mottling carries on over the edge, so that the join does not show by it.
 	const from = varying(positionGeometry);

@@ -11,7 +11,6 @@ import {
 import {
 	abs,
 	attribute,
-	cameraPosition,
 	cos,
 	cross,
 	dot,
@@ -38,6 +37,8 @@ import {
 } from "three/tsl";
 import { BARRIER_SURFACE } from "../streaming/barrier-mesh.ts";
 import { LEAF_PICTURES } from "../streaming/tree-models.ts";
+import { FoliageMaterial } from "./foliage-light.ts";
+import { leafColour } from "./tree-materials.ts";
 import { gustAt } from "./wind.ts";
 
 export interface BarrierUniforms {
@@ -45,6 +46,8 @@ export interface BarrierUniforms {
 	origin: Node<"vec2">;
 	/** Metres to which hedges have sprays of leaves, and 0 while they have none. */
 	reach: Node<"float">;
+	/** Where the viewer is in the scene, whatever is being drawn. */
+	viewer: Node<"vec3">;
 }
 
 function colour(css: string) {
@@ -52,9 +55,12 @@ function colour(css: string) {
 	return vec3(r, g, b);
 }
 
-const BLOSSOM = colour("#f1eeda");
-const BLOSSOM_SHADE = colour("#9fb17a");
-const MORTAR = colour("#a59c8c");
+const BLOSSOM = colour("#cfccba");
+const BLOSSOM_SHADE = colour("#78865b");
+const MORTAR = colour("#827b6e");
+
+/** Share of the light that walls and fences give back of what their colours say, as houses have it. */
+const BUILT = 0.62;
 
 /** Metres to which a patch has all of its instances, as a share of the reach. */
 const FULL = 0.14;
@@ -81,13 +87,12 @@ function cellNoise(at: Node<"vec3">): Node<"float"> {
 	return fract(sin(dot(floor(at), vec3(12.9898, 78.233, 37.719))).mul(43758.5453));
 }
 
-/** Light from the sky, which reaches all sides, as trees have it. */
-function glow(of: Node<"vec3">): Node<"vec3"> {
-	return of.mul(vec3(0.2, 0.23, 0.2));
-}
-
 /** Material for the hedges and walls of a whole chunk, for what `buildBarrierMesh` makes. */
-export function createBarrierMaterial({ origin, reach }: BarrierUniforms): MeshLambertNodeMaterial {
+export function createBarrierMaterial({
+	origin,
+	reach,
+	viewer,
+}: BarrierUniforms): MeshLambertNodeMaterial {
 	const surface = attribute<"vec4">("barrierSurface", "vec4");
 	const look = varying(attribute<"vec4">("barrierLook", "vec4"));
 	const normal = varying(surface.xyz);
@@ -101,8 +106,12 @@ export function createBarrierMaterial({ origin, reach }: BarrierUniforms): MeshL
 		positionWorld.y,
 		positionWorld.z.sub(origin.y.mod(1000)),
 	);
-	const distance = positionWorld.distance(cameraPosition);
-	const tint = look.xyz.mul(look.xyz);
+	const distance = positionWorld.distance(viewer);
+	const tint = select(
+		kind.lessThan(BARRIER_SURFACE.wall / 2),
+		leafColour(look.xyz),
+		look.xyz.mul(look.xyz).mul(BUILT),
+	);
 
 	// Clumps of leaves with shade between them, which run together far off.
 	const coarse = mx_noise_float(at.mul(1.9)).mul(0.5).add(0.5);
@@ -118,7 +127,7 @@ export function createBarrierMaterial({ origin, reach }: BarrierUniforms): MeshL
 	const white = look.w.mul(mix(float(0.55), smoothstep(0.5, 0.62, coarse.add(fine).div(2)), close));
 	const leaves = mix(tint, mix(BLOSSOM_SHADE, BLOSSOM, float(0.6)), white.mul(covered))
 		.mul(mottled)
-		.mul(mix(float(0.26), float(1), covered));
+		.mul(mix(float(0.45), float(1), covered));
 
 	// Courses of brick or stone, which fade out before they are too fine to draw.
 	const along = select(abs(normal.x).greaterThan(abs(normal.z)), at.z, at.x);
@@ -140,7 +149,10 @@ export function createBarrierMaterial({ origin, reach }: BarrierUniforms): MeshL
 	const middle = (BARRIER_SURFACE.wall + BARRIER_SURFACE.boards) / 2;
 	const hedge = kind.lessThan(BARRIER_SURFACE.wall / 2);
 	material.colorNode = select(hedge, leaves, select(kind.lessThan(middle), wall, boards));
-	material.emissiveNode = select(hedge, glow(leaves), vec3(0));
+	// Leaves are not in the shade of those right beside them, as trees' are not.
+	material.receivedShadowPositionNode = positionWorld.add(
+		normal.mul(select(hedge, float(0.3), float(0.06))),
+	);
 	return material;
 }
 
@@ -154,10 +166,10 @@ const own = attribute<"vec4">("barrierLook", "vec4");
  */
 export function createHedgeLeafMaterial(
 	leaves: DataArrayTexture,
-	{ origin, reach }: BarrierUniforms,
+	{ origin, reach, viewer }: BarrierUniforms,
 ): MeshLambertNodeMaterial {
 	const root = modelWorldMatrix.mul(vec4(first.xyz, 1)).xyz;
-	const distance = root.distance(cameraPosition);
+	const distance = root.distance(viewer);
 	const share = kept(distance, reach);
 	// Instances are in order of rank, so this is the rank that `barriersWithin` goes by.
 	const random = second.w;
@@ -188,7 +200,7 @@ export function createHedgeLeafMaterial(
 		cos(time.mul(3.1).add(shake.mul(1.3))),
 	).mul(flutter);
 
-	const material = new MeshLambertNodeMaterial({ side: DoubleSide });
+	const material = new FoliageMaterial({ side: DoubleSide });
 	// As the trees' materials do: soft edges, and a page that does not show through.
 	material.alphaToCoverage = true;
 	material.blending = CustomBlending;
@@ -207,20 +219,21 @@ export function createHedgeLeafMaterial(
 	const place = varying(corner.xy.mul(0.5).add(0.5));
 	const layer = LEAF_PICTURES.indexOf("thorn");
 	const seen = texture(leaves, place).depth(int(layer)) as unknown as Node<"vec4">;
-	const tint = varying(own.xyz.mul(own.xyz));
+	const tint = varying(leafColour(own.xyz));
 	// Some sprays are in flower and others are not.
 	const flowers = varying(smoothstep(0, 0.25, own.w.mul(1.35).sub(fract(random.mul(911)))));
 	const petals = mix(BLOSSOM_SHADE, BLOSSOM, smoothstep(0.3, 0.5, seen.x));
 	const shown = mix(tint, petals, seen.y.mul(flowers)).mul(seen.x.mul(2));
-	material.colorNode = mix(shown, colour("#51473b").mul(seen.x.mul(2)), seen.z.mul(0.8));
-	material.emissiveNode = glow(material.colorNode as Node<"vec3">);
+	material.colorNode = mix(shown, colour("#3f372e").mul(seen.x.mul(2)), seen.z.mul(0.8));
+	material.receivedShadowPositionNode = positionWorld.add(varying(out).mul(0.3));
+	material.maskShadowNode = seen.w.greaterThan(0.4);
 	material.opacityNode = seen.w;
 	material.alphaTestNode = mix(float(0.4), float(0.2), varying(distance).div(70).clamp());
 	return material;
 }
 
 /** Material for the posts, rails and wires of fences: each a box from one place to another. */
-export function createPieceMaterial({ reach }: BarrierUniforms): MeshLambertNodeMaterial {
+export function createPieceMaterial({ reach, viewer }: BarrierUniforms): MeshLambertNodeMaterial {
 	const corner = positionGeometry;
 	const way = second.xyz.sub(first.xyz);
 	const length = way.length().max(0.001);
@@ -231,7 +244,7 @@ export function createPieceMaterial({ reach }: BarrierUniforms): MeshLambertNode
 	const up = cross(side, along);
 	const middle = mix(first.xyz, second.xyz, corner.y);
 	const root = modelWorldMatrix.mul(vec4(middle, 1)).xyz;
-	const distance = root.distance(cameraPosition);
+	const distance = root.distance(viewer);
 	// Never so thin that it breaks up into dots, but then paler.
 	const least = distance.mul(0.00045);
 	const thick = first.w.max(least);
@@ -246,6 +259,6 @@ export function createPieceMaterial({ reach }: BarrierUniforms): MeshLambertNode
 		.add(along.mul(normalGeometry.y))
 		.add(up.mul(normalGeometry.z));
 	material.normalNode = transformNormalToView(varying(normal)).normalize();
-	material.colorNode = varying(own.xyz.mul(own.xyz));
+	material.colorNode = varying(own.xyz.mul(own.xyz).mul(BUILT));
 	return material;
 }
