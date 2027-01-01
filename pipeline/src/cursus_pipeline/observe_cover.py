@@ -1,4 +1,4 @@
-"""Observe the layers that say what covers the ground: habitats, land cover, crops and woodland type.
+"""Observe what covers the ground: habitats, land cover, crops and the types of woods.
 
 Each is mirrored as pages of GeoJSON features, already in British National Grid, by `wfs.py` and
 `forest_inventory.py`. This turns a page's features into the same rows as every other observation.

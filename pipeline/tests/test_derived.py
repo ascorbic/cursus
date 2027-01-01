@@ -104,9 +104,9 @@ def test_one_tree_from_a_flat_top_whatever_the_window() -> None:
     random = np.random.default_rng(9)
     canopy = random.integers(0, 6, size=(60, 60)).astype(np.float32)
     canopy[20:24, 20:24] = 9
-    whole = maxima(canopy, 3)
+    whole = maxima(canopy, 3.5, 3)
     assert whole[17:21, 17:21].sum() == 1
-    part = maxima(canopy[10:50, 5:45], 3)
+    part = maxima(canopy[10:50, 5:45], 3.5, 3)
     assert np.array_equal(part, whole[10:44, 5:39])
 
 

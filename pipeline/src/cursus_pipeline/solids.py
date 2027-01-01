@@ -1,5 +1,6 @@
 """Buildings and placeholder blocks: a footprint, where it stands and how high it is."""
 
+from collections import Counter
 from collections.abc import Collection, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -29,14 +30,68 @@ class Heights:
 
     # Of the canopy height model within the footprint.
     percentile: float = 95.0
-    # A measured height below this is not believed.
+    # A measured height below this is not believed. A building may be newer than the survey.
     lowest: Mapping[str, float] = field(
         default_factory=lambda: {"building": 2.0, "site.stone": 0.5}
     )
-    default: Mapping[str, float] = field(
-        default_factory=lambda: {"building": 6.0, "site.stone": 2.0}
+    # Buildings with a footprint below `small`, in square metres, are often under trees. One whose
+    # height is over `overhang` times the median within it has part of a tree above it, and is
+    # taken to be `ridge` times the median, which is what houses in the open measure. One that is
+    # still over `highest` is hidden by the tree, so its height is not believed.
+    small: float = 200.0
+    overhang: float = 1.6
+    ridge: float = 1.25
+    highest: float = 12.0
+    # Kinds of building that may be high for their size.
+    towers: tuple[str, ...] = (
+        "building=church",
+        "building=silo",
+        "building=tower",
+        "building=water_tower",
+        "man_made=silo",
+        "man_made=tower",
+        "man_made=water_tower",
     )
+    # Where nothing else says, by kind of building. Those of houses, garages, huts, bunkers, farm
+    # buildings and hangars are near the medians measured on the first tile.
+    kinds: Mapping[str, float] = field(
+        default_factory=lambda: {
+            "building=barn": 6.5,
+            "building=bungalow": 5.0,
+            "building=bunker": 4.0,
+            "building=church": 12.0,
+            "building=detached": 7.5,
+            "building=farm_auxiliary": 6.5,
+            "building=garage": 4.0,
+            "building=garages": 3.0,
+            "building=greenhouse": 3.0,
+            "building=hangar": 7.5,
+            "building=house": 7.5,
+            "building=hut": 3.5,
+            "building=residential": 7.5,
+            "building=roof": 4.0,
+            "building=semidetached_house": 7.5,
+            "building=shed": 3.0,
+            "building=static_caravan": 3.0,
+            "building=terrace": 7.5,
+            "man_made=clarifier": 1.0,
+        }
+    )
+    # Of any other kind: one that is smaller than `shed`, in square metres, and the rest.
+    shed: float = 30.0
+    shed_height: float = 3.0
+    other: float = 6.0
     storey: float = 3.0
+    # A stone that covers this much ground, in square metres, is lying down.
+    fallen: float = 5.0
+    fallen_height: float = 0.5
+    standing_height: float = 1.5
+
+    def default(self, version: Version, area: float) -> float:
+        if version.class_ == "site.stone":
+            return self.fallen_height if area >= self.fallen else self.standing_height
+        shed = self.shed_height if area < self.shed else self.other
+        return self.kinds.get(str(version.attrs.get("value")), shed)
 
 
 HEIGHTS = Heights()
@@ -53,6 +108,22 @@ def within(mosaic: Mosaic, polygon: shapely.Polygon) -> NDArray[Any]:
         inside.flat[((eastings - point.x) ** 2 + (northings - point.y) ** 2).argmin()] = True
     found: NDArray[Any] = samples[inside & np.isfinite(samples)]
     return found
+
+
+def measure(version: Version, area: float, above: NDArray[Any], options: Heights) -> float | None:
+    """The height that the canopy height model shows, or None if it cannot be the thing itself."""
+    kind = str(version.attrs.get("value"))
+    # These stand no higher than the ground around them, which is not a fault.
+    if kind == "man_made=clarifier":
+        return None
+    height = float(np.percentile(above, options.percentile))
+    if version.kind == "building" and area < options.small and kind not in options.towers:
+        middle = float(np.median(above))
+        if middle >= options.lowest["building"] and height > options.overhang * middle:
+            height = options.ridge * middle
+        if height > options.highest:
+            return None
+    return height if height >= options.lowest[version.class_] else None
 
 
 def solid_of(
@@ -78,8 +149,8 @@ def solid_of(
     if height is None and (levels := attrs.get("levels")):
         height = float(levels) * options.storey
     if canopy and (above := within(canopy, polygon)).size:
-        measured = float(np.percentile(above, options.percentile))
-        if measured >= options.lowest[version.class_]:
+        measured = measure(version, polygon.area, above, options)
+        if measured is not None:
             height, source = measured, "measured"
     block = version.kind == "site"
     name = attrs.get("name")
@@ -88,7 +159,7 @@ def solid_of(
         feature=version.feature,
         part=part,
         base=float(under.min()),
-        height=float(height if height is not None else options.default[version.class_]),
+        height=float(height if height is not None else options.default(version, polygon.area)),
         height_source=source,
         class_=version.class_,
         name=None if name is None else str(name),
@@ -139,12 +210,17 @@ def solids_task(
                     else:
                         lost += 1
         tables.write(context.output(solids_key(reconstruction, tile)), Solid, found)
-        inferred = sum(each.height_source == "inferred" for each in found)
-        return {"solids": len(found), "inferred": inferred, "without_ground": lost}
+        sources = Counter(f"{each.record} {each.height_source}" for each in found)
+        return {
+            "solids": len(found),
+            "inferred": sum(each.height_source == "inferred" for each in found),
+            "sources": dict(sorted(sources.items())),
+            "without_ground": lost,
+        }
 
     return Task(
         name="reconstruct-solids",
-        version="1",
+        version="2",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params=asdict(options),
         inputs={

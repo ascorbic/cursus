@@ -91,7 +91,7 @@ def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task
 
     return Task(
         name="observe-osm",
-        version="1",
+        version="2",
         scope={"tile": tile.ea_name, "snapshot": snapshot},
         inputs={each.ea_name.lower(): source_key(snapshot, each) for each in near},
         outputs=[owned, touching],
@@ -179,6 +179,16 @@ def _land(tags: Mapping[str, str]) -> str | None:
     return None
 
 
+def _building(tags: Mapping[str, str]) -> str:
+    """What kind of building an element says that it is, such as `building=house`.
+
+    A tank that is drawn as a building is better known by what it is.
+    """
+    if tags["building"] == "yes" and "man_made" in tags:
+        return f"man_made={tags['man_made']}"
+    return f"building={tags['building']}"
+
+
 def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
     """The attributes that matter to a role, in the same form whatever the source."""
     found: Attributes = {"name": tags.get("name"), "reference": tags.get("ref")}
@@ -199,6 +209,7 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
         found |= {
             "levels": _number(tags.get("building:levels")),
             "height": _number(tags.get("height")),
+            "value": _building(tags),
         }
     elif role == "landuse":
         found["value"] = _land(tags)

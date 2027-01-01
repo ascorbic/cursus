@@ -280,10 +280,12 @@ class World:
 
     def trees(self, tile: Tile) -> None:
         self.ground(tile)
-        canopies, cover = {}, self._cover
+        canopies, cover, woods = {}, self._cover, None
         if self.plan.producers["vegetation"] == "detected":
             canopies, cover = self._canopies(trees.near(tile, self.surveys), tile), []
-        self._run(f"trees {tile.os_name}", trees.trees_task(self.plan, tile, canopies, cover))
+            woods = self._cover_tables(("woods_nfi",), tile).get("woods_nfi")
+        task = trees.trees_task(self.plan, tile, canopies, cover, woods)
+        self._run(f"trees {tile.os_name}", task)
 
     def _canopies(self, tiles: Iterable[Tile], needed: Tile) -> dict[Tile, Survey]:
         """Observe the canopy of some tiles. Only the one being built has to have it."""

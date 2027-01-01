@@ -79,6 +79,7 @@ SUFFIX = ".u8.br"
 COUNT_LEVEL = 3
 COUNT_SIDE = TILE_SIZE >> COUNT_LEVEL
 
+
 class ClassError(CursusError):
     """A ground class is not in the table, or a tile of them is the wrong shape."""
 
@@ -141,7 +142,8 @@ class Painting:
     # Built-up land narrower than this is the verge of a road.
     built_up: float = 15.0
     # How far edges between crops, and between kinds of land cover, are smoothed: see `soften`.
-    crop_edge: int = 20
+    # Twice this is how far it looks, which has to be within `tables.MARGIN`.
+    crop_edge: int = 28
     land_cover_edge: int = 6
 
 
