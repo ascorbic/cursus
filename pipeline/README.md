@@ -95,7 +95,7 @@ The output is described in the [terrain format](../docs/formats/terrain.md). Eac
 - **Stale work is refused.** Bake and publish stop if the terrain they would use is not what the current code and sources give, and say what to run. After a change to code that the terrain tasks' [keys](#tasks) cover, that means running without `--tile`.
 - **Tiles that lose their data** stay in the `runtime` layer, which has no deletion, but are left out of the next manifest.
 
-To split a bake into jobs, reconstruct every tile, run `cursus bake terrain --block X,Y` for each block (x from 0 to 10, y from 0 to 6), and then `cursus bake terrain --coarse` and `cursus publish terrain`. A block with no terrain does nothing.
+To split a bake into jobs, reconstruct every tile, run `cursus bake terrain --block X,Y` for each block (x from 0 to 10, y from 0 to 6), and then `cursus bake terrain --coarse` and `cursus publish terrain`. A block with no terrain does nothing. If the jobs are on different machines, run `cursus store push runtime` after each, and `cursus store pull runtime` before baking the coarse levels.
 
 Blobs are named by the start of the hash of their compressed bytes, so `brotli` is pinned to an exact version and a test fixes the hash of one tile. Changing either renames every published file.
 
@@ -109,7 +109,7 @@ Blobs are named by the start of the hash of their compressed bytes, so `brotli` 
 
 ```sh
 cursus world --tile SU14SW           # every layer, into public/ in the data directory
-cursus world --to-bucket --local     # for every tile whose terrain is mirrored, to the bucket
+cursus world --to-bucket             # for every tile whose terrain is mirrored, to the bucket
 ```
 
 It needs, for each tile, terrain and surface lidar of the same year, and the OpenStreetMap snapshot that `authored/sources.json` pins.
@@ -146,12 +146,12 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 `--to-bucket` publishes under `public/` in the bucket of the remote store, with the same credentials. This is not a layer of the store: the layout in the [terrain format](../docs/formats/terrain.md) starts directly below it. `--prefix` chooses another place, which cannot be inside a layer.
 
 ```sh
-cursus publish terrain --to-bucket --local
+cursus publish terrain --to-bucket
 cursus check terrain
 ```
 
-- **`--local`** takes the bake from the local store alone. Without it, the remote store is first brought up to date with the bake, one file at a time, as for any other command. That sends every tile twice: once to `runtime/` and once to `public/`.
-- **If the bake is out of date**, as it is after a change to code that its tasks' [keys](#tasks) cover, `cursus terrain --to-bucket --local` bakes and publishes in one go.
+- **The bake is taken from the local store**, where baking leaves it, and each file is uploaded once, to `public/`. `--local` also leaves the `work` layer out of the remote store.
+- **If the bake is out of date**, as it is after a change to code that its tasks' [keys](#tasks) cover, `cursus terrain --to-bucket` bakes and publishes in one go.
 - **Headers** are stored with each object, for a web server to pass on. They are defined once, by `LAYOUT` in `publish.py`:
 
   | Files        | Content-Type                                                                     | Content-Encoding | Cache-Control                         |
@@ -196,7 +196,7 @@ Credentials are only ever read from the environment. Do not put them in files in
 
 Objects have keys such as `source/ea/national_lidar_programme_dtm/2021/SU1040.zip`. The first part is the layer: `source` (raw downloads), `work` (the world database) or `runtime` (tiles for the browser). Locally a key is a path under the data directory; remotely it is an object in the bucket.
 
-When there is a remote store it is authoritative, and local files are copies of it:
+When there is a remote store it is authoritative for `source` and `work`, which machines share, and local files are copies of it. `runtime` is different: baked files stay on the machine that makes them, because they are many, small and quick to make again, and what browsers read is what publishing puts under `public/`. Only `cursus store push runtime` and `cursus store pull runtime` copy them. For the other two:
 
 - **Reads** use the local copy if its hash matches the remote's. Otherwise the object is pulled, checked against its hash and kept.
 - **Writes** go to the remote first and then to the local store, so a failed upload leaves nothing behind to be mistaken for a finished one.
@@ -225,7 +225,7 @@ Keys used to cover the whole package and `uv.lock`, so anything built before tha
 
 Inputs are pulled to the local store to be hashed, even if the task is then skipped. The terrain commands first compare the hashes that the remote has recorded, so what they skip is not pulled. A task that runs is given private copies of its inputs, and the key is taken from those copies, so the key always describes the bytes that were read.
 
-After a run, a record is written to `<layer>/_records/<task>/<key>.json`. It lists the outputs with their hashes, the timings and, for reference only, the package versions and git commit. A task is skipped when there is a valid record for its key and every output still has the recorded content. With a remote store, the remote must have it: if only the local copy is good, it is uploaded.
+After a run, a record is written to `<layer>/_records/<task>/<key>.json`. It lists the outputs with their hashes, the timings and, for reference only, the package versions and git commit. A task is skipped when there is a valid record for its key and every output still has the recorded content. With a remote store, the remote must have it, unless it is a baked file: if only the local copy is good, it is uploaded.
 
 - `force` runs the task again regardless.
 - `verify` reads the remote's bytes instead of trusting its stored hash. A damaged derived output is replaced, from the local copy or by running the task again, and read back. A damaged source object is an error.

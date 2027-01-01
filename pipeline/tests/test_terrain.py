@@ -13,11 +13,12 @@ import numpy as np
 import pytest
 import rasterio
 from boundaries import check_boundaries
+from fakes import FakeS3Client
 from numpy.typing import NDArray
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 
-from cursus_pipeline import heights, terrain
+from cursus_pipeline import config, heights, terrain
 from cursus_pipeline.cli import main
 from cursus_pipeline.errors import DamagedObjectError
 from cursus_pipeline.heights import NO_DATA, Samples, TileId
@@ -493,15 +494,36 @@ def test_unchanged_work_is_not_pulled(
     remote: S3Store,
     tmp_path: Path,
 ) -> None:
+    """A bake split between machines, where this one gets what another has baked."""
     for layer in ("source", "work", "runtime"):
         LayeredStore(copied.local, remote).push(layer)
     elsewhere = LayeredStore(LocalStore(tmp_path / "elsewhere"), remote)
+    elsewhere.pull("runtime")
     log = Log()
     Stages(elsewhere, log).bake(BUILD)
     assert not log.ran()
     pulled = {info.key for info in elsewhere.local.list("work")}
     assert pulled and not any(key.endswith(".tif") for key in pulled)
     assert not list(elsewhere.local.list("source"))
+
+
+def test_baked_files_stay_out_of_the_remote(
+    store: LayeredStore,
+    cursus: Callable[..., int],
+    remote: S3Store,
+    bucket: FakeS3Client,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no options, work is shared, and a bake reaches the bucket by being published."""
+    mirror(store, SW)
+    monkeypatch.setattr(config, "remote_store", lambda: remote)
+    assert cursus("terrain", "--to-bucket") == 0
+    assert {key.split("/")[0] for key in bucket.objects} == {"public", "work"}
+    assert list(store.local.list("runtime"))
+    bucket.events.clear()
+    for command in (["bake", "terrain"], ["publish", "terrain", "--to-bucket"]):
+        assert cursus(*command) == 0
+    assert not bucket.events
 
 
 @pytest.fixture

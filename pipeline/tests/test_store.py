@@ -275,6 +275,23 @@ def test_ensure_repairs_a_mutable_object_but_not_a_source(
         layered.ensure("source/a", sha(b"good"), reread=True)
 
 
+def test_baked_files_are_local_unless_pushed(layered: LayeredStore, remote: S3Store) -> None:
+    layered.put("runtime/a", BytesIO(b"mine"))
+    assert not remote.exists("runtime/a")
+    remote.put("runtime/a", BytesIO(b"theirs"))
+    remote.put("runtime/b", BytesIO(b"theirs"))
+    assert read(layered, "runtime/a") == b"mine"
+    assert layered.sha256("runtime/a") == sha(b"mine")
+    assert layered.ensure("runtime/a", sha(b"mine"))
+    assert not layered.exists("runtime/b")
+    assert [info.key for info in layered.list("runtime")] == ["runtime/a"]
+    assert remote.sha256("runtime/a") == sha(b"theirs")
+    assert layered.push("runtime").copied == 1
+    assert remote.sha256("runtime/a") == sha(b"mine")
+    assert layered.pull("runtime").copied == 1
+    assert read(layered, "runtime/b") == b"theirs"
+
+
 def test_the_remote_is_authoritative_for_reads(layered: LayeredStore, remote: S3Store) -> None:
     layered.put("work/a", BytesIO(b"old"))
     remote.put("work/a", BytesIO(b"new"))

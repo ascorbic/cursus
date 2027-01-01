@@ -355,7 +355,7 @@ def test_publish_and_check_commands(
     assert cursus("check", "terrain") == 1
     assert f"missing   {COUNT + 2} files" in capsys.readouterr().out
 
-    assert cursus("publish", "terrain", "--to-bucket", "--local", "--workers", "4") == 0
+    assert cursus("publish", "terrain", "--to-bucket", "--workers", "4") == 0
     size = sum(len(content) for content, _ in bucket.objects.values())
     output = capsys.readouterr().out
     assert f"published {COUNT} tiles as {COUNT} blobs to bucket/public/" in output
@@ -363,7 +363,7 @@ def test_publish_and_check_commands(
     assert "kept      0 files" in output
     assert all(each.startswith("public/") for each in bucket.objects)
 
-    assert cursus("publish", "terrain", "--to-bucket", "--local") == 0
+    assert cursus("publish", "terrain", "--to-bucket") == 0
     output = capsys.readouterr().out
     assert "uploaded  0 files, 0 bytes" in output
     assert f"kept      {COUNT + 2} files" in output
@@ -383,7 +383,7 @@ def test_failed_upload_fails_the_command(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     bucket.on_upload = refuse(key(tiles[TileId(0, 0, 0)]))
-    assert cursus("publish", "terrain", "--to-bucket", "--local") == 1
+    assert cursus("publish", "terrain", "--to-bucket") == 1
     captured = capsys.readouterr()
     assert "published" not in captured.out
     assert "publish again to carry on" in captured.err
@@ -393,9 +393,9 @@ def test_failed_upload_fails_the_command(
 def test_directory_is_still_the_default(
     cursus: Callable[..., int], local: LocalStore, bucket: FakeS3Client, tmp_path: Path
 ) -> None:
-    assert cursus("publish", "terrain", "--local") == 0
+    assert cursus("publish", "terrain") == 0
     assert (local.root / "public/current/viewer/plain/present.json").is_file()
-    assert cursus("publish", "terrain", "--local", "--to", str(tmp_path / "other")) == 0
+    assert cursus("publish", "terrain", "--to", str(tmp_path / "other")) == 0
     assert (tmp_path / "other/current/viewer/plain/present.json").is_file()
     assert not bucket.events
 

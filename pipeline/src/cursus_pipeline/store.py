@@ -441,6 +441,10 @@ class LayeredStore:
 
     The remote is authoritative when there is one. Local copies save downloads, and are brought up
     to date when they differ from it.
+
+    That is not so for `runtime/`, which tasks read and write locally only. Baked files are many,
+    small and quick to make again, and publishing uploads them to where they are served. Only `push`
+    and `pull` copy them to and from the remote, for a bake that is split between machines.
     """
 
     def __init__(self, local: LocalStore, remote: Store | None = None) -> None:
@@ -448,7 +452,8 @@ class LayeredStore:
         self.remote = remote
 
     def exists(self, key: str) -> bool:
-        return self.local.exists(key) or (self.remote is not None and self.remote.exists(key))
+        remote = self._remote_of(key)
+        return self.local.exists(key) or (remote is not None and remote.exists(key))
 
     def local_path(self, key: str) -> Path:
         """Path of an up-to-date local copy, pulled from the remote if necessary."""
@@ -466,12 +471,13 @@ class LayeredStore:
 
     def put(self, key: str, source: Path | BinaryIO, *, replace: bool = False) -> str:
         """Write to the remote first, so a local object implies the remote write succeeded."""
-        if self.remote is None:
+        remote = self._remote_of(key)
+        if remote is None:
             return self.local.put(key, source, replace=replace)
         with _as_file(source) as path:
             if is_immutable(key) and self.local.exists(key):
                 _refuse_change(key, self.local.sha256(key), hash_file(path))
-            digest = self.remote.put(key, path, replace=replace)
+            digest = remote.put(key, path, replace=replace)
             return self.local.put(key, path, expected_sha256=digest)
 
     def sha256(self, key: str, *, reread: bool = False) -> str:
@@ -480,8 +486,8 @@ class LayeredStore:
 
     def list(self, prefix: str) -> Iterator[ObjectInfo]:
         found = {info.key: info for info in self.local.list(prefix)}
-        if self.remote is not None:
-            found.update({info.key: info for info in self.remote.list(prefix)})
+        if remote := self._remote_of(prefix):
+            found.update({info.key: info for info in remote.list(prefix)})
         yield from (found[key] for key in sorted(found))
 
     def ensure(self, key: str, sha256: str, *, reread: bool = False) -> bool:
@@ -492,7 +498,8 @@ class LayeredStore:
         bytes are read rather than its recorded hash. An immutable object that differs is an error.
         """
         here = self.local.sha256(key) if self.local.exists(key) else None
-        if self.remote is None:
+        remote = self._remote_of(key)
+        if remote is None:
             return here == sha256
         there = self._remote_sha256(key, reread=reread)
         if there == sha256:
@@ -506,13 +513,18 @@ class LayeredStore:
             )
         if here != sha256:
             return False
-        self.remote.put(key, self.local.path(key), replace=there is not None)
+        remote.put(key, self.local.path(key), replace=there is not None)
         return True
 
+    def _remote_of(self, key: str) -> Store | None:
+        """The remote, if it has a say in the layer that a key or prefix is in."""
+        return None if key.split("/")[0] == "runtime" else self.remote
+
     def _remote_sha256(self, key: str, *, reread: bool = False) -> str | None:
-        if self.remote is None or not self.remote.exists(key):
+        remote = self._remote_of(key)
+        if remote is None or not remote.exists(key):
             return None
-        return self.remote.sha256(key, reread=reread)
+        return remote.sha256(key, reread=reread)
 
     def _refresh(self, key: str, here: str | None, there: str) -> None:
         if here is not None and is_immutable(key):

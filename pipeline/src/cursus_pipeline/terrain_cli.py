@@ -81,7 +81,7 @@ def destination_options() -> argparse.ArgumentParser:
         "--local",
         action="store_true",
         help="use only the local store for everything but publishing; without this, a configured "
-        "remote store is first given whatever it lacks of the bake",
+        "remote store shares the work layer. Baked files are kept locally either way",
     )
     return destination
 
@@ -125,7 +125,8 @@ def add_commands(commands: "Commands") -> "dict[str, Commands]":
         description=(
             "Bake the terrain there is into height tiles, skipping what is up to date. To split "
             "the work, reconstruct every tile, then run one job per block, then one for the "
-            "coarse levels."
+            "coarse levels. Baked files stay in the local store: between machines, copy them with "
+            "`cursus store push runtime` and `cursus store pull runtime`."
         ),
     )
     part = bake.add_mutually_exclusive_group()
@@ -150,7 +151,7 @@ def add_commands(commands: "Commands") -> "dict[str, Commands]":
             "Publish a finished bake into a directory or the bucket, and make it the current "
             "release. Files already there are kept, so a run that failed can be repeated."
         ),
-        epilog="example: cursus publish terrain --to-bucket --local",
+        epilog="example: cursus publish terrain --to-bucket",
     )
     publishing.set_defaults(command=_publish)
 
@@ -203,11 +204,17 @@ def _workers(text: str) -> int:
     return int(text)
 
 
+def storing(store: LayeredStore) -> str:
+    """Where the files of a build go, for a command to say."""
+    shared = ", and all but baked files in the remote store" if store.remote else " only"
+    return f"storing in {store.local.root}{shared}"
+
+
 def _start(
     options: argparse.Namespace, store: LayeredStore | None = None
 ) -> tuple[LayeredStore, Stages]:
     store = store or open_store(options.data_dir)
-    print(f"storing in {store.local.root}{' and the remote store' if store.remote else ' only'}")
+    print(storing(store))
     return store, Stages(store, report, force=options.force, verify=options.verify)
 
 
@@ -310,7 +317,7 @@ def print_published(
 def _check(options: argparse.Namespace) -> int:
     opened = open_store(options.data_dir)
     bucket = public_bucket(opened.remote, options)
-    # With the remote store, looking up a bake can upload it.
+    # With the remote store, looking up a bake can upload the work that it was made from.
     store = LayeredStore(opened.local)
     build = _build(options)
     release = plan_release(build, Stages(store, report).baked(build))

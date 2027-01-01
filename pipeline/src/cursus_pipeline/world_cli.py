@@ -21,6 +21,7 @@ from cursus_pipeline.terrain_cli import (
     public_bucket,
     report,
     runner_options,
+    storing,
     tile_options,
     transfer_options,
 )
@@ -194,8 +195,7 @@ def _world(
 ) -> World:
     store = store or open_store(options.data_dir)
     if make:
-        remote = " and the remote store" if store.remote else " only"
-        print(f"storing in {store.local.root}{remote}")
+        print(storing(store))
     return World(
         store,
         Authored(options.authored_dir),
@@ -233,7 +233,7 @@ _whole = partial(_publish, make=True)
 def _check(options: argparse.Namespace) -> int:
     opened = open_store(options.data_dir)
     bucket = public_bucket(opened.remote, options)
-    # With the remote store, looking up a bake can upload it.
+    # With the remote store, looking up a bake can upload the work that it was made from.
     store = LayeredStore(opened.local)
     release, _ = _world(options, store, make=False).release()
     return print_findings(check(release, store, bucket, workers=options.workers), bucket)
