@@ -546,8 +546,26 @@ describe("ground colours", () => {
 	it("has a colour for every class that the pipeline publishes", async () => {
 		const { manifest } = await fixtureWorld();
 		if (manifest.version !== 1) throw new Error("not version 1");
-		const names = Object.values(manifest.classes.table).map(({ name }) => name);
+		const names = Object.values(manifest.classes.table).flatMap(({ name, variant }) =>
+			variant === undefined ? [name] : [name, variant],
+		);
+		expect(names).toContain("worn_tarmac");
 		expect(names.filter((name) => !(name in GROUND_COLOURS))).toEqual([]);
+	});
+
+	it("gives a sort of a class its own colour, or that of the class if it is not known", () => {
+		const sorts = {
+			"2": { name: "tarmac", priority: 110 },
+			"18": { name: "tarmac", variant: "worn_tarmac", priority: 105 },
+			"19": { name: "tarmac", variant: "red_tarmac", priority: 104 },
+		};
+		const colours = groundPalette(sorts);
+		const of = (code: number) => [...colours.subarray(code * 8, code * 8 + 4)];
+		expect(of(19)).toEqual(of(2));
+		const worn = new Color(GROUND_COLOURS.worn_tarmac!.colour).toArray();
+		for (const [n, value] of worn.entries()) expect(of(18)[n]).toBeCloseTo(value, 5);
+		// Paler than what is in good repair.
+		expect(of(18)[1]).toBeGreaterThan(of(2)[1]! * 1.3);
 	});
 
 	it("spreads an edge between two classes over several samples", () => {

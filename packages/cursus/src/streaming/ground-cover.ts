@@ -1,3 +1,5 @@
+import { forClass } from "../data/classes.ts";
+import type { GroundClass } from "../data/manifest.ts";
 import type { TileLayout } from "../data/tile.ts";
 import { buildCanopy, type Crowns, underCanopy } from "./canopy.ts";
 import { type CoverRule, type CoverTable, MOST_PLANTS, type Plant, PLANTS } from "./cover-rules.ts";
@@ -357,9 +359,14 @@ function linear(value: number): number {
 /** Surfaces with a texture of their own close up, in the order of the renderer's layers. */
 export const SURFACES = ["turf", "chalk", "tarmac", "soil"] as const;
 type SurfaceName = (typeof SURFACES)[number];
+/** Numbers for each class in `surfaceTable`: its shares of `SURFACES`, then how much of it is tarmac in good repair. */
+const SHARES = SURFACES.length + 1;
+const CHALK = SURFACES.indexOf("chalk");
+const TARMAC = SURFACES.indexOf("tarmac");
+const GOOD = SURFACES.length;
 
 /** What each class is made of close up. Those not here have no detail. */
-const SURFACE_OF: Readonly<Record<string, Partial<Record<SurfaceName, number>>>> = {
+const SURFACE_OF: Readonly<Record<string, Partial<Record<SurfaceName | "good", number>>>> = {
 	chalk_grassland: { turf: 1 },
 	grassland: { turf: 1 },
 	temporary_grass: { turf: 1 },
@@ -374,18 +381,19 @@ const SURFACE_OF: Readonly<Record<string, Partial<Record<SurfaceName, number>>>>
 	bare_ground: { soil: 1 },
 	path: { turf: 0.4, soil: 0.6 },
 	chalk_track: { chalk: 1 },
-	tarmac: { tarmac: 1 },
+	tarmac: { tarmac: 1, good: 1 },
+	worn_tarmac: { tarmac: 1 },
 };
 
-/** Shares of `SURFACES` for each class code, four to a code. */
+/** What each class code is made of close up, `SHARES` numbers to a code. */
 export function surfaceTable(
-	table: Readonly<Record<string, { name: string }>>,
+	table: Readonly<Record<string, Pick<GroundClass, "name" | "variant">>>,
 ): Float32Array<ArrayBuffer> {
-	const shares = new Float32Array(256 * 4);
-	for (const [code, { name }] of Object.entries(table)) {
-		const made = Object.hasOwn(SURFACE_OF, name) ? SURFACE_OF[name]! : {};
-		for (const [n, surface] of SURFACES.entries())
-			shares[Number(code) * 4 + n] = made[surface] ?? 0;
+	const shares = new Float32Array(256 * SHARES);
+	for (const [code, entry] of Object.entries(table)) {
+		const made = forClass(entry, SURFACE_OF) ?? {};
+		for (const [n, surface] of ([...SURFACES, "good"] as const).entries())
+			shares[Number(code) * SHARES + n] = made[surface] ?? 0;
 	}
 	return shares;
 }
@@ -404,12 +412,20 @@ export interface SurfaceInput {
 export const TRACK_REACH = 4;
 /** Samples around one that are looked at to find the middle of a track. */
 const TRACK_LOOK = 5;
+/** Samples each way along a road that its edge is smoothed over. */
+const EDGE_LOOK = 6;
+/** Pictures that `buildSurfaces` makes. */
+export const SURFACE_PICTURES = 3;
 
 /**
- * Turns a square of classes into two pictures, one after the other: the shares
- * of `SURFACES`, blended between classes as the ground's colours are, and the
- * distance from the middle of a chalk track, in red, with how far leaves close
- * over the ground in green. Meant to run in a worker.
+/**
+ * Turns a square of classes into `SURFACE_PICTURES` pictures, one after the
+ * other: the shares of `SURFACES`, blended between classes as the ground's
+ * colours are; the distance from the middle of a chalk track, in red, with how
+ * far leaves close over the ground in green; and for tarmac, the share that is
+ * in good repair, in red, and which way the road runs, in green and blue, as the
+ * cosine and sine of twice its angle about a middle of 128. Meant to run in a
+ * worker.
  */
 export function buildSurfaces({
 	codes,
@@ -417,42 +433,100 @@ export function buildSurfaces({
 	shares,
 	crowns,
 }: SurfaceInput): Uint8Array<ArrayBuffer> {
-	const pictures = new Uint8Array(size * size * 4 * 2);
+	const pictures = new Uint8Array(size * size * 4 * SURFACE_PICTURES);
 	const canopy = crowns?.length ? buildCanopy(crowns, size) : undefined;
 	const inside = (n: number) => Math.min(size - 1, Math.max(0, n));
-	const isTrack = (a: number, b: number) =>
-		a >= 0 && b >= 0 && a < size && b < size && shares[codes[b * size + a]! * 4 + 1]! > 0;
+	const has = (surface: number) => (a: number, b: number) =>
+		a >= 0 &&
+		b >= 0 &&
+		a < size &&
+		b < size &&
+		shares[codes[b * size + a]! * SHARES + surface]! > 0;
+	const isTrack = has(CHALK);
+	const isRoad = has(TARMAC);
+	const blended = new Float32Array(size * size * SHARES);
 	for (let b = 0; b < size; b++) {
 		for (let a = 0; a < size; a++) {
-			const k = (b * size + a) * 4;
-			const sum = [0, 0, 0, 0];
+			const k = (b * size + a) * SHARES;
 			for (let db = -1; db <= 1; db++) {
 				for (let da = -1; da <= 1; da++) {
 					const code = codes[inside(b + db) * size + inside(a + da)]!;
 					const weight = ((2 - Math.abs(da)) * (2 - Math.abs(db))) / 16;
-					for (let n = 0; n < 4; n++) sum[n]! += shares[code * 4 + n]! * weight;
+					for (let n = 0; n < SHARES; n++) blended[k + n]! += shares[code * SHARES + n]! * weight;
 				}
 			}
+		}
+	}
+	const sum = new Float32Array(SHARES);
+	for (let b = 0; b < size; b++) {
+		for (let a = 0; a < size; a++) {
+			const from = (b * size + a) * SHARES;
+			const k = (b * size + a) * 4;
+			for (let n = 0; n < SHARES; n++) sum[n] = blended[from + n]!;
+			const turn = sum[TARMAC]! > 0 ? alongWay(isRoad, a, b)?.angle : undefined;
+			if (turn !== undefined && sum[TARMAC]! < 1) smoothEdge(blended, size, a, b, turn, sum);
 			for (let n = 0; n < 4; n++) pictures[k + n] = Math.round(sum[n]! * 255);
-			const middle = sum[1]! > 0 ? fromMiddle(isTrack, a, b) : TRACK_REACH;
+			const middle = (sum[CHALK]! > 0 ? alongWay(isTrack, a, b)?.away : undefined) ?? TRACK_REACH;
 			pictures[size * size * 4 + k] = Math.round(
 				(Math.min(middle, TRACK_REACH) / TRACK_REACH) * 255,
 			);
 			if (canopy) pictures[size * size * 4 + k + 1] = Math.round(canopy[b * size + a]! * 255);
+			const road = size * size * 8 + k;
+			pictures[road] = Math.round(sum[GOOD]! * 255);
+			pictures[road + 1] = 128 + (turn === undefined ? 0 : Math.round(Math.cos(turn * 2) * 127));
+			pictures[road + 2] = 128 + (turn === undefined ? 0 : Math.round(Math.sin(turn * 2) * 127));
 		}
 	}
 	return pictures;
 }
 
 /**
- * Samples between a place and the middle of the track that it is on or beside:
- * its distance from the line that best fits the track's samples around it.
+ * Takes the mean of the shares along a road, for a place on its edge, into
+ * `sum`. The edge of a class goes in steps of a sample, which show as waves
+ * beside a road that has a clean edge.
  */
-function fromMiddle(isTrack: (a: number, b: number) => boolean, a: number, b: number): number {
+function smoothEdge(
+	blended: Float32Array,
+	size: number,
+	a: number,
+	b: number,
+	angle: number,
+	sum: Float32Array,
+): void {
+	const mean = new Float32Array(SHARES);
+	const last = size - 1;
+	let count = 0;
+	for (let step = -EDGE_LOOK; step <= EDGE_LOOK; step++) {
+		const x = a + step * Math.cos(angle);
+		const y = b + step * Math.sin(angle);
+		if (x < 0 || y < 0 || x > last || y > last) continue;
+		count++;
+		const [x0, y0] = [Math.min(Math.floor(x), last - 1), Math.min(Math.floor(y), last - 1)];
+		const [u, v] = [x - x0, y - y0];
+		const k = (y0 * size + x0) * SHARES;
+		for (let n = 0; n < SHARES; n++) {
+			const south = blended[k + n]! * (1 - u) + blended[k + SHARES + n]! * u;
+			const north =
+				blended[k + size * SHARES + n]! * (1 - u) + blended[k + (size + 1) * SHARES + n]! * u;
+			mean[n]! += south * (1 - v) + north * v;
+		}
+	}
+	// A large change is a corner or the end of a road, and not a step. Plants go by the classes as
+	// they are, so moving an edge like that would leave them standing on the road.
+	const change = Math.abs(mean[TARMAC]! / count - sum[TARMAC]!);
+	const much = Math.min(1, Math.max(0, (0.3 - change) / 0.15));
+	for (let n = 0; n < SHARES; n++) sum[n]! += (mean[n]! / count - sum[n]!) * much;
+}
+
+/**
+ * The line that best fits the samples of a way around a place on or beside it:
+ * how many samples away it is, and its angle from east.
+ */
+function alongWay(isWay: (a: number, b: number) => boolean, a: number, b: number) {
 	let [count, x, y, xx, xy, yy] = [0, 0, 0, 0, 0, 0];
 	for (let db = -TRACK_LOOK; db <= TRACK_LOOK; db++) {
 		for (let da = -TRACK_LOOK; da <= TRACK_LOOK; da++) {
-			if (da * da + db * db > TRACK_LOOK * TRACK_LOOK || !isTrack(a + da, b + db)) continue;
+			if (da * da + db * db > TRACK_LOOK * TRACK_LOOK || !isWay(a + da, b + db)) continue;
 			count++;
 			x += da;
 			y += db;
@@ -461,11 +535,11 @@ function fromMiddle(isTrack: (a: number, b: number) => boolean, a: number, b: nu
 			yy += db * db;
 		}
 	}
-	if (count < 3) return TRACK_REACH;
+	if (count < 3) return undefined;
 	x /= count;
 	y /= count;
 	const [varX, varXY, varY] = [xx / count - x * x, xy / count - x * y, yy / count - y * y];
 	// The line runs along the greater axis of the samples' spread.
 	const angle = Math.atan2(2 * varXY, varX - varY) / 2;
-	return Math.abs(x * Math.sin(angle) - y * Math.cos(angle));
+	return { away: Math.abs(x * Math.sin(angle) - y * Math.cos(angle)), angle };
 }

@@ -64,7 +64,10 @@ export interface WorldManifestV0 extends BaseManifest {
 
 /** A ground class, as the manifest's table describes it. */
 export interface GroundClass {
+	/** Several codes can have one name, if they are sorts of the same thing. */
 	name: string;
+	/** Which sort of `name` this is, such as `worn_tarmac` of `tarmac`, for a client that knows of it. */
+	variant?: string;
 	/** Which class wins where two cover as much of a coarse sample: the higher. */
 	priority: number;
 }
@@ -275,7 +278,11 @@ function classLayer(json: Json, extent: Extent): WorldManifestV1["classes"] {
 			throw new ManifestError(`Invalid ground class code: ${JSON.stringify(code)}`);
 		}
 		const entry = object(entries, code);
-		table[code] = { name: string(entry, "name"), priority: number(entry, "priority") };
+		table[code] = {
+			name: string(entry, "name"),
+			...(entry.variant === undefined ? {} : { variant: string(entry, "variant") }),
+			priority: number(entry, "priority"),
+		};
 	}
 	return {
 		tileIntervals,

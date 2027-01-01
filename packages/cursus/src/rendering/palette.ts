@@ -1,4 +1,5 @@
 import { Color } from "three/webgpu";
+import { forClass } from "../data/classes.ts";
 import type { GroundClass } from "../data/manifest.ts";
 import { type GroundPalette, PALETTE_FLOATS } from "../streaming/ground-colours.ts";
 
@@ -28,7 +29,9 @@ export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	woodland: { colour: "#48592f", varies: 0.8 },
 	chalk_track: { colour: "#ebe6d6", varies: 0.3 },
 	path: { colour: "#b3a67f", varies: 0.5 },
-	tarmac: { colour: "#75736e", varies: 0.15 },
+	// Main roads and streets are in good repair. The rest are bleached and patched.
+	tarmac: { colour: "#5e5e5d", varies: 0.1 },
+	worn_tarmac: { colour: "#7e7c78", varies: 0.2 },
 	// Worn ground on the chalk is pale and chalky, not the brown of ploughed soil.
 	bare_ground: { colour: "#c2b698", varies: 0.6 },
 	built_up: { colour: "#8f9678", varies: 0.5 },
@@ -47,8 +50,8 @@ export function groundPalette(
 	const palette = new Float32Array(256 * PALETTE_FLOATS);
 	const colour = new Color();
 	for (let code = 0; code < 256; code++) {
-		const name = table[String(code)]?.name;
-		const entry = (name !== undefined && colours[name]) || OTHERWISE;
+		const found = table[String(code)];
+		const entry = (found && forClass(found, colours)) ?? OTHERWISE;
 		const at = code * PALETTE_FLOATS;
 		// `Color` converts to linear light, which is what colours are mixed in.
 		colour.set(entry.colour).toArray(palette, at);

@@ -11,8 +11,11 @@ import {
 } from "three/webgpu";
 import {
 	abs,
+	atan,
+	cos,
 	float,
 	Fn,
+	hash,
 	If,
 	int,
 	mix,
@@ -20,6 +23,7 @@ import {
 	positionWorld,
 	property,
 	select,
+	sin,
 	smoothstep,
 	texture,
 	uniform,
@@ -28,7 +32,7 @@ import {
 } from "three/tsl";
 import { DETAIL_LAYERS, DETAIL_SIZE, NOISE_LAYER } from "../streaming/detail-textures.ts";
 import { CANOPY, LITTER } from "../streaming/canopy.ts";
-import { CONTACT_SHADE, TRACK_REACH } from "../streaming/ground-cover.ts";
+import { CONTACT_SHADE, SURFACE_PICTURES, TRACK_REACH } from "../streaming/ground-cover.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
 import { GROUND_COLOURS } from "./palette.ts";
 
@@ -51,11 +55,11 @@ function colour(css: string) {
 
 /** The colours that ways have in the ground's picture. */
 const WAY_CHALK = colour(GROUND_COLOURS.chalk_track!.colour);
-const WAY_TARMAC = colour(GROUND_COLOURS.tarmac!.colour);
+const TARMAC = colour(GROUND_COLOURS.tarmac!.colour);
+const WORN_TARMAC = colour(GROUND_COLOURS.worn_tarmac!.colour);
 const CHALK = colour("#e4dfcd");
 const DAMP_CHALK = colour("#b3a589");
 const FLINT = colour("#4d5056");
-const TARMAC = colour("#73716c");
 const CHALK_BIT = colour("#d9d2bd");
 const SARSEN = colour("#a39e92");
 const SARSEN_BUFF = colour("#b0a183");
@@ -66,6 +70,13 @@ const BLUESTONE = colour("#5a656b");
 const BLUESTONE_SPOT = colour("#909a98");
 const SANDSTONE = colour("#8d9a83");
 const STONE = colour("#98978f");
+
+/**
+ * Metres between places where a road may have been mended, which has to go into
+ * `WRAP`, how far each is kept from the edge of its square, which no mend is
+ * longer than, and how many of those on a road have one, by its grade.
+ */
+const MENDS = { spacing: 8.5, margin: 2.3, good: 0.12, worn: 0.45 } as const;
 
 /** What a surface is like at a place close up. */
 interface Detail {
@@ -124,7 +135,12 @@ export class DetailSurfaces {
 		this.#textures.minFilter = LinearMipmapLinearFilter;
 		this.#textures.generateMipmaps = true;
 		this.#textures.anisotropy = 8;
-		this.#window = new DataArrayTexture(new Uint8Array(WINDOW * WINDOW * 8), WINDOW, WINDOW, 2);
+		this.#window = new DataArrayTexture(
+			new Uint8Array(WINDOW * WINDOW * 4 * SURFACE_PICTURES),
+			WINDOW,
+			WINDOW,
+			SURFACE_PICTURES,
+		);
 		this.#window.magFilter = this.#window.minFilter = LinearFilter;
 		const { size: across } = CONTACT;
 		this.#contact = new DataTexture(new Uint8Array(across * across), across, across, RedFormat);
@@ -134,7 +150,7 @@ export class DetailSurfaces {
 
 	get bytes(): number {
 		const { width, height, depth } = this.#textures.image;
-		const windows = WINDOW * WINDOW * 8 + CONTACT.size ** 2;
+		const windows = WINDOW * WINDOW * 4 * SURFACE_PICTURES + CONTACT.size ** 2;
 		return Math.ceil((width * height * depth * 4 * 4) / 3) + windows;
 	}
 
@@ -180,7 +196,7 @@ export class DetailSurfaces {
 		return texture(this.#textures, at).depth(layer) as unknown as Node<"vec4">;
 	}
 
-	/** One of the two pictures of the square around the viewer. They have no smaller copies. */
+	/** One of the pictures of the square around the viewer. They have no smaller copies. */
 	#windowAtLayer(at: Node<"vec2">, layer: number): Node<"vec4"> {
 		return texture(this.#window, at).depth(int(layer)).level(int(0)) as unknown as Node<"vec4">;
 	}
@@ -201,6 +217,51 @@ export class DetailSurfaces {
 			light: mix(first.x, second.x, much).sub(MIDDLE).mul(2),
 			lean: mix(first.yz.sub(MIDDLE), lean, much).mul(2),
 			mark: mix(first.w, second.w, much),
+		};
+	}
+
+	/**
+	 * Where a road has been dug up or patched: how much of this pixel is inside
+	 * the mend, how much is the seam around it, and a random number for it. Each is
+	 * a rectangle that lies along or across the road, a long way from the next.
+	 */
+	#mend(place: Node<"vec2">, square: Node<"vec2">, share: Node<"float">) {
+		const { spacing, margin } = MENDS;
+		const cell = place.div(spacing).floor().toVar();
+		const many = WRAP / spacing;
+		const wrapped = cell.sub(cell.div(many).floor().mul(many));
+		const seed = wrapped.x.add(wrapped.y.mul(many)).mul(8).toVar();
+		const random = (n: number) => hash(seed.add(n));
+		const middle = vec2(random(0), random(1))
+			.mul(spacing - 2 * margin)
+			.add(margin);
+		const offset = place.sub(cell.mul(spacing)).sub(middle).toVar();
+		// Which way the road runs at the middle of the mend, if it is on a road at all.
+		const road = this.#windowAtLayer(square.sub(offset.div(this.#spacing * WINDOW)), 2)
+			.yz.sub(MIDDLE)
+			.mul(2)
+			.toVar();
+		const angle = atan(road.y, road.x).div(2).toVar();
+		const along = offset.x.mul(cos(angle)).add(offset.y.mul(sin(angle)));
+		const across = offset.y.mul(cos(angle)).sub(offset.x.mul(sin(angle)));
+		const half = select(
+			random(2).lessThan(0.4),
+			// A trench across the road, or a patch.
+			vec2(random(3).mul(0.15).add(0.2), 2.2),
+			vec2(random(3).mul(1.2).add(0.4), random(4).mul(0.4).add(0.3)),
+		);
+		const out = abs(vec2(along, across)).sub(half).toVar();
+		const beyond = out.x.max(out.y).toVar();
+		// Wider and fainter with distance, as a pixel covers more.
+		const blur = positionView.length().mul(0.004).add(0.008).toVar();
+		const there = random(5).lessThan(share).and(road.length().greaterThan(0.5));
+		const much = select(there, float(1), float(0)).toVar();
+		return {
+			inside: smoothstep(blur, blur.negate(), beyond).mul(much),
+			seam: smoothstep(blur.add(0.012), 0, abs(beyond))
+				.mul(float(0.02).div(blur.add(0.012)))
+				.mul(much),
+			tone: random(6),
 		};
 	}
 
@@ -233,7 +294,9 @@ export class DetailSurfaces {
 				.sub(MIDDLE)
 				.mul(2)
 				.toVar();
-			const ragged = noise.xy.mul(0.5).mul(near).toVar();
+			// A good road has a clean edge.
+			const clean = smoothstep(0.1, 0.4, this.#windowAtLayer(square, 2).x).mul(0.75).toVar();
+			const ragged = noise.xy.mul(0.5).mul(near).mul(clean.oneMinus()).toVar();
 			const at = square.add(ragged.div(this.#spacing * WINDOW)).toVar();
 			const shares = (own ?? this.#windowAtLayer(at, 0)).toVar();
 
@@ -241,10 +304,18 @@ export class DetailSurfaces {
 			const isChalk = shares.y.greaterThanEqual(most).toVar();
 			const isTarmac = shares.z.greaterThanEqual(most).toVar();
 			const isSoil = shares.w.greaterThanEqual(most).toVar();
+			/** Of the tarmac here, how much is in good repair. The two grades meet at a joint. */
+			const repair = this.#windowAtLayer(at, 2).x.div(shares.z.max(0.01)).toVar();
+			const good = smoothstep(0.42, 0.58, repair).toVar();
+			const tarmacs = mix(WORN_TARMAC, TARMAC, good).toVar();
 			const layer = select(
 				isChalk,
 				int(1),
-				select(isTarmac, int(2), select(isSoil, int(3), int(0))),
+				select(
+					isTarmac,
+					select(repair.greaterThan(0.5), int(2), int(6)),
+					select(isSoil, int(3), int(0)),
+				),
 			).toVar();
 			// Every sample that depends on how far apart pixels are is taken before any branch.
 			const detail = this.#detail(place, layer, smoothstep(-0.25, 0.25, noise.z));
@@ -255,14 +326,15 @@ export class DetailSurfaces {
 			// How far the surface here outweighs the others: none of it shows where two are equal,
 			// which is where the texture changes from one to the other.
 			const over = most.mul(2).sub(shares.x.add(shares.y).add(shares.z).add(shares.w)).toVar();
-			const amount = smoothstep(-0.12, 0.12, over).mul(near).toVar();
+			const soft = mix(0.12, 0.03, clean).toVar();
+			const amount = smoothstep(soft.negate(), soft, over).mul(near).toVar();
 
 			// Ways have sharp edges close up, where from far away they blend over some metres. The
 			// picture's blend is undone beside them, or their colour would spread on to the grass.
-			const isWay = smoothstep(0, 0.12, over).mul(near).toVar();
+			const isWay = smoothstep(0, soft, over).mul(near).toVar();
 			const spread = shares.y.add(shares.z).mul(near).mul(0.6).min(0.45).toVar();
 			const ways = WAY_CHALK.mul(shares.y)
-				.add(WAY_TARMAC.mul(shares.z))
+				.add(mix(WORN_TARMAC, TARMAC, repair.clamp()).mul(shares.z))
 				.div(shares.y.add(shares.z).max(0.01));
 			const picture = base(ragged, (blended) =>
 				blended.sub(ways.mul(spread)).div(spread.oneMinus()).max(blended.mul(0.5)),
@@ -301,10 +373,24 @@ export class DetailSurfaces {
 				close.assign(mix(picture, chalk, isWay));
 			})
 				.ElseIf(isTarmac, () => {
-					const dusty = smoothstep(0.95, 0.5, shares.z).mul(0.45);
-					const tarmac = mix(TARMAC, picture.mul(1.15), dusty)
-						.mul(light.mul(0.55).add(1))
-						.mul(mark.mul(0.55).oneMinus());
+					// Earth and dust gather at the sides of a road that is not looked after.
+					const dusty = smoothstep(mix(0.95, 0.7, good), 0.5, shares.z).mul(mix(0.45, 0.15, good));
+					const mend = this.#mend(place, square, mix(MENDS.worn, MENDS.good, good));
+					const inside = mend.inside.toVar();
+					// Cracks only in places, and none in what has been laid since.
+					const cracked = mark
+						.mul(smoothstep(-0.15, 0.2, noise.w))
+						.mul(good.oneMinus())
+						.mul(inside.oneMinus());
+					const tone = noise.w
+						.mul(mix(0.16, 0.1, good))
+						.add(inside.mul(mend.tone.mul(0.14).sub(0.28)).mul(mix(1, 0.6, good)));
+					const tarmac = mix(tarmacs, picture.mul(1.15), dusty)
+						.mul(light.mul(mix(0.6, 0.45, good)).add(1))
+						.mul(tone.add(1))
+						.mul(cracked.mul(0.6).oneMinus())
+						.mul(mend.seam.mul(0.3).oneMinus());
+					bump.assign(mix(0.28, 0.25, good));
 					close.assign(mix(picture, tarmac, isWay));
 				})
 				.ElseIf(isSoil, () => {

@@ -4,6 +4,17 @@ import type { GroundClass, WorldManifestV1 } from "./manifest.ts";
 import { TileDecodeError } from "./tile.ts";
 import { fetchBlob, type LoadOptions, type World } from "./world.ts";
 
+/** What a table by class name has for a class: under its variant, or else under its name. */
+export function forClass<T>(
+	{ name, variant }: Pick<GroundClass, "name" | "variant">,
+	table: Readonly<Record<string, T>>,
+): T | undefined {
+	for (const key of [variant, name]) {
+		if (key !== undefined && Object.hasOwn(table, key)) return table[key];
+	}
+	return undefined;
+}
+
 /** Checks the uncompressed bytes of a class tile file. */
 export function decodeClasses(buffer: ArrayBuffer, grid: TerrainGrid): Uint8Array<ArrayBuffer> {
 	const expected = grid.stride * grid.stride;

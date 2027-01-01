@@ -35,9 +35,15 @@ const NAMES = [
 	"spring_cereal",
 	"bare_ground",
 	"something_new",
+	"worn_tarmac",
 ];
 const TABLE: Record<string, GroundClass> = Object.fromEntries(
-	NAMES.map((name, code) => [String(code), { name, priority: code }]).slice(1),
+	NAMES.map((name, code) => [
+		String(code),
+		name === "worn_tarmac"
+			? { name: "tarmac", variant: name, priority: code }
+			: { name, priority: code },
+	]).slice(1),
 );
 const code = (name: string) => NAMES.indexOf(name);
 const SIZE = PATCH + 1 + 2 * PATCH_MARGIN;
@@ -115,7 +121,16 @@ describe("buildGroundCover", () => {
 	});
 
 	it("leaves bare what should be, and what it does not know", () => {
-		for (const name of ["", "building", "tarmac", "chalk_track", "path", "water", "bare_ground"]) {
+		for (const name of [
+			"",
+			"building",
+			"tarmac",
+			"worn_tarmac",
+			"chalk_track",
+			"path",
+			"water",
+			"bare_ground",
+		]) {
 			expect(buildGroundCover(input(() => name))).toBeUndefined();
 		}
 		expect(buildGroundCover(input(() => "something_new"))).toBeUndefined();
@@ -288,6 +303,43 @@ describe("buildSurfaces", () => {
 		expect(Math.abs(middle(slanting, 17, 15) - Math.SQRT2)).toBeLessThan(0.15);
 		expect(middle(slanting, 28, 4)).toBe(TRACK_REACH);
 	});
+
+	/** What the third picture has for a place: the share in good repair, and the road's angle. */
+	const road = (pictures: Uint8Array, a: number, b: number) => {
+		const [good, x, y] = pictures.subarray((size * size * 2 + b * size + a) * 4);
+		return {
+			good: good! / 255,
+			angle: x === 128 && y === 128 ? undefined : Math.atan2(y! - 128, x! - 128) / 2,
+		};
+	};
+
+	it("tells good tarmac from worn, with no gap in the tarmac where they meet", () => {
+		const pictures = build((a) => (a < 16 ? "tarmac" : "worn_tarmac"));
+		expect([14, 15, 16, 17].map((a) => road(pictures, a, 9).good)).toEqual(
+			[1, 0.75, 0.25, 0].map((value) => Math.round(value * 255) / 255),
+		);
+		for (let a = 0; a < size; a++) expect(share(pictures, a, 9, "tarmac")).toBe(1);
+	});
+
+	it("finds which way a road runs, whatever its grade", () => {
+		const east = build((_, b) => (b >= 12 && b <= 17 ? "tarmac" : "grassland"));
+		expect(road(east, 16, 13).angle).toBeCloseTo(0, 1);
+		expect(road(east, 16, 24).angle).toBeUndefined();
+		const slanting = build((a, b) => (Math.abs(a - b) <= 3 ? "worn_tarmac" : "grassland"));
+		expect(road(slanting, 16, 16).angle).toBeCloseTo(Math.PI / 4, 1);
+	});
+
+	it("has a surface for every class that the pipeline publishes, but water and buildings", async () => {
+		const { manifest } = await fixtureWorld();
+		if (manifest.version !== 1) throw new Error("not version 1");
+		const { table } = manifest.classes;
+		const made = surfaceTable(table);
+		const bare = Object.keys(table).filter(
+			(code) =>
+				made.subarray(Number(code) * 5, Number(code) * 5 + 4).reduce((a, b) => a + b) < 0.99,
+		);
+		expect(bare.map((code) => table[code]!.name).sort()).toEqual(["building", "water"]);
+	});
 });
 
 describe("buildDetailTextures", () => {
@@ -305,6 +357,18 @@ describe("buildDetailTextures", () => {
 				expect(Math.abs(sum / size ** 2 - 128)).toBeLessThan(1);
 			}
 		}
+	});
+
+	it("cracks worn tarmac finely, and good tarmac not at all", () => {
+		const cracked = (name: (typeof DETAIL_LAYERS)[number]) => {
+			const layer = DETAIL_LAYERS.indexOf(name);
+			return mean(
+				Array.from({ length: size ** 2 }, (_, k) => at(layer, k % size, Math.floor(k / size), 3)),
+			);
+		};
+		expect(cracked("tarmac")).toBe(0);
+		expect(cracked("wornTarmac")).toBeGreaterThan(0);
+		expect(cracked("wornTarmac") / 255).toBeLessThan(0.04);
 	});
 
 	it("repeats without a seam", () => {

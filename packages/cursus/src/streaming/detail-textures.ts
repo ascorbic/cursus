@@ -1,7 +1,15 @@
 import { scatter } from "./scatter.ts";
 
 /** Layers of the close-up texture that are surfaces. The first four are `SURFACES`, in the same order. */
-export const DETAIL_LAYERS = ["turf", "chalk", "tarmac", "soil", "sarsen", "bluestone"] as const;
+export const DETAIL_LAYERS = [
+	"turf",
+	"chalk",
+	"tarmac",
+	"soil",
+	"sarsen",
+	"bluestone",
+	"wornTarmac",
+] as const;
 
 /**
  * The layer after them, which is four sorts of smooth noise about 128, one to a
@@ -154,20 +162,34 @@ function chalk(size: number): Sheet {
 	});
 }
 
+/** Chippings across a repeat of the tarmacs: 7 mm each, or 11 mm in the larger of the two samples that are mixed. */
+const CHIPPINGS = 300;
+
+/** Even, closed tarmac: fine chippings rolled flat, and next to nothing else. */
 function tarmac(size: number): Sheet {
 	return paint(size, (u, v) => {
 		const broad = waves(u, v, 3, 4, 50);
-		const { first, id } = nearest(u, v, 150, 55);
+		const { first, id } = nearest(u, v, CHIPPINGS, 55);
 		const stone = ramp(0.65, 0.2, first);
-		const coarse = nearest(u, v, 70, 60);
-		const big = coarse.id < 0.3 ? ramp(0.5, 0.3, coarse.first) : 0;
-		const plate = nearest(u + wave(u, v, 9, 70) * 0.03, v + wave(u, v, 9, 71) * 0.03, 3, 65);
-		// Cracks only in places, where the noise is high.
+		return [broad * 0.16 + stone * (id - 0.45) * 0.9, stone * 0.0015 + broad * 0.001, 0];
+	});
+}
+
+/** Tarmac whose binder has worn away from the chippings, with fine cracks a metre or two apart. */
+function wornTarmac(size: number): Sheet {
+	return paint(size, (u, v) => {
+		const broad = waves(u, v, 3, 4, 50);
+		const { first, id } = nearest(u, v, CHIPPINGS, 55);
+		const stone = ramp(0.65, 0.2, first);
+		const bend = (salt: number) =>
+			waves(u, v, 5, 2, salt) * 0.05 + waves(u, v, 40, 2, salt + 4) * 0.004;
+		const plate = nearest(u + bend(70), v + bend(80), 2, 65);
+		// Each runs for a way and stops, or they would join up into a net.
 		const crack =
-			ramp(0.035, 0.008, plate.second - plate.first) * ramp(0.05, 0.3, waves(u, v, 2, 3, 75));
+			ramp(0.015, 0.004, plate.second - plate.first) * ramp(0.02, 0.16, waves(u, v, 3, 2, 90));
 		return [
-			broad * 0.3 + (stone * (id - 0.35) + big * (coarse.id * 2 - 0.1) * 0.7) * 0.9,
-			stone * 0.0025 + big * 0.003 + broad * 0.004 - crack * 0.008,
+			broad * 0.3 + stone * (id - 0.35) * 0.8,
+			stone * 0.002 + broad * 0.003 - crack * 0.001,
 			crack,
 		];
 	});
@@ -227,7 +249,7 @@ function bluestone(size: number): Sheet {
 	});
 }
 
-const SHEETS = { turf, chalk, tarmac, soil, sarsen, bluestone };
+const SHEETS = { turf, chalk, tarmac, soil, sarsen, bluestone, wornTarmac };
 
 /** How much lighter or darker the lightest and darkest parts are drawn; 127 steps to 1. */
 const CONTRAST: Readonly<Record<(typeof DETAIL_LAYERS)[number], number>> = {
@@ -237,6 +259,7 @@ const CONTRAST: Readonly<Record<(typeof DETAIL_LAYERS)[number], number>> = {
 	soil: 0.5,
 	sarsen: 0.42,
 	bluestone: 0.36,
+	wornTarmac: 0.5,
 };
 
 /** Cells across, and octaves, for each channel of `NOISE_LAYER`. */
