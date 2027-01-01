@@ -141,7 +141,7 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | `cursus reconstruct features`                                                                                        | `versions.py`              |
 | `cursus reconstruct graph`                                                                                           | `waygraph.py`              |
 | `cursus reconstruct shaped`                                                                                          | `terrain_edits.py`         |
-| `cursus reconstruct decks` | `decks.py` |
+| `cursus reconstruct decks`                                                                                           | `decks.py`                 |
 | `cursus reconstruct centrelines`, `cursus reconstruct ground`                                                        | `way_profiles.py`          |
 | `cursus reconstruct solids`                                                                                          | `solids.py`                |
 | `cursus reconstruct classes`                                                                                         | `classes.py`               |
