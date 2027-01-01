@@ -62,6 +62,51 @@ export function syntheticHeight(i: number, j: number): number | undefined {
 	return height;
 }
 
+/** The whole lattice, as the published world covers it. */
+export const WHOLE_AREA: SampleRange = { i0: 0, i1: 44999, j0: 0, j1: 24999 };
+
+/**
+ * Where the whole-area world repeats the markers that `syntheticHeight` has
+ * near Stonehenge, given as the south-west corner of the F: the original place,
+ * then the middle, across easting 400000, and the four corners. In the
+ * north-east corner the hole in the data runs off the edge of the area.
+ */
+export const LANDMARKS: readonly { i: number; j: number }[] = [
+	LETTER,
+	{ i: 22500, j: 12500 },
+	{ i: 14970, j: 10000 },
+	{ i: 300, j: 300 },
+	{ i: 44200, j: 300 },
+	{ i: 300, j: 24300 },
+	{ i: 44300, j: 24500 },
+];
+
+/**
+ * Made-up ground for the whole area, from about 40 m to 250 m: a rolling
+ * plateau that rises to the east, a winding valley, a long scarp that drops to
+ * the north, and the markers in `LANDMARKS`.
+ */
+export function wholeAreaHeight(i: number, j: number): number | undefined {
+	let height = 135 + i * 0.0008 + 45 * Math.sin(i / 9000 + 0.6) * Math.cos(j / 7000);
+	height += 14 * Math.sin(i / 1300 + Math.sin(j / 1700));
+	height += 5 * Math.sin(j / 310 + i / 1700);
+	height += 0.4 * Math.sin(i / 23) * Math.sin(j / 31);
+	height -= 30 * Math.exp(-(((i - 22000 - 2500 * Math.sin(j / 4000)) / 900) ** 2));
+	height -= 35 / (1 + Math.exp((20500 + 1500 * Math.sin(i / 5000) - j) / 120));
+	for (const { i: markI, j: markJ } of LANDMARKS) {
+		const a = i - markI;
+		const b = j - markJ;
+		if (a < -150 || a > 700 || b < -250 || b > 700) continue;
+		if (Math.hypot(a - 570, b - 550) < HOLE.radius) return undefined;
+		height += 10 * Math.exp(-(((a - 270) / 14) ** 2 + ((b + 150) / 14) ** 2));
+		const ring = Math.hypot(a + 80, b - 40);
+		height += 1.2 * Math.exp(-(((ring - 48) / 2.5) ** 2));
+		height -= 1.5 * Math.exp(-(((ring - 55) / 2.5) ** 2));
+		if (inLetter(a + LETTER.i, b + LETTER.j)) height += 2;
+	}
+	return height;
+}
+
 /** Rounds to the nearest integer, with ties going to the even one. */
 function roundHalfEven(value: number): number {
 	const floor = Math.floor(value);
@@ -97,64 +142,64 @@ export interface SyntheticWorldOptions {
 /** Path of the release pointer within the published files. */
 export const POINTER = "current/viewer/plain/present.json";
 
-/**
- * Yields the files of a synthetic world in the published layout, in the order
- * they should be written: blobs, then the manifest, then the pointer.
- */
-export function* syntheticWorld(
-	options: SyntheticWorldOptions = {},
-): Generator<{ path: string; bytes: Uint8Array }> {
-	const range = options.range ?? FIRST_TILE;
-	const surface = options.height ?? syntheticHeight;
-	const columns = range.i1 - range.i0 + 1;
-	const lattice = new Uint16Array(columns * (range.j1 - range.j0 + 1));
-	for (let j = range.j0; j <= range.j1; j++) {
-		for (let i = range.i0; i <= range.i1; i++) {
-			lattice[(j - range.j0) * columns + i - range.i0] = encodeHeight(surface(i, j));
-		}
-	}
-	const sample = (i: number, j: number) =>
-		i < range.i0 || i > range.i1 || j < range.j0 || j > range.j1
-			? NO_DATA
-			: lattice[(j - range.j0) * columns + i - range.i0]!;
+export interface WorldFile {
+	path: string;
+	bytes: Uint8Array;
+}
 
-	const tiles: Record<string, Record<string, string>> = {};
-	const stride = INTERVALS + 3;
+/** Encoded height at a lattice sample; 65535 outside the data. */
+export type EncodedSurface = (i: number, j: number) => number;
+
+/** Every tile that holds a sample of `range`, coarsest last. */
+export function tilesCovering(range: SampleRange): { level: number; x: number; y: number }[] {
+	const tiles = [];
 	for (let level = 0; level < LEVELS; level++) {
-		const step = 2 ** level;
-		const span = INTERVALS * step;
-		const index: Record<string, string> = {};
+		const span = INTERVALS * 2 ** level;
 		// A tile's last row and column are also the next tile's first.
 		for (let y = Math.max(0, Math.ceil(range.j0 / span) - 1); y * span <= range.j1; y++) {
 			for (let x = Math.max(0, Math.ceil(range.i0 / span) - 1); x * span <= range.i1; x++) {
-				const bytes = new Uint8Array(stride * stride * 2);
-				const view = new DataView(bytes.buffer);
-				let hasData = false;
-				let position = 0;
-				for (let b = -1; b <= INTERVALS + 1; b++) {
-					for (let a = -1; a <= INTERVALS + 1; a++) {
-						const value = sample((x * INTERVALS + a) * step, (y * INTERVALS + b) * step);
-						view.setUint16(position, value, true);
-						position += 2;
-						const interior = a >= 0 && b >= 0 && a <= INTERVALS && b <= INTERVALS;
-						if (interior && value !== NO_DATA) hasData = true;
-					}
-				}
-				if (!hasData) continue;
-				const blob = brotliCompressSync(bytes, {
-					params: {
-						[constants.BROTLI_PARAM_QUALITY]: 5,
-						[constants.BROTLI_PARAM_SIZE_HINT]: bytes.length,
-					},
-				});
-				const hash = sha256(blob);
-				index[`${x},${y}`] = hash;
-				yield { path: `blobs/${hash.slice(0, 2)}/${hash}.u16.br`, bytes: blob };
+				tiles.push({ level, x, y });
 			}
 		}
-		if (Object.keys(index).length > 0) tiles[level] = index;
 	}
+	return tiles;
+}
 
+/** Bakes one tile, or returns `undefined` if it would hold no data. */
+export function bakeTile(
+	sample: EncodedSurface,
+	level: number,
+	x: number,
+	y: number,
+): (WorldFile & { hash: string }) | undefined {
+	const step = 2 ** level;
+	const stride = INTERVALS + 3;
+	const bytes = new Uint8Array(stride * stride * 2);
+	const view = new DataView(bytes.buffer);
+	let hasData = false;
+	let position = 0;
+	for (let b = -1; b <= INTERVALS + 1; b++) {
+		for (let a = -1; a <= INTERVALS + 1; a++) {
+			const value = sample((x * INTERVALS + a) * step, (y * INTERVALS + b) * step);
+			view.setUint16(position, value, true);
+			position += 2;
+			const interior = a >= 0 && b >= 0 && a <= INTERVALS && b <= INTERVALS;
+			if (interior && value !== NO_DATA) hasData = true;
+		}
+	}
+	if (!hasData) return undefined;
+	const blob = brotliCompressSync(bytes, {
+		params: {
+			[constants.BROTLI_PARAM_QUALITY]: 5,
+			[constants.BROTLI_PARAM_SIZE_HINT]: bytes.length,
+		},
+	});
+	const hash = sha256(blob);
+	return { path: `blobs/${hash.slice(0, 2)}/${hash}.u16.br`, bytes: blob, hash };
+}
+
+/** The manifest for a tile index, and the pointer to it. */
+export function releaseFiles(tiles: Record<string, Record<string, string>>): WorldFile[] {
 	const manifest = new TextEncoder().encode(
 		canonicalJson({
 			format: "cursus-world",
@@ -180,6 +225,38 @@ export function* syntheticWorld(
 		}),
 	);
 	const path = `manifests/viewer/plain/present/${sha256(manifest)}.json`;
-	yield { path, bytes: manifest };
-	yield { path: POINTER, bytes: new TextEncoder().encode(canonicalJson({ manifest: path })) };
+	return [
+		{ path, bytes: manifest },
+		{ path: POINTER, bytes: new TextEncoder().encode(canonicalJson({ manifest: path })) },
+	];
+}
+
+/**
+ * Yields the files of a synthetic world in the published layout, in the order
+ * they should be written: blobs, then the manifest, then the pointer. Holds
+ * every sample of the range in memory, so suits one source tile or less.
+ */
+export function* syntheticWorld(options: SyntheticWorldOptions = {}): Generator<WorldFile> {
+	const range = options.range ?? FIRST_TILE;
+	const surface = options.height ?? syntheticHeight;
+	const columns = range.i1 - range.i0 + 1;
+	const lattice = new Uint16Array(columns * (range.j1 - range.j0 + 1));
+	for (let j = range.j0; j <= range.j1; j++) {
+		for (let i = range.i0; i <= range.i1; i++) {
+			lattice[(j - range.j0) * columns + i - range.i0] = encodeHeight(surface(i, j));
+		}
+	}
+	const sample = (i: number, j: number) =>
+		i < range.i0 || i > range.i1 || j < range.j0 || j > range.j1
+			? NO_DATA
+			: lattice[(j - range.j0) * columns + i - range.i0]!;
+
+	const tiles: Record<string, Record<string, string>> = {};
+	for (const { level, x, y } of tilesCovering(range)) {
+		const baked = bakeTile(sample, level, x, y);
+		if (!baked) continue;
+		(tiles[level] ??= {})[`${x},${y}`] = baked.hash;
+		yield { path: baked.path, bytes: baked.bytes };
+	}
+	yield* releaseFiles(tiles);
 }
