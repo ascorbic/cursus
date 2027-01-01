@@ -15,6 +15,7 @@ import { FrameBudget } from "../streaming/frame-budget.ts";
 import type { TreeChunkData, VectorChunkData } from "../streaming/jobs.ts";
 import type { SolidMeshData } from "../streaming/solid-mesh.ts";
 import type { TreeInstances } from "../streaming/tree-instances.ts";
+import type { DetailSurfaces } from "./detail-surfaces.ts";
 import {
 	createSolidMaterial,
 	createTreeGeometry,
@@ -61,7 +62,7 @@ export class FeatureRenderer {
 	readonly #features: FeatureStreamer;
 	readonly #terrain: TerrainRenderer;
 	readonly #uploads: FrameBudget;
-	readonly #solidMaterial = createSolidMaterial();
+	#solidMaterial = createSolidMaterial();
 	readonly #treeMaterial = createTreeMaterial();
 	readonly #treeGeometry = createTreeGeometry();
 	readonly #solids = new Map<LayerChunk<VectorChunkData>, Drawn | undefined>();
@@ -87,6 +88,15 @@ export class FeatureRenderer {
 		const { vectors, trees } = this.#features;
 		this.#follow(vectors, this.#solids, ({ mesh }) => mesh && this.#prepareSolids(mesh));
 		this.#follow(trees, this.#trees, ({ instances }) => instances && this.#prepareTrees(instances));
+	}
+
+	/** Gives stones close-up detail, or takes it away; see `CloseDetail`. */
+	setDetail(detail: DetailSurfaces | undefined): void {
+		this.#solidMaterial.dispose();
+		this.#solidMaterial = createSolidMaterial(detail);
+		for (const drawn of this.#solids.values()) {
+			if (drawn) drawn.mesh.material = this.#solidMaterial;
+		}
 	}
 
 	dispose(): void {

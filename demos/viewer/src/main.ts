@@ -1,6 +1,11 @@
 import { gridReference, loadWorld } from "@ascorbic/cursus/data";
 import { Walker, type WalkerInput, type WorldPosition } from "@ascorbic/cursus/physics";
-import { BackdropRenderer, FeatureRenderer, TerrainRenderer } from "@ascorbic/cursus/rendering";
+import {
+	BackdropRenderer,
+	CloseDetail,
+	FeatureRenderer,
+	TerrainRenderer,
+} from "@ascorbic/cursus/rendering";
 import {
 	FeatureStreamer,
 	hasFeatures,
@@ -10,6 +15,7 @@ import {
 } from "@ascorbic/cursus/streaming";
 import { PerspectiveCamera, Scene, WebGPURenderer } from "three/webgpu";
 import { type Action, Controls } from "./controls.ts";
+import { DetailGovernor, startingDetail } from "./detail.ts";
 import { Explorer } from "./explorer.ts";
 import { FrameStats } from "./frame-stats.ts";
 import { bindKeyboardAndMouse } from "./keyboard-mouse.ts";
@@ -68,6 +74,21 @@ async function start(): Promise<void> {
 	// Only a version 1 world has anything besides bare ground.
 	const features = hasFeatures(world) ? new FeatureStreamer({ world, jobs }) : undefined;
 	const standing = features && new FeatureRenderer({ features, terrain });
+	const detail = new CloseDetail({
+		streamer,
+		jobs,
+		terrain,
+		...(standing && { features: standing }),
+		level:
+			settings.detail ??
+			startingDetail({
+				webGPU: isWebGPU,
+				touch: matchMedia("(pointer: coarse)").matches,
+				memory: (navigator as { deviceMemory?: number }).deviceMemory,
+			}),
+	});
+	// A level that was asked for by name is kept to.
+	const governor = settings.detail === undefined ? new DetailGovernor() : undefined;
 	const runSpeed = 5.5 * settings.speed;
 	const walker = await Walker.create(
 		{
@@ -83,6 +104,7 @@ async function start(): Promise<void> {
 	const scene = new Scene();
 	scene.add(terrain.object);
 	if (standing) scene.add(standing.object);
+	scene.add(detail.object);
 	const setHaze = addSky(scene, settings.fog);
 	let backdrop: BackdropRenderer | undefined;
 	// Nothing waits for it: the land beyond the edge only adds to the view.
@@ -245,6 +267,7 @@ async function start(): Promise<void> {
 		const recent = stats.summary();
 		const tiles = streamer.stats;
 		const drawn = terrain.stats;
+		const close = detail.stats;
 		const ms = (value: number) => value.toFixed(1).padStart(5);
 		const lines = [
 			`${gridReference(easting, northing) ?? "outside the National Grid"}  eye ${height.toFixed(1)} m`,
@@ -268,12 +291,16 @@ async function start(): Promise<void> {
 						`things ${standing.stats.solids} solid, ${standing.stats.trees} trees, ${features.vectors.waiting + features.trees.waiting + standing.stats.waiting} chunks pending`,
 					]
 				: []),
+			`detail ${detail.level}${close ? `, ${close.submitted} plants in ${close.shown} patches, ${close.waiting} pending` : ""}`,
 			`${isWebGPU ? "WebGPU" : "WebGL 2"}${settings.forceWebGL ? " (forced)" : ""}`,
 		];
 		const error =
 			tiles.failed > 0
 				? streamer.lastError
-				: (terrain.lastError ?? features?.vectors.lastError ?? features?.trees.lastError);
+				: (terrain.lastError ??
+					features?.vectors.lastError ??
+					features?.trees.lastError ??
+					detail.lastError);
 		if (error !== undefined) lines.push(describe(error));
 		readoutText.textContent = lines.join("\n");
 	}
@@ -282,7 +309,10 @@ async function start(): Promise<void> {
 		const began = performance.now();
 		const elapsed = lastTime === 0 ? 0 : time - lastTime;
 		lastTime = time;
-		if (elapsed > 0 && !arriving) stats.record(elapsed);
+		if (elapsed > 0 && !arriving) {
+			stats.record(elapsed);
+			if (governor) detail.setLevel(governor.record(elapsed, detail.level));
+		}
 		const seconds = Math.min(elapsed / 1000, 0.1);
 
 		resize();
@@ -308,6 +338,7 @@ async function start(): Promise<void> {
 			immediate: arriving,
 		});
 		standing?.update();
+		detail.update(eye, seconds);
 		backdrop?.update();
 		streamer.endFrame();
 		setHaze(eye.height);
@@ -360,6 +391,8 @@ async function start(): Promise<void> {
 			terrain,
 			features,
 			standing,
+			detail,
+			scene,
 			explorer,
 			camera,
 			eye,

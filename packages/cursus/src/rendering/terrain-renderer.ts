@@ -4,8 +4,6 @@ import {
 	DataTexture,
 	Frustum,
 	Group,
-	LinearFilter,
-	LinearMipmapLinearFilter,
 	Matrix4,
 	Mesh,
 	type PerspectiveCamera,
@@ -28,9 +26,11 @@ import {
 	type TerrainMeshInput,
 } from "../streaming/terrain-mesh.ts";
 import type { TileStreamer } from "../streaming/tile-streamer.ts";
+import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { type LodNode, type LodOptions, type LodView, TerrainLod } from "./lod.ts";
 import {
 	createTerrainMaterial,
+	smoothPicture,
 	type TerrainMaterial,
 	type TerrainMeshUserData,
 } from "./material.ts";
@@ -198,6 +198,20 @@ export class TerrainRenderer {
 	/** The most recent failure to build a mesh. */
 	get lastError(): unknown {
 		return this.#lastError;
+	}
+
+	/** Lattice position of the scene's origin, in metres east and north of the lattice's. */
+	get originEast(): number {
+		return this.#originI * this.#grid.spacing;
+	}
+
+	get originNorth(): number {
+		return this.#originJ * this.#grid.spacing;
+	}
+
+	/** Gives the ground close-up detail, or takes it away; see `CloseDetail`. */
+	setDetail(detail: DetailSurfaces | undefined): void {
+		this.#material.setDetail(detail);
 	}
 
 	/** Converts a world position to this frame's scene coordinates. */
@@ -403,11 +417,7 @@ export class TerrainRenderer {
 		const size = this.#grid.stride;
 		const picture = new DataTexture(pixels, size, size);
 		picture.colorSpace = SRGBColorSpace;
-		picture.magFilter = LinearFilter;
-		picture.minFilter = LinearMipmapLinearFilter;
-		picture.generateMipmaps = true;
-		// The ground is mostly seen at a slant.
-		picture.anisotropy = 8;
+		smoothPicture(picture);
 		picture.needsUpdate = true;
 		return picture;
 	}

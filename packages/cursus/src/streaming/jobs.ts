@@ -3,6 +3,14 @@ import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/til
 import { decodeTrees, type TreeChunk } from "../data/trees.ts";
 import { decodeVectors, type VectorChunk } from "../data/vectors.ts";
 import { type BackdropMeshData, buildBackdropMesh } from "./backdrop-mesh.ts";
+import { buildDetailTextures } from "./detail-textures.ts";
+import {
+	buildGroundCover,
+	buildSurfaces,
+	type CoverData,
+	type CoverInput,
+	type SurfaceInput,
+} from "./ground-cover.ts";
 import { buildSolidMesh, type SolidMeshData } from "./solid-mesh.ts";
 import { buildTerrainMesh, type TerrainMeshData, type TerrainMeshInput } from "./terrain-mesh.ts";
 import { buildTreeInstances, type TreeInstances } from "./tree-instances.ts";
@@ -29,6 +37,9 @@ export interface TerrainJobs {
 		input: { edge: ArrayBuffer; land: ArrayBuffer; layout: BackdropLayout };
 		output: BackdropMeshData;
 	};
+	cover: { input: CoverInput; output: CoverData | undefined };
+	surfaces: { input: SurfaceInput; output: Uint8Array<ArrayBuffer> };
+	"detail-textures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
 }
 
 export type TerrainJobName = keyof TerrainJobs;
@@ -76,6 +87,21 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 					index.buffer,
 				]),
 			};
+		}
+		case "cover": {
+			const output = buildGroundCover(job.input);
+			const transfer = output
+				? [output.feet, output.ground, output.kinds, output.slopes, output.counts]
+				: [];
+			return { output, transfer: transfer.map(({ buffer }) => buffer) };
+		}
+		case "surfaces": {
+			const output = buildSurfaces(job.input);
+			return { output, transfer: [output.buffer] };
+		}
+		case "detail-textures": {
+			const output = buildDetailTextures(job.input.size);
+			return { output, transfer: [output.buffer] };
 		}
 		case "trees": {
 			const trees = decodeTrees(job.input.buffer);

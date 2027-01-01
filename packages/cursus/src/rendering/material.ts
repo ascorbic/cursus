@@ -1,5 +1,7 @@
 import {
 	DataTexture,
+	LinearFilter,
+	LinearMipmapLinearFilter,
 	type Mesh,
 	MeshLambertNodeMaterial,
 	type Node,
@@ -26,6 +28,7 @@ import {
 	vec2,
 	vec3,
 } from "three/tsl";
+import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { NO_MORPH } from "../streaming/terrain-mesh.ts";
 
 /** Per-tile values read by the terrain material, kept in a mesh's `userData`. */
@@ -42,19 +45,58 @@ export interface TerrainMaterial {
 	material: MeshLambertNodeMaterial;
 	/** Lattice position of the scene's origin, in metres east and north of the lattice's. */
 	setOrigin(east: number, north: number): void;
+	/** Adds close-up detail, or takes it away. The material is compiled again. */
+	setDetail(detail: DetailSurfaces | undefined): void;
 }
 
 /**
  * How much lighter or darker the ground is at a place, in metres east and north
  * on the lattice. It fades out away from the viewer.
  */
-export function mottled(place: Node<"vec2">): Node<"float"> {
+export function mottled(place: Node<"vec2">, fineness = 0.3): Node<"float"> {
 	const distance = positionView.length();
 	const near = distance.div(60).oneMinus().clamp();
 	const middle = distance.div(900).oneMinus().clamp();
 	const fine = mx_noise_float(place.mul(1.7)).mul(near);
 	const broad = mx_noise_float(place.mul(0.06)).mul(middle);
-	return fine.mul(0.3).add(broad.mul(0.18));
+	return fine.mul(fineness).add(broad.mul(0.18));
+}
+
+/** Has a picture of the ground blended between its pixels and, from a distance, averaged. */
+export function smoothPicture(picture: Texture): void {
+	picture.magFilter = LinearFilter;
+	picture.minFilter = LinearMipmapLinearFilter;
+	picture.generateMipmaps = true;
+	// The ground is mostly seen at a slant.
+	picture.anisotropy = 8;
+}
+
+/**
+ * Colour of ground that has classes: paler where steep, and mottled, as much as
+ * its class varies. `up` is the upward part of its normal. With `patchy`, it also
+ * shifts from green to gold in patches, as turf does; this is part of close-up
+ * detail but reaches far, so that there is no line where it ends.
+ */
+export function groundShade(
+	ground: Node<"vec3">,
+	varies: Node<"float">,
+	place: Node<"vec2">,
+	up: Node<"float">,
+	patchy: boolean,
+): Node<"vec3"> {
+	const steep = up.oneMinus().mul(5).clamp();
+	const colour = mix(ground, vec3(0.45, 0.44, 0.26), steep.mul(varies).mul(0.7));
+	// Close up, texture and plants do most of what the fine mottling is for.
+	const mottling = mottled(place, patchy ? 0.1 : 0.3)
+		.mul(varies.mul(0.75).add(0.25))
+		.add(1);
+	if (!patchy) return colour.mul(mottling);
+	const reach = positionView.length().div(1500).oneMinus().clamp();
+	const gold = mx_noise_float(place.mul(0.031))
+		.add(mx_noise_float(place.mul(0.19)).mul(0.6))
+		.mul(varies)
+		.mul(reach);
+	return colour.mul(mottling).mul(vec3(0.17, 0.05, -0.1).mul(gold).add(1));
 }
 
 /**
@@ -107,9 +149,11 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 	})();
 
 	const slope = varying(mix(normals.xy, normals.zw, morph));
-	material.normalNode = transformNormalToView(
-		vec3(slope.x, sqrt(float(1).sub(slope.dot(slope)).max(0.0001)), slope.y).normalize(),
-	);
+	const normal = vec3(
+		slope.x,
+		sqrt(float(1).sub(slope.dot(slope)).max(0.0001)),
+		slope.y,
+	).normalize();
 
 	// Pixels are centred on samples, and stay where they are as the vertices blend between levels.
 	const apron = groundApron ?? 0;
@@ -117,36 +161,54 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 	const at = varying(sample.add(apron + 0.5).div(across));
 	const placeholder = new DataTexture(new Uint8Array(4), 1, 1);
 	placeholder.colorSpace = SRGBColorSpace;
+	// WebGPU goes on sampling as this texture asks when a tile's own takes its place.
+	smoothPicture(placeholder);
 	// The mean of four places half a pixel away rounds off the corners that are left in an edge
 	// when the GPU blends between pixels, which would show as steps close to the viewer.
-	const blend = [-0.5, 0.5].flatMap((x) =>
-		[-0.5, 0.5].map((y) => {
-			const ground = texture(placeholder, at.add(vec2(x, y).div(across)));
-			return ground.onObjectUpdate((frame) => {
-				ground.value = data(frame.object).ground ?? placeholder;
-			});
-		}),
-	);
+	const picture = (offset?: Node<"vec2">) => {
+		// The offset is in metres, and a tile's pixels are `placement.z` metres apart.
+		const from = offset ? at.add(offset.div(placement.z).div(across)) : at;
+		const [first, ...others] = [-0.5, 0.5].flatMap((x) =>
+			[-0.5, 0.5].map((y) => {
+				const ground = texture(placeholder, from.add(vec2(x, y).div(across)));
+				return ground.onObjectUpdate((frame) => {
+					ground.value = data(frame.object).ground ?? placeholder;
+				});
+			}),
+		);
+		return others.reduce<Node<"vec4">>((sum, each) => sum.add(each), first!).div(4);
+	};
+	const place = () => vec2(positionWorld.x.add(originEast), originNorth.sub(positionWorld.z));
 
-	// Plain chalk grassland: greener in hollows and on the flat, paler where
-	// steep, with faint mottling near the viewer to give a sense of movement.
-	material.colorNode = Fn(() => {
-		const place = vec2(positionWorld.x.add(originEast), originNorth.sub(positionWorld.z));
-		const mottling = mottled(place);
-		const steep = normalWorld.y.oneMinus().mul(5).clamp();
-		if (groundApron !== undefined) {
-			const ground = blend[0]!.add(blend[1]!).add(blend[2]!).add(blend[3]!).div(4);
-			// The same, but only as much as each class of ground varies.
-			const varies = ground.a;
-			const colour = mix(ground.rgb, vec3(0.45, 0.44, 0.26), steep.mul(varies).mul(0.7));
-			return colour.mul(mottling.mul(varies.mul(0.75).add(0.25)).add(1));
+	function setDetail(detail: DetailSurfaces | undefined): void {
+		material.needsUpdate = true;
+		if (detail && groundApron !== undefined) {
+			const surface = detail.ground((offset, separate) => {
+				const ground = picture(offset).toVar();
+				return groundShade(separate(ground.rgb), ground.a, place(), normal.y, true);
+			}, normal);
+			material.normalNode = transformNormalToView(surface.normal);
+			material.colorNode = surface.colour;
+			return;
 		}
-		const grass = mix(vec3(0.16, 0.22, 0.075), vec3(0.42, 0.4, 0.25), steep);
-		return grass.mul(mottling.add(1));
-	})();
+		material.normalNode = transformNormalToView(normal);
+		// Plain chalk grassland: greener in hollows and on the flat, paler where
+		// steep, with faint mottling near the viewer to give a sense of movement.
+		material.colorNode = Fn(() => {
+			if (groundApron !== undefined) {
+				const ground = picture();
+				return groundShade(ground.rgb, ground.a, place(), normalWorld.y, false);
+			}
+			const steep = normalWorld.y.oneMinus().mul(5).clamp();
+			const grass = mix(vec3(0.16, 0.22, 0.075), vec3(0.42, 0.4, 0.25), steep);
+			return grass.mul(mottled(place()).add(1));
+		})();
+	}
+	setDetail(undefined);
 
 	return {
 		material,
+		setDetail,
 		setOrigin(east, north) {
 			originEast.value = east;
 			originNorth.value = north;

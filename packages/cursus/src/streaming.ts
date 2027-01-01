@@ -6,6 +6,20 @@ export {
 } from "./streaming/backdrop-mesh.ts";
 export { ChunkLayer, type ChunkLayerOptions, type LayerChunk } from "./streaming/chunk-layer.ts";
 export {
+	COVER_RULES,
+	type CoverRule,
+	type CoverTable,
+	coverTable,
+	type FlowerRule,
+	type Plant,
+	PLANTS,
+} from "./streaming/cover-rules.ts";
+export {
+	type CoverPatch,
+	CoverStreamer,
+	type CoverStreamerOptions,
+} from "./streaming/cover-streamer.ts";
+export {
 	type Feature,
 	FeatureIndex,
 	type FeatureKind,

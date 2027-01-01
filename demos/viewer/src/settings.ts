@@ -1,3 +1,4 @@
+import type { DetailLevel } from "@ascorbic/cursus/rendering";
 import { WORLD_PATH } from "./world-path.ts";
 
 export interface Settings {
@@ -18,6 +19,8 @@ export interface Settings {
 	fog: number;
 	/** Highest ratio of drawn to CSS pixels. */
 	pixelRatio: number;
+	/** How much is drawn close up; chosen to suit the device if not given. */
+	detail: DetailLevel | undefined;
 }
 
 /** What `world` is made from, and the values that it has if the address does not say. */
@@ -39,6 +42,7 @@ export function readSettings(pageUrl: string): Settings {
 		const text = query.get(part);
 		return text !== null && NAME.test(text) ? text : WORLD[part];
 	};
+	const detail = query.get("detail");
 	const pointer = `${WORLD_PATH}current/${name("game")}/${name("style")}/${name("reconstruction")}.json`;
 	return {
 		world: new URL(query.get("world") ?? pointer, page).href,
@@ -50,5 +54,6 @@ export function readSettings(pageUrl: string): Settings {
 		autowalk: query.has("autowalk") && query.get("autowalk") !== "0",
 		fog: Math.max(0, number("fog") ?? 0.00022),
 		pixelRatio: Math.max(0.25, number("pixelratio") ?? 1.5),
+		detail: detail === "off" || detail === "low" || detail === "high" ? detail : undefined,
 	};
 }

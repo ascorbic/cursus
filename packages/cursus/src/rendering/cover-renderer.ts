@@ -1,0 +1,296 @@
+import {
+	BufferAttribute,
+	BufferGeometry,
+	DataTexture,
+	DoubleSide,
+	Group,
+	InstancedBufferAttribute,
+	InstancedBufferGeometry,
+	Mesh,
+	MeshLambertNodeMaterial,
+	type Node,
+	Sphere,
+	Vector2,
+	Vector3,
+} from "three/webgpu";
+import {
+	attribute,
+	cameraPosition,
+	cos,
+	float,
+	int,
+	ivec2,
+	mix,
+	modelWorldMatrix,
+	positionGeometry,
+	select,
+	sin,
+	smoothstep,
+	sqrt,
+	textureLoad,
+	time,
+	transformNormalToView,
+	uniform,
+	varying,
+	vec2,
+	vec3,
+	vec4,
+} from "three/tsl";
+import type { CoverPatch, CoverStreamer } from "../streaming/cover-streamer.ts";
+import { FrameBudget } from "../streaming/frame-budget.ts";
+import { type CoverData, countWithin, FADE_START, PATCH } from "../streaming/ground-cover.ts";
+import { groundShade } from "./material.ts";
+import { CORNER_PIXELS, createPlantModels, KITES } from "./plant-models.ts";
+import type { TerrainRenderer } from "./terrain-renderer.ts";
+
+export interface CoverStats {
+	/** Patches in GPU memory, and those drawn this frame if they are in view. */
+	patches: number;
+	shown: number;
+	/** Plants in GPU memory, and those submitted this frame, before what is out of view is left out. */
+	plants: number;
+	submitted: number;
+	triangles: number;
+	gpuBytes: number;
+	/** Patches waiting to be built or sent to the GPU. */
+	waiting: number;
+}
+
+interface PatchMesh extends Mesh<InstancedBufferGeometry, MeshLambertNodeMaterial> {
+	userData: { grown: number; counts: Uint32Array; bytes: number; plants: number };
+}
+
+/** Seconds in which plants come up that were built too late to have faded in with distance. */
+const GROW = 0.6;
+const NAMES = ["coverFoot", "coverGround", "coverKind", "coverSlope"] as const;
+const NOTHING = new Uint8Array(0);
+
+/** Draws the plants around a viewer, one draw for each patch in view. */
+export class CoverRenderer {
+	readonly object = new Group();
+	readonly #cover: CoverStreamer;
+	readonly #terrain: TerrainRenderer;
+	readonly #models: DataTexture = createPlantModels();
+	readonly #origin = uniform(new Vector2());
+	readonly #material: MeshLambertNodeMaterial;
+	readonly #corners: BufferAttribute;
+	readonly #index: BufferAttribute;
+	readonly #meshes = new Map<CoverPatch, PatchMesh>();
+	readonly #uploads = new FrameBudget(384 * 2 ** 10);
+	readonly #fresh: PatchMesh[] = [];
+	readonly #stats: CoverStats = {
+		patches: 0,
+		shown: 0,
+		plants: 0,
+		submitted: 0,
+		triangles: 0,
+		gpuBytes: 0,
+		waiting: 0,
+	};
+
+	constructor(cover: CoverStreamer, terrain: TerrainRenderer) {
+		this.#cover = cover;
+		this.#terrain = terrain;
+		this.#material = createCoverMaterial(this.#models, this.#origin, cover.reach);
+		// The place of a corner is looked up by its number.
+		const corners = new Float32Array(KITES * 4 * 3);
+		const index: number[] = [];
+		for (let k = 0; k < KITES * 4; k++) corners[k * 3] = k;
+		for (let k = 0; k < KITES * 4; k += 4) index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+		this.#corners = new BufferAttribute(corners, 3);
+		this.#index = new BufferAttribute(new Uint16Array(index), 1);
+		this.object.name = "ground cover";
+	}
+
+	get stats(): Readonly<CoverStats> {
+		return this.#stats;
+	}
+
+	/** Call after the terrain's update, with the lattice position of the scene's origin in metres. */
+	update(eye: { easting: number; northing: number; height: number }, seconds: number): void {
+		const { originEast, originNorth } = this.#terrain;
+		this.#origin.value.set(originEast, originNorth);
+		for (const mesh of this.#fresh) {
+			mesh.frustumCulled = true;
+			// The GPU has a copy now.
+			for (const name of NAMES) {
+				(mesh.geometry.getAttribute(name) as BufferAttribute).array = NOTHING;
+			}
+		}
+		this.#fresh.length = 0;
+
+		const wanted = new Set(this.#cover.patches);
+		for (const [patch, mesh] of this.#meshes) {
+			if (!wanted.has(patch)) this.#drop(patch, mesh);
+		}
+		const stats = this.#stats;
+		stats.waiting = this.#cover.waiting;
+		stats.shown = stats.submitted = 0;
+		this.#uploads.beginFrame();
+		for (const patch of wanted) {
+			let mesh = this.#meshes.get(patch);
+			if (!mesh) {
+				if (!patch.data) continue;
+				if (!this.#uploads.take(bytesOf(patch.data))) {
+					stats.waiting++;
+					continue;
+				}
+				mesh = this.#create(patch.data);
+				this.#meshes.set(patch, mesh);
+				// The streamer has no more use for it.
+				patch.data = undefined;
+			}
+			const { userData, geometry, position } = mesh;
+			const sphere = geometry.boundingSphere!;
+			const above = Math.max(0, Math.abs(eye.height - sphere.center.y) - sphere.radius);
+			const away = Math.hypot(patch.distance, above) / this.#cover.reach;
+			geometry.instanceCount = countWithin(userData.counts, away);
+			mesh.visible = geometry.instanceCount > 0 || this.#fresh.includes(mesh);
+			// Out of sight, it will fade in with distance, so it need not grow as well.
+			userData.grown = mesh.visible ? Math.min(1, userData.grown + seconds / GROW) : 1;
+			position.set(patch.i - originEast, 0, originNorth - patch.j);
+			if (!mesh.visible) continue;
+			stats.shown++;
+			stats.submitted += geometry.instanceCount;
+		}
+		stats.triangles = stats.submitted * KITES * 2;
+	}
+
+	dispose(): void {
+		for (const [patch, mesh] of this.#meshes) this.#drop(patch, mesh);
+		this.#material.dispose();
+		this.#models.dispose();
+	}
+
+	#create(data: CoverData): PatchMesh {
+		const geometry = new InstancedBufferGeometry();
+		geometry.setAttribute("position", this.#corners);
+		geometry.setIndex(this.#index);
+		geometry.setAttribute("coverFoot", new InstancedBufferAttribute(data.feet, 4));
+		geometry.setAttribute("coverGround", new InstancedBufferAttribute(data.ground, 4, true));
+		geometry.setAttribute("coverKind", new InstancedBufferAttribute(data.kinds, 4, true));
+		geometry.setAttribute("coverSlope", new InstancedBufferAttribute(data.slopes, 4, true));
+		geometry.instanceCount = data.count;
+		const middle = (data.low + data.high) / 2;
+		geometry.boundingSphere = new Sphere(
+			new Vector3(PATCH / 2, middle, -PATCH / 2),
+			Math.hypot(PATCH / 2, PATCH / 2, data.high - middle) + 0.5,
+		);
+		const mesh = new Mesh(geometry as BufferGeometry, this.#material) as unknown as PatchMesh;
+		const bytes = bytesOf(data);
+		mesh.userData = { grown: 0, counts: data.counts, bytes, plants: data.count };
+		// Sent to the GPU now, in view or not.
+		mesh.frustumCulled = false;
+		mesh.renderOrder = 1e6 + 1;
+		this.#fresh.push(mesh);
+		this.object.add(mesh);
+		this.#count(mesh, 1);
+		return mesh;
+	}
+
+	#count({ userData }: PatchMesh, sign: 1 | -1): void {
+		this.#stats.patches += sign;
+		this.#stats.plants += sign * userData.plants;
+		this.#stats.gpuBytes += sign * userData.bytes;
+	}
+
+	#drop(patch: CoverPatch, mesh: PatchMesh): void {
+		const { geometry } = mesh;
+		const fresh = this.#fresh.indexOf(mesh);
+		if (fresh >= 0) this.#fresh.splice(fresh, 1);
+		this.#meshes.delete(patch);
+		this.object.remove(mesh);
+		this.#count(mesh, -1);
+		// Disposing a geometry destroys its buffers, so detach those that all patches share.
+		geometry.deleteAttribute("position");
+		geometry.setIndex(null);
+		geometry.dispose();
+	}
+}
+
+function bytesOf({ feet, ground, kinds, slopes }: CoverData): number {
+	return feet.byteLength + ground.byteLength + kinds.byteLength + slopes.byteLength;
+}
+
+/**
+ * Stands each plant on its place, scaled down towards the end of its reach, and
+ * gives it the colour and lighting of the ground beneath, so that plants and bare
+ * ground come to the same thing in the distance.
+ */
+function createCoverMaterial(
+	models: DataTexture,
+	origin: Node<"vec2">,
+	reach: number,
+): MeshLambertNodeMaterial {
+	const foot = attribute<"vec4">("coverFoot", "vec4");
+	const ground = attribute<"vec4">("coverGround", "vec4");
+	const kind = attribute<"vec4">("coverKind", "vec4");
+	const slope = attribute<"vec4">("coverSlope", "vec4");
+	const grown = uniform(0).onObjectUpdate((frame, self) => {
+		self.value = ((frame.object as Mesh).userData as PatchMesh["userData"]).grown;
+	});
+
+	const column = int(positionGeometry.x.add(0.5)).mul(CORNER_PIXELS);
+	const row = int(kind.z.mul(255).add(0.5));
+	const pixel = (n: number) => textureLoad(models, ivec2(column.add(n), row)) as Node<"vec4">;
+	const spine = pixel(0);
+	const side = pixel(1);
+	const tint = pixel(2);
+
+	const root = modelWorldMatrix.mul(vec4(foot.xyz, 1)).xyz;
+	const distance = root.distance(cameraPosition);
+	const far = distance.div(reach);
+	const end = kind.y.max(0.004);
+	const seen = smoothstep(0, 1, end.sub(far).div(end.mul(1 - FADE_START)));
+	const size = foot.w.mul(seen).mul(grown);
+
+	const turn = kind.x.mul(2 * Math.PI);
+	const turned = (at: Node<"vec3">) =>
+		vec3(
+			at.x.mul(cos(turn)).sub(at.z.mul(sin(turn))),
+			at.y,
+			at.x.mul(sin(turn)).add(at.z.mul(cos(turn))),
+		);
+	// There are fewer plants further away, so their leaves are wider, to cover as much.
+	const width = select(
+		tint.w.greaterThan(0.5),
+		distance.mul(0.07).add(1),
+		distance.mul(0.02).add(1),
+	);
+	const shape = turned(spine.xyz.add(side.xyz.mul(width))).mul(size);
+	const place = vec2(root.x.add(origin.x), origin.y.sub(root.z));
+	const phase = root.x.add(origin.x.mod(1000)).mul(0.7).add(root.z.mul(0.4)).add(slope.w.mul(1.5));
+	const gust = sin(phase.add(time.mul(1.7)))
+		.mul(0.6)
+		.add(sin(phase.mul(2.3).add(time.mul(3.1))).mul(0.4));
+	const sway = spine.y.mul(spine.y).mul(size).mul(gust.mul(0.09).add(0.05));
+	// Each leans a way of its own.
+	const lean = spine.y.mul(size).mul(0.35);
+	const up = sqrt(float(1).sub(slope.xy.dot(slope.xy)).max(0.05));
+	const x = shape.x.add(sway).add(lean.mul(slope.z.sub(0.5)));
+	const z = shape.z.add(sway.mul(0.5)).add(lean.mul(slope.w.sub(0.5)));
+	const downhill = x.mul(slope.x).add(z.mul(slope.y)).div(up);
+
+	const material = new MeshLambertNodeMaterial({ side: DoubleSide });
+	material.positionNode = foot.xyz.add(vec3(x, shape.y.sub(downhill), z));
+
+	const normal = vec3(slope.x, up, slope.y);
+	const away = smoothstep(0.35, 0.95, far);
+	const faces = turned(vec3(spine.x, 0.05, spine.z))
+		.normalize()
+		.mul(0.27)
+		.mul(away.oneMinus());
+	material.normalNode = transformNormalToView(
+		varying(normal.add(select(spine.y.greaterThan(0.01), faces, vec3(0)))),
+	).normalize();
+
+	const earth = groundShade(ground.xyz.mul(ground.xyz), ground.w, place, normal.y, true);
+	// Dark at the foot, where little light reaches, and light at the tip.
+	const shade = mix(mix(float(0.45), float(1.6), spine.w.clamp()), float(1), away);
+	const dry = kind.w.mul(slope.z).mul(spine.w).mul(away.oneMinus());
+	const fresh = mix(vec3(0.9, 1.06, 0.8), vec3(1.5, 1.22, 0.85), dry.mul(1.4).clamp());
+	const leaf = earth.mul(shade).mul(mix(fresh, vec3(1), away));
+	const flower = tint.xyz.mul(mix(float(0.75), float(1.05), spine.w.clamp()));
+	material.colorNode = varying(select(tint.w.greaterThan(0.5), leaf, flower));
+	return material;
+}

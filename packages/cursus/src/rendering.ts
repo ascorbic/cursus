@@ -1,5 +1,11 @@
 export { BackdropRenderer, type BackdropRendererOptions } from "./rendering/backdrop-renderer.ts";
 export {
+	CloseDetail,
+	type CloseDetailOptions,
+	type CloseDetailStats,
+} from "./rendering/close-detail.ts";
+export { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./rendering/detail-tiers.ts";
+export {
 	FeatureRenderer,
 	type FeatureRendererOptions,
 	type FeatureStats,

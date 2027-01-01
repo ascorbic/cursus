@@ -1,0 +1,164 @@
+import { fullManifest } from "../data/chunks.ts";
+import { tileLayout } from "../data/tile.ts";
+import { type CoverTable, coverTable } from "./cover-rules.ts";
+import { buildGroundCover, type CoverData, PATCH, PATCH_MARGIN } from "./ground-cover.ts";
+import type { GroundPalette } from "./ground-colours.ts";
+import { readGroundWindow } from "./ground-window.ts";
+import type { JobRunner } from "./job-runner.ts";
+import type { TileStreamer } from "./tile-streamer.ts";
+
+/** A square of ground and the plants on it. */
+export interface CoverPatch {
+	readonly key: string;
+	/** Lattice position of its south-west sample. */
+	readonly i: number;
+	readonly j: number;
+	/** Undefined while it is being built, or if nothing grows there. */
+	data: CoverData | undefined;
+	state: "waiting" | "building" | "ready";
+	/** Metres across the ground from the viewer, when last worked out. */
+	distance: number;
+}
+
+export interface CoverStreamerOptions {
+	streamer: TileStreamer;
+	jobs: JobRunner;
+	palette: GroundPalette;
+	/** Metres from the viewer to the furthest plant. */
+	reach: number;
+	/** Share of the plants to have, 0 to 1. */
+	density: number;
+	/** Patches being built at once. Default 2. */
+	concurrency?: number;
+}
+
+/** Metres beyond the reach at which patches are built, and at which they are let go. */
+const AHEAD = 14;
+const BEHIND = 30;
+
+/** Keeps the patches of plants around a viewer built, nearest first. */
+export class CoverStreamer {
+	readonly reach: number;
+	readonly #options: CoverStreamerOptions;
+	readonly #table: CoverTable;
+	readonly #patches = new Map<string, CoverPatch>();
+	readonly #waiting: CoverPatch[] = [];
+	#building = 0;
+	#disposed = false;
+	#lastError: unknown;
+
+	constructor(options: CoverStreamerOptions) {
+		this.#options = options;
+		this.reach = options.reach;
+		this.#table = coverTable(fullManifest(options.streamer.world)?.classes.table ?? {});
+	}
+
+	get patches(): Iterable<CoverPatch> {
+		return this.#patches.values();
+	}
+
+	/** Patches near enough to be needed that are not built yet. */
+	get waiting(): number {
+		return this.#waiting.length + this.#building;
+	}
+
+	get lastError(): unknown {
+		return this.#lastError;
+	}
+
+	/**
+	 * Call in every frame, between the tile streamer's `beginFrame` and `endFrame`.
+	 * `above` is how far the viewer is above the ground, in metres.
+	 */
+	update(easting: number, northing: number, above: number): void {
+		const { grid } = this.#options.streamer;
+		const i = grid.toI(easting);
+		const j = grid.toJ(northing);
+		const metres = PATCH * grid.spacing;
+		const ahead = above > this.reach ? 0 : this.reach + AHEAD;
+		for (const patch of this.#patches.values()) {
+			patch.distance = this.#distance(patch, i, j);
+			// One that is being built is let go of when it is done.
+			if (patch.state !== "building" && patch.distance > this.reach + BEHIND) {
+				this.#patches.delete(patch.key);
+			}
+		}
+		const span = Math.ceil(ahead / metres);
+		const [x0, y0] = [Math.floor(i / PATCH), Math.floor(j / PATCH)];
+		this.#waiting.length = 0;
+		for (let y = y0 - span; y <= y0 + span; y++) {
+			for (let x = x0 - span; x <= x0 + span; x++) {
+				const key = `${x},${y}`;
+				let patch = this.#patches.get(key);
+				if (!patch) {
+					patch = {
+						key,
+						i: x * PATCH,
+						j: y * PATCH,
+						data: undefined,
+						state: "waiting",
+						distance: 0,
+					};
+					patch.distance = this.#distance(patch, i, j);
+					if (patch.distance >= ahead) continue;
+					this.#patches.set(key, patch);
+				}
+				if (patch.state === "waiting" && patch.distance < ahead) this.#waiting.push(patch);
+			}
+		}
+		this.#waiting.sort((a, b) => a.distance - b.distance);
+		const { concurrency = 2, streamer } = this.#options;
+		for (let k = 0; k < this.#waiting.length && this.#building < concurrency;) {
+			const patch = this.#waiting[k]!;
+			const size = PATCH + 1 + 2 * PATCH_MARGIN;
+			const from = [patch.i - PATCH_MARGIN, patch.j - PATCH_MARGIN] as const;
+			const window = readGroundWindow(streamer, ...from, size, patch.distance / 256);
+			if (!window) {
+				k++;
+				continue;
+			}
+			this.#waiting.splice(k, 1);
+			void this.#build(patch, window);
+		}
+	}
+
+	dispose(): void {
+		this.#disposed = true;
+		this.#patches.clear();
+		this.#waiting.length = 0;
+	}
+
+	#distance({ i, j }: CoverPatch, atI: number, atJ: number): number {
+		const { spacing } = this.#options.streamer.grid;
+		const east = Math.max(i - atI, atI - i - PATCH, 0);
+		const north = Math.max(j - atJ, atJ - j - PATCH, 0);
+		return Math.hypot(east, north) * spacing;
+	}
+
+	async #build(
+		patch: CoverPatch,
+		window: Parameters<typeof buildGroundCover>[0]["window"],
+	): Promise<void> {
+		const { streamer, jobs, palette, density } = this.#options;
+		const { spacing } = streamer.grid;
+		patch.state = "building";
+		this.#building++;
+		try {
+			const data = await jobs.run("cover", {
+				window,
+				layout: tileLayout(streamer.grid),
+				spacing,
+				table: this.#table,
+				palette,
+				density,
+			});
+			if (!this.#disposed) patch.data = data;
+		} catch (error) {
+			// It is left bare, which is how it looked before.
+			this.#lastError = error;
+		} finally {
+			patch.state = "ready";
+			this.#building--;
+		}
+	}
+}

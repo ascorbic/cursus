@@ -1,0 +1,271 @@
+import { scatter } from "./scatter.ts";
+
+/** Layers of the close-up texture. The first four are `SURFACES`, in the same order. */
+export const DETAIL_LAYERS = ["turf", "chalk", "tarmac", "soil", "sarsen", "bluestone"] as const;
+
+/** Metres that one repeat of the texture covers. */
+export const DETAIL_SIZE = 2;
+
+/** One layer as it is made: everything repeats at the edges. */
+interface Sheet {
+	/** Pixels along a side. */
+	size: number;
+	/** How light it is; only differences matter. */
+	light: Float32Array;
+	/** Height in metres. */
+	height: Float32Array;
+	/** How much there is of the layer's second colour, 0 to 1: flints, chalk, cracks, lichen or spots. */
+	mark: Float32Array;
+}
+
+/** Smooth noise about 0, from -1 to 1, repeating after a whole number of cells. */
+function wave(u: number, v: number, cells: number, salt: number): number {
+	const x = u * cells;
+	const y = v * cells;
+	const x0 = Math.floor(x);
+	const y0 = Math.floor(y);
+	const fx = x - x0;
+	const fy = y - y0;
+	const x1 = (x0 + 1) % cells;
+	const y1 = (y0 + 1) % cells;
+	const sx = fx * fx * (3 - 2 * fx);
+	const sy = fy * fy * (3 - 2 * fy);
+	const low = scatter(x0, y0, salt) * (1 - sx) + scatter(x1, y0, salt) * sx;
+	const high = scatter(x0, y1, salt) * (1 - sx) + scatter(x1, y1, salt) * sx;
+	return (low * (1 - sy) + high * sy) * 2 - 1;
+}
+
+/** Several sizes of noise together, each twice as fine and half as strong. */
+function waves(u: number, v: number, cells: number, octaves: number, salt: number): number {
+	let sum = 0;
+	for (let n = 0; n < octaves; n++) sum += wave(u, v, cells * 2 ** n, salt + n) / 2 ** n;
+	return sum / 2;
+}
+
+/** The nearest two of points scattered one to a cell, and a random number for the nearest. */
+const near = { first: 0, second: 0, id: 0 };
+function nearest(u: number, v: number, cells: number, salt: number): typeof near {
+	const x = u * cells;
+	const y = v * cells;
+	const x0 = Math.floor(x);
+	const y0 = Math.floor(y);
+	near.first = near.second = 9;
+	for (let dy = -1; dy <= 1; dy++) {
+		for (let dx = -1; dx <= 1; dx++) {
+			const cx = (x0 + dx + cells) % cells;
+			const cy = (y0 + dy + cells) % cells;
+			const px = x0 + dx + scatter(cx, cy, salt) - x;
+			const py = y0 + dy + scatter(cx, cy, salt + 1) - y;
+			const distance = Math.sqrt(px * px + py * py);
+			if (distance < near.first) {
+				near.second = near.first;
+				near.first = distance;
+				near.id = scatter(cx, cy, salt + 2);
+			} else if (distance < near.second) near.second = distance;
+		}
+	}
+	return near;
+}
+
+const ramp = (from: number, to: number, value: number) => {
+	const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+	return t * t * (3 - 2 * t);
+};
+
+function paint(size: number, at: (u: number, v: number) => [number, number, number]): Sheet {
+	const light = new Float32Array(size * size);
+	const height = new Float32Array(size * size);
+	const mark = new Float32Array(size * size);
+	for (let y = 0, k = 0; y < size; y++) {
+		for (let x = 0; x < size; x++, k++) {
+			[light[k], height[k], mark[k]] = at((x + 0.5) / size, (y + 0.5) / size);
+		}
+	}
+	return { size, light, height, mark };
+}
+
+/** Lumps of stone of one size, as a height from 0 to 1 and a random number for each. */
+function lumps(u: number, v: number, cells: number, share: number, salt: number) {
+	const { first, id } = nearest(u, v, cells, salt);
+	const there = id < share;
+	const radius = 0.28 + 0.3 * (id / share);
+	return { top: there ? Math.sqrt(Math.max(0, 1 - (first / radius) ** 2)) : 0, id: id / share };
+}
+
+/** Blades of grass lying every way over thatch, as turf looks from above. */
+function turf(size: number): Sheet {
+	const sheet = paint(size, (u, v) => {
+		const broad = waves(u, v, 5, 3, 1);
+		return [-0.5 + broad * 0.35, broad * 0.012, ramp(0.15, 0.6, waves(u, v, 7, 3, 9))];
+	});
+	const strokes = 15_000;
+	for (let n = 0; n < strokes; n++) {
+		const length = (0.025 + 0.06 * scatter(n, 1, 20)) / DETAIL_SIZE;
+		const turn = scatter(n, 2, 20) * Math.PI * 2;
+		const shade = (n / strokes) * 0.7 + scatter(n, 3, 20) * 0.5 - 0.35;
+		const steps = Math.ceil(length * size * 1.3);
+		const bend = (scatter(n, 4, 20) - 0.5) * 1.4;
+		let u = scatter(n, 5, 20);
+		let v = scatter(n, 6, 20);
+		for (let step = 0; step < steps; step++) {
+			const along = step / steps;
+			const angle = turn + bend * along;
+			u += (Math.cos(angle) * length) / steps;
+			v += (Math.sin(angle) * length) / steps;
+			const x = ((Math.floor(u * size) % size) + size) % size;
+			const y = ((Math.floor(v * size) % size) + size) % size;
+			const k = y * size + x;
+			sheet.light[k] = shade + along * 0.3;
+			sheet.height[k] = 0.004 + 0.012 * (n / strokes) + 0.006 * along;
+		}
+	}
+	return sheet;
+}
+
+function chalk(size: number): Sheet {
+	return paint(size, (u, v) => {
+		const broad = waves(u, v, 4, 5, 30);
+		const fine = waves(u, v, 60, 2, 36);
+		let height = broad * 0.02 + fine * 0.002;
+		let light = broad * 0.25 + fine * 0.25;
+		for (const [cells, share, size] of [
+			[22, 0.2, 0.007],
+			[50, 0.35, 0.004],
+			[110, 0.4, 0.002],
+		] as const) {
+			const { top, id } = lumps(u, v, cells, share, 40 + cells);
+			if (top === 0) continue;
+			height += top * size;
+			light += 0.1 + id * 0.3;
+		}
+		const bend = wave(u, v, 30, 190) * 0.012;
+		const flint = lumps(u + bend, v, 24, 0.1, 200);
+		const flints = lumps(u, v + bend, 56, 0.07, 210);
+		const mark = Math.max(ramp(0, 0.35, flint.top), ramp(0, 0.35, flints.top));
+		height += flint.top * 0.01 + flints.top * 0.005;
+		return [mark > 0.5 ? flint.id - 0.5 + fine * 0.3 : light, height, mark];
+	});
+}
+
+function tarmac(size: number): Sheet {
+	return paint(size, (u, v) => {
+		const broad = waves(u, v, 3, 4, 50);
+		const { first, id } = nearest(u, v, 150, 55);
+		const stone = ramp(0.65, 0.2, first);
+		const coarse = nearest(u, v, 70, 60);
+		const big = coarse.id < 0.3 ? ramp(0.5, 0.3, coarse.first) : 0;
+		const plate = nearest(u + wave(u, v, 9, 70) * 0.03, v + wave(u, v, 9, 71) * 0.03, 3, 65);
+		// Cracks only in places, where the noise is high.
+		const crack =
+			ramp(0.035, 0.008, plate.second - plate.first) * ramp(0.05, 0.3, waves(u, v, 2, 3, 75));
+		return [
+			broad * 0.3 + (stone * (id - 0.35) + big * (coarse.id * 2 - 0.1) * 0.7) * 0.9,
+			stone * 0.0025 + big * 0.003 + broad * 0.004 - crack * 0.008,
+			crack,
+		];
+	});
+}
+
+function soil(size: number): Sheet {
+	return paint(size, (u, v) => {
+		const broad = waves(u, v, 6, 5, 80);
+		let height = broad * 0.03;
+		let light = broad * 0.5;
+		for (const [cells, share, size] of [
+			[16, 0.6, 0.03],
+			[36, 0.6, 0.014],
+			[80, 0.6, 0.006],
+		] as const) {
+			const { top, id } = lumps(u, v, cells, share, 90 + cells);
+			height += top * size;
+			light += top * (0.15 + id * 0.25);
+		}
+		const bit = lumps(u, v, 30, 0.12, 180);
+		const mark = ramp(0, 0.4, bit.top);
+		return [light, height + bit.top * 0.01, mark];
+	});
+}
+
+function sarsen(size: number): Sheet {
+	return paint(size, (u, v) => {
+		const broad = waves(u, v, 3, 5, 110);
+		const fine = waves(u, v, 70, 3, 116);
+		const warp = waves(u, v, 11, 3, 118);
+		const hollow = nearest(u + warp * 0.07, v + broad * 0.05, 7, 120);
+		const pit = hollow.id < 0.35 ? ramp(0.4, 0.05, hollow.first) : 0;
+		const pock = nearest(u + warp * 0.02, v + broad * 0.02, 34, 125);
+		const hole = pock.id < 0.25 * (1 + warp) ? ramp(0.3 + pock.id * 0.5, 0.05, pock.first) : 0;
+		const patch = waves(u, v, 5, 4, 130) + (nearest(u, v, 18, 135).first - 0.5) * -0.35;
+		return [
+			broad * 0.5 + fine * 0.5 - pit * 0.55 - hole * 0.5,
+			broad * 0.05 + fine * 0.004 - pit * 0.016 - hole * 0.005,
+			ramp(0.08, 0.24, patch) * (0.6 + 0.4 * ramp(-0.3, 0.2, fine)),
+		];
+	});
+}
+
+function bluestone(size: number): Sheet {
+	return paint(size, (u, v) => {
+		const broad = waves(u, v, 4, 4, 140);
+		const fine = waves(u, v, 90, 2, 146);
+		const spot = nearest(u, v, 40, 150);
+		const mark = spot.id < 0.3 ? ramp(0.1 + spot.id, 0.05 + spot.id * 0.4, spot.first) : 0;
+		// Long shallow facets, where flakes have come away.
+		const facet = nearest(u + broad * 0.05, v, 5, 155);
+		return [
+			broad * 0.4 + fine * 0.35 + (facet.id - 0.5) * 0.25,
+			broad * 0.02 + fine * 0.0015 + facet.first * 0.012,
+			mark,
+		];
+	});
+}
+
+const SHEETS = { turf, chalk, tarmac, soil, sarsen, bluestone };
+
+/** How much lighter or darker the lightest and darkest parts are drawn; 127 steps to 1. */
+const CONTRAST: Readonly<Record<(typeof DETAIL_LAYERS)[number], number>> = {
+	turf: 0.5,
+	chalk: 0.3,
+	tarmac: 0.5,
+	soil: 0.5,
+	sarsen: 0.42,
+	bluestone: 0.36,
+};
+
+/**
+ * Draws the close-up texture: `size` by `size` pixels for each of
+ * `DETAIL_LAYERS` in turn, every one of which repeats without a seam. Red is
+ * how light it is, and green and blue are how the surface leans along u and v,
+ * all about a mean of 128, so that they come to nothing when seen from far
+ * enough away to be averaged. Alpha is how much there is of a second colour.
+ * Meant to run in a worker.
+ */
+export function buildDetailTextures(size: number): Uint8Array<ArrayBuffer> {
+	const pixels = new Uint8Array(size * size * 4 * DETAIL_LAYERS.length);
+	const metres = DETAIL_SIZE / size;
+	for (const [layer, name] of DETAIL_LAYERS.entries()) {
+		const { light, height, mark } = SHEETS[name](size);
+		// The ends are bent in, which moves the mean, so it is taken out before and after.
+		for (const tone of [(value: number) => value, Math.tanh]) {
+			for (let k = 0; k < light.length; k++) light[k] = tone(light[k]!);
+			const mean = light.reduce((sum, value) => sum + value, 0) / light.length;
+			for (let k = 0; k < light.length; k++) light[k]! -= mean;
+		}
+		const start = layer * size * size * 4;
+		const byte = (value: number) => Math.round(Math.min(1, Math.max(-1, value)) * 127) + 128;
+		for (let y = 0, k = 0; y < size; y++) {
+			for (let x = 0; x < size; x++, k++) {
+				const east = height[y * size + ((x + 1) % size)]! - height[y * size + ((x || size) - 1)]!;
+				const north = height[((y + 1) % size) * size + x]! - height[((y || size) - 1) * size + x]!;
+				const [u, v] = [-east / (2 * metres), -north / (2 * metres)];
+				const length = Math.hypot(u, v, 1);
+				const p = start + k * 4;
+				pixels[p] = byte(light[k]! * (CONTRAST[name] / 0.5));
+				pixels[p + 1] = byte(u / length);
+				pixels[p + 2] = byte(v / length);
+				pixels[p + 3] = Math.round(Math.min(1, Math.max(0, mark[k]!)) * 255);
+			}
+		}
+	}
+	return pixels;
+}

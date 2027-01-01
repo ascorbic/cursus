@@ -1,0 +1,151 @@
+import { Group } from "three/webgpu";
+import { fullManifest } from "../data/chunks.ts";
+import { CoverStreamer } from "../streaming/cover-streamer.ts";
+import { surfaceTable } from "../streaming/ground-cover.ts";
+import { readGroundWindow } from "../streaming/ground-window.ts";
+import type { JobRunner } from "../streaming/job-runner.ts";
+import type { TileStreamer } from "../streaming/tile-streamer.ts";
+import { CoverRenderer, type CoverStats } from "./cover-renderer.ts";
+import { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./detail-tiers.ts";
+import { DetailSurfaces, WINDOW } from "./detail-surfaces.ts";
+import type { FeatureRenderer } from "./feature-renderer.ts";
+import { groundPalette } from "./palette.ts";
+import type { TerrainRenderer } from "./terrain-renderer.ts";
+
+export interface CloseDetailOptions {
+	streamer: TileStreamer;
+	jobs: JobRunner;
+	terrain: TerrainRenderer;
+	features?: FeatureRenderer;
+	level: DetailLevel;
+}
+
+export interface CloseDetailStats extends CoverStats {
+	/** GPU memory for the textures, which is not in `gpuBytes`. */
+	textureBytes: number;
+}
+
+/** Samples that the square of ground with close-up texture moves by. */
+const MOVE = 32;
+
+/** Everything that is made for one level of detail. */
+interface Made {
+	cover: CoverStreamer;
+	plants: CoverRenderer;
+	surfaces: DetailSurfaces;
+	window: { i: number; j: number } | undefined;
+	busy: boolean;
+}
+
+/**
+ * Plants and textures near the viewer, invented from the classes of ground. Add
+ * `object` to the scene, and call `update` in every frame after the terrain's and
+ * before the streamer's `endFrame`. It does nothing in a world without classes.
+ */
+export class CloseDetail {
+	readonly object = new Group();
+	readonly #options: CloseDetailOptions;
+	#level: DetailLevel = "off";
+	#made: Made | undefined;
+	#lastError: unknown;
+
+	constructor(options: CloseDetailOptions) {
+		this.#options = options;
+		this.object.name = "close detail";
+		this.setLevel(options.level);
+	}
+
+	get level(): DetailLevel {
+		return this.#level;
+	}
+
+	get stats(): Readonly<CloseDetailStats> | undefined {
+		const made = this.#made;
+		return made && { ...made.plants.stats, textureBytes: made.surfaces.bytes };
+	}
+
+	get lastError(): unknown {
+		return this.#made?.cover.lastError ?? this.#lastError;
+	}
+
+	/** Changes the level. Materials are made again, so it can hold up a frame. */
+	setLevel(level: DetailLevel): void {
+		const { streamer, terrain, features } = this.#options;
+		const world = level !== "off" && fullManifest(streamer.world);
+		if (level === this.#level) return;
+		this.#drop();
+		this.#level = world ? level : "off";
+		if (world) this.#made = this.#make(DETAIL_TIERS[level]);
+		terrain.setDetail(this.#made?.surfaces);
+		features?.setDetail(this.#made?.surfaces);
+	}
+
+	update(eye: { easting: number; northing: number; height: number }, seconds: number): void {
+		const made = this.#made;
+		if (!made) return;
+		const { streamer, terrain } = this.#options;
+		const ground = streamer.heightAt(eye.easting, eye.northing);
+		made.cover.update(eye.easting, eye.northing, ground === undefined ? 0 : eye.height - ground);
+		made.plants.update(eye, seconds);
+		this.#follow(made, eye);
+		made.surfaces.update(terrain.originEast, terrain.originNorth, seconds);
+	}
+
+	dispose(): void {
+		this.setLevel("off");
+	}
+
+	#make({ reach, density, textureSize, surfaceRange }: DetailTier): Made {
+		const { streamer, jobs, terrain } = this.#options;
+		const palette = groundPalette(fullManifest(streamer.world)!.classes.table);
+		const cover = new CoverStreamer({ streamer, jobs, palette, reach, density });
+		const plants = new CoverRenderer(cover, terrain);
+		const { spacing } = streamer.grid;
+		const surfaces = new DetailSurfaces({ textureSize, range: surfaceRange, spacing });
+		this.object.add(plants.object);
+		const made: Made = { cover, plants, surfaces, window: undefined, busy: false };
+		jobs.run("detail-textures", { size: textureSize }).then(
+			(pixels) => this.#made === made && surfaces.setTextures(pixels),
+			(error: unknown) => (this.#lastError = error),
+		);
+		return made;
+	}
+
+	/** Keeps the square of ground with close-up texture around the viewer. */
+	#follow(made: Made, { easting, northing }: { easting: number; northing: number }): void {
+		const { streamer, jobs } = this.#options;
+		const { grid } = streamer;
+		const snap = (at: number) => Math.round((at - WINDOW / 2) / MOVE) * MOVE;
+		const i = snap(grid.toI(easting));
+		const j = snap(grid.toJ(northing));
+		if (made.busy || (made.window?.i === i && made.window.j === j)) return;
+		const window = readGroundWindow(streamer, i, j, WINDOW, 0.5);
+		if (!window) return;
+		const shares = surfaceTable(fullManifest(streamer.world)!.classes.table);
+		made.busy = true;
+		jobs
+			.run("surfaces", { codes: window.codes, size: WINDOW, shares })
+			.then(
+				(pixels) => {
+					made.window = { i, j };
+					if (this.#made !== made) return;
+					made.surfaces.setWindow(pixels, i * grid.spacing, j * grid.spacing);
+				},
+				(error: unknown) => {
+					this.#lastError = error;
+					made.window = { i, j };
+				},
+			)
+			.finally(() => (made.busy = false));
+	}
+
+	#drop(): void {
+		const made = this.#made;
+		if (!made) return;
+		this.#made = undefined;
+		this.object.remove(made.plants.object);
+		made.plants.dispose();
+		made.cover.dispose();
+		made.surfaces.dispose();
+	}
+}

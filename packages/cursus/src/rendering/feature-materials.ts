@@ -15,6 +15,7 @@ import {
 	varying,
 	vec3,
 } from "three/tsl";
+import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
 
 /** A colour as a constant, in the linear light that lighting works in. */
@@ -33,10 +34,18 @@ const LEAVES = colour("#587c40");
 const YELLOWER_LEAVES = colour("#78934c");
 const NEEDLES = colour("#35573c");
 
-/** Material for the meshes that `buildSolidMesh` lays out. */
-export function createSolidMaterial(): MeshLambertNodeMaterial {
+/** Material for the meshes that `buildSolidMesh` lays out, with textured stones if given `detail`. */
+export function createSolidMaterial(detail?: DetailSurfaces): MeshLambertNodeMaterial {
 	const surface = attribute<"vec4">("solidSurface", "vec4");
 	const material = new MeshLambertNodeMaterial();
+	if (detail) {
+		const at = varying(positionGeometry);
+		const kind = varying(surface.w).mul(127);
+		const stone = detail.stone(at, varying(surface.xyz).normalize(), kind, WALL);
+		material.normalNode = transformNormalToView(stone.normal).normalize();
+		material.colorNode = stone.colour;
+		return material;
+	}
 	material.normalNode = transformNormalToView(varying(surface.xyz)).normalize();
 	// It is the same all over a solid, so what it is above half way to settles it.
 	const at = varying(surface.w).mul(127);

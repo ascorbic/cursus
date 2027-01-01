@@ -1,0 +1,370 @@
+import { describe, expect, it } from "vite-plus/test";
+import type { GroundClass } from "../src/data.ts";
+import { groundPalette } from "../src/rendering/palette.ts";
+import { CoverStreamer, InlineJobRunner, PLANTS, TileStreamer } from "../src/streaming.ts";
+import { COVER_RULES, coverTable } from "../src/streaming/cover-rules.ts";
+import { buildDetailTextures, DETAIL_LAYERS } from "../src/streaming/detail-textures.ts";
+import {
+	buildGroundCover,
+	buildSurfaces,
+	type CoverData,
+	type CoverInput,
+	COUNT_STEPS,
+	countWithin,
+	fade,
+	FADE_START,
+	PATCH,
+	PATCH_MARGIN,
+	SURFACES,
+	surfaceTable,
+	TRACK_REACH,
+} from "../src/streaming/ground-cover.ts";
+import { readGroundWindow } from "../src/streaming/ground-window.ts";
+import { fixtureFetch, fixtureWorld, tick } from "./helpers.ts";
+
+const NAMES = [
+	"",
+	"building",
+	"tarmac",
+	"chalk_track",
+	"path",
+	"water",
+	"chalk_grassland",
+	"grassland",
+	"winter_cereal",
+	"spring_cereal",
+	"bare_ground",
+	"something_new",
+];
+const TABLE: Record<string, GroundClass> = Object.fromEntries(
+	NAMES.map((name, code) => [String(code), { name, priority: code }]).slice(1),
+);
+const code = (name: string) => NAMES.indexOf(name);
+const SIZE = PATCH + 1 + 2 * PATCH_MARGIN;
+
+/** A patch on a gentle slope, whose class at each sample from its corner is as `classAt` says. */
+function input(
+	classAt: (a: number, b: number) => string,
+	options: Partial<{ i: number; j: number; density: number }> = {},
+): CoverInput {
+	const { i = 3200, j = 1600, density = 1 } = options;
+	const codes = new Uint8Array(SIZE * SIZE);
+	const samples = new Uint16Array(SIZE * SIZE);
+	for (let b = 0; b < SIZE; b++) {
+		for (let a = 0; a < SIZE; a++) {
+			codes[b * SIZE + a] = code(classAt(a - PATCH_MARGIN, b - PATCH_MARGIN));
+			samples[b * SIZE + a] = 20_000 + 10 * a + 4 * b;
+		}
+	}
+	return {
+		window: { i: i - PATCH_MARGIN, j: j - PATCH_MARGIN, size: SIZE, codes, samples },
+		layout: { scale: 0.005, offset: 0, noData: 65535 },
+		spacing: 1,
+		table: coverTable(TABLE),
+		palette: groundPalette(TABLE),
+		density,
+	};
+}
+
+interface Found {
+	x: number;
+	north: number;
+	y: number;
+	height: number;
+	reach: number;
+	plant: string;
+}
+
+function plants(data: CoverData | undefined): Found[] {
+	return Array.from({ length: data?.count ?? 0 }, (_, n) => ({
+		x: data!.feet[n * 4]!,
+		y: data!.feet[n * 4 + 1]!,
+		north: -data!.feet[n * 4 + 2]!,
+		height: data!.feet[n * 4 + 3]!,
+		reach: data!.kinds[n * 4 + 1]! / 255,
+		plant: PLANTS[data!.kinds[n * 4 + 2]!]!,
+	}));
+}
+
+const grass = (found: Found[]) => found.filter(({ plant }) => /^(turf|tuft|cereal)/.test(plant));
+const mean = (values: number[]) => values.reduce((sum, each) => sum + each, 0) / values.length;
+
+describe("buildGroundCover", () => {
+	it("gives the same plants every time, and others elsewhere", () => {
+		const first = buildGroundCover(input(() => "chalk_grassland"))!;
+		expect(buildGroundCover(input(() => "chalk_grassland"))).toEqual(first);
+		const other = buildGroundCover(input(() => "chalk_grassland", { i: 3216 }))!;
+		expect(other.feet).not.toEqual(first.feet);
+	});
+
+	it("puts plants on the ground that is drawn", () => {
+		for (const { x, north, y } of plants(buildGroundCover(input(() => "grassland")))) {
+			expect(y).toBeCloseTo(
+				(20_000 + 10 * (x + PATCH_MARGIN) + 4 * (north + PATCH_MARGIN)) * 0.005,
+				3,
+			);
+		}
+	});
+
+	it("has as many as each class's rule says", () => {
+		for (const name of ["chalk_grassland", "grassland", "winter_cereal", "spring_cereal"]) {
+			const count = grass(plants(buildGroundCover(input(() => name)))).length;
+			const expected = COVER_RULES[name]!.density * PATCH * PATCH;
+			expect(Math.abs(count / expected - 1)).toBeLessThan(0.05);
+		}
+	});
+
+	it("leaves bare what should be, and what it does not know", () => {
+		for (const name of ["", "building", "tarmac", "chalk_track", "path", "water", "bare_ground"]) {
+			expect(buildGroundCover(input(() => name))).toBeUndefined();
+		}
+		expect(buildGroundCover(input(() => "something_new"))).toBeUndefined();
+	});
+
+	it("puts nothing on a way, and thins out towards it", () => {
+		const isWay = (a: number) => a >= 6 && a <= 8;
+		const found = plants(
+			buildGroundCover(input((a) => (isWay(a) ? "chalk_track" : "chalk_grassland"))),
+		);
+		for (const { x } of found) expect(isWay(Math.round(x))).toBe(false);
+		const within = (from: number, to: number) =>
+			found.filter(({ x }) => x >= from && x < to).length / (to - from);
+		expect(within(8.5, 9)).toBeLessThan(within(9.5, 10) * 0.6);
+		expect(within(9.5, 10)).toBeLessThan(within(12, 16));
+	});
+
+	it("keeps crops to their rows", () => {
+		// Rows run along (5, 12) / 13 and are 0.25 m apart.
+		const offsets = plants(buildGroundCover(input(() => "winter_cereal")))
+			.filter(({ x, north }) => x > 0.2 && x < 15.8 && north > 0.2 && north < 15.8)
+			.map(({ x, north }) => {
+				const across = ((3200 + x) * 12 - (1600 + north) * 5) / 13 / 0.25;
+				return Math.abs(across - Math.round(across));
+			});
+		expect(offsets.length).toBeGreaterThan(5000);
+		expect(Math.max(...offsets)).toBeLessThan(0.1);
+	});
+
+	it("gives chalk grassland shorter grass and more flowers than pasture or a verge", () => {
+		const area = (classAt: (a: number, b: number) => string) =>
+			[0, 1, 2, 3, 4, 5].flatMap((n) => plants(buildGroundCover(input(classAt, { i: n * PATCH }))));
+		const chalk = area(() => "chalk_grassland");
+		const pasture = area(() => "grassland");
+		const verge = area((a) => (a < 0 ? "tarmac" : "grassland")).filter(({ x }) => x > 2 && x < 3);
+		const height = (found: Found[]) => mean(grass(found).map((each) => each.height));
+		const flowers = (found: Found[]) => found.length - grass(found).length;
+		expect(height(chalk)).toBeLessThan(height(pasture) * 0.7);
+		expect(height(pasture)).toBeLessThan(height(verge) * 0.7);
+		expect(flowers(chalk)).toBeGreaterThan(flowers(pasture) * 2);
+	});
+
+	it("has a part of the same plants at a lower density", () => {
+		const places = (density: number) =>
+			new Set(
+				plants(buildGroundCover(input(() => "chalk_grassland", { density }))).map(
+					({ x, north }) => `${x},${north}`,
+				),
+			);
+		const few = places(0.4);
+		const many = places(1);
+		expect(few.size / many.size).toBeCloseTo(0.4, 1);
+		expect([...few].every((place) => many.has(place))).toBe(true);
+	});
+
+	it("counts every plant that can still be seen", () => {
+		const data = buildGroundCover(input(() => "chalk_grassland"))!;
+		const reaches = plants(data).map(({ reach }) => reach);
+		expect(data.counts).toHaveLength(COUNT_STEPS + 1);
+		expect(countWithin(data.counts, 0)).toBe(data.count);
+		expect(countWithin(data.counts, 1.01)).toBe(0);
+		for (const distance of [0.05, 0.3, 0.5, 0.77]) {
+			const count = countWithin(data.counts, distance);
+			for (const reach of reaches.slice(count)) expect(fade(distance, reach)).toBe(0);
+		}
+		// Most are only there close to the viewer.
+		expect(countWithin(data.counts, 0.5)).toBeLessThan(data.count * 0.3);
+	});
+});
+
+describe("fade", () => {
+	it("goes smoothly from full size to nothing at the end of a plant's reach", () => {
+		expect(fade(0, 0.5)).toBe(1);
+		expect(fade(0.5 * FADE_START, 0.5)).toBeCloseTo(1, 10);
+		expect(fade(0.5, 0.5)).toBe(0);
+		expect(fade(0.9, 0.5)).toBe(0);
+		let last = 1;
+		for (let distance = 0; distance <= 0.5; distance += 0.005) {
+			const size = fade(distance, 0.5);
+			expect(size).toBeLessThanOrEqual(last);
+			expect(last - size).toBeLessThan(0.06);
+			last = size;
+		}
+	});
+});
+
+describe("buildSurfaces", () => {
+	const shares = surfaceTable(TABLE);
+	const size = 32;
+	const build = (classAt: (a: number, b: number) => string) => {
+		const codes = Uint8Array.from({ length: size * size }, (_, k) =>
+			code(classAt(k % size, Math.floor(k / size))),
+		);
+		return buildSurfaces({ codes, size, shares });
+	};
+	const share = (pictures: Uint8Array, a: number, b: number, surface: (typeof SURFACES)[number]) =>
+		pictures[(b * size + a) * 4 + SURFACES.indexOf(surface)]! / 255;
+
+	it("blends over an edge by the weights that the colours have", () => {
+		const pictures = build((a) => (a < 16 ? "chalk_grassland" : "tarmac"));
+		expect([14, 15, 16, 17].map((a) => share(pictures, a, 9, "tarmac"))).toEqual(
+			[0, 0.25, 0.75, 1].map((value) => Math.round(value * 255) / 255),
+		);
+		expect(share(pictures, 15, 9, "turf")).toBeCloseTo(0.75, 2);
+		expect(share(pictures, 15, 9, "chalk")).toBe(0);
+	});
+
+	it("finds the middle of a track, whichever way it runs", () => {
+		const middle = (pictures: Uint8Array, a: number, b: number) =>
+			(pictures[(size * size + b * size + a) * 4]! / 255) * TRACK_REACH;
+		const straight = build((a) => (a >= 14 && a <= 16 ? "chalk_track" : "grassland"));
+		expect(middle(straight, 15, 16)).toBe(0);
+		for (const a of [14, 16]) expect(Math.abs(middle(straight, a, 16) - 1)).toBeLessThan(0.15);
+		const slanting = build((a, b) => (Math.abs(a - b) <= 2 ? "chalk_track" : "grassland"));
+		expect(middle(slanting, 16, 16)).toBeLessThan(0.05);
+		expect(Math.abs(middle(slanting, 17, 15) - Math.SQRT2)).toBeLessThan(0.15);
+		expect(middle(slanting, 28, 4)).toBe(TRACK_REACH);
+	});
+});
+
+describe("buildDetailTextures", () => {
+	const size = 64;
+	const pixels = buildDetailTextures(size);
+	const at = (layer: number, x: number, y: number, channel: number) =>
+		pixels[((layer * size + y) * size + x) * 4 + channel]!;
+
+	it("comes to nothing when it is averaged, so that it can fade out with distance", () => {
+		for (const layer of DETAIL_LAYERS.keys()) {
+			for (const channel of [0, 1, 2]) {
+				let sum = 0;
+				for (let y = 0; y < size; y++)
+					for (let x = 0; x < size; x++) sum += at(layer, x, y, channel);
+				expect(Math.abs(sum / size ** 2 - 128)).toBeLessThan(1);
+			}
+		}
+	});
+
+	it("repeats without a seam", () => {
+		for (const [layer, name] of DETAIL_LAYERS.entries()) {
+			const step = (x: number) =>
+				mean(
+					Array.from({ length: size }, (_, y) =>
+						Math.abs(at(layer, x, y, 0) - at(layer, (x + 1) % size, y, 0)),
+					),
+				);
+			const inside = mean(Array.from({ length: size - 1 }, (_, x) => step(x)));
+			expect(step(size - 1), name).toBeLessThan(inside * 1.6 + 1);
+		}
+	});
+});
+
+describe("with a streamer", () => {
+	/** Where four tiles of the fixture meet, or as near as it has. */
+	async function corner() {
+		const world = await fixtureWorld();
+		const { grid } = world;
+		const tiles = world.tiles.filter(({ level }) => level === 0);
+		const has = (x: number, y: number) => tiles.some((tile) => tile.x === x && tile.y === y);
+		const tile =
+			tiles.find(({ x, y }) => has(x - 1, y) && has(x, y - 1) && has(x - 1, y - 1)) ??
+			tiles.find(({ x, y }) => has(x - 1, y) || has(x, y - 1))!;
+		return { world, grid, i: tile.x * grid.intervals, j: tile.y * grid.intervals };
+	}
+
+	async function settle(streamer: TileStreamer, each: () => void, done: () => boolean) {
+		for (let n = 0; n < 400 && !done(); n++) {
+			streamer.beginFrame();
+			each();
+			streamer.endFrame();
+			await tick();
+		}
+	}
+
+	it("reads the same ground whichever tile loads first, and nothing until all have", async () => {
+		const { world, grid, i, j } = await corner();
+		const read = async (first: readonly [number, number]) => {
+			const streamer = new TileStreamer({
+				world,
+				jobs: new InlineJobRunner(),
+				fetch: fixtureFetch,
+				concurrency: 1,
+			});
+			const early = streamer.entry(0, grid.tileAt(0, i) + first[0], grid.tileAt(0, j) + first[1]);
+			if (early)
+				await settle(
+					streamer,
+					() => streamer.want(early, 0),
+					() => !!early.tile,
+				);
+			streamer.beginFrame();
+			expect(readGroundWindow(streamer, i - 12, j - 12, 25, 1)).toBeUndefined();
+			streamer.endFrame();
+			let window: ReturnType<typeof readGroundWindow>;
+			await settle(
+				streamer,
+				() => (window = readGroundWindow(streamer, i - 12, j - 12, 25, 1)),
+				() => window !== undefined,
+			);
+			return window!;
+		};
+		const window = await read([0, 0]);
+		expect(window.codes.some((value) => value > 0)).toBe(true);
+		expect(await read([-1, 0])).toEqual(window);
+		expect(await read([0, -1])).toEqual(window);
+	});
+
+	it("keeps patches around the viewer, and as many wherever that is", async () => {
+		const { world, grid, i, j } = await corner();
+		const jobs = new InlineJobRunner();
+		const streamer = new TileStreamer({ world, jobs, fetch: fixtureFetch });
+		const classes = world.manifest.version === 1 ? world.manifest.classes.table : {};
+		const cover = new CoverStreamer({
+			streamer,
+			jobs,
+			palette: groundPalette(classes),
+			reach: 30,
+			density: 0.2,
+		});
+		const [easting, northing] = [grid.toEasting(i), grid.toNorthing(j)];
+		const keys = () => [...cover.patches].map(({ key }) => key).sort();
+		const stand = async (east: number) => {
+			cover.update(easting + east, northing, 0);
+			await settle(
+				streamer,
+				() => cover.update(easting + east, northing, 0),
+				() => cover.waiting === 0,
+			);
+		};
+		await stand(0);
+		const first = keys();
+		const built = new Map([...cover.patches].map(({ key, data }) => [key, data]));
+		expect([...built.values()].some((data) => data !== undefined)).toBe(true);
+		for (const { distance } of cover.patches) expect(distance).toBeLessThan(44);
+		for (let east = 10; east <= 200; east += 10) await stand(east);
+		expect(keys().length).toBeLessThan(first.length * 2);
+		expect(keys().some((key) => first.includes(key))).toBe(false);
+		for (let east = 190; east >= 0; east -= 10) await stand(east);
+		for (const patch of cover.patches) {
+			if (built.has(patch.key)) expect(patch.data).toEqual(built.get(patch.key));
+		}
+		// Nothing more is built for someone high above.
+		const far = new CoverStreamer({
+			streamer,
+			jobs,
+			palette: groundPalette(classes),
+			reach: 30,
+			density: 1,
+		});
+		far.update(easting, northing, 60);
+		expect([...far.patches]).toHaveLength(0);
+	});
+});
