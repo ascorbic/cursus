@@ -29,7 +29,8 @@ export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	chalk_track: { colour: "#ebe6d6", varies: 0.3 },
 	path: { colour: "#b3a67f", varies: 0.5 },
 	tarmac: { colour: "#75736e", varies: 0.15 },
-	bare_ground: { colour: "#a58e6a", varies: 0.6 },
+	// Worn ground on the chalk is pale and chalky, not the brown of ploughed soil.
+	bare_ground: { colour: "#c2b698", varies: 0.6 },
 	built_up: { colour: "#8f9678", varies: 0.5 },
 	building: { colour: "#98938a", varies: 0.1 },
 	water: { colour: "#50738a", varies: 0 },
