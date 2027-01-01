@@ -82,8 +82,10 @@ class Fitting:
     # Without that, rectangles have to fill this much of it between them.
     covers: float = 0.8
     # Where nothing fits: how steep a roof is then taken to be, which is what most houses measure,
-    # and how wide a part with one can be. Its heights have to differ by this share of its rise.
+    # with no more than `tall` from its eaves to its ridge, and how wide it can be. Its heights have
+    # to differ by this share of its rise.
     usual: float = 0.65
+    tall: float = 2.6
     widths: tuple[float, float] = (3.5, 13.0)
     uneven: float = 0.3
 
@@ -524,7 +526,7 @@ def _guessed(
         frame = frame_of(part, angle)
         frame = frame if frame.along >= frame.across else frame.turned()
         over = returns.heights[returns.over(part.buffer(-0.2)) & returns.raised]
-        rise = options.usual * frame.across
+        rise = min(options.usual * frame.across, options.tall)
         middle = float(np.median(over)) if over.size else 0.0
         if first is None:
             narrowest, widest = options.widths
@@ -532,11 +534,11 @@ def _guessed(
                 return []
             if np.ptp(np.percentile(over, [10, 90])) < options.uneven * rise:
                 return []
-            ridge = min(middle + rise / 2, height)
-            eaves = max(ridge - rise, options.eaves)
-            if ridge <= eaves:
+            # The height is that of nearly the highest thing in it, which is the ridge.
+            eaves = max(height - rise, options.eaves)
+            if height <= eaves:
                 return []
-            each = first = Fit("gabled", frame, HIPS[0], eaves, ridge, np.nan, np.nan)
+            each = first = Fit("gabled", frame, HIPS[0], eaves, height, np.nan, np.nan)
         else:
             each = _like(first, frame, middle, options)
         found.append(_roof(each, part))

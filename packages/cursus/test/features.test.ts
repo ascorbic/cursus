@@ -228,9 +228,10 @@ describe("pickFeature", () => {
 		expect(wall.easting).toBeCloseTo(414_870, 3);
 		const roof = down(414_876, 142_204)!;
 		expect(roof.feature!.id).toBe(COTTAGE);
-		expect(roof.height).toBeCloseTo(106.32 + 6.5, 3);
+		// Level, where the lidar has it: the base is the lowest ground under it.
+		expect(roof.height).toBeCloseTo(106.32 + 6.74, 3);
 		// Just over the top.
-		const over = look([414_850, 142_204, 113], [414_876, 142_204, 113]);
+		const over = look([414_850, 142_204, 113.2], [414_876, 142_204, 113.2]);
 		expect(over?.feature?.id).not.toBe(COTTAGE);
 	});
 

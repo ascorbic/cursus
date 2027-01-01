@@ -114,14 +114,20 @@ function sizeOf(building: BuildingRecord, parts: readonly RoofPart[]): Size {
 	};
 }
 
-const STOREY = 2.6;
+/** Storeys under eaves at a height in metres, going by houses whose storeys can be seen. */
+export function storeysUnder(eaves: number): number {
+	if (eaves < 3.75) return 1;
+	return eaves < 6.75 ? 2 : 2 + Math.ceil((eaves - 6.75) / 2.8);
+}
 
 function kindOf({ name }: BuildingRecord, size: Size): HouseKind {
 	const { area, width, eaves, pitch } = size;
 	if (name && /church|chapel|hall/i.test(name)) return "hall";
 	if (area < 36 || (area < 60 && eaves < 3.2)) return "outbuilding";
 	// Barns, hangars and stores are wide for how steep they are. No house is.
-	if (width > 11 && pitch < 0.45 && eaves > 2.6 && !(pitch === 0 && area < 400)) return "shed";
+	if (area > 220 && width > 11 && pitch < 0.45 && eaves > 2.6 && !(pitch === 0 && area < 400)) {
+		return "shed";
+	}
 	return area > 260 ? "block" : "house";
 }
 
@@ -145,7 +151,7 @@ function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKi
 	// Houses of one shape are of one build, so the shape decides, and each row picks a colour.
 	const shape = `${Math.round(size.length)}/${Math.round(size.width)}`;
 	const at = (salt: number) => chance(lead.id, salt);
-	const storeys = Math.max(1, Math.round(size.eaves / STOREY));
+	const storeys = storeysUnder(size.eaves);
 	const made = (wall: Wall, cover: Cover, paleTrim = true): Dress => ({
 		kind,
 		estate,
@@ -203,8 +209,8 @@ function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKi
 		if (!recent) dress.coverTint = chance(shape, 4);
 		return dress;
 	}
-	// The villages. Thatch needs a steep roof, and is on small old houses that stand by themselves.
-	const thatched = size.pitch > 0.62 && size.width < 8.5 && size.area < 230 && at(5) < 0.28;
+	// The villages. Thatch needs a steep roof, and is on small old houses.
+	const thatched = size.pitch > 0.8 && size.width < 9 && size.area < 230 && at(5) < 0.5;
 	const wall = pick<Wall>(
 		at(1),
 		thatched
@@ -299,9 +305,15 @@ export function dressBuildings(
 			const cover: Cover = level && dress.cover !== "metal" ? "felt" : dress.cover;
 			dresses[k] = {
 				...dress,
-				cover: building.cover && building.cover in COVER ? (building.cover as Cover) : cover,
-				wall: building.wall && building.wall in WALL ? (building.wall as Wall) : dress.wall,
-				storeys: Math.max(1, Math.round(own.eaves / STOREY)),
+				cover:
+					building.cover && Object.hasOwn(COVER, building.cover)
+						? (building.cover as Cover)
+						: cover,
+				wall:
+					building.wall && Object.hasOwn(WALL, building.wall)
+						? (building.wall as Wall)
+						: dress.wall,
+				storeys: storeysUnder(own.eaves),
 			};
 		}
 	}

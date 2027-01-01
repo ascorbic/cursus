@@ -1,4 +1,5 @@
 import type { BuildingRecord, Position, RoofForm } from "../data/vectors.ts";
+import { polygonDistance } from "./polygon.ts";
 
 // Everything here is in centimetres, as the records are, and heights are above a building's base.
 
@@ -91,6 +92,22 @@ export function roofParts({ footprint, height, roofs = [] }: Roofed): RoofPart[]
 export function topOf(building: Roofed): number {
 	const { roofs = [], height } = building;
 	return roofs.length > 0 ? Math.max(...roofs.map(({ ridge }) => ridge)) : height;
+}
+
+/**
+ * The highest that a roof comes within `reach` of a position, above the building's base, for
+ * standing something that wide on it. Nothing if no part of the building is that near.
+ */
+export function roofNear(building: Roofed, at: Position, reach: number): number | undefined {
+	let highest: number | undefined;
+	for (const part of roofParts(building)) {
+		const [outer, ...holes] = part.rings.map((ring) => [...ring]);
+		if (polygonDistance({ outer: outer!, holes }, at[0], at[1]) > reach) continue;
+		const steepest = Math.max(...part.slopes.map(({ a, b }) => Math.hypot(a, b)));
+		const height = Math.min(part.ridge, roofHeight(part, at) + steepest * reach);
+		highest = Math.max(highest ?? -Infinity, height);
+	}
+	return highest;
 }
 
 /** What is left of a ring where a value that changes evenly is not below 0. */

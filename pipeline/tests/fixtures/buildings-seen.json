@@ -36,7 +36,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": ["gabled", "inferred", 3.1, 6.3]
+		"roof": ["gabled", "inferred", 4.3, 6.9]
 	},
 	{
 		"feature": "f_13db5f748fb19b8a",
@@ -49,7 +49,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": ["gabled", "inferred", 2.8, 6.7]
+		"roof": ["gabled", "inferred", 4.1, 6.7]
 	},
 	{
 		"feature": "f_c0a245e90f6588d5",
@@ -127,7 +127,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": ["gabled", "inferred", 3.2, 6.5]
+		"roof": ["gabled", "inferred", 3.9, 6.5]
 	},
 	{
 		"feature": "f_967e0d550fb045c7",
@@ -153,7 +153,7 @@
 		"cover": "slate",
 		"form": null,
 		"storeys": 1,
-		"roof": ["gabled", "inferred", 6.8, 8.7]
+		"roof": ["gabled", "inferred", 7.0, 8.9]
 	},
 	{
 		"feature": "f_9e88452a6ad4abdf",
@@ -192,7 +192,7 @@
 		"cover": "slate",
 		"form": null,
 		"storeys": 2,
-		"roof": ["gabled", "inferred", 4.0, 6.9]
+		"roof": ["gabled", "inferred", 4.8, 7.4]
 	},
 	{
 		"feature": "f_ee66eb2064e9ca2f",
@@ -205,7 +205,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 3,
-		"roof": ["gabled", "inferred", 6.3, 10.4]
+		"roof": ["gabled", "inferred", 7.8, 10.4]
 	},
 	{
 		"feature": "f_fcc74b80c3144f37",
@@ -218,7 +218,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": ["gabled", "inferred", 3.1, 6.5]
+		"roof": ["gabled", "inferred", 3.9, 6.5]
 	},
 	{
 		"feature": "f_6d72b0e760d4eee4",
@@ -231,7 +231,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": ["gabled", "inferred", 5.5, 7.7]
+		"roof": ["gabled", "inferred", 5.6, 7.8]
 	},
 	{
 		"feature": "f_2aab9c574d21f3dc",
@@ -309,7 +309,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": ["gabled", "inferred", 5.2, 9.2]
+		"roof": ["gabled", "inferred", 6.6, 9.2]
 	},
 	{
 		"feature": "f_2de4660a635ff09f",

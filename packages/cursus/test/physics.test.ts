@@ -349,11 +349,67 @@ describe("buildings and trees", () => {
 
 	it("puts a player who lands on a building on its roof, and lets them off", async () => {
 		const { walker, walk } = await walkIn("present", 414_876, 142_204);
-		expect(walker.position.height).toBeCloseTo(106.32 + 6.5, 1);
+		// Its roof is level, and its base is the lowest ground under it.
+		expect(walker.position.height).toBeCloseTo(106.32 + 6.75, 1);
 		walk(0, -1, 3);
 		expect(walker.position.northing).toBeLessThan(142_199.5);
 		const ground = walker.collision.heightAt(walker.position.easting, walker.position.northing)!;
 		expect(walker.position.height - ground).toBeLessThan(0.1);
+	});
+
+	/** The fixture with a steep roof on the cottage, whose ridge runs from west to east. */
+	class Gabled extends InlineJobRunner {
+		override async run<Name extends TerrainJobName>(
+			name: Name,
+			input: TerrainJobs[Name]["input"],
+		): Promise<TerrainJobs[Name]["output"]> {
+			const output = await super.run(name, input);
+			if (name !== "vectors") return output;
+			for (const building of (output as TerrainJobs["vectors"]["output"]).records.buildings) {
+				const roof = { form: "gabled", direction: 900, hips: [false, false] } as const;
+				const made = { ...roof, hips: [false, false] as [boolean, boolean], outline: null };
+				building.roofs = [{ ...made, eaves: 300, ridge: 700, source: "measured" }];
+			}
+			return output;
+		}
+	}
+
+	it("never lets a player through a pitched roof, wherever they land on it", async () => {
+		const jobs = new Gabled();
+		for (const northing of [142_201, 142_203.5, 142_206.5]) {
+			const { walker, walk, frame } = await walkIn("present", 414_876, northing, { jobs });
+			const roofAt = (north: number) => 106.32 + 3 + 4 * (1 - Math.abs(north - 142_204) / 4);
+			const check = () => {
+				const { position } = walker;
+				const over = position.northing > 142_200 && position.northing < 142_208;
+				if (!over || position.easting < 414_870 || position.easting > 414_882) return;
+				expect(position.height).toBeGreaterThan(roofAt(position.northing) - 0.1);
+			};
+			// On the slope, and not up at the height of the ridge.
+			for (let k = 0; k < 90; k++) frame();
+			check();
+			expect(walker.position.height).toBeLessThan(roofAt(walker.position.northing) + 0.4);
+			for (const [east, north] of [
+				[1, 0],
+				[0, 1],
+				[-1, -1],
+				[0, 1],
+				[-1, 0],
+			] as const) {
+				for (let k = 0; k < 8; k++) {
+					walk(east, north, 0.1);
+					frame({ ...STILL, jump: true });
+					check();
+				}
+			}
+		}
+	});
+
+	it("stops a player at the wall beneath a pitched roof", async () => {
+		const { walker, walk } = await walkIn("present", 414_862, 142_204, { jobs: new Gabled() });
+		walk(1, 0, 4);
+		expect(walker.position.easting).toBeGreaterThan(414_869.5);
+		expect(walker.position.easting).toBeLessThan(414_869.72);
 	});
 
 	// The gap between the uprights is from easting 415,151.5 to 415,154.5, and the lintel over

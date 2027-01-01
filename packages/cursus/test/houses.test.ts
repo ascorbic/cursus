@@ -1,0 +1,406 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+	type BuildingRecord,
+	decodeVectors,
+	type Polygon,
+	type RoofRecord,
+	type VectorChunk,
+	type WayRecord,
+} from "../src/data.ts";
+import { buildSolidMesh, extrudeSolid } from "../src/streaming.ts";
+import { buildHouseMesh, type HouseMeshData } from "../src/streaming/house-mesh.ts";
+import { COVER, dressBuildings, OPENING, TRIM, WALL } from "../src/streaming/house-rules.ts";
+import { castToSolid } from "../src/streaming/pick.ts";
+import { roofHeight, roofParts, topOf } from "../src/streaming/roof-shape.ts";
+import { solidDistance } from "../src/streaming/solid-shape.ts";
+
+type Position = Polygon["outer"][number];
+
+const box = (west: number, south: number, width: number, depth: number): Position[] => [
+	[west, south],
+	[west + width, south],
+	[west + width, south + depth],
+	[west, south + depth],
+];
+
+const roof = (shape: Partial<RoofRecord> = {}): RoofRecord => ({
+	form: "gabled",
+	direction: 900,
+	hips: [false, false],
+	eaves: 500,
+	ridge: 800,
+	source: "measured",
+	outline: null,
+	...shape,
+});
+
+function building(
+	outer: Position[],
+	roofs: RoofRecord[] = [],
+	more: Partial<BuildingRecord> = {},
+): BuildingRecord {
+	const [easts, norths] = [outer.map(([east]) => east), outer.map(([, north]) => north)];
+	return {
+		id: "f_1",
+		part: 0,
+		class: "building",
+		name: null,
+		state: "intact",
+		version: "observed",
+		confidence: "mapped",
+		bounds: [Math.min(...easts), Math.min(...norths), Math.max(...easts), Math.max(...norths)],
+		footprint: { outer, holes: [] },
+		base: 10_000,
+		height: 700,
+		minHeight: 0,
+		heightSource: "measured",
+		roofs,
+		wall: null,
+		cover: null,
+		...more,
+	};
+}
+
+const chunkOf = (buildings: BuildingRecord[]): VectorChunk => ({
+	blocks: [],
+	buildings,
+	decks: [],
+	sites: [],
+	ways: [],
+});
+
+/** Twelve metres from west to east by eight. */
+const HOUSE = box(1000, 1000, 1200, 800);
+
+describe("roofParts", () => {
+	const at = (shape: Partial<RoofRecord>, east: number, north: number) =>
+		roofHeight(roofParts(building(HOUSE, [roof(shape)]))[0]!, [east, north]);
+
+	it("is level at the building's height if its roof is not known", () => {
+		const [part, ...rest] = roofParts(building(HOUSE));
+		expect(rest).toEqual([]);
+		expect(part).toMatchObject({ form: "flat", eaves: 700, ridge: 700 });
+		expect(roofHeight(part!, [1234, 1567])).toBe(700);
+	});
+
+	it("has the ridge of a gable along its direction, either way round", () => {
+		for (const direction of [900, 2700]) {
+			expect(at({ direction }, 1000, 1400)).toBeCloseTo(800);
+			expect(at({ direction }, 2200, 1400)).toBeCloseTo(800);
+			expect(at({ direction }, 1600, 1000)).toBeCloseTo(500);
+			expect(at({ direction }, 1600, 1600)).toBeCloseTo(650);
+		}
+		expect(at({ direction: 0 }, 1600, 1000)).toBeCloseTo(800);
+		expect(at({ direction: 0 }, 1000, 1400)).toBeCloseTo(500);
+	});
+
+	it("slopes a hip down to its own end, as steeply as the sides", () => {
+		const hipped = { form: "hipped", hips: [false, true] } as const;
+		// It points east, so the end of the ridge is there.
+		expect(at({ ...hipped, hips: [...hipped.hips] }, 2200, 1400)).toBeCloseTo(500);
+		expect(at({ ...hipped, hips: [...hipped.hips] }, 1800, 1400)).toBeCloseTo(800);
+		expect(at({ ...hipped, hips: [...hipped.hips] }, 1000, 1400)).toBeCloseTo(800);
+		const both = { form: "hipped", hips: [true, true] } satisfies Partial<RoofRecord>;
+		expect(at(both, 1000, 1400)).toBeCloseTo(500);
+		expect(at(both, 1600, 1400)).toBeCloseTo(800);
+	});
+
+	it("reaches the ridge of a hipped roof that is shorter than it is wide", () => {
+		const [part] = roofParts(
+			building(box(0, 0, 400, 800), [roof({ form: "hipped", hips: [true, true] })]),
+		);
+		expect(roofHeight(part!, [200, 400])).toBeCloseTo(800);
+		expect(roofHeight(part!, [0, 400])).toBeCloseTo(500);
+	});
+
+	it("rises the way that a single slope points", () => {
+		expect(at({ form: "mono-pitch", direction: 0 }, 1600, 1000)).toBeCloseTo(500);
+		expect(at({ form: "mono-pitch", direction: 0 }, 1600, 1800)).toBeCloseTo(800);
+		expect(at({ form: "mono-pitch", direction: 1800 }, 1600, 1800)).toBeCloseTo(500);
+	});
+});
+
+describe("buildings with roofs as solids", () => {
+	const house = building(HOUSE, [roof()]);
+
+	it("draws the same plain solid whatever their roofs are", () => {
+		expect(buildSolidMesh(chunkOf([house]), 1024)).toEqual(
+			buildSolidMesh(chunkOf([building(HOUSE)]), 1024),
+		);
+	});
+
+	it("collides with the slopes, and with a level top where there are none", () => {
+		const highest = (each: BuildingRecord) =>
+			Math.max(...extrudeSolid(each).positions.filter((_, k) => k % 3 === 1));
+		expect(highest(house)).toBeCloseTo(108, 3);
+		expect(highest(building(HOUSE))).toBeCloseTo(107, 3);
+		expect(topOf(house)).toBe(800);
+	});
+
+	it("is closed but for its floor", () => {
+		for (const shape of [
+			roof(),
+			roof({ form: "hipped", hips: [true, true] }),
+			roof({ form: "mono-pitch", direction: 0 }),
+			roof({ form: "flat", ridge: 500 }),
+		]) {
+			const { positions, index } = extrudeSolid(building(HOUSE, [shape]));
+			// Each line between two corners is between two triangles that go along it opposite ways.
+			const open = new Map<string, number>();
+			const name = (k: number) =>
+				[0, 1, 2].map((axis) => Math.round(positions[k * 3 + axis]! * 100)).join();
+			for (let k = 0; k < index.length; k += 3) {
+				for (let n = 0; n < 3; n++) {
+					const [a, b] = [name(index[k + n]!), name(index[k + ((n + 1) % 3)]!)];
+					if (a === b) continue;
+					if (open.get(`${b}/${a}`)) open.set(`${b}/${a}`, open.get(`${b}/${a}`)! - 1);
+					else open.set(`${a}/${b}`, (open.get(`${a}/${b}`) ?? 0) + 1);
+				}
+			}
+			const left = [...open].filter(([, count]) => count > 0);
+			expect(left).toHaveLength(4);
+			for (const [edge] of left) expect(edge).toMatch(/,9970,.*,9970,/);
+		}
+	});
+
+	it("is met by a line of sight on its slope, and not above it", () => {
+		const down = { x: 1600, y: 1200, z: 12_000, dx: 0, dy: 0, dz: -1 };
+		// Half way up, above 100 m.
+		expect(castToSolid(house, down)).toBeCloseTo(12_000 - 10_650, 0);
+		const over = { x: 1600, y: 0, z: 10_750, dx: 0, dy: 1, dz: 0 };
+		// It meets the slope most of the way to the ridge, and not the wall below.
+		expect(castToSolid(house, over)).toBeCloseTo(1000 + 400 * (250 / 300), 0);
+	});
+
+	it("narrows with height", () => {
+		expect(solidDistance(house, 1600, 900, 10_100, 10_200)).toBeCloseTo(100);
+		expect(solidDistance(house, 1600, 1000, 10_650, 10_900)).toBeCloseTo(200);
+		expect(solidDistance(house, 1600, 1400, 10_790, 10_900)).toBe(0);
+		expect(solidDistance(house, 1600, 1400, 10_800, 10_900)).toBe(Infinity);
+	});
+});
+
+describe("decodeVectors", () => {
+	it("reads buildings from before there were roofs as level, with nothing known of them", () => {
+		const { roofs: _, wall: __, cover: ___, ...old } = building(HOUSE);
+		const chunk = { blocks: [], buildings: [old], sites: [], ways: [] };
+		const bytes = new TextEncoder().encode(JSON.stringify(chunk)).buffer;
+		expect(decodeVectors(bytes).buildings).toEqual([building(HOUSE)]);
+	});
+});
+
+describe("dressBuildings", () => {
+	const terrace = (count: number, west = 1000, name = "t") =>
+		Array.from({ length: count }, (_, k) =>
+			building(box(west + k * 600, 1000, 600, 800), [roof()], { id: `f_${name}${k}` }),
+		);
+	const looks = (buildings: BuildingRecord[]) =>
+		new Map(dressBuildings(buildings).map(({ building: { id }, dress }) => [id, dress]));
+
+	it("is the same every time, in any order, and whatever else is far away", () => {
+		const row = terrace(5);
+		const other = building(box(60_000, 60_000, 1500, 900), [roof()], { id: "f_other" });
+		const first = looks(row);
+		expect(looks([...row].reverse())).toEqual(first);
+		for (const [id, dress] of first) expect(looks([other, ...row]).get(id)).toEqual(dress);
+	});
+
+	it("gives every house of a terrace the same walls and roof", () => {
+		for (let n = 0; n < 40; n++) {
+			const dresses = [...looks(terrace(4, 1000, `${n}-`)).values()];
+			for (const dress of dresses) expect(dress).toEqual(dresses[0]);
+		}
+	});
+
+	it("varies a village, mostly in brick", () => {
+		const walls = new Map<string, number>();
+		for (let n = 0; n < 400; n++) {
+			const alone = building(HOUSE, [roof()], { id: `f_${n}` });
+			const { wall, kind } = dressBuildings([alone])[0]!.dress;
+			expect(kind).toBe("house");
+			walls.set(wall, (walls.get(wall) ?? 0) + 1);
+		}
+		expect(walls.get("brick")! / 400).toBeGreaterThan(0.45);
+		expect(walls.get("brick")! / 400).toBeLessThan(0.7);
+		expect(walls.get("render")).toBeGreaterThan(60);
+		expect(walls.get("banded")).toBeGreaterThan(10);
+	});
+
+	it("thatches only what is small and steep", () => {
+		const covers = (ridge: number, width = 1200) =>
+			Array.from({ length: 200 }, (_, n) => {
+				const each = building(box(0, 0, width, 800), [roof({ ridge })], { id: `f_${n}` });
+				return dressBuildings([each])[0]!.dress.cover;
+			});
+		expect(covers(900).filter((cover) => cover === "thatch").length).toBeGreaterThan(50);
+		expect(covers(700)).not.toContain("thatch");
+		expect(covers(900, 4000)).not.toContain("thatch");
+	});
+
+	it("makes a wide low building a shed without windows", () => {
+		const shed = building(box(0, 0, 4000, 2000), [roof({ eaves: 500, ridge: 750 })]);
+		expect(dressBuildings([shed])[0]!.dress).toMatchObject({ kind: "shed", chimney: false });
+		const { openings } = buildHouseMesh([shed], [], 1024)!;
+		const kinds = new Set(openings.filter((_, k) => k % 4 === 0));
+		expect(kinds).toEqual(new Set([OPENING.none, OPENING.shed]));
+	});
+
+	it("uses what somebody saw in place of the rule, and ignores what it does not know", () => {
+		for (let n = 0; n < 20; n++) {
+			const seen = building(HOUSE, [roof()], { id: `f_${n}`, wall: "render", cover: "thatch" });
+			expect(dressBuildings([seen])[0]!.dress).toMatchObject({ wall: "render", cover: "thatch" });
+			const plain = { ...seen, wall: null, cover: null };
+			const unknown = { ...seen, wall: "gingerbread", cover: "toString" };
+			expect(dressBuildings([unknown])[0]!.dress).toEqual(dressBuildings([plain])[0]!.dress);
+		}
+	});
+});
+
+describe("buildHouseMesh", () => {
+	const vertices = (mesh: HouseMeshData) =>
+		Array.from({ length: mesh.positions.length / 3 }, (_, k) => ({
+			at: [...mesh.positions.subarray(k * 3, k * 3 + 3)],
+			normal: [...mesh.normals.subarray(k * 4, k * 4 + 3)].map((each) => each / 127),
+			fabric: mesh.fabrics[k * 4]!,
+			opening: [...mesh.openings.subarray(k * 4, k * 4 + 4)],
+		}));
+	const isCover = (fabric: number) => fabric > WALL.metal && fabric < TRIM;
+
+	it("has walls on the footprint, and a roof that goes on past them", () => {
+		const made = vertices(buildHouseMesh([building(HOUSE, [roof()])], [], 1024)!);
+		const range = (of: typeof made, axis: number) => {
+			const values = of.map(({ at }) => at[axis]!);
+			return [Math.min(...values), Math.max(...values)];
+		};
+		const walls = made.filter(({ fabric, at }) => fabric <= WALL.metal && at[1]! < 107);
+		expect(range(walls, 0)).toEqual([10, 22]);
+		expect(range(walls, 2)).toEqual([-18, -10]);
+		const [low, high] = range(
+			made.filter(({ fabric }) => isCover(fabric)),
+			2,
+		);
+		expect(low).toBeLessThan(-18.1);
+		expect(high).toBeGreaterThan(-9.9);
+		expect(
+			range(
+				made.filter(({ fabric }) => isCover(fabric)),
+				1,
+			)[1],
+		).toBeCloseTo(108, 3);
+	});
+
+	it("turns every triangle the way that its normal faces", () => {
+		for (const shape of [
+			roof(),
+			roof({ form: "hipped", hips: [true, false], direction: 450 }),
+			roof({ form: "mono-pitch", direction: 0 }),
+		]) {
+			const mesh = buildHouseMesh([building(HOUSE, [shape])], [], 1024)!;
+			const made = vertices(mesh);
+			expect(Math.max(...mesh.index)).toBeLessThan(made.length);
+			for (let k = 0; k < mesh.index.length; k += 3) {
+				const [a, b, c] = [0, 1, 2].map((n) => made[mesh.index[k + n]!]!) as [
+					(typeof made)[0],
+					(typeof made)[0],
+					(typeof made)[0],
+				];
+				const [u, v] = [b, c].map(({ at }) => at.map((each, n) => each - a.at[n]!)) as [
+					number[],
+					number[],
+				];
+				const across = [
+					u[1]! * v[2]! - u[2]! * v[1]!,
+					u[2]! * v[0]! - u[0]! * v[2]!,
+					u[0]! * v[1]! - u[1]! * v[0]!,
+				];
+				const size = Math.hypot(...across);
+				if (size < 1e-4) continue;
+				const facing = across.reduce((sum, each, n) => sum + each * a.normal[n]!, 0) / size;
+				expect(facing).toBeGreaterThan(0.98);
+			}
+		}
+	});
+
+	it("puts the front door on the side of the road, and nothing on a wall between houses", () => {
+		const pair = [0, 1].map((k) =>
+			building(box(1000 + k * 700, 1000, 700, 800), [roof()], { id: `f_${k}` }),
+		);
+		const road: WayRecord = {
+			...building(HOUSE),
+			class: "way.road.minor",
+			bounds: [0, 3000, 5000, 3000],
+			line: [
+				[0, 3000, 100],
+				[5000, 3000, 100],
+			],
+			nodes: [null, null],
+			width: 500,
+			reference: null,
+			surface: null,
+			access: null,
+			oneWay: "no",
+			bridge: false,
+			tunnel: false,
+			layer: 0,
+		};
+		const made = vertices(buildHouseMesh(pair, [road], 1024)!);
+		const doors = made.filter(({ opening }) => opening[3]! > 0);
+		expect(doors.length).toBeGreaterThan(0);
+		// The road is to the north, which is towards negative z.
+		for (const { normal } of doors) expect(normal[2]).toBe(-1);
+		const between = made.filter(({ at, normal }) => at[0] === 17 && Math.abs(normal[0]!) === 1);
+		for (const { opening } of between) expect(opening[0]).toBe(OPENING.none);
+	});
+
+	it("leaves no roof sticking out into the house next door", () => {
+		const pair = [0, 1].map((k) =>
+			building(box(1000 + k * 700, 1000, 700, 800), [roof()], { id: `f_${k}` }),
+		);
+		const made = vertices(buildHouseMesh(pair.slice(0, 1).concat(pair[1]!), [], 1024)!);
+		const covers = made.filter(({ fabric }) => isCover(fabric));
+		const first = covers.filter(({ at }) => at[0]! < 13.5).map(({ at }) => at[0]!);
+		expect(Math.min(...first)).toBeLessThan(10);
+		for (const { at } of covers) {
+			expect(at[0]! <= 9.9 || at[0]! >= 23.9 || Math.abs(at[0]! - 17) < 1e-4).toBe(true);
+		}
+	});
+
+	it("runs the roof of a wing into the slope of the house", () => {
+		const main = box(0, 1000, 1600, 800);
+		const wing = box(500, 400, 500, 600);
+		const outer: Position[] = [
+			[0, 1000],
+			[500, 1000],
+			[500, 400],
+			[1000, 400],
+			[1000, 1000],
+			[1600, 1000],
+			[1600, 1800],
+			[0, 1800],
+		];
+		const house = building(outer, [
+			roof({ outline: main }),
+			roof({ outline: wing, direction: 0, eaves: 400, ridge: 650 }),
+		]);
+		const made = vertices(buildHouseMesh([house], [], 1024)!);
+		const ridge = made.filter(
+			({ at, fabric }) => isCover(fabric) && Math.abs(at[1]! - 106.5) < 1e-3 && at[0] === 7.5,
+		);
+		const furthest = Math.max(...ridge.map(({ at }) => -at[2]!));
+		// The house is as high as the wing two metres in from its wall.
+		expect(furthest).toBeGreaterThan(12);
+		expect(furthest).toBeLessThan(12.5);
+	});
+
+	it("draws a building once, whichever chunks it is in", () => {
+		const over = building(box(-600, 1000, 1000, 800), [roof()]);
+		const shifted = building(box(102_400 - 600, 1000, 1000, 800), [roof()]);
+		const counts = [over, shifted].map((each) => buildHouseMesh([each], [], 1024)?.count ?? 0);
+		expect(counts.reduce((sum, each) => sum + each)).toBe(1);
+		expect(buildHouseMesh([], [], 1024)).toBeUndefined();
+	});
+
+	it("has a cover for every name in the format", () => {
+		expect(new Set([...Object.values(WALL), ...Object.values(COVER), TRIM]).size).toBe(13);
+	});
+});
