@@ -359,14 +359,19 @@ function linear(value: number): number {
 /** Surfaces with a texture of their own close up, in the order of the renderer's layers. */
 export const SURFACES = ["turf", "chalk", "tarmac", "soil"] as const;
 type SurfaceName = (typeof SURFACES)[number];
-/** Numbers for each class in `surfaceTable`: its shares of `SURFACES`, then how much of it is tarmac in good repair. */
-const SHARES = SURFACES.length + 1;
+/** Numbers for each class in `surfaceTable`: its shares of `SURFACES`, then how much of it is each of `SORTS`. */
+const SHARES = SURFACES.length + 2;
 const CHALK = SURFACES.indexOf("chalk");
 const TARMAC = SURFACES.indexOf("tarmac");
 const GOOD = SURFACES.length;
+const CHALKY = GOOD + 1;
+/** Parts of a surface that look different: tarmac in good repair, and soil with the chalk showing. */
+const SORTS = ["good", "chalky"] as const;
 
 /** What each class is made of close up. Those not here have no detail. */
-const SURFACE_OF: Readonly<Record<string, Partial<Record<SurfaceName | "good", number>>>> = {
+const SURFACE_OF: Readonly<
+	Record<string, Partial<Record<SurfaceName | (typeof SORTS)[number], number>>>
+> = {
 	chalk_grassland: { turf: 1 },
 	grassland: { turf: 1 },
 	temporary_grass: { turf: 1 },
@@ -378,7 +383,7 @@ const SURFACE_OF: Readonly<Record<string, Partial<Record<SurfaceName | "good", n
 	winter_cereal: { soil: 1 },
 	spring_cereal: { soil: 1 },
 	arable: { soil: 1 },
-	bare_ground: { soil: 1 },
+	bare_ground: { soil: 1, chalky: 1 },
 	path: { turf: 0.4, soil: 0.6 },
 	chalk_track: { chalk: 1 },
 	tarmac: { tarmac: 1, good: 1 },
@@ -392,7 +397,7 @@ export function surfaceTable(
 	const shares = new Float32Array(256 * SHARES);
 	for (const [code, entry] of Object.entries(table)) {
 		const made = forClass(entry, SURFACE_OF) ?? {};
-		for (const [n, surface] of ([...SURFACES, "good"] as const).entries())
+		for (const [n, surface] of ([...SURFACES, ...SORTS] as const).entries())
 			shares[Number(code) * SHARES + n] = made[surface] ?? 0;
 	}
 	return shares;
@@ -424,8 +429,8 @@ export const SURFACE_PICTURES = 3;
  * colours are; the distance from the middle of a chalk track, in red, with how
  * far leaves close over the ground in green; and for tarmac, the share that is
  * in good repair, in red, and which way the road runs, in green and blue, as the
- * cosine and sine of twice its angle about a middle of 128. Meant to run in a
- * worker.
+ * cosine and sine of twice its angle about a middle of 128, with the share that
+ * is chalky soil in alpha. Meant to run in a worker.
  */
 export function buildSurfaces({
 	codes,
@@ -473,6 +478,7 @@ export function buildSurfaces({
 			if (canopy) pictures[size * size * 4 + k + 1] = Math.round(canopy[b * size + a]! * 255);
 			const road = size * size * 8 + k;
 			pictures[road] = Math.round(sum[GOOD]! * 255);
+			pictures[road + 3] = Math.round(sum[CHALKY]! * 255);
 			pictures[road + 1] = 128 + (turn === undefined ? 0 : Math.round(Math.cos(turn * 2) * 127));
 			pictures[road + 2] = 128 + (turn === undefined ? 0 : Math.round(Math.sin(turn * 2) * 127));
 		}

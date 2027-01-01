@@ -321,6 +321,15 @@ describe("buildSurfaces", () => {
 		for (let a = 0; a < size; a++) expect(share(pictures, a, 9, "tarmac")).toBe(1);
 	});
 
+	it("has the chalk showing in worn ground, and not in ploughed soil", () => {
+		const pictures = build((a) => (a < 16 ? "bare_ground" : "winter_cereal"));
+		const chalky = (a: number) => pictures[(size * size * 2 + 9 * size + a) * 4 + 3]! / 255;
+		expect([14, 15, 16, 17].map(chalky)).toEqual(
+			[1, 0.75, 0.25, 0].map((value) => Math.round(value * 255) / 255),
+		);
+		for (let a = 0; a < size; a++) expect(share(pictures, a, 9, "soil")).toBe(1);
+	});
+
 	it("finds which way a road runs, whatever its grade", () => {
 		const east = build((_, b) => (b >= 12 && b <= 17 ? "tarmac" : "grassland"));
 		expect(road(east, 16, 13).angle).toBeCloseTo(0, 1);
@@ -356,7 +365,7 @@ describe("buildSurfaces", () => {
 		const made = surfaceTable(table);
 		const bare = Object.keys(table).filter(
 			(code) =>
-				made.subarray(Number(code) * 5, Number(code) * 5 + 4).reduce((a, b) => a + b) < 0.99,
+				made.subarray(Number(code) * 6, Number(code) * 6 + 4).reduce((a, b) => a + b) < 0.99,
 		);
 		expect(bare.map((code) => table[code]!.name).sort()).toEqual(["building", "water"]);
 	});

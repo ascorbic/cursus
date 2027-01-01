@@ -60,6 +60,9 @@ const WORN_TARMAC = colour(GROUND_COLOURS.worn_tarmac!.colour);
 const CHALK = colour("#e4dfcd");
 const DAMP_CHALK = colour("#b3a589");
 const FLINT = colour("#4d5056");
+/** Ground that is worn bare on the chalk, and the earth that is trodden into it. */
+const WORN_GROUND = colour(GROUND_COLOURS.bare_ground!.colour);
+const EARTH = colour("#a08d6c");
 const CHALK_BIT = colour("#d9d2bd");
 const SARSEN = colour("#a39e92");
 const SARSEN_BUFF = colour("#b0a183");
@@ -305,8 +308,11 @@ export class DetailSurfaces {
 			const isTarmac = shares.z.greaterThanEqual(most).toVar();
 			const isSoil = shares.w.greaterThanEqual(most).toVar();
 			/** Of the tarmac here, how much is in good repair. The two grades meet at a joint. */
-			const repair = this.#windowAtLayer(at, 2).x.div(shares.z.max(0.01)).toVar();
+			const sorts = this.#windowAtLayer(at, 2).toVar();
+			const repair = sorts.x.div(shares.z.max(0.01)).toVar();
 			const good = smoothstep(0.42, 0.58, repair).toVar();
+			/** Of the soil here, how much has the chalk showing. */
+			const chalky = sorts.w.div(shares.w.max(0.01)).clamp().toVar();
 			const tarmacs = mix(WORN_TARMAC, TARMAC, good).toVar();
 			const layer = select(
 				isChalk,
@@ -314,7 +320,7 @@ export class DetailSurfaces {
 				select(
 					isTarmac,
 					select(repair.greaterThan(0.5), int(2), int(6)),
-					select(isSoil, int(3), int(0)),
+					select(isSoil, select(chalky.greaterThan(0.5), int(1), int(3)), int(0)),
 				),
 			).toVar();
 			// Every sample that depends on how far apart pixels are is taken before any branch.
@@ -394,7 +400,16 @@ export class DetailSurfaces {
 					close.assign(mix(picture, tarmac, isWay));
 				})
 				.ElseIf(isSoil, () => {
-					close.assign(mix(picture.mul(light.mul(0.7).add(0.97)), CHALK_BIT, mark.mul(0.18)));
+					const soil = mix(picture.mul(light.mul(0.7).add(0.97)), CHALK_BIT, mark.mul(0.18));
+					// Broken chalk and flints trodden into a pale ground, with more earth in some places.
+					const earth = smoothstep(-0.1, 0.5, noise.w.add(noise.x.mul(0.6)));
+					const trodden = mix(
+						mix(WORN_GROUND.mul(1.12), EARTH, earth.mul(0.45)).mul(light.mul(0.7).add(1)),
+						FLINT.mul(light.mul(0.9).add(1)),
+						mark.mul(0.6),
+					);
+					bump.assign(mix(0.42, 0.34, chalky));
+					close.assign(mix(soil, mix(picture, trodden, 0.85), smoothstep(0.4, 0.6, chalky)));
 				})
 				.Else(() => {
 					bump.assign(0.13);
