@@ -18,7 +18,7 @@ import brotli
 import numpy as np
 from numpy.typing import NDArray
 
-from cursus_pipeline import heights, rasters, tables
+from cursus_pipeline import heights, rasters, tables, way_profiles
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.errors import CursusError, TaskError
@@ -183,7 +183,7 @@ def classes_task(
         },
         outputs=list(keys.values()),
         run=run,
-        modules=[heights, rasters, tables, tile_grid],
+        modules=[heights, rasters, tables, tile_grid, way_profiles],
     )
 
 

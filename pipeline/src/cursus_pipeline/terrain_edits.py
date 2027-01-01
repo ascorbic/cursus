@@ -14,7 +14,7 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
-from cursus_pipeline import rasters
+from cursus_pipeline import authored, rasters
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import TerrainEdit
 from cursus_pipeline.ea_lidar import Survey
@@ -170,5 +170,5 @@ def shape_task(
         inputs={name: measured_key(surveys[each]) for each, name in names.items()},
         outputs=[shaped_key(reconstruction, tile)],
         run=run,
-        modules=[rasters, tile_grid],
+        modules=[authored, rasters, tile_grid],
     )

@@ -23,7 +23,7 @@ from cursus_pipeline.heights import TileId
 from cursus_pipeline.identity import IdentityError, mint
 from cursus_pipeline.publish import Directory, Published, publish_release
 from cursus_pipeline.store import LayeredStore, LocalStore, S3Store
-from cursus_pipeline.tasks import Result
+from cursus_pipeline.tasks import Result, code_digests
 from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.world import World, WorldError
@@ -272,6 +272,36 @@ def test_changing_modern_evidence_changes_only_the_present(copied: LayeredStore)
     assert all(label.startswith("observe") for label in ran)
     present, _, _ = publish(copied, "present")
     assert present.manifest != before["present"]
+
+
+def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
+    """Add a module here when code in it starts to compute part of a task's output."""
+    _, world, _ = publish(built, "present")
+    found = {
+        task.name: {name.removeprefix("cursus_pipeline.") for name in code_digests(task)}
+        for task in world.tasks.values()
+    }
+    shared = {"rasters", "tiles"}
+    assert found == {
+        "observe-terrain": {"terrain", *shared},
+        "observe-canopy": {"canopy", *shared},
+        "observe-osm": {"observe_osm", "osgb", "tables", "tiles"},
+        "reconstruct-features": {"versions", "authored", "identity", "tables", "tiles"},
+        "reconstruct-graph": {"waygraph", "tables"},
+        "reconstruct-shaped": {"terrain_edits", "authored", *shared},
+        "reconstruct-centrelines": {"way_profiles", "tables", *shared},
+        "reconstruct-ground": {"way_profiles", "heights", "tables", *shared},
+        "reconstruct-solids": {"solids", "tables", *shared},
+        "reconstruct-classes": {"classes", "heights", "tables", "way_profiles", *shared},
+        "reconstruct-trees": {"trees", "solids", "tables", *shared},
+        "bake-heights": {"terrain", "heights", *shared},
+        "bake-heights-coarse": {"terrain", "heights"},
+        "bake-classes": {"classes", "heights", *shared},
+        "bake-classes-coarse": {"classes", "heights", *shared},
+        "bake-vectors": {"vectors", "heights", "tables"},
+        "bake-trees": {"vectors", "heights", "tables"},
+        "bake-redirects": {"world", "heights", "identity"},
+    }
 
 
 # Incremental builds.

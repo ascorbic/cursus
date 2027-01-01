@@ -12,7 +12,7 @@ import rasterio
 import shapely
 from numpy.typing import NDArray
 
-from cursus_pipeline import rasters, tables
+from cursus_pipeline import rasters, solids, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.canopy import canopy_key
@@ -221,7 +221,7 @@ def trees_task(
         },
         outputs=[trees_key(plan.name, tile)],
         run=run,
-        modules=[rasters, tables, tile_grid],
+        modules=[rasters, solids, tables, tile_grid],
     )
 
 
