@@ -119,6 +119,7 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | Command                                                                                                  | Module                     |
 | -------------------------------------------------------------------------------------------------------- | -------------------------- |
 | `cursus observe osm`                                                                                     | `observe_osm.py`           |
+| `cursus observe cover`                                                                                   | `observe_cover.py`         |
 | `cursus observe canopy`                                                                                  | `canopy.py`                |
 | `cursus reconstruct features`                                                                            | `versions.py`              |
 | `cursus reconstruct graph`                                                                               | `waygraph.py`              |

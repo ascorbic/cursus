@@ -46,20 +46,27 @@ Each tile file holds `259` by `259` unsigned 8-bit integers (`uint8`, `67,081` r
 
 The table so far:
 
-| Code | Name              | Priority |
-| ---- | ----------------- | -------- |
-| `1`  | `building`        | `120`    |
-| `2`  | `tarmac`          | `110`    |
-| `3`  | `chalk_track`     | `100`    |
-| `4`  | `path`            | `90`     |
-| `5`  | `water`           | `80`     |
-| `6`  | `woodland`        | `70`     |
-| `7`  | `chalk_grassland` | `60`     |
-| `8`  | `arable`          | `50`     |
-| `9`  | `grassland`       | `40`     |
-| `10` | `scrub`           | `30`     |
-| `11` | `bare_ground`     | `20`     |
-| `12` | `built_up`        | `10`     |
+| Code | Name              | Priority | What it is                                                                        |
+| ---- | ----------------- | -------- | --------------------------------------------------------------------------------- |
+| `1`  | `building`        | `120`    | Building footprint.                                                               |
+| `2`  | `tarmac`          | `110`    | Sealed way.                                                                       |
+| `3`  | `chalk_track`     | `100`    | Unsealed way: chalk, stone, gravel or earth.                                      |
+| `4`  | `path`            | `90`     | Trodden footpath.                                                                 |
+| `5`  | `water`           | `80`     | Open water.                                                                       |
+| `6`  | `woodland`        | `70`     | Floor of a wood.                                                                  |
+| `7`  | `chalk_grassland` | `60`     | Lowland calcareous grassland.                                                     |
+| `8`  | `arable`          | `50`     | Farmed land whose crop is not one of those below, or is not known.                |
+| `9`  | `grassland`       | `40`     | Permanent pasture, verges and mown grass.                                         |
+| `10` | `scrub`           | `30`     | Scrub and heath.                                                                  |
+| `11` | `bare_ground`     | `20`     | Bare ground that is not a way.                                                    |
+| `12` | `built_up`        | `10`     | Yards, gardens and the rest of a built-up area.                                   |
+| `13` | `winter_cereal`   | `58`     | Autumn-sown wheat, barley or oats: green in spring.                               |
+| `14` | `spring_cereal`   | `56`     | Spring-sown cereal: bare soil in early spring.                                    |
+| `15` | `oilseed_rape`    | `54`     | Oilseed rape: yellow in late spring.                                              |
+| `16` | `temporary_grass` | `45`     | Grass sown as a crop.                                                             |
+| `17` | `rough_grassland` | `35`     | Unimproved grass, fen and felled woods, with no claim that it is chalk grassland. |
+
+A client must expect classes that it does not know, as the table grows. What gives each class in the present day is in [features.md](features.md#ground-classes).
 
 ## Chunks
 

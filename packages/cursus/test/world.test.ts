@@ -92,7 +92,7 @@ describe("a version 1 world", () => {
 		expect(await at(present, 414876.5, 142204.5)).toBe("building");
 		expect(await at(present, 415060.5, 142230.5)).toBe("tarmac");
 		expect(await at(present, 414990.5, 142150.5)).toBe("chalk_track");
-		expect(await at(present, 414970.5, 142220.5)).toBe("grassland");
+		expect(await at(present, 414970.5, 142220.5)).toBe("rough_grassland");
 		expect(await at(past, 414970.5, 142220.5)).toBe("woodland");
 		// Outside the invented place, in a tile that is partly in it.
 		expect(await at(present, 414790.5, 142100.5)).toBeUndefined();

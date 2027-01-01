@@ -47,7 +47,9 @@ Files use **GeoParquet** (Apache Parquet storing geometries as **well-known bina
 
 Deferred beyond phase 2: Trees Outside Woodland, and barriers (fences, hedges and walls).
 
-Only `osm` has a producer so far. Elements tagged as proposed are dropped in Observe: those where `proposed` is the value of one of the keys that the mirror selects by, or that have `proposed=yes`.
+In `osm`, elements tagged as proposed are dropped in Observe: those where `proposed` is the value of one of the keys that the mirror selects by, or that have `proposed=yes`. In `woods_nfi`, the clearings that the inventory draws inside woods (category `Non woodland`) are dropped. Both are counted in the task's record.
+
+The other four layers are read by `observe_cover.py` from the pages that `wfs.py` and `forest_inventory.py` mirror. A tile counts as mirrored only if every layer of the service was asked about it, and the task fails if a page is missing. `cursus observe cover` makes them.
 
 ### Rows and columns
 
@@ -59,7 +61,7 @@ Only `osm` has a producer so far. Elements tagged as proposed are dropped in Obs
 | `role`           | The part the element plays: `way`, `building`, `wood`, `site`, `water`, `landuse`, `cover`, or `crop`.                               |
 | `source`         | Source name.                                                                                                                         |
 | `source_version` | Release or snapshot identifier of the source.                                                                                        |
-| `retrieved`      | When the source data was fetched.                                                                                                    |
+| `retrieved`      | When the source data was fetched, or null if the response does not say, as for `woods_nfi`.                                          |
 | `observed_from`  | Start of the period in which the source actually observed the feature, or null when unknown.                                         |
 | `observed_to`    | End of the period in which the source actually observed the feature, or null when unknown.                                           |
 | `observed_basis` | Where `observed_from` and `observed_to` come from.                                                                                   |
@@ -74,20 +76,24 @@ All other columns are strings. Dates are ISO 8601, and may be a year, a year and
 
 The vocabulary of classes so far:
 
-| Role       | Classes                                                                                |
-| ---------- | -------------------------------------------------------------------------------------- |
-| `way`      | `way.road.major`, `way.road.minor`, `way.road.service`, `way.track`, `way.path`        |
-| `building` | `building`                                                                             |
-| `wood`     | `wood`                                                                                 |
-| `site`     | `site.barrow`, `site.stone` (one standing or fallen stone), `site.monument` (the rest) |
-| `water`    | `water.area`, `water.line`                                                             |
-| `landuse`  | `landuse`, with the kind of land in the attribute `value`, such as `landuse=meadow`    |
+| Role       | Classes                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `way`      | `way.road.major`, `way.road.minor`, `way.road.service`, `way.track`, `way.path`                                                                                                                                                                                                                                                                                                                           |
+| `building` | `building`                                                                                                                                                                                                                                                                                                                                                                                                |
+| `wood`     | `wood`                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `site`     | `site.barrow`, `site.stone` (one standing or fallen stone), `site.monument` (the rest)                                                                                                                                                                                                                                                                                                                    |
+| `water`    | `water.area`, `water.line`                                                                                                                                                                                                                                                                                                                                                                                |
+| `landuse`  | `landuse`, with the kind of land in the attribute `value`, such as `landuse=meadow`                                                                                                                                                                                                                                                                                                                       |
+| `cover`    | `cover.arable`, `cover.bare_ground`, `cover.built_up`, `cover.fen`, `cover.grassland.chalk`, `cover.grassland.improved`, `cover.grassland.meadow`, `cover.grassland.rough`, `cover.grassland.wet`, `cover.heath`, `cover.orchard`, `cover.scrub`, `cover.water`, `cover.wood`, `cover.wood.broadleaved`, `cover.wood.conifer`, `cover.wood.felled`, `cover.wood.mixed`, `cover.wood.young`, `cover.other` |
+| `crop`     | `crop.barley.spring`, `crop.barley.winter`, `crop.beans.spring`, `crop.beans.winter`, `crop.cover`, `crop.fallow`, `crop.grass.permanent`, `crop.grass.temporary`, `crop.maize`, `crop.none` (not farmed), `crop.oats.spring`, `crop.oats.winter`, `crop.oilseed.winter`, `crop.peas.spring`, `crop.potato`, `crop.wheat.spring`, `crop.wheat.winter`, `crop.other`                                       |
 
-The names in `attrs` are `name`, `reference`, `surface`, `grade` (1 to 5), `levels`, `height` (metres), `access`, `one_way` (`forward` or `backward`, along the way as it is drawn), `bridge`, `tunnel`, `layer` and `value`. The `landuse` role is recorded, but the phase 2 ground classes do not use it.
+The names in `attrs` are `name`, `reference`, `surface`, `grade` (1 to 5), `levels`, `height` (metres), `access`, `one_way` (`forward` or `backward`, along the way as it is drawn), `bridge`, `tunnel`, `layer`, `value`, `reliability` and `probability`. `value` is the source's own word for what something is: for a building, such as `building=house` or `man_made=clarifier`, and for `cover` and `crop`, the value that gave the class, such as `AC66`. `reliability` is Living England's, and `probability` the crop map's. A source value that the code does not know gives `cover.other` or `crop.other`, and is counted in the task's record.
+
+`habitat`, `landcover` and `woods_nfi` rows have the role `cover`, and never `wood`, which is a kind with an identity. The `landuse` role is recorded, but the phase 2 ground classes do not use it.
 
 Node identifiers carry their source, such as `osm:node/123`. An element whose geometry does not suit a role, such as an archaeological site drawn as an open line, has no row for that role. It is counted in the task's record.
 
-`observed_from` and `observed_to` are kept separate from `source_version` and `retrieved` because a release date is not an observation date. In the Priority Habitats Inventory's September 2026 release, some chalk grassland polygons rest on surveys from the 1990s and the 1970s. An OpenStreetMap edit timestamp records when tags were edited, not when the thing was seen, so for `osm` both are null and `observed_basis` is `unknown`.
+`observed_from` and `observed_to` are kept separate from `source_version` and `retrieved` because a release date is not an observation date. In the Priority Habitats Inventory's September 2026 release, some chalk grassland polygons rest on surveys from the 1990s and the 1970s. An OpenStreetMap edit timestamp records when tags were edited, not when the thing was seen, so for `osm` both are null and `observed_basis` is `unknown`. For `habitat` they are the years in the name of the survey, where it has any. For `landcover` and `crops` they are the years of the release, and for `woods_nfi` they are null.
 
 ### Ownership and coverage
 
@@ -313,7 +319,7 @@ A reconstruction is an authored JSON file, `authored/reconstructions/<name>.json
 	"name": "present",
 	"target": "2027-01-01",
 	"dates": "possible",
-	"observations": ["osm"],
+	"observations": ["osm", "habitat", "landcover", "crops", "woods_nfi"],
 	"layers": {
 		"classes": { "producer": "classified", "evidence": "observed", "fallback": "grassland" },
 		"vegetation": { "producer": "detected", "evidence": "observed" },
@@ -442,7 +448,7 @@ Phase 2 needs one convincing track and adversarial seam tests, not a general roa
 
 ## Derived layers, present-day producers
 
-These are the first crude producers for phase 2; they are expected to change in later phases. Each writes, for a source tile, under `work/reconstruct/reconstruction=<name>/`:
+These are the producers for phase 2. Every number here is provisional, and is a parameter of its task; they are expected to change in later phases. Each writes, for a source tile, under `work/reconstruct/reconstruction=<name>/`:
 
 | Layer                | Path                                | Contents                                                                                                                                                                                                                                   |
 | -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -450,26 +456,88 @@ These are the first crude producers for phase 2; they are expected to change in 
 |                      | `classes/tile=<tile>/counts.npz`    | For each code, how many samples have it in each block of `8` by `8`, which is what the coarsest levels are made from.                                                                                                                      |
 |                      | `classes/tile=<tile>/coverage.json` | The runtime class tiles that it has data for.                                                                                                                                                                                              |
 | Buildings and blocks | `solids/tile=<tile>/solids.parquet` | `record` (`building` or `block`), `feature`, `part` (which polygon of the feature), `base`, `height`, `height_source` (`measured`, `inferred` or `authored`), `class`, `name`, `state`, `version`, `confidence`, `geometry`, `owner_tile`. |
-| Trees                | `trees/tile=<tile>/trees.parquet`   | `easting`, `northing`, `ground`, `height`, `crown` (`0` if unknown) and `type` (a code), in metres. Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                                     |
+| Trees                | `trees/tile=<tile>/trees.parquet`   | `easting`, `northing`, `ground`, `height`, `crown` (radius, `0` if unknown) and `type` (a code), in metres. Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                             |
 
-- **Ground classes:** one class per sample of the terrain's lattice. Priority, highest first:
-  1. building footprints
-  2. ways at their class width (tarmac, or bare chalk for unsurfaced tracks)
-  3. water
-  4. woodland
-  5. Priority Habitats Inventory chalk grassland
-  6. Crop Map of England (arable by crop, temporary and permanent grass, with speckle classes dropped)
-  7. Living England as fallback
+#### Ground classes
 
-  So far there are only building footprints, ways and the reconstruction's fallback class. Roads are tarmac unless their surface says otherwise, and tracks are chalk unless it says that they are paved. Bridges, tunnels and ways on another layer do not mark the ground.
+One class per sample of the terrain's lattice. Priority, highest first:
 
-  Finding bare chalk away from mapped tracks, from lidar intensity and rut relief, is a side experiment in phase 2, not a dependency.
+1. building footprints
+2. ways at their class width, by their surface
+3. water: OpenStreetMap's areas, and its lines at a width by kind (rivers and canals `10` m, streams `2` m, others `1.5` m, and none for those in a tunnel)
+4. woodland: the National Forest Inventory, over the woods of OpenStreetMap. Inventory woods that are felled or being prepared for planting are `rough_grassland`, and its shrub is `scrub`
+5. Priority Habitats Inventory lowland calcareous grassland, as `chalk_grassland`
+6. Living England's built-up land and water, which it copies from a survey map
+7. Crop Map of England
+8. the rest of Living England
+9. the reconstruction's fallback class
 
-- **Buildings:** the footprint comes from the feature, the base from the reconstructed terrain, and the height from a high percentile of the canopy height model within the footprint. Where that reads implausibly low (on the first tile `15` of `1,619` buildings read under `2` m, probably built after the 2021 flight), a default by class is used and the height is marked `inferred`. The percentile is the `95`th, `2` m is the lowest that is believed for a building and `0.5` m for a stone, and the defaults are `6` m and `2` m. Where the version has a `height` or `levels` (at `3` m each), that is used instead of the default. The base is the lowest ground under the footprint.
+Living England's built-up land is above the crop map because crop cells are `69` m across and do not stop at the edge of a village: below them, grass cells covered much of Larkhill. Parts of it narrower than `15` m are left out, as they are the verges of roads.
 
-- **Trees:** local maxima of the canopy height model, after masking building footprints, ways and sites with standing structures. Without the site mask the detector plants trees on Stonehenge, where the canopy height model reaches `6.5` m over the stones. Type comes from the National Forest Inventory where the point falls in a wood. There is no species yet. So far every type is unknown and no crown is measured. A tree is from `3` to `45` m high, is the highest sample within `3` samples each way, and is more than `2` m from a building or a stone. A building demolished since the flight will read as a tree.
+**Crops.** Winter wheat, barley and oats are `winter_cereal`, and spring ones `spring_cereal`. Oilseed rape, temporary grass and permanent grass (`grassland`) have a class each, and anything else grown is `arable`. Cells that are not farmed (trees and scrub, non-vegetated land and water) are left to Living England. So are the classes that are mostly speckle (cover crop, maize and fallow), unless at least three of a cell's six neighbours agree on a class, which it then takes. Any other cell with fewer than two neighbours like it is treated in the same way, except that it keeps its own class if they do not agree.
 
-- **Placeholder landmark:** the individual stones of Stonehenge are polygons in OpenStreetMap. Each is a `site` feature of class `site.stone`, and also gives a `block` record with the same feature ID, with its height from the canopy height model where plausible and a default otherwise, marked `conjectural`.
+**Living England.** Segments whose reliability is `Low` or `Very Low` are left out. "Unimproved grassland" and fen are `rough_grassland`, which is not a claim that it is chalk grassland.
+
+**Edges.** The crop map has hexagonal edges and Living England has steps of `10` m, and neither is real. Both are smoothed: a sample takes the class with the most weight around it, where weight falls off in a straight line, each way, to nothing at `56` m for crops and `12` m for land cover. That is less than the margin of `touches`, so what each tile looks at reaches as far as it needs to. An edge that comes out smooth is no more accurate than before.
+
+**Ways.** The first of these that applies:
+
+| A way with                                                                                                                          | Is                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| A sealed surface: `asphalt`, `concrete`, `paved`, `paving_stones`, `sett`, `chipseal` or `metal`                                    | `tarmac`                               |
+| Surface `grass`, or track grade 5                                                                                                   | Grass                                  |
+| Track grade 4                                                                                                                       | Two wheel lines, with grass in between |
+| A loose surface: `gravel`, `fine_gravel`, `pebblestone`, `compacted`, `dirt`, `earth`, `ground`, `mud`, `rock`, `sand` or `unpaved` | `chalk_track`                          |
+| Track grade 2 or 3                                                                                                                  | `chalk_track`                          |
+| Track grade 1, or the class of a road                                                                                               | `tarmac`                               |
+| The class of a path                                                                                                                 | `path`                                 |
+| Nothing else, which leaves tracks with no tags                                                                                      | `chalk_track`                          |
+
+Grass ways turn what is under them into `grassland`, apart from water and the classes that are grass already. The two lines of a grade 4 track are each `1` m wide, with `1` m of grass between them, and are `chalk_track`. Bridges, tunnels and ways on another layer do not mark the ground. Where ways meet, tarmac is on top, then chalk, then paths.
+
+Bare chalk is placed from the map in this way and no other. An experiment on the first tile showed that it cannot be told from lidar.
+
+#### Buildings
+
+The footprint comes from the feature, and the base is the lowest reconstructed ground under it. The height is the `95`th percentile of the canopy height model within the footprint, and is marked `measured`, unless:
+
+- it is under `2` m: the building is probably newer than the flight;
+- the footprint is under `200` m2 and the height is over `1.6` times the median within it: a tree hangs over it, and the height is taken to be `1.25` times the median, which is what houses in the open have;
+- the footprint is under `200` m2 and the height is still over `12` m: a tree covers it all. Towers, churches and silos are let off this rule and the last;
+- it is a sewage works' clarifier (`man_made=clarifier`), which is level with the ground.
+
+Where no height can be measured it is the version's `height`, or `3` m for each of its `levels`, or a default by kind, and is marked `inferred` (or `authored`):
+
+| Kind, from `value`                                           | Default (m) |
+| ------------------------------------------------------------ | ----------- |
+| House, detached, semi-detached, terrace, residential, hangar | `7.5`       |
+| Barn, farm building                                          | `6.5`       |
+| Bungalow                                                     | `5`         |
+| Garage, bunker, roof                                         | `4`         |
+| Hut                                                          | `3.5`       |
+| Row of garages, shed, greenhouse, static caravan             | `3`         |
+| Church                                                       | `12`        |
+| Clarifier                                                    | `1`         |
+| Any other, with a footprint under `30` m2                    | `3`         |
+| Any other                                                    | `6`         |
+
+#### Trees
+
+Tree tops are the local maxima of a canopy height model that has been smoothed over `3` by `3` samples. A top has to be the highest within a distance that grows with its height, because a tall tree has a wide crown: `1.5` m, or `2.5` m from `8` m high, `3.5` m from `14` m and `4.5` m from `20` m. Its height is the highest measurement within one sample of the top, and has to be from `3` to `45` m.
+
+The crown is followed from the top in eight directions, until the canopy falls below half the tree's height or has risen by `1` m towards another tree, for up to `8` m. The radius is the median of the eight.
+
+Tops are not trees if they are:
+
+- on a way, or within `2` m of a building or of a site with standing structures (`site.stone`). Without that mask the detector plants trees on Stonehenge, where the canopy height model reaches `6.5` m over the stones;
+- a pole or a wire: fewer than `4` of the `9` samples at the top are above half its height;
+- a flat roof that the map does not have: the `25` samples around the top are within `0.5` m of a plane, or the `9` within `0.1` m, as a root mean square.
+
+The type is that of the National Forest Inventory wood that the tree stands in, if the inventory calls it broadleaved, conifer or mixed, and otherwise `unknown`. There is no species yet. A building demolished since the flight, which has a pitched roof, can still read as trees.
+
+#### Placeholder landmark
+
+The individual stones of Stonehenge are polygons in OpenStreetMap. Each is a `site` feature of class `site.stone`, and also gives a `block` record with the same feature ID, marked `conjectural`. Its height is from the canopy height model where that reads at least `0.5` m. The lidar misses most stones, which are narrower than the gaps between its points. Those are `0.5` m high if they cover `5` m2 or more, as that is a stone lying down, and `1.5` m if they are smaller.
 
 ### Producers for other reconstructions
 
@@ -507,4 +575,4 @@ To be settled before the model is frozen in phase 3:
 
 - Whether to group `way` mapping segments into named roads (for example, The Packway in Larkhill is 32 OpenStreetMap ways on the first tile).
 - At full extent the identity ledger holds tens of thousands of rows: whether it stays in git or moves to an object whose hash is pinned in git.
-- Tuning the way-profile height-change cap (starting at `0.3` m) and whether bare chalk away from mapped tracks can be classified from lidar intensity and rut relief.
+- Tuning the way-profile height-change cap (starting at `0.3` m) and whether anything else can find bare chalk away from mapped tracks, as lidar cannot.

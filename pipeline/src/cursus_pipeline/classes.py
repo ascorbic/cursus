@@ -241,7 +241,7 @@ LAND_COVER = {
     "cover.wood.broadleaved": "woodland",
     "cover.wood.conifer": "woodland",
 }
-# These are copied from a survey map, so they have true edges, and go over the crop map.
+# These are copied from a survey map, so they are true to a few metres, and go over the crop map.
 SURVEYED = frozenset({"cover.built_up", "cover.water"})
 UNRELIABLE = frozenset({"Low", "Very Low"})
 
@@ -328,33 +328,27 @@ def observed_cover(
 ) -> Codes:
     """What covers a tile below its ways and buildings, by the rows of each layer there is."""
     land = rows.get("landcover", ())
-    reach = 2 * options.land_cover_edge
-    codes = soften(
-        burn(
-            tile,
-            [
-                (each.geometry, CODES[LAND_COVER[each.class_]])
-                for each in land
-                if each.class_ in LAND_COVER
-                and each.class_ not in SURVEYED
-                and each.attrs.get("reliability") not in UNRELIABLE
-            ],
-            reach,
-        ),
-        options.land_cover_edge,
-        fill=True,
-    )
-    reach = 2 * options.crop_edge
-    cells = clean_crops(rows.get("crops", ()))
-    crops = soften(
-        burn(tile, [(shape, CODES[name]) for shape, name in cells], reach), options.crop_edge
-    )
-    codes = np.where(crops == NO_DATA, codes, crops)
-
     urban = shapely.union_all([each.geometry for each in land if each.class_ == "cover.built_up"])
     half = options.built_up / 2
+    urban = urban.buffer(-half).buffer(half * 1.5).intersection(urban)
     shapes = [
-        (urban.buffer(-half).buffer(half * 1.5).intersection(urban), "built_up"),
+        (each.geometry, CODES[LAND_COVER[each.class_]])
+        for each in land
+        if each.class_ in LAND_COVER
+        and each.class_ not in SURVEYED
+        and each.attrs.get("reliability") not in UNRELIABLE
+    ]
+    reach = 2 * options.land_cover_edge
+    codes = soften(burn(tile, shapes, reach), options.land_cover_edge, fill=True)
+    cells = [(shape, CODES[name]) for shape, name in clean_crops(rows.get("crops", ()))]
+    crops = soften(burn(tile, cells, 2 * options.crop_edge), options.crop_edge)
+    codes = np.where(crops == NO_DATA, codes, crops)
+    if not urban.is_empty:
+        # On its own, so that it does not fill in the gaps in the rest.
+        town = soften(burn(tile, [(urban, CODES["built_up"])], reach), options.land_cover_edge)
+        codes = np.where(town == NO_DATA, codes, town)
+
+    marks = [
         *((each.geometry, "water") for each in land if each.class_ == "cover.water"),
         *(
             (each.geometry, "chalk_grassland")
@@ -368,7 +362,7 @@ def observed_cover(
         ),
         *((shape, "water") for shape in _water(rows.get("osm", ()), options)),
     ]
-    over = burn(tile, [(shape, CODES[name]) for shape, name in shapes if not shape.is_empty])
+    over = burn(tile, [(shape, CODES[name]) for shape, name in marks])
     return np.where(over == NO_DATA, codes, over)
 
 
