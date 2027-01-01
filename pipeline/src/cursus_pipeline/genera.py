@@ -265,10 +265,17 @@ def decide(evidence: Evidence, rule: Rule) -> Found:
     evergreen = np.where(own == NONE, PINE, own)
     settle("stays green", inside & stays, GREEN, evergreen, LEAF_INFERRED)
 
-    beech = (genus == BEECH) & (evidence.confidence >= rule.sure) & (leading[BARE] == BEECH)
+    # Conifers that lose their needles are larch, and one such wood has been seen, which the species
+    # map calls beech. But most woods with these readings were broadleaves that the inventory has
+    # wrong, and nothing here tells the two apart. So which genus it is stays open.
+    open_ = conifer | (evidence.inventory == INVENTORY.index("Mixed mainly conifer"))
+
+    beech = (
+        ~open_ & (genus == BEECH) & (evidence.confidence >= rule.sure) & (leading[BARE] == BEECH)
+    )
     settle("beech", inside & loses & beech, BARE, genus, BOTH_INFERRED)
 
-    deciduous = np.where(habit == BARE, genus, leading[BARE])
+    deciduous = np.where(open_, NONE, np.where(habit == BARE, genus, leading[BARE]))
     settle("loses leaves", inside & loses, BARE, deciduous, LEAF_INFERRED)
 
     # Greenness is no help, so go by the other two. Where they disagree, a wood that is called
@@ -444,8 +451,7 @@ def summary(found: Found, evidence: Evidence) -> dict[str, Json]:
             "all": int(conifer.sum()),
             "deciduous": int((conifer & deciduous[found.kind]).sum()),
         },
-        # Of these a few may be larch. Most that were looked at on the ground were broadleaves, and
-        # crowns seen from above do not tell them apart.
+        # Those whose genus is left open because they could be.
         "could_be_larch": int((mostly & falls).sum()),
         "mapped_larches": {
             "in_woods": int(larch.sum()),

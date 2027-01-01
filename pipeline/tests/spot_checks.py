@@ -1,9 +1,10 @@
 """Trees that someone has looked at, and what the sources say where they stand.
 
 `fixtures/spot-checks.json` has a place for each. To add one, put in where it is in British National
-Grid, the date of the photograph, and what was seen: `evergreen`, `deciduous` or `mixed`. Then run
-this file where the sources are mirrored and the trees of its tile are built, which fills in the
-trees within 30 m and what each source says of them. `test_genera.py` checks that the rule agrees.
+Grid, the date of the photograph, and what was seen: `evergreen`, `deciduous` or `mixed`. Give a
+`genus` only if that is sure, as then no other may be given there. Then run this file where the
+sources are mirrored and the trees of its tile are built, which fills in the trees within 30 m and
+what each source says of them. `test_genera.py` checks that the rule agrees.
 
 They were chosen because the sources disagree there, so they say nothing of how often the rule is
 right.

@@ -81,33 +81,30 @@ def test_larch_on_the_map_says_nothing(name: str) -> None:
         # What was set aside is recorded, so that it can be looked at again.
         assert "larch" in overruled and "species map" not in overruled
     # It takes the genus of the rest of its wood, and lends it none.
-    ((kind, _, _),) = kinds(
-        [(name, BARE, "Mixed mainly conifer")], company=("oak", BARE, "Mixed mainly conifer")
-    )
+    ((kind, _, _),) = kinds([(name, BARE, "Broadleaved")], company=("oak", BARE, "Broadleaved"))
     assert kind == conjectural("deciduous", "oak")
     ((kind, _, _),) = kinds(
-        [("sitka spruce", BARE, "Mixed mainly conifer")],
-        company=(name, BARE, "Mixed mainly conifer"),
+        [("sitka spruce", BARE, "Broadleaved")],
+        company=(name, BARE, "Broadleaved"),
     )
     assert kind == conjectural("deciduous", None)
     assert not any(
-        kind and kind.genus == "larch"
-        for kind, _, _ in kinds([(name, BARE, "Mixed mainly conifer")])
+        kind and kind.genus == "larch" for kind, _, _ in kinds([(name, BARE, "Broadleaved")])
     )
 
 
-def test_a_conifer_wood_that_loses_its_leaves_is_broadleaved() -> None:
+def test_greenness_overrules_the_inventory_and_the_map() -> None:
     ((kind, step, overruled),) = kinds([("ash", BARE, "Conifer")])
-    assert (kind, step) == (conjectural("deciduous", "ash"), "loses leaves")
+    assert (kind, step) == (conjectural("deciduous", None), "loses leaves")
     assert overruled == {"inventory"}
     # What the map calls spruce cannot be, so it takes the commonest genus there.
     ((kind, _, overruled),) = kinds(
-        [("sitka spruce", BARE, "Conifer")], company=("birch", BARE, "Conifer")
+        [("sitka spruce", BARE, "Broadleaved")], company=("birch", BARE, "Broadleaved")
     )
     assert kind == conjectural("deciduous", "birch")
-    assert overruled == {"inventory", "species map"}
+    assert overruled == {"species map"}
     # And has no genus if there is none.
-    ((kind, _, _),) = kinds([("sitka spruce", BARE, "Conifer")])
+    ((kind, _, _),) = kinds([("sitka spruce", BARE, "Broadleaved")])
     assert kind == conjectural("deciduous", None)
 
 
@@ -155,17 +152,22 @@ def test_a_broadleaved_wood_that_stays_green_could_be_either(name: str) -> None:
     assert kind and kind.habit == "evergreen"
 
 
-def test_a_conifer_wood_that_loses_its_leaves_is_not_called_larch() -> None:
-    """It could be, but nothing tells it from the broadleaves that most of them have been."""
-    ((kind, _, _),) = kinds([("beech", BARE, "Mixed mainly conifer")])
-    assert kind == conjectural("deciduous", "beech")
+@pytest.mark.parametrize("inventory", ["Conifer", "Mixed mainly conifer"])
+def test_the_genus_is_open_where_conifers_lose_their_leaves(inventory: str) -> None:
+    """They could be larch, or broadleaves that the inventory has wrong: both have been seen."""
+    beech = ("beech", BARE, inventory)
+    ((kind, step, _),) = kinds([beech], company=beech)
+    assert (kind, step) == (conjectural("deciduous", None), "loses leaves")
+    ((kind, _, _),) = kinds([("beech", UNSEEN, inventory)], company=beech)
+    assert kind == conjectural("deciduous", None, "conjectural")
 
 
 def test_the_inventory_and_the_map_without_greenness() -> None:
     def one(name: str, inventory: str) -> TreeKind | None:
         return kinds([(name, UNSEEN, inventory)])[0][0]
 
-    assert one("oak", "Conifer") == conjectural("deciduous", "oak", "conjectural")
+    assert one("oak", "Conifer") == conjectural("deciduous", None, "conjectural")
+    assert one("oak", "Broadleaved") == conjectural("deciduous", "oak", "conjectural")
     assert one("scots pine", "Mixed mainly conifer") == conjectural(
         "evergreen", "pine", "conjectural"
     )
@@ -196,11 +198,14 @@ def test_trees_that_someone_has_looked_at(check: dict[str, Any]) -> None:
     evidence = spot_checks.evidence_of(check)
     found = [TREE_KINDS[code] for code in decide(evidence, RULE).kind]
     habits = [kind.habit for kind in found if kind]
+    genera_ = {kind.genus for kind in found if kind and kind.genus}
+    if "genus" in check:
+        assert genera_ <= {check["genus"]}, "a genus is named that is not the one seen"
     if (evidence.wood < 0).all():
         assert not habits, "nothing is said of trees outside woods"
     elif check["seen"] == "mixed":
         assert "mixed" in habits or {"evergreen", "deciduous"} <= set(habits)
-    elif check["seen"] in ("evergreen", "deciduous"):
+    else:
         other = {"evergreen": "deciduous", "deciduous": "evergreen"}[check["seen"]]
         assert habits and habits.count(other) < 0.2 * len(habits)
 
