@@ -10,10 +10,10 @@ import shapely
 from test_derived import observation, version
 
 from cursus_pipeline import worn
-from cursus_pipeline.bareness import BARENESS, bare_share, hidden_by, vegetation
+from cursus_pipeline.bareness import BARENESS, bare_share, hidden_by
 from cursus_pipeline.classes import CODES, PAINTING, review_list, track_outlines, track_widths
 from cursus_pipeline.rasters import Box, Mosaic, write_raster
-from cursus_pipeline.sentinel2 import NO_DATA
+from cursus_pipeline.sentinel2 import NO_DATA, vegetation
 from cursus_pipeline.tables import Attributes
 from cursus_pipeline.tiles import TILE_SIZE, Tile, parse_tile
 from cursus_pipeline.way_profiles import PROFILES

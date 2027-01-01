@@ -5,6 +5,8 @@
 		"landcover": "2022-23",
 		"crops": "2025",
 		"woods_nfi": "2025-20260909",
-		"bareness": "2023-2025-q2"
+		"bareness": "2023-2025-q2",
+		"species": "2019-2022",
+		"greenness": "2023-2025-q1-q3"
 	}
 }

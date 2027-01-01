@@ -90,7 +90,7 @@ def test_everything_for_many_tiles_is_one_download(sources: FakeSources, local: 
     """The command that mirrors every source never goes to Overpass."""
     others = ["ea-lidar", "priority-habitats", "living-england", "crop-map",
               "trees-outside-woodland", "forest-inventory", "os-openmap-local",
-              "os-terrain-50", "sentinel-2"]  # fmt: skip
+              "os-terrain-50", "sentinel-2", "tree-species"]  # fmt: skip
     tiles = [tile.os_name for tile in area_tiles()]
     assert cli.main(["ingest", "all", "--tile", *tiles, "--except", *others]) == 0
     assert {url.host for url in sources.urls} == {"download.geofabrik.de"}

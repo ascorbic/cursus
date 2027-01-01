@@ -5,8 +5,10 @@ import html
 import json
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -16,6 +18,8 @@ from cursus_pipeline.errors import IngestError
 from cursus_pipeline.tasks import Json
 
 USER_AGENT = "cursus-pipeline"
+# For servers that are not to be told who is asking.
+GENERIC_AGENT = "geo-data-client/1.0"
 # The wait for the first byte can be long when a service does all its work before answering.
 TIMEOUT = httpx.Timeout(30.0, read=300.0)
 
@@ -134,6 +138,73 @@ class Fetcher:
             }
         # The address asked for: one that it redirects to may be signed and short-lived.
         return {"url": url, "retrieved": retrieved, "headers": headers}
+
+
+@dataclass(frozen=True)
+class Range:
+    """Where some bytes are in a file."""
+
+    start: int
+    size: int
+
+
+# What is recorded of an answer that came by way of an address that is signed. Others of its
+# headers can have signed addresses in them too.
+PLAIN_HEADERS = ("content-length", "content-range", "content-type", "etag", "last-modified")
+
+
+def fetch_ranges(
+    fetcher: Fetcher,
+    url: str,
+    wanted: Sequence[Range],
+    path: Path,
+    *,
+    limit: int,
+    tag: str | None = None,
+    signed: bool = False,
+) -> dict[str, Json]:
+    """Fetch some ranges of a file, one after another, and keep them end to end.
+
+    With a `tag` the file has to be the one that had it. `signed` is for an address that redirects
+    to another, which is signed and short-lived.
+    """
+    retrieved = datetime.now(UTC).isoformat(timespec="seconds")
+    headers: dict[str, Json] = {}
+
+    def request(each: Range, target: Path, deadline: float) -> dict[str, Json]:
+        last = each.start + each.size - 1
+        asked = {"Range": f"bytes={each.start}-{last}", "User-Agent": GENERIC_AGENT}
+        with fetcher.client.stream("GET", url, headers=asked, follow_redirects=signed) as response:
+            if response.status_code != 206:
+                check_status(response)
+                raise ServiceError("the server sent the whole file, not the part asked for")
+            sent = response.headers.get("content-range", "")
+            if not re.fullmatch(rf"bytes {each.start}-{last}/\d+", sent):
+                raise ServiceError(f"asked for bytes {each.start}-{last}, and got {sent!r}")
+            if tag is not None and response.headers.get("etag") != tag:
+                raise ServiceError(f"{url} has changed since its start was mirrored")
+            with target.open("wb") as stream:
+                fetcher.receive(response, stream, limit, deadline)
+            if (size := target.stat().st_size) != each.size:
+                raise TransientError(f"got {size} bytes of {each.size}")
+            return {
+                name: value
+                for name, value in response.headers.items()
+                if (name in PLAIN_HEADERS if signed else name != "set-cookie")
+            }
+
+    with path.open("wb") as whole:
+        for each in wanted:
+            piece = path.with_suffix(".part")
+            headers = fetcher.retry(partial(request, each, piece), f"fetch part of {url}")
+            whole.write(piece.read_bytes())
+            piece.unlink()
+    return {
+        "url": url,
+        "retrieved": retrieved,
+        "ranges": [[each.start, each.size] for each in wanted],
+        "headers": headers,
+    }
 
 
 def check_status(response: httpx.Response, not_ready: int | None = None) -> None:

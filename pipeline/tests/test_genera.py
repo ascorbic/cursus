@@ -1,0 +1,284 @@
+"""What kind of tree each one is: the rule, its evidence and the codes that are published."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+import shapely
+from fake_sources import FakeSources, beeches
+from test_derived import observation
+
+from cursus_pipeline import cli, genera, greenness, species_map, tables
+from cursus_pipeline.errors import IngestError, TaskError
+from cursus_pipeline.genera import NAMES, RULE, Evidence, decide, genus_of
+from cursus_pipeline.osgb import to_utm30
+from cursus_pipeline.pixels import Pixels
+from cursus_pipeline.species_map import NO_SPECIES, SPECIES
+from cursus_pipeline.store import LocalStore
+from cursus_pipeline.tables import TREE_KINDS, TREE_TYPES, TreeKind
+from cursus_pipeline.tiles import area_tiles, parse_tile
+
+GREEN, BETWEEN, BARE, UNSEEN = 0.02, 0.09, 0.2, float("nan")
+type Row = tuple[str | None, float, str]
+
+
+def kinds(
+    rows: list[Row],
+    *,
+    confidence: int = 90,
+    wood: int = 0,
+    tagged: str | None = None,
+    company: Row | None = None,
+) -> list[tuple[TreeKind | None, str, set[str]]]:
+    """Apply the rule to trees of one wood: what the map says, the drop in winter and what the
+    inventory says. `company` is another 20 trees of the wood, whose kinds are not given back."""
+    everything = rows + [company] * 20 if company else rows
+    count = len(everything)
+    found = decide(
+        Evidence(
+            species=np.array(
+                [SPECIES.index(name) if name else NO_SPECIES for name, _, _ in everything], "u1"
+            ),
+            confidence=np.full(count, confidence, dtype=np.uint8),
+            drop=np.array([drop for _, drop, _ in everything]),
+            inventory=np.array([TREE_TYPES.index(each) for _, _, each in everything], "u1"),
+            wood=np.full(count, wood),
+            tagged=np.full(count, NAMES.index(tagged) if tagged else -1),
+        ),
+        RULE,
+    )
+    return [
+        (
+            TREE_KINDS[found.kind[k]],
+            genera.DECIDED[found.decided[k]],
+            {name for name, bit in genera.OVERRULED.items() if found.overruled[k] & bit},
+        )
+        for k in range(len(rows))
+    ]
+
+
+def conjectural(habit: str, genus: str | None, leaf: str = "inferred") -> TreeKind:
+    return TreeKind(habit, leaf, genus, "conjectural" if genus else None)
+
+
+def test_larch_is_not_believed_where_the_wood_stays_green() -> None:
+    ((kind, step, overruled),) = kinds([("japanese larch", GREEN, "conifer")])
+    assert (kind, step) == (conjectural("evergreen", "pine"), "stays green")
+    assert overruled == {"species map"}
+    # It is where it loses its needles, though never more than a guess.
+    ((kind, step, overruled),) = kinds([("japanese larch", BARE, "conifer")])
+    assert (kind, step) == (conjectural("deciduous", "larch"), "loses leaves")
+    # To the inventory a larch is a conifer, but it says that they are evergreen for most.
+    assert overruled == {"inventory"}
+    # Nor where nothing shows that it does, or where the wood is broadleaved.
+    for drop in (BETWEEN, UNSEEN):
+        ((kind, _, _),) = kinds([("hybrid larch", drop, "conifer")])
+        assert kind == conjectural("evergreen", "pine", "conjectural")
+    ((kind, _, _),) = kinds(
+        [("european larch", BARE, "broadleaved")], company=("oak", BARE, "broadleaved")
+    )
+    assert kind == conjectural("deciduous", "oak")
+
+
+def test_a_conifer_wood_that_loses_its_leaves_is_broadleaved() -> None:
+    ((kind, step, overruled),) = kinds([("ash", BARE, "conifer")])
+    assert (kind, step) == (conjectural("deciduous", "ash"), "loses leaves")
+    assert overruled == {"inventory"}
+    # What the map calls spruce cannot be, so it takes the commonest genus there.
+    ((kind, _, overruled),) = kinds(
+        [("sitka spruce", BARE, "conifer")], company=("birch", BARE, "conifer")
+    )
+    assert kind == conjectural("deciduous", "birch")
+    assert overruled == {"inventory", "species map"}
+    # And has no genus if there is none.
+    ((kind, _, _),) = kinds([("sitka spruce", BARE, "conifer")])
+    assert kind == conjectural("deciduous", None)
+
+
+def test_only_beech_is_more_than_a_guess_and_only_where_all_agree() -> None:
+    beech, sure = (
+        ("beech", BARE, "broadleaved"),
+        TreeKind("deciduous", "inferred", "beech", "inferred"),
+    )
+    guess = conjectural("deciduous", "beech")
+    assert kinds([beech], company=beech) == [(sure, "beech", set())]
+    assert kinds([beech], company=beech, confidence=RULE.sure)[0][0] == sure
+    assert kinds([beech], company=beech, confidence=RULE.sure - 1)[0][0] == guess
+    assert kinds([beech], company=("oak", BARE, "broadleaved"))[0][0] == guess
+    assert kinds([beech])[0][0] == guess, "too few trees to lead a wood"
+    for drop in (BETWEEN, UNSEEN):
+        between = kinds([("beech", drop, "broadleaved")], company=beech)
+        assert between[0][:2] == (
+            conjectural("deciduous", "beech", "conjectural"),
+            "map and inventory",
+        )
+    oak = ("oak", BARE, "broadleaved")
+    assert kinds([oak], company=oak)[0][0] == conjectural("deciduous", "oak")
+
+
+def test_evergreens_take_the_best_guess_there_is() -> None:
+    own, other, larch = (
+        kind
+        for kind, _, _ in kinds(
+            [(name, GREEN, "conifer") for name in ("douglas fir", "ash", "hybrid larch")],
+            company=("norway spruce", GREEN, "conifer"),
+        )
+    )
+    assert own == conjectural("evergreen", "douglas_fir")
+    assert other == larch == conjectural("evergreen", "spruce")
+    # A broadleaved wood with ivy in it stays green too.
+    ((kind, step, _),) = kinds([("oak", GREEN, "broadleaved")])
+    assert (kind, step) == (conjectural("deciduous", "oak", "conjectural"), "map and inventory")
+
+
+def test_the_inventory_and_the_map_without_greenness() -> None:
+    def one(name: str, inventory: str) -> TreeKind | None:
+        return kinds([(name, UNSEEN, inventory)])[0][0]
+
+    assert one("oak", "conifer") == conjectural("deciduous", "oak", "conjectural")
+    assert one("scots pine", "mixed") == conjectural("evergreen", "pine", "conjectural")
+    assert one("scots pine", "broadleaved") == conjectural("deciduous", None, "conjectural")
+    assert one("european larch", "unknown") is None
+
+
+def test_what_openstreetmap_names_comes_first() -> None:
+    ((kind, step, overruled),) = kinds([("beech", BARE, "broadleaved")], tagged="yew")
+    assert kind == TreeKind("evergreen", "mapped", "yew", "mapped")
+    assert (step, overruled) == ("map tag", {"inventory", "species map"})
+    assert genus_of({"genus": "Fagus"}) == "beech"
+    assert genus_of({"species": "Pinus sylvestris", "genus": "Fagus"}) == "pine"
+    assert genus_of({"species": "Prunus spinosa"}) == "blackthorn"
+    for tags in ({}, {"genus": "Prunus"}, {"genus": "Fagus;Quercus"}, {"leaf_type": "mixed"}):
+        assert genus_of(tags) is None
+
+
+def test_trees_outside_woods_get_nothing() -> None:
+    """Neither a tree that a pixel of the map spills over, nor one in a wood that the map lacks."""
+    assert kinds([("beech", BARE, "unknown")], wood=-1) == [(None, "nothing", set())]
+    assert kinds([(None, BARE, "broadleaved")]) == [(None, "nothing", set())]
+
+
+def test_greenness_is_only_for_blocks_of_woodland() -> None:
+    woods = [
+        observation("cover.wood.conifer", shapely.box(0, 0, 100, 20)),
+        # Two halves of one block, of which neither is wide enough alone.
+        observation("cover.wood.conifer", shapely.box(0, 100, 100, 120)),
+        observation("cover.wood.broadleaved", shapely.box(0, 120, 100, 140)),
+        # A wood that has gone.
+        observation("cover.wood.felled", shapely.box(200, 0, 300, 100)),
+        observation("cover.scrub", shapely.box(400, 0, 500, 100)),
+    ]
+    x, y = np.array([50.0, 50, 50, 250, 450, 600]), np.array([10.0, 110, 139, 50, 50, 50])
+    assert genera.in_block(x, y, woods, 30).tolist()[:3] == [False, True, True]
+    assert genera.wood_at(x, y, woods).tolist() == [0, 1, 2, -1, -1, -1]
+    assert not genera.in_block(x, y, [], 30).any()
+
+
+def test_codes_only_grow() -> None:
+    """Worlds have been published with these. Add what is new at the end, and never change this
+    list otherwise."""
+    published = (
+        *("alder", "ash", "beech", "birch", "blackthorn", "chestnut", "cypress", "douglas_fir"),
+        *("fir", "hawthorn", "hazel", "hemlock", "holly", "hornbeam", "larch", "maple", "oak"),
+        *("pine", "poplar", "red_cedar", "redwood", "spruce", "yew"),
+    )
+    evergreen = {
+        *("cypress", "douglas_fir", "fir", "hemlock", "holly", "pine"),
+        *("red_cedar", "redwood", "spruce", "yew"),
+    }
+    expected: list[TreeKind | None] = [
+        None,
+        TreeKind("evergreen", "conjectural"),
+        TreeKind("evergreen", "inferred"),
+        TreeKind("deciduous", "conjectural"),
+        TreeKind("deciduous", "inferred"),
+    ]
+    for genus in published:
+        habit = "evergreen" if genus in evergreen else "deciduous"
+        expected += [
+            TreeKind(habit, "conjectural", genus, "conjectural"),
+            TreeKind(habit, "inferred", genus, "conjectural"),
+            TreeKind(habit, "inferred", genus, "inferred"),
+            TreeKind(habit, "mapped", genus, "mapped"),
+        ]
+    assert list(TREE_KINDS[: len(expected)]) == expected
+    assert len(set(TREE_KINDS)) == len(TREE_KINDS) <= 256
+    assert set(genera.GENUS_OF) == set(SPECIES)
+    assert set(genera.SCIENTIFIC.values()) <= set(tables.GENERA)
+
+
+# The observations.
+
+
+def test_greenness_is_the_middle_of_three_years() -> None:
+    def years(*values: float) -> list[greenness.Floats]:
+        return [np.array([[each]]) for each in values]
+
+    nan = float("nan")
+    assert greenness.drop(years(0.5, 0.9, 0.6), years(0.8, 0.1, 0.9))[0, 0] == pytest.approx(0.2)
+    assert greenness.typical(years(0.5, nan, 0.7))[0, 0] == pytest.approx(0.6)
+    assert greenness.typical(years(0.5, 0.7))[0, 0] == pytest.approx(0.6)
+    assert np.isnan(greenness.typical(years(0.5, nan, nan))[0, 0])
+
+
+def test_pixels_are_looked_up_where_they_are(tmp_path: Path) -> None:
+    """The grid of the images is at an angle to the British one, so a pixel that is taken for
+    square to it would be metres out."""
+    tile = parse_tile("SU14SW")
+    window = species_map.window_of(tile)
+    west = species_map.WEST + window.col_off * 10
+    north = species_map.NORTH - window.row_off * 10
+    x = west + 5 + 10 * np.arange(window.width)
+    y = north - 5 - 10 * np.arange(window.height)
+    bands = (np.add.outer(y - north, x - west)[None]).astype(np.float64)
+    path = tmp_path / "pixels.tif"
+    Pixels(bands, west, north).write(path, np.nan)
+    pixels = Pixels.read(path)
+    eastings = np.array([410_000.5, 412_345.0, 414_999.5])
+    northings = np.array([140_000.5, 144_999.5, 141_234.0])
+    at = to_utm30(eastings=eastings.tolist(), northings=northings.tolist())
+    exact = np.array(at[0]) - west + np.array(at[1]) - north
+    assert pixels.between(eastings, northings) == pytest.approx(exact, abs=1e-6)
+    assert pixels.at(eastings, northings)[0] == pytest.approx(exact, abs=10)
+    with pytest.raises(TaskError, match="outside the pixels"):
+        pixels.at(np.array([tile.easting - 500.0]), np.array([140_000.0]))
+
+
+def test_ingest_of_the_species_map(sources: FakeSources, local: LocalStore) -> None:
+    """Two requests do for the whole area, and nothing of a signed address is kept."""
+    command = ["ingest", "tree-species", "--tile", *(tile.os_name for tile in area_tiles())]
+    assert cli.main(command) == 0
+    start, area = (
+        local.path(species_map.key(species_map.EDITION, part)) for part in ("start.bin", "area.bin")
+    )
+    assert start.read_bytes() + area.read_bytes() == sources.species
+    asked = len(sources.requests)
+    assert asked == 4, "each of them is redirected"
+    assert {request.headers["user-agent"] for request in sources.requests} == {
+        "geo-data-client/1.0"
+    }
+    assert cli.main(command) == 0
+    assert len(sources.requests) == asked
+    for path in local.root.glob("source/_records/*/*"):
+        assert "secret" not in path.read_text()
+    window = species_map.window_of(parse_tile("SU14SW"))
+    species, confidence = species_map.read(start, area, window)
+    assert (species != NO_SPECIES).sum() == 400
+    assert species[260, 260] == 2 and confidence[260, 260] == 70
+
+
+def test_a_species_map_that_has_changed_is_refused(
+    sources: FakeSources,
+    local: LocalStore,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sources.species = beeches(len(SPECIES))
+    assert cli.main(["ingest", "tree-species"]) == 1
+    assert "values that mean nothing" in capsys.readouterr().err
+    assert not local.path(species_map.key(species_map.EDITION, "area.bin")).exists()
+    sources.species = bytes(len(sources.species))
+    with pytest.raises(IngestError, match="not the start of a GeoTIFF"):
+        path = local.root / "start"
+        path.write_bytes(sources.species[: species_map.START_BYTES])
+        with species_map._opened_start(path):
+            pass

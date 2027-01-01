@@ -560,6 +560,74 @@ def read_all[Row](paths: Iterable[Path], row: type[Row]) -> list[Row]:
 # Trees have no identity and there are many of them, so their table is plain Parquet, by column.
 
 TREE_TYPES = ("unknown", "broadleaved", "conifer", "mixed")
+
+# Genera of trees by their common names, and whether each loses its leaves. Codes below are made
+# from the order of these, so only add to the end.
+EVERGREEN, DECIDUOUS = "evergreen", "deciduous"
+GENERA: Mapping[str, str] = {
+    "alder": DECIDUOUS,
+    "ash": DECIDUOUS,
+    "beech": DECIDUOUS,
+    "birch": DECIDUOUS,
+    "blackthorn": DECIDUOUS,
+    "chestnut": DECIDUOUS,
+    "cypress": EVERGREEN,
+    "douglas_fir": EVERGREEN,
+    "fir": EVERGREEN,
+    "hawthorn": DECIDUOUS,
+    "hazel": DECIDUOUS,
+    "hemlock": EVERGREEN,
+    "holly": EVERGREEN,
+    "hornbeam": DECIDUOUS,
+    "larch": DECIDUOUS,
+    "maple": DECIDUOUS,
+    "oak": DECIDUOUS,
+    "pine": EVERGREEN,
+    "poplar": DECIDUOUS,
+    "red_cedar": EVERGREEN,
+    "redwood": EVERGREEN,
+    "spruce": EVERGREEN,
+    "yew": EVERGREEN,
+}
+
+
+@dataclass(frozen=True)
+class TreeKind:
+    """What is known of a tree: its habit, its genus if anything says, and how sure each is."""
+
+    habit: str
+    habit_confidence: str
+    genus: str | None = None
+    genus_confidence: str | None = None
+
+
+# The confidences in a tree's habit and in its genus, out of those that go together.
+TREE_CERTAINTIES = (
+    ("conjectural", "conjectural"),
+    ("inferred", "conjectural"),
+    ("inferred", "inferred"),
+    ("mapped", "mapped"),
+)
+# A tree's kind is a position in this table, and 0 is a tree of which nothing is known. Published
+# worlds have these codes, so never change, move or remove one: only add to the end. A test has
+# every code that has been used.
+TREE_KINDS: tuple[TreeKind | None, ...] = (
+    None,
+    *(
+        TreeKind(habit, confidence)
+        for habit in (EVERGREEN, DECIDUOUS)
+        for confidence in ("conjectural", "inferred")
+    ),
+    *(
+        TreeKind(habit, habit_confidence, genus, genus_confidence)
+        for genus, habit in GENERA.items()
+        for habit_confidence, genus_confidence in TREE_CERTAINTIES
+    ),
+)
+TREE_KIND_CODES: Mapping[TreeKind | None, int] = {
+    kind: code for code, kind in enumerate(TREE_KINDS)
+}
+
 TREES = pa.schema(
     [
         ("easting", pa.float64()),
@@ -571,6 +639,10 @@ TREES = pa.schema(
         ("crown", pa.float64()),
         # Position in `TREE_TYPES`.
         ("type", pa.uint8()),
+        # Position in `TREE_KINDS`, and what that rests on: see `genera.py`.
+        ("kind", pa.uint8()),
+        ("decided", pa.uint8()),
+        ("overruled", pa.uint8()),
     ]
 )
 type TreeColumns = dict[str, NDArray[Any]]

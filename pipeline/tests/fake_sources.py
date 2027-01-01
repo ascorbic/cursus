@@ -8,6 +8,7 @@ import re
 import struct
 import zipfile
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
@@ -17,8 +18,12 @@ import numpy as np
 from extracts import Published, boundary, plain
 from mosaics import mosaic
 from numpy.typing import NDArray
+from rasterio.windows import Window
+from species_file import species_file, wood
 
+from cursus_pipeline import species_map
 from cursus_pipeline.sentinel2 import Part
+from cursus_pipeline.tiles import parse_tile
 
 FIXTURES = Path(__file__).parent / "fixtures"
 WFS = {
@@ -115,6 +120,20 @@ def terrain50_zip(tiles: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
+@cache
+def turf(band: int, parts: tuple[Part, ...], block: int) -> bytes:
+    """A satellite mosaic with nothing bare in it."""
+    return mosaic(band, parts, lambda _: None, block)
+
+
+@cache
+def beeches(species: int = 2) -> bytes:
+    """The species map, as far as it is asked for, with a wood in the middle of SU14SW."""
+    around = species_map.window_of(parse_tile("SU14SW"))
+    block = Window(around.col_off + 250, around.row_off + 250, 20, 20)
+    return b"".join(species_file(wood(block, species, 70)))
+
+
 class FakeSources:
     """Every service behind one transport.
 
@@ -142,6 +161,7 @@ class FakeSources:
         # The side of the blocks in the satellite mosaics, which differs from year to year.
         self.mosaic_block = 1024
         self.mosaic_tag = '"1"'
+        self.species = beeches()
         self.requests: list[httpx.Request] = []
         self.failures: list[httpx.Response | Exception] = []
         self.change: Callable[[dict[str, Any]], object] = lambda _: None
@@ -173,6 +193,8 @@ class FakeSources:
                 raise failure
             return failure
         match request.url.host:
+            case "environment.data.gov.uk" if request.url.path.startswith("/api/datasets/"):
+                return httpx.Response(302, headers={"location": "https://blob.test/map?sig=secret"})
             case "environment.data.gov.uk":
                 return self._answer(self.wfs(request.url))
             case "services2.arcgis.com":
@@ -188,6 +210,17 @@ class FakeSources:
                 return self._openmap(request.url)
             case "data.source.coop":
                 return self._mosaic(request)
+            case "blob.test" if request.url.path == "/map":
+                first, last = map(int, request.headers["range"].removeprefix("bytes=").split("-"))
+                # The start and the rows of our area, which in the real file are far apart.
+                at = first if first == 0 else species_map.START_BYTES
+                headers = {
+                    "content-range": f"bytes {first}-{last}/{species_map.SIZE}",
+                    "etag": '"1"',
+                    "x-ms-copy-source": "https://blob.test/other?sig=secret",
+                }
+                content = self.species[at : at + last - first + 1]
+                return httpx.Response(206, content=content, headers=headers)
             case "blob.test":
                 terrain = request.url.path == "/terrain50.zip"
                 return httpx.Response(200, content=self.terrain50 if terrain else self.zip)
@@ -196,7 +229,7 @@ class FakeSources:
     def _mosaic(self, request: httpx.Request) -> httpx.Response:
         """Part of a file, as the server sends it."""
         band = 0 if request.url.path.endswith("B04.tif") else 1
-        whole = mosaic(band, self.mosaic_parts, lambda _: None, self.mosaic_block)
+        whole = turf(band, tuple(self.mosaic_parts), self.mosaic_block)
         first, last = map(int, request.headers["range"].removeprefix("bytes=").split("-"))
         content = whole[first : last + 1].ljust(last + 1 - first, b"\0")
         headers = {"content-range": f"bytes {first}-{last}/170000000", "etag": self.mosaic_tag}

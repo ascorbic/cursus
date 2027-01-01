@@ -16,7 +16,7 @@ from cursus_pipeline import classes, osgb, sentinel2, tables, way_profiles, worn
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.classes import PAINTING, Painting, laid, water_shapes
 from cursus_pipeline.osgb import to_utm30
-from cursus_pipeline.sentinel2 import BANDS, NIR, NO_DATA, NORTH, PIXEL, RED, START, WEST
+from cursus_pipeline.sentinel2 import BANDS, NIR, NORTH, PIXEL, RED, START, WEST, vegetation
 from cursus_pipeline.tables import Observation
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.tiles import Tile
@@ -48,14 +48,6 @@ class Bareness:
 
 
 BARENESS = Bareness()
-
-
-def vegetation(red: NDArray[np.int16], nir: NDArray[np.int16]) -> Floats:
-    """The vegetation index (NDVI). NaN where either band has no data."""
-    first, second = red.astype(np.float64), nir.astype(np.float64)
-    index: Floats = (second - first) / np.maximum(second + first, 10)
-    index[(red == NO_DATA) | (nir == NO_DATA)] = np.nan
-    return index
 
 
 def bare_share(springs: Sequence[Floats], options: Bareness) -> Floats:

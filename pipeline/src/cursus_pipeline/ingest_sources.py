@@ -17,6 +17,7 @@ from cursus_pipeline import (
     os_terrain50,
     overpass,
     sentinel2,
+    species_map,
     wfs,
 )
 from cursus_pipeline.bareness import MARGIN
@@ -96,6 +97,14 @@ def _sentinel2_jobs(tile: Tile) -> Iterable[Job]:
     yield Job(f"{tile.os_name} {sentinel2.TASK_NAME}", run)
 
 
+def _species_jobs(_: Tile) -> Iterable[Job]:
+    def run(session: Session) -> list[Result]:
+        return species_map.ingest(session.fetcher, session.store, verify=session.verify)
+
+    # The same for every tile.
+    yield Job(species_map.TASK_NAME, run)
+
+
 def _openstreetmap_jobs(_: Tile) -> Iterable[Job]:
     def run(session: Session) -> list[Result]:
         fetcher, store = session.fetcher, session.store
@@ -148,9 +157,14 @@ SOURCES = {
         _terrain50_jobs,
     ),
     sentinel2.TASK_NAME: Source(
-        "Copernicus Sentinel-2 quarterly mosaics, red and near-infrared, for the springs of 2023 "
-        "to 2025: about 30 MB for a tile, much of which its neighbours share",
+        "Copernicus Sentinel-2 quarterly mosaics, red and near-infrared, for the winters, springs "
+        "and summers of 2023 to 2025: about 90 MB for a tile, much of which its neighbours share",
         _sentinel2_jobs,
+    ),
+    species_map.TASK_NAME: Source(
+        "Forest Research Tree Species Map England: about 27 MB for the whole area, whatever the "
+        "tiles",
+        _species_jobs,
     ),
     geofabrik.TASK_NAME: Source(
         "OpenStreetMap for the whole area, from the extract of England of one day: about 1.7 GB, "
@@ -167,7 +181,7 @@ SOURCES = {
 
 
 # Fetched whole, so there is no need to say which tiles.
-WHOLE = (geofabrik.TASK_NAME, os_terrain50.TASK_NAME)
+WHOLE = (geofabrik.TASK_NAME, os_terrain50.TASK_NAME, species_map.TASK_NAME)
 
 
 def register(

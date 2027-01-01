@@ -168,6 +168,20 @@ def test_present(built: LayeredStore) -> None:
     # Two stand in the wood that the forest inventory calls broadleaved.
     assert sorted(trees["29,7"]["type"].tolist()) == [0, 0, 1, 1]
     assert all((found["crown"] > 0).all() for found in trees.values())
+    # Those two are beeches as far as anything says, and the others, outside woods, get nothing.
+    table = world.manifest["trees"]["kinds"]
+    for kind, type_ in zip(trees["29,7"]["kind"], trees["29,7"]["type"], strict=True):
+        assert table.get(str(kind)) == (
+            {
+                "habit": "deciduous",
+                "habitConfidence": "inferred",
+                "genus": "beech",
+                "genusConfidence": "conjectural",
+            }
+            if type_ == 1
+            else None
+        )
+    assert trees["29,6"]["kind"].tolist() == [0]
     assert world.manifest["version"] == 1
 
 
@@ -218,6 +232,8 @@ def test_past(built: LayeredStore) -> None:
     assert {feature for feature, _ in world.records("ways")} == {TRACK}
     (found,) = world.trees().values()
     assert 80 < len(found) < 130 and (found["type"] == 1).all()
+    # It admits nothing that tells the kinds of trees, so it says nothing of them.
+    assert not found["kind"].any() and "kinds" not in world.manifest["trees"]
 
 
 def test_ground(built: LayeredStore) -> None:
@@ -412,7 +428,9 @@ def test_bareness_only_reaches_the_ground_classes(copied: LayeredStore, tmp_path
     """Without it the terrain, the ways and the past are all as they were, and no track is wide."""
     files = synthetic.authored(tmp_path / "authored")
     plan = files.root / "reconstructions" / "present.json"
-    plan.write_text(plan.read_text().replace(', "bareness"', ""))
+    body = json.loads(plan.read_text())
+    body["observations"].remove("bareness")
+    plan.write_text(json.dumps(body))
     with_it = class_codes(copied)
     _, _, ran = publish(copied, "present", files)
     assert {label.split(" ")[0] for label in ran} <= {"features", "classes", "bake"}
@@ -425,6 +443,41 @@ def test_bareness_only_reaches_the_ground_classes(copied: LayeredStore, tmp_path
     assert (with_it == classes.CODES["bare_ground"]).sum() > 500
     assert not (without == classes.CODES["bare_ground"]).any()
     assert not publish(copied, "past", files)[2]
+
+
+def test_kinds_of_trees_reach_nothing_else(copied: LayeredStore, tmp_path: Path) -> None:
+    """Without what tells them, the trees are where they were and as they were."""
+    files = synthetic.authored(tmp_path / "authored")
+    plan = files.root / "reconstructions" / "present.json"
+    before = Reader(copied, "present").trees()
+    for less, habit in (("greenness", "conjectural"), ("species", None)):
+        body = json.loads(plan.read_text())
+        body["observations"].remove(less)
+        plan.write_text(json.dumps(body))
+        _, _, ran = publish(copied, "present", files)
+        assert {label.split(" ")[0] for label in ran} <= {"features", "trees", "bake"}
+        assert all(label.startswith("bake trees") for label in ran if label.startswith("bake"))
+        world = Reader(copied, "present")
+        kinds = world.manifest["trees"].get("kinds")
+        for chunk, trees in world.trees().items():
+            for name in ("east", "north", "ground", "height", "crown", "type"):
+                assert np.array_equal(trees[name], before[chunk][name])
+            said = {kinds[str(kind)]["habitConfidence"] for kind in trees["kind"] if kind}
+            assert said <= {habit}
+        assert (kinds is None) == (habit is None)
+    assert not publish(copied, "past", files)[2]
+
+
+def test_what_tells_the_kinds_of_trees_has_to_be_mirrored(copied: LayeredStore) -> None:
+    for path, message in (
+        ("source/copernicus/sentinel2_quarterly_mosaics/2024Q1", "greenness as of 2023-2025-q1-q3"),
+        ("source/fr/tree_species_map_england", "species as of 2019-2022"),
+    ):
+        shutil.rmtree(copied.local.path(path))
+        with pytest.raises(WorldError, match=f"{message}, .* is not mirrored"):
+            World(copied, AUTHORED, "present", Log(), tiles=[WEST]).trees(WEST)
+    # The past has no need of it.
+    World(copied, AUTHORED, "past", Log()).release()
 
 
 def test_images_have_to_be_mirrored(copied: LayeredStore) -> None:
@@ -523,7 +576,19 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "worn",
             *shared,
         },
-        "reconstruct-trees": {"trees", "decks", "solids", "tables", *shared},
+        "observe-species": {"species_map", "osgb", "pixels", "sentinel2", "tiles"},
+        "observe-greenness": {"greenness", "osgb", "pixels", "sentinel2", "tiles"},
+        "reconstruct-trees": {
+            "trees",
+            "decks",
+            "genera",
+            "osgb",
+            "pixels",
+            "solids",
+            "species_map",
+            "tables",
+            *shared,
+        },
         "bake-heights": {"terrain", "heights", *shared},
         "bake-heights-coarse": {"terrain", "heights"},
         "bake-classes": {"classes", "heights", *shared},

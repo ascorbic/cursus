@@ -14,12 +14,14 @@ from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
 from cursus_pipeline import decks as decking
-from cursus_pipeline import rasters, solids, tables
+from cursus_pipeline import genera, osgb, pixels, rasters, solids, species_map, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.canopy import canopy_key
 from cursus_pipeline.decks import decks_key
 from cursus_pipeline.ea_lidar import Survey
+from cursus_pipeline.genera import RULE, Rule
+from cursus_pipeline.pixels import Pixels
 from cursus_pipeline.rasters import Box, Mosaic, burn, strip_boxes, tile_box
 from cursus_pipeline.solids import STANDING
 from cursus_pipeline.tables import TREE_TYPES, Deck, Observation, TreeColumns, Version
@@ -256,6 +258,44 @@ def types_at(points: Points, woods: Sequence[Observation]) -> NDArray[np.uint8]:
     return kinds
 
 
+@dataclass(frozen=True)
+class Leaves:
+    """The keys of what tells the kinds of trees in woods, for a reconstruction that admits it."""
+
+    species: str
+    # Without it, nothing is more than conjectural.
+    greenness: str | None = None
+    # The `touches` table of OpenStreetMap, whose woods may have a genus.
+    osm: str | None = None
+
+
+def kinds_at(
+    points: Points,
+    types: NDArray[np.uint8],
+    woods: Sequence[Observation],
+    species: Pixels,
+    greenness: Pixels | None,
+    mapped: Sequence[Observation],
+    rule: Rule,
+) -> tuple[genera.Found, genera.Evidence]:
+    """What kind of tree each one is, and the evidence."""
+    eastings, northings, _ = points
+    species_code, confidence = species.at(eastings, northings)
+    drop = np.full(len(eastings), np.nan)
+    if greenness is not None:
+        block = genera.in_block(eastings, northings, woods, rule.block)
+        drop[block] = greenness.between(eastings[block], northings[block])
+    evidence = genera.Evidence(
+        species=species_code,
+        confidence=confidence,
+        drop=drop,
+        inventory=types,
+        wood=genera.wood_at(eastings, northings, woods),
+        tagged=genera.tagged_at(eastings, northings, mapped),
+    )
+    return genera.decide(evidence, rule), evidence
+
+
 def trees_key(reconstruction: str, tile: Tile) -> str:
     within = f"work/reconstruct/reconstruction={reconstruction}/trees"
     return f"{within}/tile={tile.ea_name}/trees.parquet"
@@ -267,17 +307,25 @@ def trees_task(
     canopies: Mapping[Tile, Survey],
     cover: Sequence[Cover],
     woods: str | None = None,
+    leaves: Leaves | None = None,
     options: Detection = DETECTION,
     widths: Mapping[str, float] = PROFILES.widths,
+    rule: Rule = RULE,
 ) -> Task:
     """Place the trees of a tile.
 
     `canopies` are the surveys of the tile and its neighbours that have a canopy height model, for
     a reconstruction that detects trees, and `woods` is the key of the `touches` table of the
-    forest inventory, which gives their types. `cover` is for one that generates trees.
+    forest inventory, which gives their types. `leaves` tells more of those in woods. `cover` is for
+    one that generates trees.
     """
     producer = plan.producers["vegetation"]
     names = {each: f"canopy_{each.ea_name.lower()}" for each in sorted(canopies)}
+    told = (
+        {name: key for name, key in asdict(leaves).items() if key is not None}
+        if leaves and woods
+        else {}
+    )
     wooded = [each for each in cover if each.trees and tables.touches(each.geometry, tile, 0)]
 
     def run(context: TaskContext) -> dict[str, Json]:
@@ -285,6 +333,7 @@ def trees_task(
             tables.read(context.input(name), Version) for name in ("building", "way", "site")
         )
         decks = tables.read(context.input("decks"), Deck)
+        typed: list[Observation] = []
         blocked = burn(tile, blocked_by(buildings, ways, sites, widths, options.clearance, decks))
         if producer == "detected":
             with Mosaic({each: context.input(name) for each, name in names.items()}) as canopy:
@@ -309,27 +358,45 @@ def trees_task(
         with rasterio.open(context.input("ground")) as raster:
             ground = raster.read(1)[::-1][rows, columns].astype(np.float64)
         kept = np.isfinite(ground) & (blocked[rows, columns] == 0)
+        points, kinds = (eastings[kept], northings[kept], tall[kept]), kinds[kept]
+        details: dict[str, Json] = {}
+        known = genera.nothing(len(kinds))
+        if told:
+            known, evidence = kinds_at(
+                points,
+                kinds,
+                typed,
+                Pixels.read(context.input("species")),
+                Pixels.read(context.input("greenness")) if "greenness" in told else None,
+                tables.read(context.input("osm"), Observation) if "osm" in told else [],
+                rule,
+            )
+            details["kinds"] = genera.summary(known, evidence)
         found: TreeColumns = {
             "easting": eastings[kept],
             "northing": northings[kept],
             "ground": ground[kept],
             "height": tall[kept],
             "crown": radii[kept],
-            "type": kinds[kept],
+            "type": kinds,
+            "kind": known.kind,
+            "decided": known.decided,
+            "overruled": known.overruled,
         }
         count = tables.write_trees(context.output(trees_key(plan.name, tile)), found)
         of_type = np.bincount(found["type"], minlength=len(TREE_TYPES)).tolist()
-        return {"trees": count, "types": dict(zip(TREE_TYPES, of_type, strict=True))}
+        return {"trees": count, "types": dict(zip(TREE_TYPES, of_type, strict=True)), **details}
 
     edited = Reconstruction(plan.name, edited=True)
     return Task(
         name="reconstruct-trees",
-        version="2",
+        version="3",
         scope={"reconstruction": plan.name, "tile": tile.ea_name},
         params={
             "producer": producer,
             "options": asdict(options),
             "widths": dict(widths),
+            **({"rule": asdict(rule)} if told else {}),
             "cover": [
                 {
                     "name": each.name,
@@ -348,10 +415,18 @@ def trees_task(
             },
             **{name: canopy_key(canopies[each]) for each, name in names.items()},
             **({"woods": woods} if woods else {}),
+            **told,
         },
         outputs=[trees_key(plan.name, tile)],
         run=run,
-        modules=[decking, rasters, solids, tables, tile_grid],
+        modules=[
+            decking,
+            rasters,
+            solids,
+            tables,
+            tile_grid,
+            *((genera, osgb, pixels, species_map) if told else ()),
+        ],
     )
 
 

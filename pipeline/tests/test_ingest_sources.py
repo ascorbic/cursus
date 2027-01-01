@@ -38,6 +38,7 @@ def test_all(sources: FakeSources, local: LocalStore, lidar: list[argparse.Names
     assert products(local) == {
         "copernicus/sentinel2_quarterly_mosaics",
         "fc/national_forest_inventory_england",
+        "fr/tree_species_map_england",
         "fr/trees_outside_woodland",
         "ne/living_england",
         "ne/priority_habitats_inventory",
@@ -65,7 +66,7 @@ def test_one_failure_does_not_stop_the_rest(
     assert cli.main(["ingest", "all", "--tile", "SU14SW", "--except", "ea-lidar"]) == 1
     error = capsys.readouterr().err
     assert "SU14SW Prediction: FAILED: could not fetch Prediction for SU14SW" in error
-    assert "cursus: 17 failed" in error
+    assert "cursus: 18 failed" in error
     assert products(local) == {
         "copernicus/sentinel2_quarterly_mosaics",
         "fc/national_forest_inventory_england",

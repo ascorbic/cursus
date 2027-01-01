@@ -9,11 +9,8 @@ are those of the file's own grid and not of our tiles, so neighbouring tiles sha
 """
 
 import os
-import re
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
-from datetime import UTC, datetime
 from functools import partial
 from itertools import pairwise, product
 from pathlib import Path
@@ -27,7 +24,7 @@ from rasterio.errors import RasterioError
 from rasterio.windows import Window
 
 from cursus_pipeline.errors import IngestError, TaskError
-from cursus_pipeline.fetching import Fetcher, ServiceError, TransientError, check_status
+from cursus_pipeline.fetching import GENERIC_AGENT, Fetcher, Range, fetch_ranges
 from cursus_pipeline.osgb import to_utm30
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tasks import Ingest, Json, Result, run_ingest
@@ -35,16 +32,22 @@ from cursus_pipeline.tiles import TILE_SIZE, Tile
 
 TASK_NAME = "sentinel-2"
 SERVICE = "https://data.source.coop/tge-labs/sentinel-2-quarterly-cloudless-mosaics"
-# The name that requests to this server carry says nothing about who is asking.
-USER_AGENT = "geo-data-client/1.0"
+USER_AGENT = GENERIC_AGENT
 LICENCE = (
     "Legal Notice on the use of Copernicus Sentinel Data and Service Information: "
     "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice"
 )
 
 # What each snapshot is made of. To take newer quarters, add a snapshot and pin it.
-SNAPSHOTS: Mapping[str, tuple[str, ...]] = {"2023-2025-q2": ("2023Q2", "2024Q2", "2025Q2")}
-LATEST = "2023-2025-q2"
+SPRINGS, SEASONS = "2023-2025-q2", "2023-2025-q1-q3"
+SNAPSHOTS: Mapping[str, tuple[str, ...]] = {
+    # For ground that is bare: see `bareness.py`.
+    SPRINGS: ("2023Q2", "2024Q2", "2025Q2"),
+    # Winters and summers, for woods that lose their leaves: see `greenness.py`.
+    SEASONS: ("2023Q1", "2023Q3", "2024Q1", "2024Q3", "2025Q1", "2025Q3"),
+}
+# The snapshots to mirror.
+LATEST = (SPRINGS, SEASONS)
 # Red and near-infrared.
 RED, NIR = "B04", "B08"
 BANDS = (RED, NIR)
@@ -78,14 +81,6 @@ class Part(NamedTuple):
     @property
     def name(self) -> str:
         return f"{self.row:02}-{self.column:02}.bin"
-
-
-@dataclass(frozen=True)
-class Range:
-    """Where some bytes are in a file."""
-
-    start: int
-    size: int
 
 
 def key(quarter: str, band: str, part: str) -> str:
@@ -204,6 +199,14 @@ def read(start: Path, parts: Mapping[Part, Path], window: Window) -> Values:
     return found
 
 
+def vegetation(red: NDArray[np.int16], nir: NDArray[np.int16]) -> NDArray[np.float64]:
+    """The vegetation index (NDVI). NaN where either band has no data."""
+    first, second = red.astype(np.float64), nir.astype(np.float64)
+    index: NDArray[np.float64] = (second - first) / np.maximum(second + first, 10)
+    index[(red == NO_DATA) | (nir == NO_DATA)] = np.nan
+    return index
+
+
 # Ingest.
 
 
@@ -213,13 +216,14 @@ def ingest(
     fetcher: Fetcher,
     store: LayeredStore,
     *,
-    snapshot: str = LATEST,
+    snapshots: Sequence[str] = LATEST,
     verify: bool = False,
 ) -> list[Result]:
-    """Mirror everything that a tile needs from a snapshot."""
+    """Mirror everything that a tile needs from some snapshots."""
     wanted = parts_of(pixels_around(tile, margin))
     found = []
-    for quarter, band in product(SNAPSHOTS[snapshot], BANDS):
+    quarters = [quarter for each in snapshots for quarter in SNAPSHOTS[each]]
+    for quarter, band in product(quarters, BANDS):
         first = _ingest_start(quarter, band, fetcher, store, verify=verify)
         start = store.local_path(key(quarter, band, START))
         tag = ((first.record["retrieval"] or {}).get("headers") or {}).get("etag")
@@ -301,41 +305,8 @@ def _fetch(
     tag: str | None,
     path: Path,
 ) -> dict[str, Json]:
-    """Fetch some ranges of a file, one after another, and keep them end to end."""
     url = f"{SERVICE}/{quarter[:4]}/{quarter[4:]}/{MOSAIC}/{band}.tif"
-    retrieved = datetime.now(UTC).isoformat(timespec="seconds")
-    headers: dict[str, Json] = {}
-
-    def request(each: Range, target: Path, deadline: float) -> dict[str, Json]:
-        last = each.start + each.size - 1
-        asked = {"Range": f"bytes={each.start}-{last}", "User-Agent": USER_AGENT}
-        with fetcher.client.stream("GET", url, headers=asked) as response:
-            if response.status_code != 206:
-                check_status(response)
-                raise ServiceError("the server sent the whole file, not the part asked for")
-            sent = response.headers.get("content-range", "")
-            if not re.fullmatch(rf"bytes {each.start}-{last}/\d+", sent):
-                raise ServiceError(f"asked for bytes {each.start}-{last}, and got {sent!r}")
-            if tag is not None and response.headers.get("etag") != tag:
-                raise ServiceError(f"{url} has changed since its start was mirrored")
-            with target.open("wb") as stream:
-                fetcher.receive(response, stream, MAX_RANGE_BYTES, deadline)
-            if (size := target.stat().st_size) != each.size:
-                raise TransientError(f"got {size} bytes of {each.size}")
-            return {name: value for name, value in response.headers.items() if name != "set-cookie"}
-
-    with path.open("wb") as whole:
-        for each in wanted:
-            piece = path.with_suffix(".part")
-            headers = fetcher.retry(partial(request, each, piece), f"fetch part of {url}")
-            whole.write(piece.read_bytes())
-            piece.unlink()
-    return {
-        "url": url,
-        "retrieved": retrieved,
-        "ranges": [[each.start, each.size] for each in wanted],
-        "headers": headers,
-    }
+    return fetch_ranges(fetcher, url, wanted, path, limit=MAX_RANGE_BYTES, tag=tag)
 
 
 def mirrored(

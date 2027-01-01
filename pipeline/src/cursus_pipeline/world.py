@@ -21,12 +21,14 @@ from cursus_pipeline import (
     classes,
     decks,
     geofabrik,
+    greenness,
     heights,
     identity,
     registration,
     sentinel2,
     slabs,
     solids,
+    species_map,
     tables,
     trees,
     vectors,
@@ -122,6 +124,8 @@ class World:
         self._results: dict[str, Result] = {}
         # Pages of each layer of cover, by tile.
         self._cover_pages: dict[str, dict[Tile, list[str]]] = {}
+        # The pinned snapshot of images for each layer, and what each tile needs of it.
+        self._mirrored_images: dict[str, tuple[str, dict[Tile, dict[str, str]]]] = {}
 
         self.surveys: dict[Tile, Survey] = surveys(store)
         if not self.surveys:
@@ -222,27 +226,64 @@ class World:
         if bareness.LAYER in self.plan.observations:
             for tile in self.tiles:
                 self.observe_bareness([tile], tile)
+        for tile in self.tiles:
+            self.observe_leaves(tile)
 
-    @cached_property
-    def _images(self) -> tuple[str, dict[Tile, dict[str, str]]]:
-        """The pinned snapshot of satellite images, and what each tile needs of it."""
-        pin = self.authored.pins().get(bareness.LAYER)
+    def _images(self, layer: str) -> tuple[str, dict[Tile, dict[str, str]]]:
+        """The snapshot of satellite images that is pinned for a layer, and what each tile needs of
+        it."""
+        if layer not in self._mirrored_images:
+            pin = self._pin(layer)
+            if pin not in sentinel2.SNAPSHOTS:
+                known = ", ".join(sentinel2.SNAPSHOTS)
+                raise WorldError(f"{layer} has no snapshot {pin}: there is {known}")
+            found = sentinel2.mirrored(self.store, pin, self.surveys, bareness.MARGIN)
+            self._mirrored_images[layer] = pin, found
+        return self._mirrored_images[layer]
+
+    def _pin(self, layer: str) -> str:
+        pin = self.authored.pins().get(layer)
         if pin is None:
-            raise WorldError(f"sources.json pins no snapshot of {bareness.LAYER}")
-        if pin not in sentinel2.SNAPSHOTS:
-            known = ", ".join(sentinel2.SNAPSHOTS)
-            raise WorldError(f"{bareness.LAYER} has no snapshot {pin}: there is {known}")
-        return pin, sentinel2.mirrored(self.store, pin, self.surveys, bareness.MARGIN)
+            raise WorldError(f"sources.json pins no snapshot of {layer}")
+        return pin
+
+    def _need_images(self, layer: str, needed: Tile) -> tuple[str, dict[Tile, dict[str, str]]]:
+        pin, images = self._images(layer)
+        if needed not in images:
+            raise WorldError(
+                f"{layer} as of {pin}, which sources.json pins, is not mirrored for "
+                f"{needed.os_name}: see `cursus ingest {sentinel2.TASK_NAME}`"
+            )
+        return pin, images
+
+    def observe_leaves(self, tile: Tile) -> trees.Leaves | None:
+        """Observe what tells the kinds of a tile's trees, as far as the reconstruction admits it.
+        Gives the keys."""
+        if species_map.LAYER not in self.plan.observations:
+            return None
+        pin = self._pin(species_map.LAYER)
+        if not species_map.mirrored(self.store, pin):
+            raise WorldError(
+                f"{species_map.LAYER} as of {pin}, which sources.json pins, is not mirrored: see "
+                f"`cursus ingest {species_map.TASK_NAME}`"
+            )
+        task = species_map.observe_task(pin, tile)
+        self._run(f"observe {species_map.LAYER} {tile.os_name}", task)
+        species, green, osm = species_map.species_key(pin, tile), None, None
+        if greenness.LAYER in self.plan.observations:
+            pin, images = self._need_images(greenness.LAYER, tile)
+            task = greenness.observe_task(pin, tile, images[tile], bareness.MARGIN)
+            self._run(f"observe {greenness.LAYER} {tile.os_name}", task)
+            green = greenness.greenness_key(pin, tile)
+        if LAYER in self.plan.observations:
+            self.observe_osm()
+            osm = table_key(LAYER, self.snapshot, tile, "touches")
+        return trees.Leaves(species, green, osm)
 
     def observe_bareness(self, tiles: Iterable[Tile], needed: Tile) -> dict[Tile, str]:
         """Observe how bare some tiles are. Only the one being built has to have images. Gives the
         keys of the rasters."""
-        pin, images = self._images
-        if needed not in images:
-            raise WorldError(
-                f"{bareness.LAYER} as of {pin}, which sources.json pins, is not mirrored for "
-                f"{needed.os_name}: see `cursus ingest {sentinel2.TASK_NAME}`"
-            )
+        pin, images = self._need_images(bareness.LAYER, needed)
         mapped, found = self.observe_osm(), {}
         for tile in sorted(each for each in tiles if each in images and each in mapped):
             osm = table_key(LAYER, self.snapshot, tile, "touches")
@@ -417,11 +458,12 @@ class World:
 
     def trees(self, tile: Tile) -> None:
         self.ground(tile)
-        canopies, cover, woods = {}, self._cover, None
+        canopies, cover, woods, leaves = {}, self._cover, None, None
         if self.plan.producers["vegetation"] == "detected":
             canopies, cover = self._canopies(trees.near(tile, self.surveys), tile), []
             woods = self._cover_tables(("woods_nfi",), tile).get("woods_nfi")
-        task = trees.trees_task(self.plan, tile, canopies, cover, woods)
+            leaves = self.observe_leaves(tile)
+        task = trees.trees_task(self.plan, tile, canopies, cover, woods, leaves)
         self._run(f"trees {tile.os_name}", task)
 
     def _canopies(self, tiles: Iterable[Tile], needed: Tile) -> dict[Tile, Survey]:
@@ -621,6 +663,7 @@ class World:
                 _chunk_of(key, vectors.TREE_SUFFIX): each for key, each in tree_files.items()
             },
             redirects=redirects,
+            kinds=species_map.LAYER in self.plan.observations,
         )
         if land_files:
             manifest["backdrop"] = backdrop.describe(self.build, land_files)
@@ -696,8 +739,10 @@ def world_manifest(
     vector_chunks: Mapping[Chunk, str],
     tree_chunks: Mapping[Chunk, str],
     redirects: str,
+    kinds: bool = False,
 ) -> dict[str, object]:
-    """Describe a version 1 world, given the SHA-256 of each of its files."""
+    """Describe a version 1 world, given the SHA-256 of each of its files. `kinds` is for one that
+    says what kinds of tree it has."""
     # Version 0 with more layers.
     manifest = heights.manifest(
         game=build.game,
@@ -748,6 +793,7 @@ def world_manifest(
             "encoding": "binary-le",
             "recordBytes": vectors.TREE.itemsize,
             "blobSuffix": vectors.TREE_SUFFIX,
+            **({"kinds": vectors.tree_kinds()} if kinds else {}),
             "chunks": index(tree_chunks),
         },
         "redirects": {

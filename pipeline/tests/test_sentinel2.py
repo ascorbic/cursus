@@ -27,7 +27,7 @@ def test_ingest_keeps_what_was_sent(
     assert cli.main(INGEST) == 0
     parts = sentinel2.parts_of(sentinel2.pixels_around(TILE, 150))
     assert len(parts) == 4
-    assert len(sources.requests) == 6 * (1 + len(parts) * each)
+    assert len(sources.requests) == 18 * (1 + len(parts) * each)
     for request in sources.requests:
         assert request.headers["user-agent"] == sentinel2.USER_AGENT
         assert "cursus" not in str(request.headers).lower()
@@ -39,7 +39,7 @@ def test_ingest_keeps_what_was_sent(
     found = {each: local.path(key("2024Q2", NIR, each.name)) for each in parts}
     assert (sentinel2.read(start, found, window) == 4600).all()
     assert cli.main(INGEST) == 0
-    assert len(sources.requests) == 6 * (1 + len(parts) * each), "it is not fetched again"
+    assert len(sources.requests) == 18 * (1 + len(parts) * each), "it is not fetched again"
     records = [json.loads(path.read_text()) for path in local.root.glob("source/_records/*/*")]
     assert {each["details"]["licence"] for each in records} == {sentinel2.LICENCE}
 

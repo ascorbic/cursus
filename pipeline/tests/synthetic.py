@@ -24,8 +24,10 @@ from mosaics import mosaic
 from numpy.typing import NDArray
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
+from rasterio.windows import Window
+from species_file import species_file, wood
 
-from cursus_pipeline import backdrop, bareness, os_terrain50, sentinel2
+from cursus_pipeline import backdrop, bareness, os_terrain50, sentinel2, species_map
 from cursus_pipeline.authored import Authored
 from cursus_pipeline.osgb import to_degrees, to_utm30
 from cursus_pipeline.sentinel2 import NORTH, PIXEL, SQUARE, Part
@@ -454,6 +456,24 @@ def bare(x: Metres, y: Metres, quarter: str) -> NDArray[np.bool_]:
     return found
 
 
+# The wood of the map, which is beech and has no leaves in winter.
+BEECHES = (28, 178, 62, 222)
+
+
+@cache
+def species() -> tuple[bytes, bytes]:
+    """The parts of the species map. Every pixel that the wood reaches is beech."""
+    west, south, east, north = BEECHES
+    x, y = to_utm30(
+        eastings=[CORNER[0] + each for each in (west, west, east, east)],
+        northings=[CORNER[1] + each for each in (south, north, south, north)],
+    )
+    left, right = (int((each(x) - species_map.WEST) // PIXEL) for each in (min, max))
+    top, bottom = (int((species_map.NORTH - each(y)) // PIXEL) for each in (max, min))
+    window = Window(left, top, right - left + 1, bottom - top + 1)
+    return species_file(wood(window, species_map.SPECIES.index("beech"), 80))
+
+
 @cache
 def images() -> dict[str, bytes]:
     """The parts of the satellite mosaics, by key. Where the place is not, all is turf."""
@@ -472,10 +492,15 @@ def images() -> dict[str, bytes]:
         for part in sentinel2.parts_of(sentinel2.pixels_around(tile, bareness.MARGIN))
     }
     found = {}
-    for quarter in sentinel2.SNAPSHOTS[sentinel2.LATEST]:
-        is_bare = bare(x, y, quarter).ravel()
+    for quarter in [each for name in sentinel2.LATEST for each in sentinel2.SNAPSHOTS[name]]:
+        if quarter in sentinel2.SNAPSHOTS[sentinel2.SPRINGS]:
+            is_bare = bare(x, y, quarter).ravel().astype(np.float64)
+        else:
+            west, south, east, north = BEECHES if quarter.endswith("Q1") else (0, 0, 0, 0)
+            within = (x > west) & (x < east) & (y > south) & (y < north)
+            is_bare = within.ravel() * 0.5
 
-        def share(part: Part, is_bare: NDArray[np.bool_] = is_bare) -> Metres | None:
+        def share(part: Part, is_bare: Metres = is_bare) -> Metres | None:
             row, column = rows - part.row * SQUARE, columns - part.column * SQUARE
             here = (row >= 0) & (row < SQUARE) & (column >= 0) & (column < SQUARE)
             if not here.any():
@@ -512,6 +537,8 @@ def mirror(store: LocalStore) -> None:
     put(store, os_terrain50.KEY, terrain50())
     for key, content in images().items():
         put(store, key, content)
+    for part, content in zip((species_map.START, species_map.AREA), species(), strict=True):
+        put(store, species_map.key(species_map.EDITION, part), content)
 
 
 def authored(directory: Path, snapshot: str = SNAPSHOT) -> Authored:

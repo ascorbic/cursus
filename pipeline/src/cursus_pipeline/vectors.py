@@ -51,7 +51,7 @@ TREE = np.dtype(
         ("height", "<u2"),
         ("crown", "<u2"),
         ("type", "u1"),
-        ("padding", "u1"),
+        ("kind", "u1"),
     ]
 )
 assert TREE.itemsize == 16
@@ -405,10 +405,27 @@ def pack_trees(chunk: Chunk, trees: TreeColumns) -> bytes:
         if ((values < 0) | (values > 65535)).any():
             raise ChunkError(f"a tree's {name} does not fit: {values.min()} to {values.max()} cm")
         records[name] = values
-    records["type"] = trees["type"]
-    records.sort(order=["north", "east", "ground", "height", "crown", "type"])
+    records["type"], records["kind"] = trees["type"], trees["kind"]
+    records.sort(order=["north", "east", "ground", "height", "crown", "type", "kind"])
     packed: bytes = brotli.compress(records.tobytes(), **heights.BROTLI)
     return packed
+
+
+def tree_kinds() -> dict[str, dict[str, str]]:
+    """What each code of a tree's kind means, for the manifest. 0 means nothing."""
+    return {
+        str(code): {
+            "habit": kind.habit,
+            "habitConfidence": kind.habit_confidence,
+            **(
+                {"genus": kind.genus, "genusConfidence": kind.genus_confidence}
+                if kind.genus and kind.genus_confidence
+                else {}
+            ),
+        }
+        for code, kind in enumerate(tables.TREE_KINDS)
+        if kind
+    }
 
 
 def unpack_trees(content: bytes) -> NDArray[Any]:
