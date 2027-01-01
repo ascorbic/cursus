@@ -114,7 +114,7 @@ Six things the verification changed:
 
 #### Terrain grid specification
 
-Raw 16-bit heights are only exact if every tile agrees on what a sample means. The terrain grid specification is written provisionally in phase 1 and frozen in phase 3. It must define:
+Raw 16-bit heights are only exact if every tile agrees on what a sample means. The terrain grid specification is written provisionally in phase 1 and frozen in phase 3. Version 0 is written in [formats/terrain.md](formats/terrain.md). It must define:
 
 - One global sampling lattice (regular grid of sample positions) for the whole area.
 - Samples as vertices placed on the centres of the source raster's 1 m cells, so heights are never resampled.
@@ -283,7 +283,7 @@ One package, `@ascorbic/cursus` (in `packages/cursus`), exposes separate entry p
 | `packages/cursus` | Shared TypeScript world client (published name `@ascorbic/cursus`)                                                               | Exists as a stub                                             |
 | `demos/viewer`    | Walkable viewer app                                                                                                              | Exists as an empty package                                   |
 | `pipeline/`       | Python data pipeline, outside the pnpm workspace                                                                                 | Exists as a skeleton (storage, task runner and lidar ingest) |
-| `docs/`           | This plan and the [data source register](sources.md); later the format specifications                                            | Contains both                                                |
+| `docs/`           | This plan, the [data source register](sources.md), and the format specifications in `docs/formats/`                              | Contains plan, source register and terrain format v0         |
 | `ATTRIBUTION.md`  | Data licence and required attribution statements for every source ([ATTRIBUTION.md](../ATTRIBUTION.md))                          | Exists                                                       |
 | `authored/`       | Hand-made inputs kept in git: zone boundaries now, overrides and terrain edits later. Small text files in British National Grid. | Holds the draft core zone boundary                           |
 | `data/`           | Local data cache, gitignored; never committed                                                                                    | Local only                                                   |
