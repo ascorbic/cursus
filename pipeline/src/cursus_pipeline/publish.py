@@ -6,27 +6,59 @@ and manifests are named by their content, so whatever is already at the destinat
 
 import hashlib
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
+from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 from cursus_pipeline import heights
-from cursus_pipeline.errors import DamagedObjectError
+from cursus_pipeline.errors import CursusError, DamagedObjectError
 from cursus_pipeline.heights import TileId
 from cursus_pipeline.store import LayeredStore, hash_file
 from cursus_pipeline.terrain import Build
+
+FOREVER = "public, max-age=31536000, immutable"
+REVALIDATE = "no-cache"
+
+
+@dataclass(frozen=True)
+class Kind:
+    """A kind of published file: where it is, and how browsers are to be given it."""
+
+    directory: str
+    suffix: str
+    content_type: str
+    cache_control: str
+    content_encoding: str | None = None
+
+    @property
+    def immutable(self) -> bool:
+        return self.cache_control == FOREVER
+
+
+BLOB = Kind("blobs", heights.SUFFIX, "application/octet-stream", FOREVER, "br")
+MANIFEST = Kind("manifests", ".json", "application/json", FOREVER)
+POINTER = Kind("current", ".json", "application/json", REVALIDATE)
+LAYOUT = (BLOB, MANIFEST, POINTER)
+
+
+def kind_of(path: str) -> Kind:
+    for kind in LAYOUT:
+        if path.startswith(f"{kind.directory}/") and path.endswith(kind.suffix):
+            return kind
+    raise CursusError(f"{path} is not part of the published layout")
 
 
 class Destination(Protocol):
     """Somewhere to publish to. Paths are relative to the base URL.
 
-    One that serves files over HTTP must give those ending in `.br` a `Content-Encoding` of `br`,
-    let blobs and manifests be cached forever, and have the pointer revalidated.
+    Files are written from several threads at once if `publish` is given several workers. A
+    destination that serves files over HTTP must give each the headers of its `Kind`.
     """
 
     def sha256(self, path: str) -> str | None:
-        """Hash of what is at a path, or None if there is nothing."""
+        """Hash of what is at a path, or None if there is nothing or it is not known."""
         ...
 
     def write(self, path: str, content: bytes) -> None:
@@ -39,6 +71,9 @@ class Directory:
 
     def __init__(self, root: Path) -> None:
         self.root = root
+
+    def __str__(self) -> str:
+        return str(self.root)
 
     def sha256(self, path: str) -> str | None:
         try:
@@ -60,6 +95,18 @@ class Directory:
             written.replace(target)
 
 
+@dataclass(frozen=True)
+class Release:
+    """Every file of a published build: its blobs, its manifest and the pointer to that."""
+
+    # The store key of a tile with that content, for each blob's hash.
+    blobs: Mapping[str, str]
+    manifest_path: str
+    manifest: bytes
+    pointer_path: str
+    pointer: bytes
+
+
 @dataclass
 class Published:
     manifest: str
@@ -67,20 +114,21 @@ class Published:
     tiles: int
     blobs: int = 0
     written: int = 0
+    # Size of the files written.
+    bytes: int = 0
+
+    @property
+    def kept(self) -> int:
+        """Files that were already there."""
+        return self.blobs + 2 - self.written
 
 
 def blob_path(digest: str) -> str:
-    return f"blobs/{digest[:2]}/{digest}{heights.SUFFIX}"
+    return f"{BLOB.directory}/{digest[:2]}/{digest}{BLOB.suffix}"
 
 
-def publish(
-    build: Build, tiles: Mapping[TileId, str], store: LayeredStore, destination: Destination
-) -> Published:
-    """Publish a bake, given the hash of each of its tiles.
-
-    Everything is written before whatever refers to it, so an interrupted run leaves the previous
-    release in place.
-    """
+def plan_release(build: Build, tiles: Mapping[TileId, str]) -> Release:
+    """Lay out a bake, given the hash of each of its tiles."""
     path = f"{build.game}/{build.style}/{build.reconstruction.name}"
     manifest = heights.canonical_json(
         heights.manifest(
@@ -90,25 +138,92 @@ def publish(
             tiles=tiles,
         )
     )
-    manifest_path = f"manifests/{path}/{hashlib.sha256(manifest).hexdigest()}.json"
-    result = Published(manifest_path, f"current/{path}.json", len(tiles))
+    digest = hashlib.sha256(manifest).hexdigest()
+    manifest_path = f"{MANIFEST.directory}/{path}/{digest}{MANIFEST.suffix}"
+    return Release(
+        blobs={digest: build.key(tile) for tile, digest in tiles.items()},
+        manifest_path=manifest_path,
+        manifest=manifest,
+        pointer_path=f"{POINTER.directory}/{path}{POINTER.suffix}",
+        pointer=heights.canonical_json({"manifest": manifest_path}),
+    )
 
-    def put(path: str, content: bytes) -> None:
-        if destination.sha256(path) != hashlib.sha256(content).hexdigest():
-            destination.write(path, content)
-            result.written += 1
 
-    keys = {digest: build.key(tile) for tile, digest in tiles.items()}
-    result.blobs = len(keys)
-    for digest, key in sorted(keys.items()):
-        if destination.sha256(blob_path(digest)) == digest:
-            continue
-        with store.open(key) as stream:
-            content = stream.read()
-        if hashlib.sha256(content).hexdigest() != digest:
-            raise DamagedObjectError(f"{key} changed while it was being published")
-        destination.write(blob_path(digest), content)
-        result.written += 1
-    put(manifest_path, manifest)
-    put(result.pointer, heights.canonical_json({"manifest": manifest_path}))
+def publish(
+    build: Build,
+    tiles: Mapping[TileId, str],
+    store: LayeredStore,
+    destination: Destination,
+    *,
+    workers: int = 1,
+) -> Published:
+    """Publish a bake, given the hash of each of its tiles.
+
+    Everything is written before whatever refers to it, so an interrupted run leaves the previous
+    release in place. Running again writes only what is still missing.
+    """
+    release = plan_release(build, tiles)
+    result = Published(
+        release.manifest_path, release.pointer_path, len(tiles), blobs=len(release.blobs)
+    )
+
+    def put(path: str, digest: str, read: Callable[[], bytes]) -> int | None:
+        """Write a file unless it is there. Returns the size of what was written."""
+        if destination.sha256(path) == digest:
+            return None
+        content = read()
+        destination.write(path, content)
+        return len(content)
+
+    def put_blob(digest: str) -> int | None:
+        return put(
+            blob_path(digest), digest, lambda: _read_tile(store, release.blobs[digest], digest)
+        )
+
+    def put_content(path: str, content: bytes) -> int | None:
+        return put(path, hashlib.sha256(content).hexdigest(), lambda: content)
+
+    def count(sizes: Iterable[int | None]) -> None:
+        for size in sizes:
+            if size is not None:
+                result.written += 1
+                result.bytes += size
+
+    count(_all_or_error(put_blob, sorted(release.blobs), workers))
+    count([put_content(release.manifest_path, release.manifest)])
+    count([put_content(release.pointer_path, release.pointer)])
     return result
+
+
+def _read_tile(store: LayeredStore, key: str, digest: str) -> bytes:
+    with store.open(key) as stream:
+        content = stream.read()
+    if hashlib.sha256(content).hexdigest() != digest:
+        raise DamagedObjectError(f"{key} changed while it was being published")
+    return content
+
+
+def _all_or_error(
+    put: Callable[[str], int | None], digests: list[str], workers: int
+) -> list[int | None]:
+    """Put every blob. A failure cancels those not yet started, and waits for the rest."""
+    with ThreadPoolExecutor(workers) as pool:
+        futures = [pool.submit(put, digest) for digest in digests]
+        try:
+            wait(futures, return_when=FIRST_EXCEPTION)
+        finally:
+            pool.shutdown(cancel_futures=True)
+    finished = [future for future in futures if not future.cancelled()]
+    errors = [error for future in finished if (error := future.exception())]
+    if not errors:
+        return [future.result() for future in futures]
+    # Anything but an expected error is a fault in the code, and is better with its traceback.
+    for error in errors:
+        if not isinstance(error, CursusError):
+            raise error
+    others = f" (and {len(errors) - 1} more failed)" if len(errors) > 1 else ""
+    raise type(errors[0])(
+        f"{errors[0]}{others}\n"
+        f"  {len(finished) - len(errors)} of {len(digests)} blobs are known to be in place. The "
+        "manifest and pointer were not written; publish again to carry on from here."
+    ) from errors[0]

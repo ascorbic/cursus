@@ -30,7 +30,10 @@ RECORDS = "_records"
 # Uploads larger than one part are sent in parts, each held in memory in turn.
 PART_SIZE = 16 * 1024 * 1024
 
-_SEGMENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+=@-]*")
+# The most requests that can usefully be made to a bucket at once.
+MAX_CONNECTIONS = 64
+
+SEGMENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+=@-]*")
 
 
 @dataclass(frozen=True)
@@ -48,7 +51,7 @@ def check_key(key: str) -> str:
     if (
         len(segments) < 2
         or segments[0] not in LAYERS
-        or not all(_SEGMENT.fullmatch(segment) for segment in segments)
+        or not all(SEGMENT.fullmatch(segment) for segment in segments)
     ):
         raise StoreError(f"invalid key {key!r}: expected <layer>/<path>, layer one of {LAYERS}")
     return key
@@ -247,7 +250,7 @@ def _unsafe(path: Path) -> ObjectError:
 
 
 @contextlib.contextmanager
-def _remote_errors(action: str) -> Iterator[None]:
+def remote_errors(action: str) -> Iterator[None]:
     from boto3.exceptions import Boto3Error
     from botocore.exceptions import BotoCoreError, ClientError
 
@@ -255,6 +258,33 @@ def _remote_errors(action: str) -> Iterator[None]:
         yield
     except (Boto3Error, BotoCoreError, ClientError) as error:
         raise StoreError(f"remote store: could not {action}: {error}") from error
+
+
+def head_object(client: Any, bucket: str, key: str) -> dict[str, Any] | None:  # noqa: ANN401
+    """Size and metadata of an object in a bucket, or None if there is no such object."""
+    from botocore.exceptions import ClientError
+
+    with remote_errors(f"look up {key}"):
+        try:
+            head: dict[str, Any] = client.head_object(Bucket=bucket, Key=key)
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                return None
+            raise
+    return head
+
+
+def list_objects(client: Any, bucket: str, prefix: str) -> Iterator[ObjectInfo]:  # noqa: ANN401
+    with remote_errors(f"list {prefix}"):
+        pages = client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix)
+        for page in pages:
+            for item in page.get("Contents", []):
+                yield ObjectInfo(item["Key"], item["Size"])
+
+
+def is_failed_condition(error: Any) -> bool:  # noqa: ANN401 (botocore has no types)
+    """Whether a conditional write was refused because the object is already there."""
+    return error.response.get("Error", {}).get("Code") in {"412", "PreconditionFailed"}
 
 
 class _RemoteBody(io.RawIOBase):
@@ -268,7 +298,7 @@ class _RemoteBody(io.RawIOBase):
         return True
 
     def readinto(self, buffer: Any) -> int:  # noqa: ANN401 (the stdlib's own signature)
-        with _remote_errors(f"read {self._key}"):
+        with remote_errors(f"read {self._key}"):
             data: bytes = self._body.read(len(buffer))
         buffer[: len(data)] = data
         return len(data)
@@ -288,6 +318,14 @@ class S3Store:
         self._client = client
         self._bucket = bucket
 
+    @property
+    def client(self) -> Any:  # noqa: ANN401 (boto3 has no types)
+        return self._client
+
+    @property
+    def bucket(self) -> str:
+        return self._bucket
+
     @classmethod
     def connect(
         cls, *, endpoint: str, bucket: str, access_key_id: str, secret_access_key: str
@@ -295,7 +333,7 @@ class S3Store:
         import boto3
         from botocore.config import Config
 
-        with _remote_errors("connect"):
+        with remote_errors("connect"):
             client = boto3.client(
                 "s3",
                 endpoint_url=endpoint,
@@ -307,29 +345,20 @@ class S3Store:
                     # R2 does not support every checksum that boto3 adds by default.
                     request_checksum_calculation="when_required",
                     response_checksum_validation="when_required",
+                    max_pool_connections=MAX_CONNECTIONS,
                 ),
             )
         return cls(client, bucket)
 
     def _head(self, key: str) -> dict[str, Any] | None:
-        from botocore.exceptions import ClientError
-
-        check_key(key)
-        with _remote_errors(f"look up {key}"):
-            try:
-                head: dict[str, Any] = self._client.head_object(Bucket=self._bucket, Key=key)
-            except ClientError as error:
-                if error.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
-                    return None
-                raise
-        return head
+        return head_object(self._client, self._bucket, check_key(key))
 
     def exists(self, key: str) -> bool:
         return self._head(key) is not None
 
     def open(self, key: str) -> BinaryIO:
         check_key(key)
-        with _remote_errors(f"open {key}"):
+        with remote_errors(f"open {key}"):
             response = self._client.get_object(Bucket=self._bucket, Key=key)
         return io.BufferedReader(_RemoteBody(response["Body"], key), CHUNK_SIZE)
 
@@ -363,7 +392,7 @@ class S3Store:
         condition = {"IfNoneMatch": "*"} if is_immutable(key) else {}
         size = stream.seek(0, os.SEEK_END)
         stream.seek(0)
-        with _remote_errors(f"upload {key}"):
+        with remote_errors(f"upload {key}"):
             try:
                 if size <= PART_SIZE:
                     self._client.put_object(**target, Body=stream, Metadata=metadata, **condition)
@@ -385,10 +414,7 @@ class S3Store:
                         self._client.abort_multipart_upload(**target)
                     raise
             except ClientError as error:
-                if condition and error.response.get("Error", {}).get("Code") in {
-                    "412",
-                    "PreconditionFailed",
-                }:
+                if condition and is_failed_condition(error):
                     return False
                 raise
         return True
@@ -407,13 +433,7 @@ class S3Store:
         prefix = check_prefix(prefix)
         if prefix not in LAYERS and (head := self._head(prefix)) is not None:
             yield ObjectInfo(prefix, head["ContentLength"])
-        with _remote_errors(f"list {prefix}"):
-            pages = self._client.get_paginator("list_objects_v2").paginate(
-                Bucket=self._bucket, Prefix=f"{prefix}/"
-            )
-            for page in pages:
-                for item in page.get("Contents", []):
-                    yield ObjectInfo(item["Key"], item["Size"])
+        yield from list_objects(self._client, self._bucket, f"{prefix}/")
 
 
 class LayeredStore:

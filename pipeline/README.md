@@ -29,6 +29,8 @@ uv fetches Python 3.12 if it is missing and installs exactly what `uv.lock` list
 | `cursus reconstruct terrain`                         | Makes the terrain of a reconstruction. Only `present` exists.        |
 | `cursus bake terrain`                                | Bakes height tiles for a game and style.                             |
 | `cursus publish terrain`                             | Writes a finished bake to `public/` in the data directory.           |
+| `cursus publish terrain --to-bucket`                 | Uploads a finished bake to the bucket, for serving to browsers.      |
+| `cursus check terrain`                               | Compares what is published in the bucket with the local bake.        |
 
 Every command has `--help`. A command that fails prints the reason and exits with a non-zero status.
 
@@ -93,6 +95,31 @@ The output is described in the [terrain format](../docs/formats/terrain.md). Eac
 To split a bake into jobs, reconstruct every tile, run `cursus bake terrain --block X,Y` for each block (x from 0 to 10, y from 0 to 6), and then `cursus bake terrain --coarse` and `cursus publish terrain`. A block with no terrain does nothing.
 
 Blobs are named by the hash of their compressed bytes, so `brotli` is pinned to an exact version and a test fixes the hash of one tile. Changing either renames every published file.
+
+### Publishing to the bucket
+
+`--to-bucket` publishes under `public/` in the bucket of the remote store, with the same credentials. This is not a layer of the store: the layout in the [terrain format](../docs/formats/terrain.md) starts directly below it. `--prefix` chooses another place, which cannot be inside a layer.
+
+```sh
+cursus publish terrain --to-bucket --local
+cursus check terrain
+```
+
+- **`--local`** takes the bake from the local store alone. Without it, the remote store is first brought up to date with the bake, one file at a time, as for any other command. That sends every tile twice: once to `runtime/` and once to `public/`.
+- **If the bake is out of date**, which it is after any change to the code, `cursus terrain --to-bucket --local` bakes and publishes in one go.
+- **Headers** are stored with each object, for a web server to pass on. They are defined once, by `LAYOUT` in `publish.py`:
+
+  | Files        | Content-Type               | Content-Encoding | Cache-Control                         |
+  | ------------ | -------------------------- | ---------------- | ------------------------------------- |
+  | `blobs/`     | `application/octet-stream` | `br`             | `public, max-age=31536000, immutable` |
+  | `manifests/` | `application/json`         |                  | `public, max-age=31536000, immutable` |
+  | `current/`   | `application/json`         |                  | `no-cache`                            |
+
+- **Files already there** are kept, going by the sha256 in their metadata. Headers are not compared, so if those are wrong, delete the object and publish again.
+- **Blobs and manifests never change.** They are uploaded on condition that the key is free. One that exists with different content, or with no recorded hash, is an error. Only the pointer is replaced.
+- **Blobs are uploaded 16 at a time**, or as many as `--workers` says. The manifest is uploaded once all are in place, and then the pointer. If an upload fails, no more are started and the command fails. Run it again to upload what is missing.
+
+`cursus check terrain` lists the prefix and compares sizes, recorded hashes and headers, without downloading files. It always uses the local bake, and exits with status 1 if anything is missing or wrong. Files that are not part of the release are listed as extra, which is not a failure: they may belong to an earlier release or another build. It cannot notice an object whose bytes do not match its recorded hash, unless the size differs.
 
 ## Coordinates
 

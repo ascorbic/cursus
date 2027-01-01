@@ -5,13 +5,19 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from cursus_pipeline.config import open_store
+from cursus_pipeline.config import BUCKET_VARIABLE, open_store
+from cursus_pipeline.errors import CursusError
 from cursus_pipeline.heights import TileId
-from cursus_pipeline.publish import Directory, publish
-from cursus_pipeline.store import LayeredStore
+from cursus_pipeline.public_bucket import PREFIX, PublicBucket, check
+from cursus_pipeline.publish import Directory, plan_release, publish
+from cursus_pipeline.store import MAX_CONNECTIONS, LayeredStore, S3Store, Store
 from cursus_pipeline.tasks import Result
 from cursus_pipeline.terrain import BLOCK_LEVEL, RECONSTRUCTIONS, Build, Stages
 from cursus_pipeline.tiles import Tile, parse_tile
+
+WORKERS = 16
+# How many paths of each kind `check` prints.
+SHOWN = 20
 
 if TYPE_CHECKING:
     type Commands = argparse._SubParsersAction[argparse.ArgumentParser]
@@ -38,9 +44,32 @@ def add_commands(commands: "Commands") -> None:
     build = _options()
     build.add_argument("--game", default="viewer", help="default: viewer")
     build.add_argument("--style", default="plain", help="default: plain")
+    transfer = _options()
+    transfer.add_argument(
+        "--prefix", help=f"where in the bucket the published files are (default: {PREFIX})"
+    )
+    transfer.add_argument(
+        "--workers",
+        type=_workers,
+        default=WORKERS,
+        metavar="N",
+        help=f"files to handle at once, up to {MAX_CONNECTIONS} (default: {WORKERS})",
+    )
     destination = _options()
-    destination.add_argument(
+    place = destination.add_mutually_exclusive_group()
+    place.add_argument(
         "--to", type=Path, help="directory to publish into (default: public/ in the data directory)"
+    )
+    place.add_argument(
+        "--to-bucket",
+        action="store_true",
+        help=f"publish into the bucket that {BUCKET_VARIABLE} names, for serving to browsers",
+    )
+    destination.add_argument(
+        "--local",
+        action="store_true",
+        help="use only the local store for everything but publishing; without this, a configured "
+        "remote store is first given whatever it lacks of the bake",
     )
 
     def stage(name: str, summary: str) -> "Commands":
@@ -89,15 +118,31 @@ def add_commands(commands: "Commands") -> None:
 
     publishing = stage("publish", "write the files that clients read").add_parser(
         "terrain",
-        parents=[reconstruction, build, destination],
+        parents=[reconstruction, build, destination, transfer],
         help="height tiles, their manifest and the pointer to it",
-        description="Publish a finished bake into a directory, and make it the current release.",
+        description=(
+            "Publish a finished bake into a directory or the bucket, and make it the current "
+            "release. Files already there are kept, so a run that failed can be repeated."
+        ),
+        epilog="example: cursus publish terrain --to-bucket --local",
     )
     publishing.set_defaults(command=_publish)
 
+    checking = stage("check", "compare what is published with the local bake").add_parser(
+        "terrain",
+        parents=[reconstruction, build, transfer],
+        help="height tiles, their manifest and the pointer to it, in the bucket",
+        description=(
+            "Compare the files published in the bucket with the local bake, by their sizes, "
+            "recorded hashes and headers. Downloads no files and changes nothing. Exits with "
+            "status 1 if anything is missing or wrong."
+        ),
+    )
+    checking.set_defaults(command=_check)
+
     terrain = commands.add_parser(
         "terrain",
-        parents=[tiles, reconstruction, build, destination, runner],
+        parents=[tiles, reconstruction, build, destination, transfer, runner],
         help="run the whole terrain path: observe, reconstruct, bake and publish",
         description=(
             "Take mirrored terrain all the way to published height tiles. Terrain that other "
@@ -125,8 +170,16 @@ def _block(text: str) -> TileId:
     return TileId(BLOCK_LEVEL, int(match[1]), int(match[2]))
 
 
-def _start(options: argparse.Namespace) -> tuple[LayeredStore, Stages]:
-    store = open_store(options.data_dir)
+def _workers(text: str) -> int:
+    if not (text.isascii() and text.isdigit() and 1 <= int(text) <= MAX_CONNECTIONS):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number from 1 to {MAX_CONNECTIONS}")
+    return int(text)
+
+
+def _start(
+    options: argparse.Namespace, store: LayeredStore | None = None
+) -> tuple[LayeredStore, Stages]:
+    store = store or open_store(options.data_dir)
     print(f"storing in {store.local.root}{' and the remote store' if store.remote else ' only'}")
     return store, Stages(store, _report, force=options.force, verify=options.verify)
 
@@ -161,26 +214,81 @@ def _bake(options: argparse.Namespace) -> int:
 
 
 def _publish(options: argparse.Namespace) -> int:
-    store = open_store(options.data_dir)
-    _write_release(store, Stages(store, _report), options)
+    store, destination = _open_destination(options)
+    _write_release(store, Stages(store, _report), destination, options)
     return 0
 
 
 def _terrain(options: argparse.Namespace) -> int:
     build = _build(options)
-    store, stages = _start(options)
+    # First, so that a bucket that is not configured is noticed before the work is done.
+    store, destination = _open_destination(options)
+    store, stages = _start(options, store)
     stages.observe(options.tile)
     stages.reconstruct(build.reconstruction, options.tile)
     stages.bake(build)
-    _write_release(store, stages, options)
+    _write_release(store, stages, destination, options)
     return 0
 
 
-def _write_release(store: LayeredStore, stages: Stages, options: argparse.Namespace) -> None:
+def _open_destination(
+    options: argparse.Namespace,
+) -> tuple[LayeredStore, Directory | PublicBucket]:
+    """The store to take a bake from, and where to publish it."""
+    store = open_store(options.data_dir)
+    destination: Directory | PublicBucket
+    if options.to_bucket:
+        destination = _public_bucket(store.remote, options)
+    elif options.prefix is not None:
+        raise CursusError("--prefix is a place in the bucket, so it needs --to-bucket")
+    else:
+        destination = Directory(options.to or store.local.root / "public")
+    return LayeredStore(store.local) if options.local else store, destination
+
+
+def _public_bucket(remote: Store | None, options: argparse.Namespace) -> PublicBucket:
+    if not isinstance(remote, S3Store):
+        raise CursusError(f"no bucket is configured: set {BUCKET_VARIABLE} and its credentials")
+    return PublicBucket(remote, PREFIX if options.prefix is None else options.prefix)
+
+
+def _write_release(
+    store: LayeredStore,
+    stages: Stages,
+    destination: Directory | PublicBucket,
+    options: argparse.Namespace,
+) -> None:
     build = _build(options)
-    root = options.to or store.local.root / "public"
-    published = publish(build, stages.baked(build), store, Directory(root))
-    print(f"published {published.tiles} tiles as {published.blobs} blobs to {root}")
-    print(f"  written   {published.written} files, the rest were already there")
+    published = publish(build, stages.baked(build), store, destination, workers=options.workers)
+    uploaded = isinstance(destination, PublicBucket)
+    print(f"published {published.tiles} tiles as {published.blobs} blobs to {destination}")
+    print(
+        f"  {'uploaded' if uploaded else 'written':<10}{published.written} files, "
+        f"{published.bytes:,} bytes"
+    )
+    print(f"  kept      {published.kept} files that were already there")
     print(f"  manifest  {published.manifest}")
     print(f"  pointer   {published.pointer}")
+
+
+def _check(options: argparse.Namespace) -> int:
+    opened = open_store(options.data_dir)
+    bucket = _public_bucket(opened.remote, options)
+    # With the remote store, looking up a bake can upload it.
+    store = LayeredStore(opened.local)
+    build = _build(options)
+    release = plan_release(build, Stages(store, _report).baked(build))
+    findings = check(release, store, bucket, workers=options.workers)
+    print(f"checked {findings.checked} files in {bucket}")
+    wrong = [f"{path}: {problem}" for path, problem in findings.wrong.items()]
+    for name, paths, note in (
+        ("missing", findings.missing, ""),
+        ("wrong", wrong, ""),
+        ("extra", findings.extra, ", which may belong to earlier releases or other builds"),
+    ):
+        print(f"  {name:<10}{len(paths)} files{note if paths else ''}")
+        for path in paths[:SHOWN]:
+            print(f"    {path}")
+        if len(paths) > SHOWN:
+            print(f"    and {len(paths) - SHOWN} more")
+    return 0 if findings.good else 1

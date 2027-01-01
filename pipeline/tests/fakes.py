@@ -1,5 +1,6 @@
 """Stand-ins for remote services."""
 
+import threading
 from collections.abc import Callable
 from io import BytesIO
 from typing import Any, BinaryIO
@@ -12,11 +13,22 @@ def client_error(code: str, operation: str = "Operation") -> ClientError:
 
 
 class FakeS3Client:
-    """The S3 operations the store uses, over a dictionary, with conditional writes as R2 has."""
+    """The S3 operations the store uses, over a dictionary, with conditional writes as R2 has.
+
+    `put_object` can be used from several threads.
+    """
 
     def __init__(self) -> None:
         self.objects: dict[str, tuple[bytes, dict[str, str]]] = {}
         self.pending: dict[str, tuple[dict[str, str], dict[int, bytes]]] = {}
+        # HTTP metadata of each object, as `head_object` gives it.
+        self.headers: dict[str, dict[str, str]] = {}
+        # Uploads by `put_object`, as they start and finish.
+        self.events: list[tuple[str, str]] = []
+        # Called with the key as an upload starts. It may wait, or raise to make the upload fail.
+        self.on_upload: Callable[[str], object] | None = None
+        # Re-entrant, because `before_commit` may upload too.
+        self.lock = threading.RLock()
         self.uploads = 0
         self.downloads = 0
         # Called just before an upload is committed, to interleave another writer.
@@ -39,7 +51,8 @@ class FakeS3Client:
         if Key not in self.objects:
             raise client_error("404", "HeadObject")
         content, metadata = self.objects[Key]
-        return {"ContentLength": len(content), "Metadata": metadata}
+        headers = self.headers.get(Key, {})
+        return {"ContentLength": len(content), "Metadata": metadata, **headers}
 
     def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
         if Key not in self.objects:
@@ -48,9 +61,24 @@ class FakeS3Client:
         return {"Body": BytesIO(self.objects[Key][0])}
 
     def put_object(
-        self, *, Bucket: str, Key: str, Body: BinaryIO, Metadata: dict[str, str], **condition: str
+        self,
+        *,
+        Bucket: str,
+        Key: str,
+        Body: BinaryIO | bytes,
+        Metadata: dict[str, str],
+        IfNoneMatch: str | None = None,
+        **headers: str,
     ) -> None:
-        self._commit(Key, Body.read(), Metadata, condition == {"IfNoneMatch": "*"})
+        assert headers.keys() <= {"ContentType", "ContentEncoding", "CacheControl"}
+        self.events.append(("start", Key))
+        if self.on_upload:
+            self.on_upload(Key)
+        content = Body if isinstance(Body, bytes) else Body.read()
+        with self.lock:
+            self._commit(Key, content, Metadata, IfNoneMatch == "*")
+            self.headers[Key] = headers
+            self.events.append(("end", Key))
 
     def create_multipart_upload(
         self, *, Bucket: str, Key: str, Metadata: dict[str, str]
