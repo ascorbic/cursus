@@ -219,9 +219,18 @@ def test_s3_sends_large_objects_in_parts(
     bucket: FakeS3Client, remote: S3Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(store_module, "PART_SIZE", 4)
+    sent: list[bytes] = []
+    upload_part = bucket.upload_part
+
+    def record(**part: Any) -> dict[str, str]:  # noqa: ANN401
+        sent.append(part["Body"])
+        return upload_part(**part)
+
+    monkeypatch.setattr(bucket, "upload_part", record)
     remote.put("source/a", BytesIO(b"ten bytes!"))
     assert read(remote, "source/a") == b"ten bytes!"
     assert remote.sha256("source/a") == sha(b"ten bytes!")
+    assert sent == [b"ten ", b"byte", b"s!"]
     assert bucket.pending == {}
 
 

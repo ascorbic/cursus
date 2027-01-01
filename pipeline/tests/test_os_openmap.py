@@ -58,6 +58,7 @@ def test_short_download_is_fetched_again(
 ) -> None:
     sources.zip = sources.zip[:-10]
     refused(sources, local, capsys, "bytes of")
+    assert sum(url.host == "blob.test" for url in sources.urls) == 4
 
 
 def test_new_release_is_reported(
