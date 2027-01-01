@@ -478,12 +478,53 @@ function evenly(share: number): number {
 	return (k - 1 + (wanted - AROUND[k - 1]!) / (AROUND[k]! - AROUND[k - 1]!)) / (AROUND.length - 1);
 }
 
+/** Leaves over the cut end of a hedge, where the body of it is flat. */
+function sprayEnd(
+	section: Section,
+	way: 1 | -1,
+	inside: (x: number, z: number) => boolean,
+	to: Instance[],
+): void {
+	if (!inside(section.x, section.z)) return;
+	const seed = [Math.round(section.x * 100) + way, Math.round(section.z * 100)] as const;
+	const random = (k: number, salt: number) => scatter(seed[0] + k * 7919, seed[1], 340 + salt);
+	const { leaf, blossom } = hedgeLook(section.x, section.z);
+	// Along the hedge and out of it.
+	const ahead = [section.right[1] * way, -section.right[0] * way] as const;
+	const count = Math.round(2 * section.half * section.height * SPRAYS);
+	for (let k = 0; k < count; k++) {
+		const up = random(k, 0);
+		const at = onOutline(section, (random(k, 1) * 2 - 1) * (up > 0.8 ? 0.7 : 0.95), up);
+		const out = 0.05 + 0.3 * random(k, 2) * (1 - up * 0.6);
+		const normal = [
+			ahead[0] + (random(k, 3) - 0.5) * 0.8,
+			0.2 + 0.5 * up,
+			ahead[1] + (random(k, 4) - 0.5) * 0.8,
+		];
+		const length = Math.hypot(...normal);
+		const light = (0.55 + 0.5 * Math.min(1, up * 1.25)) * (0.85 + 0.3 * random(k, 6));
+		to.push({
+			rank: random(k, 7),
+			first: [
+				at[0] + ahead[0] * out,
+				at[1],
+				at[2] + ahead[1] * out,
+				SPRAY * (0.75 + 0.5 * random(k, 8)),
+			],
+			second: [...normal.map((each) => each / length), 0.001 + 0.998 * random(k, 9)],
+			look: look(leaf.map((each) => each * light) as unknown as Colour, blossom),
+		});
+	}
+}
+
 function spray(
 	hedge: BarrierRecord,
 	inside: (x: number, z: number) => boolean,
 	to: Instance[],
 ): void {
 	const sections = sectionsOf(hedge, 0.5);
+	sprayEnd(sections[0]!, -1, inside, to);
+	sprayEnd(sections.at(-1)!, 1, inside, to);
 	for (let n = 1; n < sections.length; n++) {
 		const [from, next] = [sections[n - 1]!, sections[n]!];
 		if (!inside(from.x, from.z)) continue;

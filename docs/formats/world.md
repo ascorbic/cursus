@@ -90,12 +90,13 @@ JSON for vectors is a phase 2 choice. The plan calls for binary placement record
 
 - Buildings, sites, blocks and decks appear whole in every chunk they intersect; the client removes duplicates by feature ID and part. Only touching a chunk's edge does not count.
 - A feature with several polygons has a record for each, numbered by `part`.
+- Barriers are cut at chunk edges as ways are.
 - Ways are the exception: each way is cut exactly at chunk edges, with no overlap. Every piece carries the way's feature ID and its part number, counted from `0` along the whole way, so the pieces can be joined again.
 - A stone has a `site` record and a `block` record, with the same feature ID. One that is buried has only the first.
 
 ### Record types
 
-A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. One that has any [decks](#decks) has a fifth, `decks`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
+A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. One that has any [decks](#decks) has a list of them too, `decks`, and one that has any [barriers](#barriers) has `barriers`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
 
 Every record has:
 
@@ -210,6 +211,32 @@ Besides the fields that every record has:
 **Compatibility.** A client from before decks were added ignores the list and shows the gap, and a player who walks into it falls in. So deploy a client that reads `decks` before publishing a world that has any.
 
 There are no parapets yet. When there are, they will be a new field, and a client must allow for fields that it does not know.
+
+### Barriers
+
+A **barrier** is a hedge, a fence or a wall. Each record is a stretch without a gap in it: gateways, and places where ways go through, have been left open. A chunk without barriers has no `barriers` list, so a world without any has the same bytes as before there were barriers, and a client must read a missing list as empty.
+
+Besides the fields that every record has, with a `class` of `barrier.hedge`, `barrier.fence` or `barrier.wall`:
+
+| Field          | Value                                                                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `line`         | `[east, north, ground]` for each vertex, at the middle of it. `ground` is the height of the ground above `ODN`. |
+| `heights`      | For each vertex, how high it is above the ground.                                                               |
+| `widths`       | For each vertex, how wide it is.                                                                                |
+| `heightSource` | `measured` in lidar, `mapped` by the source, `authored`, or `inferred` from what it is.                         |
+| `form`         | Of a fence: `wire`, `mesh`, `rails`, `bars`, `boards`, or null if it is not known, as for most.                 |
+| `material`     | `brick`, `chalk`, `cob`, `concrete`, `flint`, `metal`, `stone`, `wood`, or null if it is not known.             |
+
+- **Confidence** is in the barrier being there. Those on the map are `mapped`, and hedges that only lidar shows are `inferred`: beside roads, about four in five are hedges. There are many more real fences and walls than the world has.
+- No two vertices are over `4` m apart, so a straight piece between two is near enough to the ground.
+- `part` numbers the pieces of a feature, from `0`. Two with parts that follow on join only if one ends exactly where the next begins, which is where a chunk ends; anywhere else there is a gap between them.
+- The IDs of `inferred` hedges do not last: a later world can have others for the same hedges, and the [redirect table](#redirect-table) says nothing of them. Keep nothing against them.
+- A tree that stands in a hedge is in the trees layer as well. The hedge's height does not count it.
+- A client must accept a class, a `form` and a `material` that it does not know. It can draw a fence of an unknown form as posts and wire.
+
+**Compatibility.** A client from before barriers were added ignores the list. It shows nothing of them, and a player walks through where they are.
+
+How the client in this repository treats them: hedges and walls stop a player. Fences do not, as they can be climbed, and where the gates are is often not known.
 
 ### Redirect table
 

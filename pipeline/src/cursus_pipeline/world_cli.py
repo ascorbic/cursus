@@ -98,6 +98,7 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
         each_tile(World.observe_canopy),
         runner,
     )
+    add("observe", "hedges", "hedges, found in lidar", once(World.observe_hedges), runner)
     for layer, summary, run in (
         ("features", "selected versions of features, with overrides", once(World.features)),
         ("graph", "where ways join", once(World.graph)),
@@ -107,6 +108,7 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
         ("slabs", "surfaces of decks", each_tile(World.slabs)),
         ("ground", "finished terrain, smoothed along ways", each_tile(World.ground)),
         ("solids", "heights of buildings and stones", each_tile(World.solids)),
+        ("barriers", "hedges, fences and walls on the ground", each_tile(World.barriers)),
         ("classes", "ground classes", each_tile(World.classes)),
         ("trees", "trees, detected or generated", each_tile(World.trees)),
     ):

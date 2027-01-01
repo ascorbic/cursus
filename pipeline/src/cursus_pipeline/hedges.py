@@ -85,7 +85,7 @@ class Finder:
 
 FINDER = Finder()
 CELL = 1000
-# More than the longest thing that what is found at one place depends on.
+# How far beyond a cell is looked at. Whether a line is a hedge goes by all of it that is within.
 MARGIN = 50
 
 

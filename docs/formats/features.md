@@ -39,7 +39,8 @@ Files use **GeoParquet** (Apache Parquet storing geometries as **well-known bina
 
 | Layer       | Source                                                | Scope in phase 2                                                                       |
 | ----------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `osm`       | OpenStreetMap                                         | Ways, buildings, woods, sites, water and land use.                                     |
+| `osm`       | OpenStreetMap                                         | Ways, buildings, woods, sites, barriers, water and land use.                           |
+| `hedges`    | National LIDAR Programme                              | Hedges, found as narrow strips of vegetation: see [Barriers](#barriers).               |
 | `habitat`   | Natural England Priority Habitats Inventory           | Habitat polygons (chalk grassland).                                                    |
 | `landcover` | Natural England Living England                        | Broad land-cover polygons.                                                             |
 | `crops`     | Rural Payments Agency Crop Map of England             | Hexagonal crop-map cells.                                                              |
@@ -48,7 +49,9 @@ Files use **GeoParquet** (Apache Parquet storing geometries as **well-known bina
 | `species`   | Forest Research Tree Species Map England              | The species of each 10 m of woodland. Also a raster.                                   |
 | `greenness` | Copernicus Sentinel-2                                 | How much greenness each place loses in winter. Also a raster.                          |
 
-Deferred beyond phase 2: Trees Outside Woodland, and barriers (fences, hedges and walls).
+Deferred beyond phase 2: Trees Outside Woodland.
+
+The `hedges` layer has no pin, as lidar has none: a tile uses the survey that it uses for everything else. Its observations are at `work/observe/hedges/snapshot=<id>/tile=<tile>/observations.parquet`, where the snapshot is that of OpenStreetMap, which says where the buildings, roads, woods and mapped hedges are. There is no `touches` table.
 
 In `osm`, elements tagged as proposed are dropped in Observe: those where `proposed` is the value of one of the keys that the mirror selects by, or that have `proposed=yes`. In `woods_nfi`, the clearings that the inventory draws inside woods (category `Non woodland`) are dropped. Both are counted in the task's record.
 
@@ -61,7 +64,7 @@ The `habitat`, `landcover`, `crops` and `woods_nfi` layers are read by `observe_
 | Column           | Meaning                                                                                                                                            |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `obs_id`         | Source name plus the source's own identifier, such as `osm:way/123`.                                                                               |
-| `role`           | The part the element plays: `way`, `building`, `wood`, `site`, `water`, `landuse`, `cover`, or `crop`.                                             |
+| `role`           | The part the element plays: `way`, `building`, `wood`, `site`, `barrier`, `water`, `landuse`, `cover`, or `crop`.                                  |
 | `source`         | Source name.                                                                                                                                       |
 | `source_version` | Release or snapshot identifier of the source.                                                                                                      |
 | `retrieved`      | When the source data was fetched, or null if the response does not say, as for `woods_nfi`. For an OpenStreetMap extract, the date of the extract. |
@@ -85,12 +88,13 @@ The vocabulary of classes so far:
 | `building` | `building`                                                                                                                                                                                                                                                                                                                                                                                                |
 | `wood`     | `wood`                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `site`     | `site.barrow`, `site.stone` (one standing or fallen stone), `site.monument` (the rest)                                                                                                                                                                                                                                                                                                                    |
+| `barrier`  | `barrier.hedge`, `barrier.fence`, `barrier.wall`, and `barrier.gate` (a point: an opening in one of the others)                                                                                                                                                                                                                                                                                           |
 | `water`    | `water.area`, `water.line`                                                                                                                                                                                                                                                                                                                                                                                |
 | `landuse`  | `landuse`, with the kind of land in the attribute `value`, such as `landuse=meadow`                                                                                                                                                                                                                                                                                                                       |
 | `cover`    | `cover.arable`, `cover.bare_ground`, `cover.built_up`, `cover.fen`, `cover.grassland.chalk`, `cover.grassland.improved`, `cover.grassland.meadow`, `cover.grassland.rough`, `cover.grassland.wet`, `cover.heath`, `cover.orchard`, `cover.scrub`, `cover.water`, `cover.wood`, `cover.wood.broadleaved`, `cover.wood.conifer`, `cover.wood.felled`, `cover.wood.mixed`, `cover.wood.young`, `cover.other` |
 | `crop`     | `crop.barley.spring`, `crop.barley.winter`, `crop.beans.spring`, `crop.beans.winter`, `crop.cover`, `crop.fallow`, `crop.grass.permanent`, `crop.grass.temporary`, `crop.maize`, `crop.none` (not farmed), `crop.oats.spring`, `crop.oats.winter`, `crop.oilseed.winter`, `crop.peas.spring`, `crop.potato`, `crop.wheat.spring`, `crop.wheat.winter`, `crop.other`                                       |
 
-The names in `attrs` are `name`, `reference`, `surface`, `grade` (1 to 5), `smoothness` (OpenStreetMap's word for it, such as `good`), `levels`, `height` (metres from the ground to the top), `min_height` (metres from the ground to the underside, for what is held up, such as a lintel), `top_level` and `underside_level` (see [Authored features](#authored-features)), `material` (of a stone: `sarsen`, `bluestone` or `sandstone`), `wall` and `cover` (what a building's walls and roof are seen to be made of: see [Roofs](#roofs)), `wall_mapped` and `cover_mapped` (the same, from the source's tags), `taper`, `lean_east`, `lean_north`, `slope_east` and `slope_north` (the shape of a stone, see [Stones](#stones)), `access`, `one_way` (`forward` or `backward`, along the way as it is drawn), `bridge`, `tunnel`, `layer`, `lanes`, `lane_markings` (`false` where the source says that there are none), `sidewalk` (`no`, `left`, `right` or `both`, along the way as it is drawn, and not counting a pavement that is mapped as a way of its own), `speed_limit` (in miles an hour), `roundabout`, `value`, `reliability` and `probability`. `value` is the source's own word for what something is: for a building, such as `building=house` or `man_made=clarifier`, for a way, such as `highway=residential`, and for `cover` and `crop`, the value that gave the class, such as `AC66`. `reliability` is Living England's, and `probability` the crop map's. A source value that the code does not know gives `cover.other` or `crop.other`, and is counted in the task's record.
+The names in `attrs` are `name`, `reference`, `surface`, `grade` (1 to 5), `smoothness` (OpenStreetMap's word for it, such as `good`), `levels`, `height` (metres from the ground to the top), `min_height` (metres from the ground to the underside, for what is held up, such as a lintel), `top_level` and `underside_level` (see [Authored features](#authored-features)), `material` (of a stone: `sarsen`, `bluestone` or `sandstone`; of a wall or fence: `brick`, `chalk`, `cob`, `concrete`, `flint`, `metal`, `stone` or `wood`), `width` (metres), `form` (of a fence: `wire`, `mesh`, `rails`, `bars` or `boards`), `wall` and `cover` (what a building's walls and roof are seen to be made of: see [Roofs](#roofs)), `wall_mapped` and `cover_mapped` (the same, from the source's tags), `taper`, `lean_east`, `lean_north`, `slope_east` and `slope_north` (the shape of a stone, see [Stones](#stones)), `access`, `one_way` (`forward` or `backward`, along the way as it is drawn), `bridge`, `tunnel`, `layer`, `lanes`, `lane_markings` (`false` where the source says that there are none), `sidewalk` (`no`, `left`, `right` or `both`, along the way as it is drawn, and not counting a pavement that is mapped as a way of its own), `speed_limit` (in miles an hour), `roundabout`, `value`, `reliability` and `probability`. `value` is the source's own word for what something is: for a building, such as `building=house` or `man_made=clarifier`, for a way, such as `highway=residential`, and for `cover` and `crop`, the value that gave the class, such as `AC66`. `reliability` is Living England's, and `probability` the crop map's. A source value that the code does not know gives `cover.other` or `crop.other`, and is counted in the task's record.
 
 `habitat`, `landcover` and `woods_nfi` rows have the role `cover`, and never `wood`, which is a kind with an identity. The `landuse` role is recorded, but the phase 2 ground classes do not use it.
 
@@ -130,9 +134,11 @@ Two more tell [what kinds of tree](#kinds-of-tree) are in woods. Both keep the p
 
 ## Features and versions
 
-Kinds with persistent identity are `way`, `building`, `wood` and `site`. Each kind takes its identity from one source — OpenStreetMap in phase 2. Other sources contribute attributes, never identities: for example, the National Forest Inventory types a wood; it does not create one.
+Kinds with persistent identity are `way`, `building`, `wood`, `site` and `barrier`. Each kind takes its identity from one source — OpenStreetMap in phase 2. Other sources contribute attributes, never identities: for example, the National Forest Inventory types a wood; it does not create one.
 
 `field` is a reserved kind with no producer yet, because no open source of field boundaries exists. Habitat, land cover and crop polygons feed the ground classes and have no identity. Individual trees have no identity.
+
+Hedges found in lidar are the exception. Each has a feature ID, minted from where its middle is, so that an override can name it. But the ID lasts only as long as the survey and the finder do, so such hedges are **not in the ledger**, nothing has to be decided when one goes, and a game must not keep anything against them.
 
 A `way` feature is one OpenStreetMap way, which is a mapping segment rather than a whole road: The Packway in Larkhill is 32 of them on the first tile. Grouping segments into named roads is an open question; the model allows a feature to rest on several observations so that grouping can be added later.
 
@@ -150,7 +156,7 @@ A persistent feature has one or more versions. A change of state without a chang
 | `valid_to`      | End bound of the validity interval (structured bound, below).                                                                       |
 | `observed_from` | Start of the period in which the feature was observed, if any.                                                                      |
 | `observed_to`   | End of the period in which the feature was observed, if any.                                                                        |
-| `kind`          | Feature kind (`way`, `building`, `wood`, `site`, or reserved `field`).                                                              |
+| `kind`          | Feature kind (`way`, `building`, `wood`, `site`, `barrier`, or reserved `field`).                                                   |
 | `class`         | Feature class from the fixed vocabulary.                                                                                            |
 | `nodes`         | For ways only, as for observations. Without them there could be no way graph.                                                       |
 | `owner_tile`    | The source tile that owns the version, after any override has moved it.                                                             |
@@ -161,7 +167,7 @@ A persistent feature has one or more versions. A change of state without a chang
 | `confidence`    | One of `surveyed`, `mapped`, `inferred`, or `conjectural`.                                                                          |
 | `patched_by`    | The overrides applied to this version, if any.                                                                                      |
 
-`valid_from` and `valid_to` are structures, `attrs` is JSON in a string, and `evidence` and `patched_by` are lists of strings. `revision` covers the content and not where it came from: it leaves out `evidence`, `patched_by` and `owner_tile`. An observed version has both bounds `unknown` and the confidence `mapped`.
+`valid_from` and `valid_to` are structures, `attrs` is JSON in a string, and `evidence` and `patched_by` are lists of strings. `revision` covers the content and not where it came from: it leaves out `evidence`, `patched_by` and `owner_tile`. An observed version has both bounds `unknown` and the confidence `mapped`, or `inferred` if it is from the `hedges` layer.
 
 ### Validity bounds
 
@@ -637,6 +643,7 @@ These are the producers for phase 2. Every number here is provisional, and is a 
 |                      | `classes/tile=<tile>/unexplained.geojson` | What looks bare and no mapped way explains, for [review](#worn-ground-and-wide-tracks). Only with the `bareness` layer.                                                                                                                                                                                                                                                                                                                                                                                      |
 |                      | `classes/tile=<tile>/coverage.json`       | The runtime class tiles that it has data for.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Buildings and blocks | `solids/tile=<tile>/solids.parquet`       | `record` (`building` or `block`), `feature`, `part` (which polygon of the feature), `base`, `height`, `min_height`, `height_source` (`measured`, `inferred` or `authored`), `material` (null unless it is a stone whose material is known), `taper`, `lean_east`, `lean_north`, `slope_east`, `slope_north` (all `0` for a building), `roofs`, `type`, `wall`, `wall_source`, `cover` and `cover_source` (see [Roofs](#roofs)), `class`, `name`, `state`, `version`, `confidence`, `geometry`, `owner_tile`. |
+| Barriers             | `barriers/tile=<tile>/barriers.parquet`   | A row for each stretch between two gaps: `feature`, `part`, `class` (`barrier.hedge`, `barrier.fence` or `barrier.wall`), `name`, `state`, `version`, `confidence`, `form`, `material`, `height_source` (`measured`, `mapped`, `inferred` or `authored`), `grounds`, `heights` and `widths` (one for each vertex of the line), `geometry`, `owner_tile`. No two vertices are over `4` m apart.                     |
 | Trees                | `trees/tile=<tile>/trees.parquet`         | `easting`, `northing`, `ground`, `height`, `crown` (radius, `0` if unknown) and `type` (a code), in metres; `kind` (a code), `decided` and `overruled`, for which see [Kinds of tree](#kinds-of-tree). Plain Parquet, without a geometry column. A tree is in the tile that it stands in.                                                                                                                                                                                                                    |
 
 #### Ground classes
@@ -767,6 +774,41 @@ Anything else has no roofs, and is drawn level.
 
 `tests/fixtures/buildings-seen.json` has buildings that were looked at in street-level photographs. `tests/building_checks.py` compares the forms of their roofs with these.
 
+#### Barriers
+
+Hedges, fences and walls are lines. They come from two places:
+
+- **OpenStreetMap**: ways with `barrier=hedge`, `fence` or `wall`, other than those drawn as areas (`area=yes`), and nodes for gates, stiles and the like (`barrier.gate`). They are `mapped`.
+- **Lidar**, for hedges only (`hedges.py`): `inferred`. Nothing else is made up. Along roads, most fences and walls are not on the map (see [what the photographs say](#what-the-photographs-say)), and the world does without them.
+
+A hedge is found in the canopy height model as a place with vegetation of at least `0.7` m along three quarters of a `13` m line, and, `3` to `5` m to each side, almost none. Those places are thinned to lines. Lines are joined across gaps of up to `3` m, and up to `20` m where vegetation goes on between them, as under a tree that stands in the hedge; a wider gap in the open is a gateway. What is left has to be at least `25` m long, with a middle height of `0.9` to `5.5` m and a middle width of up to `6` m, and not wander as the shrubs of a garden do. Anything over `3.5` m high also has to be even along its top, as the crowns of separate trees in a row are not.
+
+Left out are buildings, what is within `1.2` m of the middle of a road, the inside of mapped woods, and whatever is within `4` m of a mapped hedge or wall, which is the same thing. The work is done in cells of `1` km, and lines are cut at their edges, so that a hedge is the same from whichever tile it is found.
+
+`barriers.py` then puts each line on the finished ground:
+
+- **Gaps.** It is open where a way crosses it at `25` degrees or more, by the width of the way and `0.5` m on each side, and at each mapped gate within `3` m: `3.6` m, or `1.2` m for a stile or a kissing gate. A way on a bridge or in a tunnel opens nothing.
+- **Roads.** Lidar shows the branches that hang over a road, and the map can be a metre or two out. So a line that stands beside a road is moved away from it, by up to `3` m, until there is `0.3` m of verge, and then made narrower, to no less than `0.8` m. What is still on the road is left out. Tracks are drawn too roughly for this. An authored barrier stays where it was drawn.
+- **Heights.** A hedge is as high at each vertex as the middle of the highest samples across it for `12` m each way, which passes over trees that stand in it. Where lidar shows no vegetation along half of a hedge or more, its height is what the map says, or `1.8` m. Fences are `1.2` m and walls `1.5` m unless the map says, and fences of mesh or boards `1.8` m.
+- **Widths.** Measured for a hedge, from `1` to `4` m. Otherwise `1.6` m for a hedge, `0.1` m for a fence and `0.4` m for a wall, if the map does not say.
+
+A tree whose top is no more than one and a half times as high as a hedge that it stands in is the hedge, and is not published as a tree.
+
+##### What the photographs say
+
+`pipeline/tests/fixtures/hedge-checks.json` has 104 stretches of public road, `30` m long, on `SU04SE`, `SU04NW` and `SU14SW`, picked at random: half where the finder says that there is a hedge on one side and half where it says that there is none. Each was looked at in a street-level photograph before the answer was seen. The entry has what was there and how high it looked, the photograph's identifier and month, and the canopy for `60` m around the place, from which a test runs the finder again. That is less than it has in a real run, so it finds a few fewer. No image is kept.
+
+| Sample                                 | Said hedge, and was one | Said none, and was right |
+| -------------------------------------- | ----------------------- | ------------------------ |
+| First, `54`, from which rules were set | `21` of `26`            | `24` of `27`             |
+| Second, `50`, looked at afterwards     | `17` of `21`            | `25` of `27`             |
+
+The second row is the fair measure, and it is on few places. In `3` stretches the photograph did not show the right side of the road. What was taken for a hedge was a fence, a wall, a crash barrier, bushes or trees. The hedges that were missed were mostly too low in `2021` to tell from a fence.
+
+- **Only what is beside a public road has been checked**, and only where lidar is from April 2021. Hedges in fields and gardens, and tiles flown in the winters of 2018 and 2019, have not.
+- **Heights are low.** The hedges looked about 3 m high in photographs from 2020 to 2026 where lidar has 1.8 m, and by 0.7 m at the middle one: the laser goes into the top of a hedge without leaves, and many have grown.
+- **Coverage of the map.** Of `14` fences seen in the two samples OpenStreetMap has `2`, and of `3` walls none. Most of the fences are post and wire.
+
 #### Trees
 
 Tree tops are the local maxima of a canopy height model that has been smoothed over `3` by `3` samples. A top has to be the highest within a distance that grows with its height, because a tall tree has a wide crown: `1.5` m, or `2.5` m from `8` m high, `3.5` m from `14` m and `4.5` m from `20` m. Its height is the highest measurement within one sample of the top, and has to be from `3` to `45` m.
@@ -777,6 +819,7 @@ Tops are not trees if they are:
 
 - where a [gap under a way is closed](#gaps-under-decks), by a deck or a fill, because the deck is in the first returns and not in the terrain, so it looks as high as the gap is deep;
 - on a way, or within `2` m of a building or of a site with standing structures (`site.stone`). Without that mask the detector plants trees on Stonehenge, where the canopy height model reaches `6.5` m over the stones;
+- the top of a [hedge](#barriers);
 - a pole or a wire: fewer than `4` of the `9` samples at the top are above half its height;
 - a flat roof that the map does not have: the `25` samples around the top are within `0.5` m of a plane, or the `9` within `0.1` m, as a root mean square.
 
@@ -845,6 +888,8 @@ There is one tree at random in each square of a grid that gives that density. Wh
 
 `authored` building heights come from the version's `height` attribute. Without one, the default is used as above and marked `inferred`.
 
+Barriers are only authored ones, lines of kind `barrier`, in a reconstruction that does not admit the `hedges` and `osm` layers, and no height is measured without `hedges`.
+
 ## Dependencies and implementation
 
 Within a reconstruction, derivation runs in a fixed acyclic order:
@@ -854,7 +899,7 @@ Within a reconstruction, derivation runs in a fixed acyclic order:
 3. terrain after restorations and landforms
 4. gaps under decks
 5. way profiles
-6. buildings
+6. buildings, and barriers
 7. ground classes
 8. vegetation
 

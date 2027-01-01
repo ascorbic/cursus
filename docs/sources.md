@@ -269,7 +269,7 @@ Open, but it barely covers the area and does not cover the first tile.
 
 Street-level photographs contributed by users, under CC BY-SA. Used in two ways, decided on 1 January 2027:
 
-- **For facts, at any scale.** What a photograph shows (needles or broad leaves, bare in winter, brick or flint, a centre line or none) is recorded with the photograph's date and who looked. Nothing of the image goes into the published world. The first use was 19 places where sources disagreed about trees: see `pipeline/tests/fixtures/spot-checks.json`.
+- **For facts, at any scale.** What a photograph shows (needles or broad leaves, bare in winter, brick or flint, a centre line or none) is recorded with the photograph's date and who looked. Nothing of the image goes into the published world. Another was 104 stretches of road, looked at for hedges, fences and walls: see `pipeline/tests/fixtures/hedge-checks.json`. The first use was 19 places where sources disagreed about trees: see `pipeline/tests/fixtures/spot-checks.json`.
 - **As a reference for appearance.** What a road, a verge or a wall looks like here, to aim the invented surfaces at.
 
 No image is kept, copied into the repository or published, and no texture or close reconstruction is taken from one: that would make the result a derivative under the same licence. Mapillary's own detections (traffic signs and other map features) are not used in published data. Its terms of use, read on 1 January 2027, treat them differently from the photographs:

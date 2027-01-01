@@ -102,7 +102,7 @@ describe("what is near the viewer", () => {
 		const count = patches[0]!.count + patches[1]!.count;
 		// About 30 for each square metre of the outside of 40 m of hedge.
 		expect(count).toBeGreaterThan(40 * 5.6 * 30 * 0.9);
-		expect(count).toBeLessThan(40 * 5.6 * 30 * 1.1);
+		expect(count).toBeLessThan(40 * 5.6 * 30 * 1.12);
 		expect(patch([hedge], 2)).toBeUndefined();
 		for (const { columns } of patches) {
 			for (let k = 0; k < columns.first.length; k += 4) {

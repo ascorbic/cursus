@@ -250,13 +250,15 @@ export class BarrierRenderer {
 			}
 		}
 		wanted.sort((a, b) => a.distance - b.distance);
-		stats.waiting += wanted.length;
 		// There is no hurry for the leaves, but a patch is made with them or without.
 		const ready = this.#leafMaterial !== undefined;
 		for (const { patch, key } of ready ? wanted : []) {
 			if (this.#running >= AT_ONCE) break;
 			this.#start(patch, key);
 		}
+		stats.waiting +=
+			this.#running +
+			(ready ? wanted.filter(({ key }) => !this.#patches.has(key)).length : wanted.length);
 		for (const { chunk, east, north, parts } of this.#patches.values()) {
 			if (!parts) continue;
 			for (const { mesh, counts, kind } of parts) {

@@ -93,15 +93,15 @@ def test_nothing_stands_on_a_road() -> None:
     assert points[:, 1] - CORNER[1] - np.array(moved.widths) / 2 == pytest.approx(49.55)
     assert moved.widths == pytest.approx([2.0] * len(points))
     # Nearer still, it is moved as far as it may be, and is then narrower.
-    nearer = version("way.road.minor", [(0, 47.8), (160, 47.8)])
+    nearer = version("way.road.minor", [(0, 49), (160, 49)])
     (narrow,) = stretches(replace(hedge, attrs={"width": 3.0}), nearer)
-    assert set(np.round(shapely.get_coordinates(narrow.geometry)[:, 1] - CORNER[1], 6)) == {52}
-    assert narrow.widths == pytest.approx([2 * (52 - 47.8 - 2.75 - 0.3)] * len(narrow.widths))
+    assert set(np.round(shapely.get_coordinates(narrow.geometry)[:, 1] - CORNER[1], 6)) == {53}
+    assert narrow.widths == pytest.approx([2 * (53 - 49 - 2.75 - 0.3)] * len(narrow.widths))
     # In the middle of it there is no room.
     assert stretches(hedge, version("way.road.major", [(0, 49.9), (160, 49.9)])) == []
     # A fence has to be off it too, but a path can go right beside one.
     fence = version("barrier.fence", LINE)
-    assert shapely.get_coordinates(stretches(fence, nearer)[0].geometry)[:, 1].min() > 140_050.8
+    assert shapely.get_coordinates(stretches(fence, nearer)[0].geometry)[:, 1].min() > 140_052
     path = version("way.path", [(0, 49.8), (160, 49.8)])
     assert set(shapely.get_coordinates(stretches(fence, path)[0].geometry)[:, 1]) == {140_050}
 

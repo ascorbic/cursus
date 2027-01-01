@@ -48,7 +48,7 @@ class Openings:
     # further than `moved`, and then made narrower, but no narrower than `least`. What is still on
     # the road is left out.
     verge: float = 0.3
-    moved: float = 2.0
+    moved: float = 3.0
     least: float = 0.8
     # The body of an overgrown hedge, without its longest branches.
     widest: float = 4.0

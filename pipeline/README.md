@@ -142,6 +142,7 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | `cursus observe osm`                                                                                                 | `observe_osm.py`           |
 | `cursus observe cover`                                                                                               | `observe_cover.py`         |
 | `cursus observe canopy`                                                                                              | `canopy.py`                |
+| `cursus observe hedges`                                                                                              | `hedges.py`                |
 | `cursus reconstruct features`                                                                                        | `versions.py`              |
 | `cursus reconstruct graph`                                                                                           | `waygraph.py`              |
 | `cursus reconstruct shaped`                                                                                          | `terrain_edits.py`         |
@@ -149,6 +150,7 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | `cursus reconstruct slabs`                                                                                           | `slabs.py`                 |
 | `cursus reconstruct centrelines`, `cursus reconstruct ground`                                                        | `way_profiles.py`          |
 | `cursus reconstruct solids`                                                                                          | `solids.py`                |
+| `cursus reconstruct barriers`                                                                                        | `barriers.py`              |
 | `cursus reconstruct classes`                                                                                         | `classes.py`               |
 | `cursus reconstruct trees`                                                                                           | `trees.py`                 |
 | `cursus bake world`, with `--layer` for some of `heights`, `classes`, `vectors`, `trees`, `backdrop` and `redirects` | `classes.py`, `vectors.py` |
