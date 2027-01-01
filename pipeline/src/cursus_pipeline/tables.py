@@ -564,6 +564,8 @@ TREE_TYPES = ("unknown", "broadleaved", "conifer", "mixed")
 # Genera of trees by their common names, and whether each loses its leaves. Codes below are made
 # from the order of these, so only add to the end.
 EVERGREEN, DECIDUOUS = "evergreen", "deciduous"
+# A tree of a broadleaved wood that stays green: it could be bare with ivy on it, or an evergreen.
+MIXED = "mixed"
 GENERA: Mapping[str, str] = {
     "alder": DECIDUOUS,
     "ash": DECIDUOUS,
@@ -623,6 +625,7 @@ TREE_KINDS: tuple[TreeKind | None, ...] = (
         for genus, habit in GENERA.items()
         for habit_confidence, genus_confidence in TREE_CERTAINTIES
     ),
+    TreeKind(MIXED, "conjectural"),
 )
 TREE_KIND_CODES: Mapping[TreeKind | None, int] = {
     kind: code for code, kind in enumerate(TREE_KINDS)

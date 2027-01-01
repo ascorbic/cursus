@@ -27,10 +27,10 @@ from cursus_pipeline.tables import (
     DECIDUOUS,
     EVERGREEN,
     GENERA,
+    MIXED,
     TREE_CERTAINTIES,
     TREE_KIND_CODES,
     TREE_KINDS,
-    TREE_TYPES,
     Observation,
     TreeKind,
 )
@@ -129,8 +129,8 @@ SCIENTIFIC: Mapping[str, str] = {
 
 # Genera and habits are worked with as numbers, where -1 is none.
 NAMES = tuple(GENERA)
-HABITS = (EVERGREEN, DECIDUOUS)
-GREEN, BARE = 0, 1
+HABITS = (EVERGREEN, DECIDUOUS, MIXED)
+GREEN, BARE, EITHER = 0, 1, 2
 NONE = -1
 _HABIT = np.array([*(HABITS.index(habit) for habit in GENERA.values()), NONE])
 BEECH, PINE = (NAMES.index(name) for name in ("beech", "pine"))
@@ -157,8 +157,25 @@ _HABIT_OF = _by_species(
 
 _LARCH = np.isin(np.arange(256), [SPECIES.index(name) for name in LARCHES])
 
+# What the inventory calls the woods whose trees it says something of.
+INVENTORY = (
+    "unknown",
+    "Broadleaved",
+    "Mixed mainly broadleaved",
+    "Mixed mainly conifer",
+    "Conifer",
+)
+
 # What settled a tree's kind, by the step of the rule. The first that fits wins.
-DECIDED = ("nothing", "map tag", "stays green", "beech", "loses leaves", "map and inventory")
+DECIDED = (
+    "nothing",
+    "map tag",
+    "stays green",
+    "broadleaved but green",
+    "beech",
+    "loses leaves",
+    "map and inventory",
+)
 # As bits: sources that say another habit than the one a tree was given, and whether the species
 # map said larch, which was set aside.
 OVERRULED = {"inventory": 1, "species map": 2, "larch": 4}
@@ -173,7 +190,7 @@ class Evidence:
     confidence: Codes
     # How much the vegetation index falls in winter, or NaN where that says nothing.
     drop: Floats
-    # Positions in `TREE_TYPES`: what the inventory calls the wood.
+    # Positions in `INVENTORY`: what the inventory calls the wood.
     inventory: Codes
     # Which wood of the inventory each tree is in, or -1.
     wood: Indices
@@ -201,8 +218,9 @@ def decide(evidence: Evidence, rule: Rule) -> Found:
     count = len(species)
     inside = (species != NO_SPECIES) & (evidence.wood >= 0)
     genus, habit = _GENUS_OF[species], _HABIT_OF[species]
-    broadleaved, conifer = (
-        evidence.inventory == TREE_TYPES.index(name) for name in ("broadleaved", "conifer")
+    broadleaved, mostly, conifer = (
+        evidence.inventory == INVENTORY.index(name)
+        for name in ("Broadleaved", "Mixed mainly broadleaved", "Conifer")
     )
     with np.errstate(invalid="ignore"):
         stays, loses = drop < rule.green, drop > rule.bare
@@ -231,10 +249,21 @@ def decide(evidence: Evidence, rule: Rule) -> Found:
     tagged = evidence.tagged
     settle("map tag", tagged != NONE, _HABIT[tagged], tagged, MAPPED)
 
+    # Ivy keeps bare broadleaves green, but there can be evergreens that the inventory missed as
+    # well, and nothing tells one from the other.
+    unnamed = np.full(count, NONE)
+    settle(
+        "broadleaved but green",
+        inside & stays & (broadleaved | mostly),
+        EITHER,
+        unnamed,
+        CONJECTURAL,
+    )
+
     # Conifers that stay green. Nothing says which, other than the species map.
     own = np.where((habit == GREEN) & (genus != NONE), genus, leading[GREEN])
     evergreen = np.where(own == NONE, PINE, own)
-    settle("stays green", inside & stays & ~broadleaved, GREEN, evergreen, LEAF_INFERRED)
+    settle("stays green", inside & stays, GREEN, evergreen, LEAF_INFERRED)
 
     beech = (genus == BEECH) & (evidence.confidence >= rule.sure) & (leading[BARE] == BEECH)
     settle("beech", inside & loses & beech, BARE, genus, BOTH_INFERRED)
@@ -257,7 +286,9 @@ def decide(evidence: Evidence, rule: Rule) -> Found:
     overruled = np.zeros(count, dtype=np.uint8)
     settled = decided != 0
     for source, says in (("inventory", inventory), ("species map", habit)):
-        overruled[settled & (says != NONE) & (says != given)] |= OVERRULED[source]
+        overruled[settled & (says != NONE) & (given != EITHER) & (says != given)] |= OVERRULED[
+            source
+        ]
     overruled[settled & _LARCH[species]] |= OVERRULED["larch"]
     return Found(kind, decided, overruled)
 
@@ -275,7 +306,7 @@ def _codes() -> Codes:
                 if GENERA[name] == habit:
                     found = TreeKind(habit, leaf, name, of_genus)
                     table[side, number, sure] = TREE_KIND_CODES[found]
-            if sure <= LEAF_INFERRED:
+            if sure <= (CONJECTURAL if habit == MIXED else LEAF_INFERRED):
                 table[side, NONE, sure] = TREE_KIND_CODES[TreeKind(habit, leaf)]
     return table
 
@@ -297,6 +328,17 @@ def _commonest(wood: Indices, genus: Indices, counted: Mask, most: int) -> Indic
 
 
 # Where trees are.
+
+
+def inventory_at(wood: Indices, woods: Sequence[Observation]) -> Codes:
+    """What the inventory calls the wood that each position is in, given `wood_at`."""
+    codes = [
+        INVENTORY.index(value) if (value := row.attrs.get("value")) in INVENTORY else 0
+        for row in woods
+    ]
+    found: Codes = np.array([*codes, 0], dtype=np.uint8)[wood]
+    return found
+
 
 # Woods of the inventory where there is nothing to tell the kind of, because the trees that the
 # pixels showed have gone, or are not trees.
@@ -383,7 +425,9 @@ def summary(found: Found, evidence: Evidence) -> dict[str, Json]:
             into[label] = into.get(label, 0) + count
     larch = found.overruled & OVERRULED["larch"] != 0
     deciduous = np.array([kind is not None and kind.habit == DECIDUOUS for kind in kinds])
-    conifer = evidence.inventory == TREE_TYPES.index("conifer")
+    conifer = evidence.inventory == INVENTORY.index("Conifer")
+    mostly = conifer | (evidence.inventory == INVENTORY.index("Mixed mainly conifer"))
+    falls = np.isin(found.decided, [DECIDED.index(step) for step in ("beech", "loses leaves")])
     return {
         "habits": habits,
         "genera": dict(sorted(genera.items())),
@@ -400,6 +444,9 @@ def summary(found: Found, evidence: Evidence) -> dict[str, Json]:
             "all": int(conifer.sum()),
             "deciduous": int((conifer & deciduous[found.kind]).sum()),
         },
+        # Of these a few may be larch. Most that were looked at on the ground were broadleaves, and
+        # crowns seen from above do not tell them apart.
+        "could_be_larch": int((mostly & falls).sum()),
         "mapped_larches": {
             "in_woods": int(larch.sum()),
             "evergreen": int((larch & ~deciduous[found.kind]).sum()),

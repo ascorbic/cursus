@@ -18,11 +18,11 @@ import numpy as np
 from cursus_pipeline import genera, greenness, species_map, tables
 from cursus_pipeline.authored import DIRECTORY, Authored
 from cursus_pipeline.config import open_store
-from cursus_pipeline.genera import RULE, Evidence
+from cursus_pipeline.genera import INVENTORY, RULE, Evidence
 from cursus_pipeline.observe_osm import table_key
 from cursus_pipeline.pixels import Pixels
 from cursus_pipeline.species_map import NO_SPECIES, SPECIES
-from cursus_pipeline.tables import TREE_TYPES, Observation
+from cursus_pipeline.tables import Observation
 from cursus_pipeline.tiles import TILE_SIZE, Tile
 from cursus_pipeline.trees import kinds_at, trees_key
 from cursus_pipeline.world import World
@@ -43,7 +43,7 @@ def evidence_of(check: dict[str, Any]) -> Evidence:
         species=np.array([SPECIES.index(each) if each else NO_SPECIES for each in species], "u1"),
         confidence=np.array(confidence, dtype=np.uint8),
         drop=np.array([np.nan if each is None else each for each in drop]),
-        inventory=np.array([TREE_TYPES.index(each) for each in inventory], "u1"),
+        inventory=np.array([INVENTORY.index(each) for each in inventory], "u1"),
         wood=np.array(wood, dtype=np.int64),
         tagged=np.full(len(species), genera.NONE),
     )
@@ -73,7 +73,6 @@ def main() -> None:
         )
         _, found = kinds_at(
             (trees["easting"][near], trees["northing"][near], trees["height"][near]),
-            trees["type"][near],
             woods,
             species_pixels,
             greenness_pixels,
@@ -85,7 +84,7 @@ def main() -> None:
                 SPECIES[species] if species != NO_SPECIES else None,
                 int(confidence) if species != NO_SPECIES else 0,
                 None if np.isnan(drop) else round(float(drop), 3),
-                TREE_TYPES[inventory],
+                INVENTORY[inventory],
                 int(wood),
             ]
             for species, confidence, drop, inventory, wood in zip(

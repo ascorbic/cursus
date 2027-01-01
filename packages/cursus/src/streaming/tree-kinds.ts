@@ -182,8 +182,8 @@ export function lookOf(kind: TreeKind | undefined): GenusLook | undefined {
  * the wood in an old inventory, so what is said of the tree itself comes first.
  */
 export function typeOf(kind: TreeKind | undefined, type: number): number {
-	if (!kind) return type;
 	const look = lookOf(kind);
-	const spire = look ? look.form === "conifer" : kind.habit === "evergreen";
-	return spire ? CONIFER : BROADLEAVED;
+	if (look) return look.form === "conifer" ? CONIFER : BROADLEAVED;
+	if (kind?.habit === "evergreen") return CONIFER;
+	return kind?.habit === "deciduous" ? BROADLEAVED : type;
 }

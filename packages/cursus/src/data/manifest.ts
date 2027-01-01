@@ -89,8 +89,11 @@ export interface ChunkedLayer {
 
 /** What is known of a tree in a wood, and how sure it is. See "Kinds of tree" in docs/formats/world.md. */
 export interface TreeKind {
-	/** Whether it keeps its leaves in winter. */
-	habit: "evergreen" | "deciduous";
+	/**
+	 * `evergreen`, `deciduous`, or `mixed` for a tree that could be either. There
+	 * may be more of them in time.
+	 */
+	habit: string;
 	/** `surveyed`, `mapped`, `inferred` or `conjectural`. */
 	habitConfidence: string;
 	/** An English name, such as `beech`. There may be more of them in time. */
@@ -349,12 +352,8 @@ function treeKinds(layer: Json): TreeKinds {
 			throw new ManifestError(`Invalid code of a kind of tree: ${JSON.stringify(code)}`);
 		}
 		const entry = object(entries, code);
-		const { habit } = entry;
-		if (habit !== "evergreen" && habit !== "deciduous") {
-			throw new ManifestError(`Unsupported manifest field "habit": ${JSON.stringify(habit)}`);
-		}
 		kinds[value] = {
-			habit,
+			habit: string(entry, "habit"),
 			habitConfidence: string(entry, "habitConfidence"),
 			...(entry.genus !== undefined && {
 				genus: string(entry, "genus"),

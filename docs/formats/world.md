@@ -208,7 +208,7 @@ What is known of a tree beyond its type is one code, which `trees.kinds` in the 
 
 | Field             | Value                                                                      |
 | ----------------- | -------------------------------------------------------------------------- |
-| `habit`           | `evergreen` or `deciduous`.                                                |
+| `habit`           | `evergreen`, `deciduous` or `mixed`.                                       |
 | `habitConfidence` | `surveyed`, `mapped`, `inferred` or `conjectural`.                         |
 | `genus`           | A common name in lower case, such as `beech`. Left out if it is not known. |
 | `genusConfidence` | As for the habit, and never more certain. Left out if there is no genus.   |
@@ -216,6 +216,7 @@ What is known of a tree beyond its type is one code, which `trees.kinds` in the 
 - **The table only grows.** A code means the same in every world, and new ones go at the end. All of it is always there, whichever codes the world uses.
 - **Genera:** `alder` (_Alnus_), `ash` (_Fraxinus_), `beech` (_Fagus_), `birch` (_Betula_), `blackthorn` (_Prunus spinosa_), `chestnut` (_Castanea_), `cypress` (_Chamaecyparis_), `douglas_fir` (_Pseudotsuga_), `fir` (_Abies_), `hawthorn` (_Crataegus_), `hazel` (_Corylus_), `hemlock` (_Tsuga_), `holly` (_Ilex_), `hornbeam` (_Carpinus_), `larch` (_Larix_), `maple` (_Acer_, with sycamore), `oak` (_Quercus_), `pine` (_Pinus_), `poplar` (_Populus_), `red_cedar` (_Thuja_), `redwood` (_Sequoia_), `spruce` (_Picea_) and `yew` (_Taxus_). Clients must accept one that they do not know, and can draw it by its habit.
 - **The kind and the type can disagree.** The type is what the forest inventory calls the wood, and is often out of date. Go by the kind where there is one.
+- **`mixed`** is for a tree of a broadleaved wood that stays green in winter. It could be bare with ivy on it, or an evergreen that the forest inventory missed. It has no genus. Clients must accept a habit that they do not know, and can draw such a tree by its type, as they can these.
 - **Only trees in woods have a kind**, and only in a reconstruction that admits what tells it. Any other has no `trees.kinds`, and every tree's code is `0`. So has every world from before there were kinds, when this byte was padding. Clients that do not know of it can ignore it.
 
 ## Manifest

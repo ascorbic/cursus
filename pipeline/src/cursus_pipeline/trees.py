@@ -271,7 +271,6 @@ class Leaves:
 
 def kinds_at(
     points: Points,
-    types: NDArray[np.uint8],
     woods: Sequence[Observation],
     species: Pixels,
     greenness: Pixels | None,
@@ -285,12 +284,13 @@ def kinds_at(
     if greenness is not None:
         block = genera.in_block(eastings, northings, woods, rule.block)
         drop[block] = greenness.between(eastings[block], northings[block])
+    wood = genera.wood_at(eastings, northings, woods)
     evidence = genera.Evidence(
         species=species_code,
         confidence=confidence,
         drop=drop,
-        inventory=types,
-        wood=genera.wood_at(eastings, northings, woods),
+        inventory=genera.inventory_at(wood, woods),
+        wood=wood,
         tagged=genera.tagged_at(eastings, northings, mapped),
     )
     return genera.decide(evidence, rule), evidence
@@ -364,7 +364,6 @@ def trees_task(
         if told:
             known, evidence = kinds_at(
                 points,
-                kinds,
                 typed,
                 Pixels.read(context.input("species")),
                 Pixels.read(context.input("greenness")) if "greenness" in told else None,

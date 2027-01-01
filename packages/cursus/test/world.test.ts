@@ -318,9 +318,9 @@ describe("bad data", () => {
 		const tree = { habit: "evergreen", habitConfidence: "inferred" };
 		expect(changed((m) => Object.assign(m.trees, { kinds: { 7: tree } }))).not.toThrow();
 		expect(changed((m) => Object.assign(m.trees, { kinds: { 0: tree } }))).toThrow(/code/);
-		expect(
-			changed((m) => Object.assign(m.trees, { kinds: { 7: { ...tree, habit: "x" } } })),
-		).toThrow(/habit/);
+		expect(changed((m) => Object.assign(m.trees, { kinds: { 7: { ...tree, habit: 4 } } }))).toThrow(
+			/habit/,
+		);
 		expect(changed((m) => Object.assign(m.classes, { apron: 2 }))).toThrow(/apron/);
 		expect(changed((m) => (m.classes.table["0"] = { name: "x", priority: 1 }))).toThrow(/code/);
 		expect(changed((m) => (m.vectors.chunks["99,0"] = "a".repeat(16)))).toThrow(/99,0/);
