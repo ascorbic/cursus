@@ -279,7 +279,7 @@ Performance is measured as frame-time percentiles, peak memory, cold-start time 
 The world is shown in spring by default, for the flowers on the chalk grassland. The look to aim for in the ground, road and tree phases is stylised realism, not photo textures:
 
 - Ground whose colour shifts from green to gold in patches, with tufts of long grass, clumps of flowers and low shrubs near the camera.
-- Roads of cracked, patched tarmac with a faded centre line and a soft dirt edge blending into the verge, and white chalk tracks.
+- Main roads and residential streets of good, even tarmac; service, farm and military roads of cracked, patched tarmac; all with a soft dirt edge blending into the verge. Road markings (centre and edge lines, and junction lines) come later. White chalk tracks.
 - Trees that read as masses with clear silhouettes, beech clumps and hawthorn scrub.
 - A bright, slightly painterly sky.
 
