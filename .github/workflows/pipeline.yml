@@ -3,11 +3,15 @@ on:
   pull_request:
     paths:
       - "pipeline/**"
+      - "authored/**"
+      - "packages/cursus/test/fixtures/**"
       - ".github/workflows/pipeline.yml"
   push:
     branches: [main]
     paths:
       - "pipeline/**"
+      - "authored/**"
+      - "packages/cursus/test/fixtures/**"
       - ".github/workflows/pipeline.yml"
 permissions:
   contents: read

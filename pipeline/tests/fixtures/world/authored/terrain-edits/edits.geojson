@@ -1,0 +1,62 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "fill-ditch",
+				"class": "restoration",
+				"operation": "fill",
+				"params": {
+					"margin": 4
+				},
+				"samples_from": "measured",
+				"reconstructions": ["present", "past"],
+				"confidence": "inferred"
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[414983, 142218],
+						[415017, 142218],
+						[415017, 142247],
+						[414983, 142247],
+						[414983, 142218]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "raise-barrow",
+				"class": "landform",
+				"operation": "mound",
+				"params": {
+					"radius": 12,
+					"height": 1.5
+				},
+				"samples_from": "edited",
+				"valid_from": {
+					"kind": "open"
+				},
+				"valid_to": {
+					"kind": "known",
+					"value": "1950"
+				},
+				"confidence": "conjectural"
+			},
+			"geometry": {
+				"type": "Point",
+				"coordinates": [415120, 142110]
+			}
+		}
+	]
+}

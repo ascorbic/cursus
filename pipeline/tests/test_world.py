@@ -1,0 +1,449 @@
+"""Whole worlds, from mirrored sources to a release, on the synthetic one."""
+
+import json
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import brotli
+import numpy as np
+import pytest
+import rasterio
+import synthetic
+from bake_client_fixture import CLIENT_FIXTURE
+from boundaries import check_boundaries
+from fakes import FakeS3Client
+from synthetic import EAST, WEST, Metres
+
+from cursus_pipeline import classes, config, identity, vectors
+from cursus_pipeline.authored import Authored
+from cursus_pipeline.cli import main
+from cursus_pipeline.heights import TileId
+from cursus_pipeline.identity import IdentityError, mint
+from cursus_pipeline.publish import Directory, Published, publish_release
+from cursus_pipeline.store import LayeredStore, LocalStore, S3Store
+from cursus_pipeline.tasks import Result
+from cursus_pipeline.terrain import Reconstruction, ground_key
+from cursus_pipeline.tiles import Tile
+from cursus_pipeline.world import World, WorldError
+
+COTTAGE, BARROW, STONE = (
+    mint(f"osm:way/{each}")
+    for each in ("9010#building", "9020#site", "9021#site")
+)  # fmt: skip
+TRACK, FOOTPATH, ROAD = (mint(f"osm:way/{each}#way") for each in (9001, 9002, 9003))
+WOOD = mint("osm:way/9030#wood")
+AUTHORED = Authored(synthetic.FIXTURE / "authored")
+
+
+class Log:
+    def __init__(self) -> None:
+        self.ran: list[str] = []
+
+    def __call__(self, label: str, result: Result) -> None:
+        if result.status == "ran":
+            self.ran.append(label)
+
+
+def publish(
+    store: LayeredStore, name: str, files: Authored = AUTHORED, tiles: list[Tile] | None = None
+) -> tuple[Published, World, list[str]]:
+    """Build and publish a reconstruction into the store's own `public` directory."""
+    log = Log()
+    world = World(store, files, name, log, tiles=tiles)
+    release, count = world.release()
+    published = publish_release(release, count, store, Directory(store.local.root / "public"))
+    return published, world, log.ran
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory: pytest.TempPathFactory) -> LayeredStore:
+    """Both reconstructions, built and published. Tests must not change it."""
+    store = LayeredStore(LocalStore(tmp_path_factory.mktemp("world")))
+    synthetic.mirror(store.local)
+    publish(store, "present")
+    publish(store, "past")
+    return store
+
+
+@pytest.fixture
+def copied(built: LayeredStore, local: LocalStore) -> LayeredStore:
+    shutil.copytree(built.local.root, local.root)
+    return LayeredStore(local)
+
+
+@pytest.fixture
+def fresh(local: LocalStore) -> LayeredStore:
+    synthetic.mirror(local)
+    return LayeredStore(local)
+
+
+class Reader:
+    """A published world, read only by what its manifest says."""
+
+    def __init__(self, store: LayeredStore, name: str) -> None:
+        self.root = store.local.root / "public"
+        pointer = json.loads((self.root / f"current/patch/plain/{name}.json").read_text())
+        self.path: str = pointer["manifest"]
+        self.manifest: dict[str, Any] = json.loads((self.root / self.path).read_text())
+
+    def blob(self, layer: str, digest: str) -> bytes:
+        suffix = self.manifest[layer]["blobSuffix"]
+        return (self.root / f"blobs/{digest[:2]}/{digest}{suffix}").read_bytes()
+
+    def records(self, kind: str) -> dict[tuple[str, int], dict[str, Any]]:
+        """By feature and part. A record in two chunks is there once."""
+        return {
+            (record["id"], record["part"]): record
+            for digest in self.manifest["vectors"]["chunks"].values()
+            for record in json.loads(brotli.decompress(self.blob("vectors", digest)))[kind]
+        }
+
+    def trees(self) -> dict[str, Any]:
+        chunks = self.manifest["trees"]["chunks"]
+        return {
+            chunk: vectors.unpack_trees(self.blob("trees", digest))
+            for chunk, digest in chunks.items()
+        }
+
+
+def edit_osm(store: LayeredStore, change: Callable[[dict[int, dict[str, Any]]], object]) -> None:
+    """Change the elements of every tile's response, by number."""
+    for tile in (WEST, EAST):
+        path = store.local.path(synthetic.osm_key(tile))
+        body = json.loads(path.read_text())
+        elements = {each["id"]: each for each in body["elements"]}
+        change(elements)
+        body["elements"] = list(elements.values())
+        path.write_text(json.dumps(body))
+
+
+def raster(store: LayeredStore, key: str) -> Any:  # noqa: ANN401
+    with rasterio.open(store.local.path(key)) as opened:
+        return opened.read(1)
+
+
+# What is in them.
+
+
+def test_present(built: LayeredStore) -> None:
+    world = Reader(built, "present")
+    cottage = world.records("buildings")[COTTAGE, 0]
+    assert world.records("buildings").keys() == {(COTTAGE, 0)}
+    assert (cottage["height"], cottage["heightSource"], cottage["state"]) == (
+        650,
+        "measured",
+        "intact",
+    )
+    # An override puts its spelling right.
+    assert cottage["name"] == "Made-up Cottage"
+    assert cottage["version"] == "observed"
+    assert world.records("sites").keys() == {(BARROW, 0), (STONE, 0)}
+    stone = world.records("blocks")[STONE, 0]
+    assert (stone["height"], stone["confidence"]) == (320, "conjectural")
+    # Nothing that is only proposed. The track and the footpath are each cut in two.
+    ways = world.records("ways")
+    assert ways.keys() == {(TRACK, 0), (TRACK, 1), (FOOTPATH, 0), (FOOTPATH, 1), (ROAD, 0)}
+    assert ways[TRACK, 0]["line"][-1][0] == ways[TRACK, 1]["line"][0][0]
+    assert ways[TRACK, 1]["nodes"] == [None, "osm:node/800004", "osm:node/800005"]
+    assert ways[ROAD, 0]["nodes"][0] == "osm:node/800004"
+    # The footpath crosses the track without meeting it.
+    assert ways[FOOTPATH, 0]["nodes"] == ["osm:node/800011", None]
+    # Not the ones over the cottage and the track.
+    assert {chunk: len(found) for chunk, found in world.trees().items()} == {"29,6": 1, "29,7": 4}
+    assert world.manifest["version"] == 1
+
+
+def test_past(built: LayeredStore) -> None:
+    world = Reader(built, "past")
+    buildings = world.records("buildings")
+    assert buildings.keys() == {(COTTAGE, 0), ("a_barn", 0)}
+    assert (buildings[COTTAGE, 0]["state"], buildings[COTTAGE, 0]["version"]) == ("ruin", "burnt")
+    assert buildings["a_barn", 0]["heightSource"] == "authored"
+    assert {feature for feature, _ in world.records("ways")} == {TRACK}
+    (found,) = world.trees().values()
+    assert 80 < len(found) < 130 and (found["type"] == 1).all()
+
+
+def test_ground(built: LayeredStore) -> None:
+    """Each reconstruction has its own, and both fill in the ditch."""
+
+    def height(name: str, x: float, y: float) -> float:
+        key = ground_key(Reconstruction(name, edited=True), EAST)
+        row = int(EAST.bounds[3] - synthetic.CORNER[1] - y)
+        column = int(synthetic.CORNER[0] + x - EAST.bounds[0])
+        return float(raster(built, key)[row, column])
+
+    def before(x: float, y: float) -> float:
+        return float(synthetic.ground(np.array([x]), np.array([y]))[0])
+
+    for name in ("present", "past"):
+        assert height(name, 205.5, 182.5) > before(205.5, 182.5) + 1
+    assert height("present", 320.5, 60.5) == pytest.approx(before(320.5, 60.5), abs=1e-4)
+    assert height("past", 320.5, 60.5) == pytest.approx(before(320.5, 60.5) + 1.5, abs=0.02)
+
+
+def test_classes(built: LayeredStore) -> None:
+    world = Reader(built, "present")
+    table = world.manifest["classes"]["table"]
+    assert table["3"] == {"name": "chalk_track", "priority": 100}
+    levels = world.manifest["classes"]["tiles"]
+    found = {
+        (int(level), *map(int, key.split(","))): classes.unpack(world.blob("classes", digest))
+        for level, tiles in levels.items()
+        for key, digest in tiles.items()
+    }
+    assert {level for level, _, _ in found} == set(range(9))
+    # Neighbours agree on the samples they share, aprons and all.
+    compared = 0
+    for (level, x, y), codes in found.items():
+        if (level, x + 1, y) in found:
+            assert np.array_equal(codes[:, -3:], found[level, x + 1, y][:, :3])
+            compared += 1
+        if (level, x, y + 1) in found:
+            assert np.array_equal(codes[-3:], found[level, x, y + 1][:3])
+            compared += 1
+    assert compared >= 4
+    # A class has data exactly where the ground has.
+    tiles = world.manifest["heights"]["tiles"]["0"]
+    assert tiles.keys() == levels["0"].keys()
+    # The cottage is at level 0.
+    i, j = (
+        int(at + offset - edge)
+        for at, offset, edge in zip(synthetic.CORNER, (76, 154), (385_000, 135_000), strict=True)
+    )
+    tile = found[0, i // 256, j // 256]
+    assert tile[j % 256 + 1, i % 256 + 1] == classes.CODES["building"]
+
+
+def test_height_boundaries(built: LayeredStore) -> None:
+    for name in ("present", "past"):
+        world = Reader(built, name)
+        tiles = {
+            TileId(int(level), *map(int, key.split(","))): digest
+            for level, found in world.manifest["heights"]["tiles"].items()
+            for key, digest in found.items()
+        }
+        checked = check_boundaries(
+            {
+                tile: lambda digest=digest: world.blob("heights", digest)  # noqa: B023
+                for tile, digest in tiles.items()
+            }
+        )
+        assert checked.keys() == {"edge", "corner", "apron", "level"}
+
+
+# No modern evidence in the past.
+
+
+def test_past_declares_nothing_observed_but_the_terrain(built: LayeredStore) -> None:
+    _, world, ran = publish(built, "past")
+    assert not ran
+    own = {label: task for label, task in world.tasks.items() if "reconstruction" in task.scope}
+    assert len(own) > 15
+    allowed = ("work/terrain/measured/", "work/reconstruct/reconstruction=past/",
+               "runtime/game=patch/style=plain/reconstruction=past/")  # fmt: skip
+    for label, task in own.items():
+        for name, source in task.inputs.items():
+            assert isinstance(source, Path) or source.startswith(allowed), f"{label}: {name}"
+    # The ledger names modern observations, so only the table of retired IDs may read it.
+    readers = {label for label, task in own.items() if AUTHORED.ledger in task.inputs.values()}
+    assert readers == {"bake redirects"}
+
+
+def test_changing_modern_evidence_changes_only_the_present(copied: LayeredStore) -> None:
+    before = {name: Reader(copied, name).path for name in ("present", "past")}
+
+    def change(elements: dict[int, dict[str, Any]]) -> None:
+        for number in (9001, 9010, 9021):
+            if number in elements:
+                elements[number]["tags"] |= {"surface": "asphalt", "height": "9"}
+                elements[number]["geometry"] = [
+                    {"lat": each["lat"] + 2e-5, "lon": each["lon"]}
+                    for each in elements[number]["geometry"]
+                ]
+
+    edit_osm(copied, change)
+    bare = synthetic.raster_zip(EAST, "FZ_DSM", synthetic.ground)
+    synthetic.put(copied.local, synthetic.dsm_key(EAST), bare)
+    past, _, ran = publish(copied, "past")
+    assert past.manifest == before["past"] and past.written == 0
+    assert all(label.startswith("observe") for label in ran)
+    present, _, _ = publish(copied, "present")
+    assert present.manifest != before["present"]
+
+
+# Incremental builds.
+
+
+def test_one_tile_at_a_time_is_the_same_as_together(
+    fresh: LayeredStore, built: LayeredStore
+) -> None:
+    """The track, its smoothing and the filled ditch all cross the edge between the tiles."""
+    key = ground_key(Reconstruction("present", edited=True), WEST)
+    other = ground_key(Reconstruction("present", edited=True), EAST)
+    World(fresh, AUTHORED, "present", Log(), tiles=[WEST]).ground(WEST)
+    assert not fresh.exists(other)
+    assert np.array_equal(raster(fresh, key), raster(built, key), equal_nan=True)
+    World(fresh, AUTHORED, "present", Log(), tiles=[EAST]).ground(EAST)
+    assert np.array_equal(raster(fresh, other), raster(built, other), equal_nan=True)
+    # A release of one tile, and then of both.
+    alone, _, _ = publish(fresh, "present", tiles=[WEST])
+    together, _, _ = publish(fresh, "present")
+    assert alone.manifest != together.manifest
+    assert together.manifest == Reader(built, "present").path
+
+
+def fewer_trees(x: Metres, y: Metres) -> Metres:
+    """The surface without the only tree of the southern chunk."""
+    metres: Metres = np.where(y < 100, synthetic.ground(x, y), synthetic.surface(x, y))
+    return metres
+
+
+def test_incremental_equals_clean_when_things_are_removed(
+    copied: LayeredStore, tmp_path: Path
+) -> None:
+    """The wood and the footpath go, and so does every tree of one chunk."""
+    clean = LayeredStore(LocalStore(tmp_path / "clean"))
+    synthetic.mirror(clean.local)
+    files = synthetic.authored(tmp_path / "authored")
+    for store in (copied, clean):
+        edit_osm(store, lambda each: [each.pop(number, None) for number in (9002, 9030)])
+        for tile in (WEST, EAST):
+            content = synthetic.raster_zip(tile, "FZ_DSM", fewer_trees)
+            synthetic.put(store.local, synthetic.dsm_key(tile), content)
+
+    with pytest.raises(IdentityError, match=f"{FOOTPATH} .*is no longer there"):
+        publish(copied, "present", files)
+    ledger = identity.read_ledger(files.ledger)
+    for feature in (FOOTPATH, WOOD):
+        ledger = identity.retire(ledger, feature, "gone")
+    files.ledger.write_text(ledger.text())
+
+    incremental, made, _ = publish(copied, "present", files)
+    assert incremental.manifest == publish(clean, "present", files)[0].manifest
+    world = Reader(copied, "present")
+    assert world.trees().keys() == {"29,7"}
+    # The store still has the chunk's trees. The release does not.
+    assert copied.exists(f"{made.build.prefix}/trees/29/6.trees.br")
+    digest = world.manifest["redirects"]["hash"]
+    assert json.loads(brotli.decompress(world.blob("redirects", digest))) == {
+        feature: {"fate": "gone", "into": []} for feature in (FOOTPATH, WOOD)
+    }
+
+
+def test_client_fixture_is_what_the_pipeline_makes(built: LayeredStore) -> None:
+    def files(root: Path) -> dict[str, bytes]:
+        return {
+            str(path.relative_to(root)): path.read_bytes()
+            for path in root.rglob("*")
+            if path.is_file()
+        }
+
+    committed, made = files(CLIENT_FIXTURE), files(built.local.root / "public")
+    assert committed.keys() == made.keys(), "run tests/bake_client_fixture.py"
+    assert committed == made
+
+
+# Publishing.
+
+
+def test_conflicts_block_publishing_but_not_the_run(copied: LayeredStore, tmp_path: Path) -> None:
+    files = synthetic.authored(tmp_path / "authored")
+    path = files.root / "overrides" / "names.json"
+    overrides = json.loads(path.read_text())
+    (written,) = overrides["overrides"]
+    overrides["overrides"].append({**written, "feature": "f_0000000000000000"})
+    written["digest"] = "0" * 64
+    path.write_text(json.dumps(overrides))
+    world = World(copied, files, "present", Log())
+    world.solids(WEST)
+    with pytest.raises(IdentityError) as error:
+        world.release()
+    assert "names.json#0" in str(error.value) and "the digest is now" in str(error.value)
+    assert "names.json#1" in str(error.value) and "no such version" in str(error.value)
+
+
+@pytest.fixture
+def cursus(
+    copied: LayeredStore, remote: S3Store, monkeypatch: pytest.MonkeyPatch
+) -> Callable[..., int]:
+    monkeypatch.setattr(config, "remote_store", lambda: remote)
+    place = ["--authored-dir", str(AUTHORED.root)]
+    return lambda *arguments: main(["--data-dir", str(copied.local.root), *arguments, *place])
+
+
+def test_publish_to_a_bucket_and_check_it(
+    cursus: Callable[..., int], bucket: FakeS3Client, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cursus("check", "world") == 1
+    assert cursus("publish", "world", "--to-bucket", "--local") == 0
+    capsys.readouterr()
+    assert cursus("check", "world") == 0
+    assert "missing   0 files" in capsys.readouterr().out
+    types = {
+        ".u16.br": "application/octet-stream",
+        ".u8.br": "application/octet-stream",
+        ".trees.br": "application/octet-stream",
+        ".json.br": "application/json",
+    }
+    seen = set()
+    for key, headers in bucket.headers.items():
+        suffix = next((each for each in types if key.endswith(each)), None)
+        if suffix:
+            seen.add(suffix)
+            assert headers == {
+                "ContentType": types[suffix],
+                "ContentEncoding": "br",
+                "CacheControl": "public, max-age=31536000, immutable",
+            }
+    assert seen == types.keys()
+    del bucket.objects[next(key for key in bucket.objects if key.endswith(".trees.br"))]
+    assert cursus("check", "world") == 1
+
+
+def test_commands_for_each_stage(
+    cursus: Callable[..., int], capsys: pytest.CaptureFixture[str]
+) -> None:
+    for layer in ("osm", "canopy"):
+        assert cursus("observe", layer) == 0
+    for layer in ("features", "graph", "shaped", "centrelines", "ground", "solids", "classes",
+                  "trees"):  # fmt: skip
+        assert cursus("reconstruct", layer, "--tile", "SU14SE", "--reconstruction", "past") == 0
+    assert cursus("bake", "world", "--layer", "vectors", "trees") == 0
+    assert cursus("world", "--local") == 0
+    assert cursus("identity", "check") == 0
+    output = capsys.readouterr().out
+    assert ": made:" not in output
+    assert "0 problems" in output and "written   0 files" in output
+
+
+def test_problems_are_explained(
+    cursus: Callable[..., int], capsys: pytest.CaptureFixture[str]
+) -> None:
+    for arguments, message in (
+        (["--reconstruction", "future"], "there is past, present"),
+        (["--game", "viewer"], "is for bare terrain"),
+        (["--tile", "SU04SE"], "no terrain is mirrored for SU04SE"),
+    ):
+        assert cursus("world", *arguments) == 1
+        assert message in capsys.readouterr().err
+
+
+def test_the_repository_has_usable_authored_files() -> None:
+    """The real ones, which no other test reads."""
+    files = Authored()
+    plan = files.plan("present")
+    assert set(plan.observations) <= files.pins().keys()
+    assert classes.code_of(plan.fallback)
+    # These raise if anything is wrong with them.
+    files.versions(), files.edits(plan), files.cover(plan)
+    identity.read_ledger(files.ledger)
+
+
+def test_only_the_pinned_snapshot_is_read(copied: LayeredStore, tmp_path: Path) -> None:
+    files = synthetic.authored(tmp_path / "authored")
+    (files.root / "sources.json").write_text('{"snapshots": {"osm": "2026-12-02"}}')
+    with pytest.raises(WorldError, match=r"2026-12-02, which sources\.json pins, is not mirrored"):
+        World(copied, files, "present", Log()).features()

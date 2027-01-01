@@ -1,0 +1,126 @@
+"""Reading features and their roles out of Overpass responses."""
+
+import json
+from typing import Any
+
+import pytest
+import shapely
+import synthetic
+
+from cursus_pipeline import tables
+from cursus_pipeline.observe_osm import is_proposed, observations, observe_task, roles, table_key
+from cursus_pipeline.store import LayeredStore, LocalStore
+from cursus_pipeline.tables import Notes, Observation
+from cursus_pipeline.tasks import run_task
+from cursus_pipeline.tiles import Tile
+
+EAST, WEST = synthetic.EAST, synthetic.WEST
+
+
+@pytest.fixture
+def observed(local: LocalStore) -> dict[tuple[Tile, str], list[Observation]]:
+    """Both tables of both tiles of the synthetic world."""
+    store = LayeredStore(local)
+    for tile, body in synthetic.responses().items():
+        synthetic.put(local, synthetic.osm_key(tile), json.dumps(body).encode())
+    found = {}
+    for tile in (WEST, EAST):
+        run_task(observe_task(synthetic.SNAPSHOT, tile, [WEST, EAST]), store)
+        for table in ("observations", "touches"):
+            path = local.path(table_key("osm", synthetic.SNAPSHOT, tile, table))
+            found[tile, table] = tables.read(path, Observation)
+    return found
+
+
+def test_committed_responses_are_what_the_layout_gives() -> None:
+    for tile, body in synthetic.responses().items():
+        committed = (synthetic.FIXTURE / synthetic.osm_key(tile)).read_text()
+        assert json.loads(committed) == body, "run tests/synthetic.py"
+
+
+def test_each_element_is_owned_once_and_has_a_row_for_each_role(
+    observed: dict[tuple[Tile, str], list[Observation]],
+) -> None:
+    west, east = (
+        [(row.obs_id.removeprefix("osm:way/"), row.role) for row in observed[tile, "observations"]]
+        for tile in (WEST, EAST)
+    )
+    assert west == [("9001", "way"), ("9002", "way"), ("9010", "building"), ("9030", "wood")]
+    assert east == [("9003", "way"), ("9020", "landuse"), ("9020", "site"), ("9021", "site")]
+
+
+def test_touches_reach_into_the_margin_and_hold_whole_rows(
+    observed: dict[tuple[Tile, str], list[Observation]],
+) -> None:
+    near = {row.obs_id: row for row in observed[EAST, "touches"]}
+    # The track is the west tile's. The footpath is 60 m from the east tile, and the cottage 118 m.
+    assert {"osm:way/9001", "osm:way/9002", "osm:way/9003"} <= near.keys()
+    assert "osm:way/9010" not in near
+    (track,) = (row for row in observed[WEST, "observations"] if row.obs_id == "osm:way/9001")
+    assert near["osm:way/9001"] == track
+    assert track.owner_tile == WEST.ea_name
+
+
+def test_positions_and_nodes(observed: dict[tuple[Tile, str], list[Observation]]) -> None:
+    (track,) = (row for row in observed[WEST, "observations"] if row.obs_id == "osm:way/9001")
+    assert [node.id for node in track.nodes] == [f"osm:node/80000{end}" for end in range(1, 6)]
+    for node, number in zip(track.nodes, range(1, 6), strict=True):
+        x, y = synthetic.NODES[number]
+        # The source gives seven decimal places of a degree.
+        assert node.easting == pytest.approx(synthetic.CORNER[0] + x, abs=0.02)
+        assert node.northing == pytest.approx(synthetic.CORNER[1] + y, abs=0.02)
+    assert track.attrs == {"name": "Invented Track", "grade": 3}
+    assert (track.observed_from, track.observed_basis) == (None, "unknown")
+
+
+def element(number: int, tags: dict[str, str], **rest: Any) -> dict[str, Any]:  # noqa: ANN401
+    return {"type": "way", "id": number, "version": 1, "tags": tags, **rest}
+
+
+def path(*points: tuple[float, float]) -> list[dict[str, float]]:
+    return [{"lat": 51.17 + y / 1000, "lon": -1.8 + x / 1000} for x, y in points]
+
+
+def test_relations_become_polygons_with_holes() -> None:
+    outer = path((0, 0), (4, 0), (4, 4)), path((4, 4), (0, 4), (0, 0))
+    hole = path((1, 1), (2, 1), (2, 2), (1, 2), (1, 1))
+    members = [
+        *({"type": "way", "ref": 1, "role": "outer", "geometry": each} for each in outer),
+        {"type": "way", "ref": 2, "role": "inner", "geometry": hole},
+    ]
+    relation = element(5, {"natural": "wood"}, members=members) | {"type": "relation"}
+    (row,) = observations({"relation/5": relation}, "2026-12-01", Notes())
+    assert isinstance(row.geometry, shapely.Polygon)
+    assert len(row.geometry.interiors) == 1
+
+
+def test_what_has_no_usable_shape_is_counted() -> None:
+    line = {"geometry": path((0, 0), (1, 0), (1, 1)), "nodes": [1, 2, 3]}
+    notes = Notes()
+    found = observations({"way/1": element(1, {"building": "yes"}, **line)}, "2026-12-01", notes)
+    assert not list(found)
+    assert notes.counts["building without a usable shape"] == 1
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"building": "no", "highway": "track"}, [("way", "way.track")]),
+        ({"natural": "stone"}, [("site", "site.stone")]),
+        ({"historic": "memorial"}, [("site", "site.monument")]),
+        ({"waterway": "river"}, [("water", "water.line")]),
+        (
+            {"building": "yes", "military": "bunker"},
+            [("building", "building"), ("landuse", "landuse")],
+        ),
+        ({"barrier": "fence"}, []),
+    ],
+)
+def test_roles(tags: dict[str, str], expected: list[tuple[str, str]]) -> None:
+    assert list(roles(tags)) == expected
+
+
+def test_proposed() -> None:
+    assert is_proposed({"highway": "proposed", "proposed": "trunk"})
+    # The land is there, whatever is planned for it.
+    assert not is_proposed({"landuse": "meadow", "proposed:building": "yes"})

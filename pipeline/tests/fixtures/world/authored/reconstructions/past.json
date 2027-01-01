@@ -1,0 +1,11 @@
+{
+	"name": "past",
+	"target": "1850-06",
+	"dates": "possible",
+	"observations": [],
+	"layers": {
+		"classes": { "producer": "polygons", "evidence": "authored", "fallback": "chalk_grassland" },
+		"vegetation": { "producer": "generated", "evidence": "authored" },
+		"buildings": { "producer": "authored", "evidence": "authored" }
+	}
+}

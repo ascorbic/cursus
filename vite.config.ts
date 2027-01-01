@@ -11,6 +11,8 @@ const ignorePatterns = [
 	"**/.mypy_cache/**",
 	"**/.pytest_cache/**",
 	"**/.ruff_cache/**",
+	// Published files, named by the hash of their contents. The pipeline writes them.
+	"packages/cursus/test/fixtures/**",
 ];
 
 export default defineConfig({

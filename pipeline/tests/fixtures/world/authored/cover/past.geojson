@@ -1,0 +1,66 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "ploughed-field",
+				"class": "arable",
+				"valid_from": {
+					"kind": "known",
+					"value": "1800"
+				},
+				"valid_to": {
+					"kind": "known",
+					"value": "1900"
+				},
+				"confidence": "mapped"
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[414950, 142055],
+						[415100, 142055],
+						[415100, 142130],
+						[414950, 142130],
+						[414950, 142055]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "vanished-wood",
+				"class": "woodland",
+				"trees": {
+					"per_hectare": 150,
+					"lowest": 8,
+					"highest": 16,
+					"type": "broadleaved"
+				},
+				"reconstructions": ["past"],
+				"confidence": "mapped"
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[414960, 142190],
+						[415040, 142190],
+						[415040, 142280],
+						[414960, 142280],
+						[414960, 142190]
+					]
+				]
+			}
+		}
+	]
+}

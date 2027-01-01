@@ -1,0 +1,181 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_e74d10d5413772a2",
+				"version": "burnt",
+				"kind": "building",
+				"class": "building",
+				"state": "ruin",
+				"attrs": {
+					"name": "Made-up Cottage",
+					"height": 2.5
+				},
+				"valid_from": {
+					"kind": "known",
+					"value": "1841"
+				},
+				"valid_to": {
+					"kind": "known",
+					"value": "1902-03"
+				},
+				"confidence": "inferred",
+				"evidence": ["an invented map of 1845"]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[414870, 142200],
+						[414882, 142200],
+						[414882, 142208],
+						[414870, 142208],
+						[414870, 142200]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "a_barn",
+				"version": "standing",
+				"kind": "building",
+				"class": "building",
+				"attrs": {
+					"name": "Pretend Barn",
+					"height": 5
+				},
+				"valid_from": {
+					"kind": "approximate",
+					"earliest": "1800",
+					"latest": "1820"
+				},
+				"valid_to": {
+					"kind": "known",
+					"value": "1890"
+				},
+				"confidence": "mapped",
+				"evidence": ["an invented map of 1845"]
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415085, 142244],
+						[415097, 142244],
+						[415097, 142257],
+						[415085, 142257],
+						[415085, 142244]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_3e75152aaafb61ea",
+				"version": "old-line",
+				"kind": "way",
+				"class": "way.track",
+				"attrs": {
+					"name": "Invented Track"
+				},
+				"valid_from": {
+					"kind": "unknown"
+				},
+				"valid_to": {
+					"kind": "known",
+					"value": "1900"
+				},
+				"confidence": "mapped",
+				"nodes": ["osm:node/800001", null, null, "osm:node/800005"]
+			},
+			"geometry": {
+				"type": "LineString",
+				"coordinates": [
+					[414830, 142100],
+					[414910, 142110],
+					[415000, 142145],
+					[415170, 142200]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_fd1b07e84185a1b2",
+				"version": "upstanding",
+				"kind": "site",
+				"class": "site.barrow",
+				"attrs": {
+					"name": "Fictional Barrow"
+				},
+				"valid_from": {
+					"kind": "open"
+				},
+				"valid_to": {
+					"kind": "known",
+					"value": "1950"
+				},
+				"confidence": "inferred"
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415132, 142110],
+						[415128, 142118],
+						[415120, 142122],
+						[415112, 142118],
+						[415108, 142110],
+						[415112, 142102],
+						[415120, 142098],
+						[415128, 142102],
+						[415132, 142110]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"feature": "f_2de6cccc1904e0fa",
+				"version": "upright",
+				"kind": "site",
+				"class": "site.stone",
+				"attrs": {
+					"height": 3.5
+				},
+				"valid_from": {
+					"kind": "open"
+				},
+				"valid_to": {
+					"kind": "known",
+					"value": "1950"
+				},
+				"confidence": "conjectural"
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415120, 142230],
+						[415123, 142230],
+						[415123, 142232],
+						[415120, 142232],
+						[415120, 142230]
+					]
+				]
+			}
+		}
+	]
+}

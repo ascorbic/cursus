@@ -1,0 +1,13 @@
+{
+	"overrides": [
+		{
+			"feature": "f_e74d10d5413772a2",
+			"version": "observed",
+			"set": {
+				"attrs.name": "Made-up Cottage"
+			},
+			"digest": "eb02bb827ad9a0b4db5f05435a1165df921fd0a39c73cd7b6969c79324e47c32",
+			"note": "The source misspells it."
+		}
+	]
+}

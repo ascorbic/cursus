@@ -1,0 +1,11 @@
+{
+	"name": "present",
+	"target": "2027-01-01",
+	"dates": "possible",
+	"observations": ["osm"],
+	"layers": {
+		"classes": { "producer": "classified", "evidence": "observed", "fallback": "grassland" },
+		"vegetation": { "producer": "detected", "evidence": "observed" },
+		"buildings": { "producer": "measured", "evidence": "observed" }
+	}
+}

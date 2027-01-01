@@ -1,0 +1,216 @@
+{
+	"version": 0.6,
+	"generator": "pipeline/tests/synthetic.py: invented data, not OpenStreetMap",
+	"osm3s": {
+		"timestamp_osm_base": "2026-12-01T12:00:00Z",
+		"copyright": "Invented data"
+	},
+	"elements": [
+		{
+			"type": "way",
+			"id": 9001,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1779402,
+				"minlon": -1.789218,
+				"maxlat": 51.1788306,
+				"maxlon": -1.78435
+			},
+			"nodes": [800001, 800002, 800003, 800004, 800005],
+			"geometry": [
+				{
+					"lat": 51.1779402,
+					"lon": -1.789218
+				},
+				{
+					"lat": 51.1781183,
+					"lon": -1.7882158
+				},
+				{
+					"lat": 51.1783857,
+					"lon": -1.7869271
+				},
+				{
+					"lat": 51.1786536,
+					"lon": -1.7859244
+				},
+				{
+					"lat": 51.1788306,
+					"lon": -1.78435
+				}
+			],
+			"tags": {
+				"highway": "track",
+				"name": "Invented Track",
+				"tracktype": "grade3"
+			}
+		},
+		{
+			"type": "way",
+			"id": 9003,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1786536,
+				"minlon": -1.7859244,
+				"maxlat": 51.1794629,
+				"maxlon": -1.7859207
+			},
+			"nodes": [800004, 800021],
+			"geometry": [
+				{
+					"lat": 51.1786536,
+					"lon": -1.7859244
+				},
+				{
+					"lat": 51.1794629,
+					"lon": -1.7859207
+				}
+			],
+			"tags": {
+				"highway": "unclassified",
+				"name": "Imaginary Road",
+				"ref": "X1"
+			}
+		},
+		{
+			"type": "way",
+			"id": 9020,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1779147,
+				"minlon": -1.7852407,
+				"maxlat": 51.1781305,
+				"maxlon": -1.7848973
+			},
+			"nodes": [902000, 902001, 902002, 902003, 902004, 902005, 902006, 902007, 902000],
+			"geometry": [
+				{
+					"lat": 51.1780223,
+					"lon": -1.7848973
+				},
+				{
+					"lat": 51.1780943,
+					"lon": -1.7849542
+				},
+				{
+					"lat": 51.1781305,
+					"lon": -1.7850685
+				},
+				{
+					"lat": 51.1780948,
+					"lon": -1.7851831
+				},
+				{
+					"lat": 51.1780229,
+					"lon": -1.7852407
+				},
+				{
+					"lat": 51.1779509,
+					"lon": -1.7851838
+				},
+				{
+					"lat": 51.1779147,
+					"lon": -1.7850695
+				},
+				{
+					"lat": 51.1779505,
+					"lon": -1.7849549
+				},
+				{
+					"lat": 51.1780223,
+					"lon": -1.7848973
+				}
+			],
+			"tags": {
+				"historic": "archaeological_site",
+				"archaeological_site": "tumulus",
+				"natural": "grassland",
+				"name": "Fictional Barrow"
+			}
+		},
+		{
+			"type": "way",
+			"id": 9021,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1791016,
+				"minlon": -1.785064,
+				"maxlat": 51.1791196,
+				"maxlon": -1.785021
+			},
+			"nodes": [902100, 902101, 902102, 902103, 902100],
+			"geometry": [
+				{
+					"lat": 51.1791017,
+					"lon": -1.785064
+				},
+				{
+					"lat": 51.1791016,
+					"lon": -1.7850211
+				},
+				{
+					"lat": 51.1791196,
+					"lon": -1.785021
+				},
+				{
+					"lat": 51.1791196,
+					"lon": -1.7850639
+				},
+				{
+					"lat": 51.1791017,
+					"lon": -1.785064
+				}
+			],
+			"tags": {
+				"natural": "stone",
+				"historic": "stone"
+			}
+		},
+		{
+			"type": "way",
+			"id": 9090,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1776707,
+				"minlon": -1.7893623,
+				"maxlat": 51.1777513,
+				"maxlon": -1.7842119
+			},
+			"nodes": [800031, 800032],
+			"geometry": [
+				{
+					"lat": 51.1776707,
+					"lon": -1.7893623
+				},
+				{
+					"lat": 51.1777513,
+					"lon": -1.7842119
+				}
+			],
+			"tags": {
+				"highway": "proposed",
+				"proposed": "trunk"
+			}
+		}
+	]
+}
