@@ -38,6 +38,48 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
     "site": ("site.barrow", "site.stone", "site.monument"),
     "water": ("water.area", "water.line"),
     "landuse": ("landuse",),
+    "cover": (
+        "cover.arable",
+        "cover.bare_ground",
+        "cover.built_up",
+        "cover.fen",
+        "cover.grassland.chalk",
+        "cover.grassland.improved",
+        "cover.grassland.meadow",
+        "cover.grassland.rough",
+        "cover.grassland.wet",
+        "cover.heath",
+        "cover.orchard",
+        "cover.other",
+        "cover.scrub",
+        "cover.water",
+        "cover.wood",
+        "cover.wood.broadleaved",
+        "cover.wood.conifer",
+        "cover.wood.felled",
+        "cover.wood.mixed",
+        "cover.wood.young",
+    ),
+    "crop": (
+        "crop.barley.spring",
+        "crop.barley.winter",
+        "crop.beans.spring",
+        "crop.beans.winter",
+        "crop.cover",
+        "crop.fallow",
+        "crop.grass.permanent",
+        "crop.grass.temporary",
+        "crop.maize",
+        "crop.none",
+        "crop.oats.spring",
+        "crop.oats.winter",
+        "crop.oilseed.winter",
+        "crop.other",
+        "crop.peas.spring",
+        "crop.potato",
+        "crop.wheat.spring",
+        "crop.wheat.winter",
+    ),
 }
 # The names that `attrs` may have, with the type of each. Any may be absent.
 ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
@@ -53,6 +95,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "tunnel": bool,
     "layer": int,
     "value": str,
+    "reliability": str,
+    "probability": (int, float),
 }
 
 
@@ -87,7 +131,8 @@ class Observation:
     role: str
     source: str
     source_version: str
-    retrieved: str
+    # None if the source does not say.
+    retrieved: str | None
     observed_from: str | None
     observed_to: str | None
     observed_basis: str

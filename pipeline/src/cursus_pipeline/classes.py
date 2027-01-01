@@ -9,13 +9,16 @@ sample counts once. The class with the most samples there wins.
 """
 
 import json
+from collections import Counter
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
 import brotli
 import numpy as np
+import shapely
 from numpy.typing import NDArray
 
 from cursus_pipeline import heights, rasters, tables, way_profiles
@@ -24,7 +27,7 @@ from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.errors import CursusError, TaskError
 from cursus_pipeline.heights import APRON, INTERVALS, LEVELS, SIDE, TileId, source_start
 from cursus_pipeline.rasters import Box, Mosaic, burn, write_raster
-from cursus_pipeline.tables import Version
+from cursus_pipeline.tables import Observation, Version
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import BLOCK_LEVEL, Build, Reconstruction, ground_key
 from cursus_pipeline.tiles import TILE_SIZE, Tile
@@ -57,6 +60,15 @@ TABLE = (
     GroundClass(10, "scrub", 30),
     GroundClass(11, "bare_ground", 20),
     GroundClass(12, "built_up", 10),
+    # Autumn-sown wheat, barley and oats, which are green by spring.
+    GroundClass(13, "winter_cereal", 58),
+    # Spring-sown cereals: bare soil, or a haze of green over it.
+    GroundClass(14, "spring_cereal", 56),
+    GroundClass(15, "oilseed_rape", 54),
+    # Grass sown as a crop for a few years.
+    GroundClass(16, "temporary_grass", 45),
+    # Grass that is not improved, which the source does not call chalk grassland.
+    GroundClass(17, "rough_grassland", 35),
 )
 CODES = {each.name: each.code for each in TABLE}
 NO_DATA = 0
@@ -66,9 +78,6 @@ SUFFIX = ".u8.br"
 # power of two that divides a source tile.
 COUNT_LEVEL = 3
 COUNT_SIDE = TILE_SIZE >> COUNT_LEVEL
-
-PAVED = frozenset({"asphalt", "concrete", "paved", "paving_stones", "sett", "chipseal"})
-
 
 class ClassError(CursusError):
     """A ground class is not in the table, or a tile of them is the wrong shape."""
@@ -92,15 +101,273 @@ def unpack(content: bytes) -> Codes:
     return np.frombuffer(brotli.decompress(content), np.uint8).reshape(SIDE, SIDE)
 
 
-# What covers the ground of a source tile.
+# What covers the ground of a source tile: ways.
+
+SEALED = frozenset(
+    {"asphalt", "chipseal", "concrete", "concrete:lanes", "concrete:plates", "metal", "paved",
+     "paving_stones", "sett"}
+)  # fmt: skip
+LOOSE = frozenset(
+    {"compacted", "dirt", "earth", "fine_gravel", "gravel", "ground", "mud", "pebblestone",
+     "rock", "sand", "unpaved"}
+)  # fmt: skip
+GRASS = frozenset({"grass"})
+# The classes that grass ways leave as they are, and that they turn others into.
+GRASSY = ("chalk_grassland", "grassland", "rough_grassland", "temporary_grass")
 
 
-def way_class(way: Version) -> str:
-    """The class of a way's surface. Roads are paved unless they say otherwise."""
-    surface = way.attrs.get("surface")
-    if surface in PAVED or (surface is None and way.class_.startswith("way.road.")):
-        return "tarmac"
-    return "path" if way.class_ == "way.path" else "chalk_track"
+class Laid(Enum):
+    """How a way marks the ground. The later ones go on top where two meet."""
+
+    GRASS = "grass"
+    # Two lines of chalk or stone, where wheels run, with grass between them.
+    WHEELS = "wheels"
+    PATH = "path"
+    CHALK = "chalk_track"
+    TARMAC = "tarmac"
+
+
+@dataclass(frozen=True)
+class Painting:
+    """How ways and observed cover are turned into ground classes. All provisional. In metres."""
+
+    # Half the grass down the middle of a track that is two wheel lines.
+    grass_centre: float = 0.5
+    # Width of water that is mapped only as a line.
+    water: Mapping[str, float] = field(
+        default_factory=lambda: {"river": 10.0, "canal": 10.0, "stream": 2.0}
+    )
+    other_water: float = 1.5
+    # Built-up land narrower than this is the verge of a road.
+    built_up: float = 15.0
+    # How far edges between crops, and between kinds of land cover, are smoothed: see `soften`.
+    crop_edge: int = 20
+    land_cover_edge: int = 6
+
+
+PAINTING = Painting()
+
+
+def laid(way: Version) -> Laid:
+    """What a way's surface is, from its surface tag, then its track grade, then its class.
+
+    A track that says nothing is a chalk track.
+    """
+    surface, grade = way.attrs.get("surface"), way.attrs.get("grade")
+    if surface in SEALED:
+        return Laid.TARMAC
+    if surface in GRASS or grade == 5:
+        return Laid.GRASS
+    if grade == 4:
+        return Laid.WHEELS
+    if surface in LOOSE or grade in (2, 3):
+        return Laid.CHALK
+    if grade == 1 or way.class_.startswith("way.road."):
+        return Laid.TARMAC
+    return Laid.PATH if way.class_ == "way.path" else Laid.CHALK
+
+
+def paint_ways(
+    codes: Codes, tile: Tile, ways: Iterable[Version], widths: Mapping[str, float], grass: float
+) -> Codes:
+    """Put ways on top of whatever covers a tile. Those off the ground leave no mark."""
+    found: dict[Laid, list[shapely.Geometry]] = {kind: [] for kind in Laid}
+    lines = []
+    for way in sorted(ways, key=lambda each: each.feature):
+        if not is_on_ground(*(way.attrs.get(name) for name in ("bridge", "tunnel", "layer"))):
+            continue
+        kind = laid(way)
+        found[kind].append(way.geometry.buffer(widths[way.class_] / 2))
+        if kind is Laid.WHEELS:
+            lines.append(way.geometry.buffer(grass))
+    grassed = burn(tile, [(each, 1) for each in (*found[Laid.GRASS], *found[Laid.WHEELS])]) == 1
+    kept = np.isin(codes, [CODES[name] for name in (*GRASSY, "water")])
+    codes = np.where(grassed & ~kept, np.uint8(CODES["grassland"]), codes)
+    # All of them together, so that the grass does not stop where one way ends and the next begins.
+    wheels = shapely.union_all(found[Laid.WHEELS]).difference(shapely.union_all(lines))
+    marks = burn(
+        tile,
+        [
+            *([] if wheels.is_empty else [(wheels, CODES["chalk_track"])]),
+            *(
+                (shape, CODES[kind.value])
+                for kind in (Laid.PATH, Laid.CHALK, Laid.TARMAC)
+                for shape in found[kind]
+            ),
+        ],
+    )
+    return np.where(marks == NO_DATA, codes, marks)
+
+
+# What covers the ground of a source tile: observed cover.
+
+# The observation layers that `classified` reads, apart from the features.
+OBSERVED = ("osm", "habitat", "landcover", "crops", "woods_nfi")
+
+# Anything else that is grown counts as arable. None is for cells that are left out: they say that
+# nothing is farmed there, or are of the classes that are mostly mistakes along the edges of fields.
+CROPS: Mapping[str, str | None] = {
+    "crop.barley.spring": "spring_cereal",
+    "crop.barley.winter": "winter_cereal",
+    "crop.cover": None,
+    "crop.fallow": None,
+    "crop.grass.permanent": "grassland",
+    "crop.grass.temporary": "temporary_grass",
+    "crop.maize": None,
+    "crop.none": None,
+    "crop.oats.spring": "spring_cereal",
+    "crop.oats.winter": "winter_cereal",
+    "crop.oilseed.winter": "oilseed_rape",
+    "crop.wheat.spring": "spring_cereal",
+    "crop.wheat.winter": "winter_cereal",
+}
+SPECKLE = frozenset({"crop.cover", "crop.fallow", "crop.maize"})
+# Distance between the centres of neighbouring cells of the crop map is 69.3 m.
+CELL_REACH = 75.0
+
+LAND_COVER = {
+    "cover.arable": "arable",
+    "cover.bare_ground": "bare_ground",
+    "cover.built_up": "built_up",
+    "cover.fen": "rough_grassland",
+    "cover.grassland.improved": "grassland",
+    "cover.grassland.rough": "rough_grassland",
+    "cover.heath": "scrub",
+    "cover.scrub": "scrub",
+    "cover.water": "water",
+    "cover.wood.broadleaved": "woodland",
+    "cover.wood.conifer": "woodland",
+}
+# These are copied from a survey map, so they have true edges, and go over the crop map.
+SURVEYED = frozenset({"cover.built_up", "cover.water"})
+UNRELIABLE = frozenset({"Low", "Very Low"})
+
+# A wood that has been felled is open ground until it is planted again.
+WOODS = {"cover.wood.felled": "rough_grassland", "cover.scrub": "scrub"}
+
+
+def clean_crops(cells: Sequence[Observation]) -> list[tuple[shapely.Geometry, str]]:
+    """The cells of the crop map that count, each with its ground class.
+
+    A cell with fewer than two neighbours like it takes the class of at least three of its six
+    neighbours, if so many agree. So does one of the classes that are mostly mistakes.
+    """
+    names = [CROPS.get(cell.class_, "arable") for cell in cells]
+    centres = shapely.centroid([cell.geometry for cell in cells])
+    near: list[list[int]] = [[] for _ in cells]
+    for one, other in zip(
+        *shapely.STRtree(centres).query(centres, "dwithin", CELL_REACH).tolist(), strict=True
+    ):
+        if one != other:
+            near[one].append(other)
+    found = []
+    for index, (cell, name) in enumerate(zip(cells, names, strict=True)):
+        around = Counter(names[each] for each in near[index])
+        odd = cell.class_ in SPECKLE or (name is not None and around[name] < 2)
+        if odd and around:
+            common, count = min(around.items(), key=lambda each: (-each[1], each[0] or ""))
+            if count >= 3:
+                name = common
+        if name is not None:
+            found.append((cell.geometry, name))
+    return found
+
+
+def soften(codes: Codes, radius: int, *, fill: bool = False) -> Codes:
+    """Smooth the edges between classes, and lose what is much smaller than `radius` samples.
+
+    Each sample takes the class that weighs most around it, with a weight that falls off in a
+    straight line each way to nothing at twice the radius. The result is smaller than `codes` by
+    that much on each side. With `fill`, no data never beats a class.
+    """
+    reach = 2 * radius
+    rows = codes.shape[0] - 2 * reach
+    smooth = np.zeros((rows, codes.shape[1] - 2 * reach), dtype=np.uint8)
+    for start in range(0, rows, rasters.STRIP):
+        window = codes[start : min(start + rasters.STRIP, rows) + 2 * reach]
+        target = smooth[start : start + rasters.STRIP]
+        most = np.zeros(target.shape, dtype=np.int32)
+        for code in np.unique(window):
+            if fill and code == NO_DATA:
+                continue
+            weight = (window == code).astype(np.int32)
+            for axis in (0, 0, 1, 1):
+                weight = _sums(weight, 2 * radius + 1, axis)
+            more = weight > most
+            most[more], target[more] = weight[more], code
+    return smooth
+
+
+def _sums(values: NDArray[np.int32], width: int, axis: int) -> NDArray[np.int32]:
+    """Sums of every `width` values in a row along an axis."""
+    pad = [(1, 0) if each == axis else (0, 0) for each in range(2)]
+    total = np.cumsum(np.pad(values, pad), axis=axis, dtype=np.int32)
+    size = total.shape[axis]
+    summed: NDArray[np.int32] = np.take(total, range(width, size), axis) - np.take(
+        total, range(size - width), axis
+    )
+    return summed
+
+
+def observed_cover(
+    tile: Tile,
+    rows: Mapping[str, Sequence[Observation]],
+    woods: Sequence[Version],
+    options: Painting,
+) -> Codes:
+    """What covers a tile below its ways and buildings, by the rows of each layer there is."""
+    land = rows.get("landcover", ())
+    reach = 2 * options.land_cover_edge
+    codes = soften(
+        burn(
+            tile,
+            [
+                (each.geometry, CODES[LAND_COVER[each.class_]])
+                for each in land
+                if each.class_ in LAND_COVER
+                and each.class_ not in SURVEYED
+                and each.attrs.get("reliability") not in UNRELIABLE
+            ],
+            reach,
+        ),
+        options.land_cover_edge,
+        fill=True,
+    )
+    reach = 2 * options.crop_edge
+    cells = clean_crops(rows.get("crops", ()))
+    crops = soften(
+        burn(tile, [(shape, CODES[name]) for shape, name in cells], reach), options.crop_edge
+    )
+    codes = np.where(crops == NO_DATA, codes, crops)
+
+    urban = shapely.union_all([each.geometry for each in land if each.class_ == "cover.built_up"])
+    half = options.built_up / 2
+    shapes = [
+        (urban.buffer(-half).buffer(half * 1.5).intersection(urban), "built_up"),
+        *((each.geometry, "water") for each in land if each.class_ == "cover.water"),
+        *(
+            (each.geometry, "chalk_grassland")
+            for each in rows.get("habitat", ())
+            if each.class_ == "cover.grassland.chalk"
+        ),
+        *((each.geometry, "woodland") for each in woods),
+        *(
+            (each.geometry, WOODS.get(each.class_, "woodland"))
+            for each in rows.get("woods_nfi", ())
+        ),
+        *((shape, "water") for shape in _water(rows.get("osm", ()), options)),
+    ]
+    over = burn(tile, [(shape, CODES[name]) for shape, name in shapes if not shape.is_empty])
+    return np.where(over == NO_DATA, codes, over)
+
+
+def _water(rows: Iterable[Observation], options: Painting) -> Iterator[shapely.Geometry]:
+    for row in rows:
+        if row.class_ == "water.area":
+            yield row.geometry
+        elif row.class_ == "water.line" and row.tags.get("tunnel", "no") == "no":
+            width = options.water.get(str(row.tags.get("waterway")), options.other_water)
+            yield row.geometry.buffer(width / 2)
 
 
 def class_keys(reconstruction: str, tile: Tile) -> dict[str, str]:
@@ -114,12 +381,17 @@ def class_keys(reconstruction: str, tile: Tile) -> dict[str, str]:
 
 
 def classes_task(
-    plan: Plan, tile: Tile, cover: Sequence[Cover], widths: Mapping[str, float] = PROFILES.widths
+    plan: Plan,
+    tile: Tile,
+    cover: Sequence[Cover],
+    observed: Mapping[str, str],
+    widths: Mapping[str, float] = PROFILES.widths,
+    options: Painting = PAINTING,
 ) -> Task:
-    """Classify a source tile: the fallback, then cover polygons, then ways, then buildings.
+    """Classify a source tile: the fallback, then what covers it, then ways, then buildings.
 
-    `cover` is the cover polygons of a reconstruction whose classes come from those. A source of
-    cover that is observed goes in the same place, below the ways.
+    `cover` is the cover polygons of a reconstruction whose classes come from those. `observed` is
+    for one whose classes come from observations: the key of the `touches` table of each layer.
     """
     edited = Reconstruction(plan.name, edited=True)
     keys = class_keys(plan.name, tile)
@@ -128,29 +400,21 @@ def classes_task(
         code_of(each.ground_class)
 
     def run(context: TaskContext) -> dict[str, Json]:
-        ways = sorted(
-            (
-                way
-                for way in tables.read(context.input("ways"), Version)
-                if is_on_ground(*(way.attrs.get(name) for name in ("bridge", "tunnel", "layer")))
-            ),
-            # Where two meet, the one of higher priority is on top.
-            key=lambda way: (-CODES[way_class(way)], way.feature),
-        )
-        codes = burn(
-            tile,
-            [
-                *((each.geometry, code_of(each.ground_class)) for each in near),
-                *((way.geometry.buffer(widths[way.class_] / 2), CODES[way_class(way)])
-                  for way in ways),
-                *(
-                    (building.geometry, CODES["building"])
-                    for building in tables.read(context.input("buildings"), Version)
-                ),
-            ],
-        )  # fmt: skip
-        valid = rasters.valid_samples(context.input("ground"))
+        if observed:
+            codes = observed_cover(
+                tile,
+                {name: tables.read(context.input(name), Observation) for name in observed},
+                tables.read(context.input("woods"), Version),
+                options,
+            )
+        else:
+            codes = burn(tile, [(each.geometry, code_of(each.ground_class)) for each in near])
         codes = np.where(codes == NO_DATA, np.uint8(code_of(plan.fallback)), codes)
+        ways = tables.read(context.input("ways"), Version)
+        codes = paint_ways(codes, tile, ways, widths, options.grass_centre)
+        buildings = tables.read(context.input("buildings"), Version)
+        codes[burn(tile, [(each.geometry, 1) for each in buildings]) == 1] = CODES["building"]
+        valid = rasters.valid_samples(context.input("ground"))
         codes[~valid] = NO_DATA
         whole = rasters.tile_box(tile)
         write_raster(
@@ -168,18 +432,21 @@ def classes_task(
 
     return Task(
         name="reconstruct-classes",
-        version="1",
+        version="2",
         scope={"reconstruction": plan.name, "tile": tile.ea_name},
         params={
             "producer": plan.producers["classes"],
             "fallback": plan.fallback,
             "widths": dict(widths),
+            "painting": asdict(options),
             "cover": [{"class": each.ground_class, "geometry": each.geometry.wkt} for each in near],
         },
         inputs={
             "ground": ground_key(edited, tile),
             "ways": feature_key(plan.name, "way", tile, "touches"),
             "buildings": feature_key(plan.name, "building", tile, "touches"),
+            **({"woods": feature_key(plan.name, "wood", tile, "touches")} if observed else {}),
+            **observed,
         },
         outputs=list(keys.values()),
         run=run,

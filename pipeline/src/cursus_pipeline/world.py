@@ -22,6 +22,8 @@ from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.heights import TileId
 from cursus_pipeline.identity import IdentityError, Known, Ledger, read_ledger
+from cursus_pipeline.observe_cover import COVER_LAYERS, mirrored_pages
+from cursus_pipeline.observe_cover import observe_task as cover_task
 from cursus_pipeline.observe_osm import LAYER, mirrored, observe_task, source_key, table_key
 from cursus_pipeline.publish import BLOB, CLASS_BLOB, JSON_BLOB, TREE_BLOB, Release, lay_out
 from cursus_pipeline.review import Review, compare
@@ -97,6 +99,8 @@ class World:
         # Every task looked at so far, by label.
         self.tasks: dict[str, Task] = {}
         self._results: dict[str, Result] = {}
+        # Pages of each layer of cover, by tile.
+        self._cover_pages: dict[str, dict[Tile, list[str]]] = {}
 
         self.surveys: dict[Tile, Survey] = surveys(store)
         if not self.surveys:
@@ -167,6 +171,33 @@ class World:
                 if owner not in names:
                     self._tell(f"left out: {len(found)} observations of {owner}, not mirrored")
         return mapped
+
+    def observe_cover(self, name: str) -> str:
+        """Observe one of the layers that say what covers the ground. Gives its snapshot."""
+        pin = self.authored.pins().get(name)
+        if pin is None:
+            raise WorldError(f"sources.json pins no snapshot of {name}")
+        layer = COVER_LAYERS[name]
+        if name not in self._cover_pages:
+            self._cover_pages[name] = mirrored_pages(self.store, layer, pin, self.surveys)
+        pages = self._cover_pages[name]
+        if missing := [tile for tile in self.tiles if tile not in pages]:
+            raise WorldError(
+                f"{name} as of {pin}, which sources.json pins, is not mirrored for "
+                f"{', '.join(tile.os_name for tile in missing)}: there is nothing in "
+                f"{', '.join(layer.places(pin, missing[0]))}"
+            )
+        for tile in self.tiles:
+            self._run(f"observe {name} {tile.os_name}", cover_task(layer, pin, tile, pages))
+        return pin
+
+    def _cover_tables(self, names: Collection[str], tile: Tile) -> dict[str, str]:
+        """Keys of the `touches` tables of some layers, out of those that the plan admits."""
+        return {
+            name: table_key(name, self.observe_cover(name), tile, "touches")
+            for name in self.plan.observations
+            if name in names and name in COVER_LAYERS
+        }
 
     # Reconstruct.
 
@@ -239,8 +270,13 @@ class World:
 
     def classes(self, tile: Tile) -> None:
         self.ground(tile)
-        cover = self._cover if self.plan.producers["classes"] == "polygons" else []
-        self._run(f"classes {tile.os_name}", classes.classes_task(self.plan, tile, cover))
+        cover, observed = self._cover, {}
+        if self.plan.producers["classes"] == "classified":
+            cover, observed = [], self._cover_tables(classes.OBSERVED, tile)
+            if LAYER in self.plan.observations:
+                observed[LAYER] = table_key(LAYER, self.snapshot, tile, "touches")
+        task = classes.classes_task(self.plan, tile, cover, observed)
+        self._run(f"classes {tile.os_name}", task)
 
     def trees(self, tile: Tile) -> None:
         self.ground(tile)

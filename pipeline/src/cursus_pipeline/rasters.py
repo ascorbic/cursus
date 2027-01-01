@@ -151,11 +151,13 @@ def valid_samples(path: Path) -> NDArray[np.bool_]:
     return valid[::-1]
 
 
-def burn(tile: Tile, shapes: Sequence[tuple[Any, int]]) -> NDArray[np.uint8]:
+def burn(tile: Tile, shapes: Sequence[tuple[Any, int]], margin: int = 0) -> NDArray[np.uint8]:
     """Paint shapes over a tile, each on top of those before it. A sample is in a shape if its
-    position is. Where there is no shape the value is 0."""
+    position is. Where there is no shape the value is 0. The result can have a margin of samples
+    around the tile."""
     west, _, _, north = tile.bounds
-    size = (TILE_SIZE, TILE_SIZE)
+    west, north = west - margin, north + margin
+    size = (TILE_SIZE + 2 * margin, TILE_SIZE + 2 * margin)
     if not shapes:
         return np.zeros(size, dtype=np.uint8)
     painted: NDArray[np.uint8] = rasterize(
