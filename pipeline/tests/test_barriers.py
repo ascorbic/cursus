@@ -244,3 +244,18 @@ def test_the_top_of_a_hedge_is_no_tree() -> None:
     assert in_hedges((east, north, tall), [hedge], DETECTION).tolist() == [True, False, False, True]
     fence = version("barrier.fence", LINE)
     assert not in_hedges((east, north, tall), [fence], DETECTION).any()
+
+
+def test_it_goes_by_the_width_of_each_road_and_not_of_its_class() -> None:
+    """A trunk road is wider than others of its class, and a width on the map comes before both."""
+    fence = version("barrier.fence", LINE)
+    for attrs, width in (({"value": "highway=trunk"}, 7.8), ({"width": 11.0}, 11.0)):
+        beside = version("way.road.major", [(0, 47), (160, 47)], **attrs)
+        (moved,) = stretches(fence, beside)
+        off = shapely.get_coordinates(moved.geometry)[:, 1] - CORNER[1] - 47
+        assert off.min() >= width / 2
+        bridge = version("way.road.major", [(70, 42), (70, 58)], bridge=True, **attrs)
+        ((_, start), (end, _)) = spans(stretches(fence, bridge))
+        # It is looked at every 0.25 m, on each side.
+        assert width - 0.1 <= end - start <= width + 0.7
+        assert overlap(stretches(fence, bridge), bridge, width) < 0.05
