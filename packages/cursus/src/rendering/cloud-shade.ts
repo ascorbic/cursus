@@ -1,7 +1,9 @@
 import {
+	Data3DTexture,
 	DataTexture,
 	LinearFilter,
 	type Node,
+	RedFormat,
 	RepeatWrapping,
 	RGFormat,
 	type Texture,
@@ -12,9 +14,12 @@ import { float, texture, uniform, vec2 } from "three/tsl";
 import {
 	buildCloudField,
 	buildCloudShade,
+	buildSunGrid,
 	CLOUD_LAYER,
 	type CloudCover,
+	sampleField,
 	slantOf,
+	SUN_GRID,
 } from "./cloud-field.ts";
 import { WIND } from "./wind.ts";
 
@@ -41,6 +46,8 @@ const turns = (metres: number) => {
 export class CloudShade {
 	/** Red is the thickness, and green what is lost of the sun. */
 	readonly texture: Texture;
+	/** How much sun gets to each place among them, as `buildSunGrid` has it. */
+	readonly sunGrid: Data3DTexture;
 	/** Shares of the field by which the scene's origin is from the field's: see `place`. */
 	readonly #shift = uniform(new Vector2());
 	readonly #slant = uniform(new Vector2());
@@ -59,6 +66,14 @@ export class CloudShade {
 		made.needsUpdate = true;
 		made.name = "clouds";
 		this.texture = made;
+		const { along, up } = SUN_GRID;
+		const grid = new Data3DTexture(new Uint8Array(along * along * up), along, along, up);
+		grid.format = RedFormat;
+		grid.wrapS = grid.wrapT = RepeatWrapping;
+		grid.minFilter = grid.magFilter = LinearFilter;
+		grid.unpackAlignment = 1;
+		grid.needsUpdate = true;
+		this.sunGrid = grid;
 	}
 
 	get cover(): CloudCover {
@@ -108,9 +123,22 @@ export class CloudShade {
 			.add(1);
 	}
 
+	/** How deep in a cloud a place is, 0 to 1, by metres east, north and above datum. */
+	insideAt(seconds: number, at: { easting: number; northing: number; height: number }): number {
+		const [east, north] = driftAfter(seconds);
+		const thick = sampleField(this.#field, at.easting - east, at.northing - north);
+		const height = (at.height - CLOUD_LAYER.base) / CLOUD_LAYER.depth;
+		const deep = Math.min(thick - 0.18 - height, height - 0.04) / 0.12;
+		const t = Math.min(1, Math.max(0, deep));
+		return t * t * (3 - 2 * t);
+	}
+
 	#write(): void {
 		const field = this.#field;
-		const shade = buildCloudShade(field, slantOf(this.#sun));
+		const slant = slantOf(this.#sun);
+		const shade = buildCloudShade(field, slant);
+		(this.sunGrid.image.data as Uint8Array).set(buildSunGrid(field, slant));
+		this.sunGrid.needsUpdate = true;
 		this.#any = this.#cover !== "clear";
 		for (let n = 0; n < field.length; n++) {
 			this.#data[n * 2] = Math.round(field[n]! * 255);
@@ -121,5 +149,6 @@ export class CloudShade {
 
 	dispose(): void {
 		this.texture.dispose();
+		this.sunGrid.dispose();
 	}
 }

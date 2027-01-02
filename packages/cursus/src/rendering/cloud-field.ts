@@ -60,7 +60,7 @@ const wrap = (sample: number) => sample & (SAMPLES - 1);
 
 /**
  * How thick the clouds are, as shares of `CLOUD_LAYER.depth`: rows from south to north, each
- * from west to east. Each cloud is a heap of domes.
+ * from west to east. Each cloud is a heap of domes, with smaller ones growing out of them.
  */
 export function buildCloudField(cover: CloudCover): Float32Array<ArrayBuffer> {
 	const field = new Float32Array(SAMPLES * SAMPLES);
@@ -72,8 +72,8 @@ export function buildCloudField(cover: CloudCover): Float32Array<ArrayBuffer> {
 			for (let column = Math.ceil(x - r); column <= x + r; column++) {
 				const away = ((column - x) ** 2 + (row - y) ** 2) / (r * r);
 				if (away >= 1) continue;
-				const at = wrap(row) * SAMPLES + wrap(column);
-				field[at] = Math.max(field[at]!, top * Math.sqrt(1 - away));
+				// Fourth powers are added up, which rounds off the valleys where domes meet.
+				field[wrap(row) * SAMPLES + wrap(column)]! += top ** 4 * (1 - away) ** 2;
 			}
 		}
 	};
@@ -94,16 +94,24 @@ export function buildCloudField(cover: CloudCover): Float32Array<ArrayBuffer> {
 				const own = size * (each === 0 ? 0.62 : between(0.24, 0.5));
 				const [a, b] = [Math.cos(around) * out * long, Math.sin(around) * out];
 				const top = (2 * size * tall * (1 - 0.55 * out) * between(0.75, 1.1)) / DEPTH;
+				const x = east + size * (a * Math.cos(turned) - b * Math.sin(turned));
+				const y = north + size * (a * Math.sin(turned) + b * Math.cos(turned));
+				const knobs = Array.from({ length: 4 }, () => [random(), random(), random()] as const);
 				if (!there) continue;
-				dome(
-					east + size * (a * Math.cos(turned) - b * Math.sin(turned)),
-					north + size * (a * Math.sin(turned) + b * Math.cos(turned)),
-					own,
-					Math.min(0.95, top),
-				);
+				dome(x, y, own, Math.min(0.85, top));
+				for (const [way, far, wide] of knobs) {
+					const [angle, off] = [way * 2 * Math.PI, Math.sqrt(far) * 0.85];
+					dome(
+						x + Math.cos(angle) * off * own,
+						y + Math.sin(angle) * off * own,
+						own * (0.22 + 0.24 * wide),
+						Math.min(0.9, top * (Math.sqrt(1 - off * off) * 0.9 + 0.22)),
+					);
+				}
 			}
 		}
 	}
+	for (let n = 0; n < field.length; n++) field[n] = Math.min(0.97, field[n]! ** 0.25);
 	return field;
 }
 
@@ -154,6 +162,72 @@ export function buildCloudShade(field: Float32Array, slant: readonly [number, nu
 	}
 	// The sun is half a degree wide and clouds have ragged edges, so their shadows are soft.
 	return softened(softened(shade));
+}
+
+/** Samples of the sunlight among the clouds: along each side of the field, and upwards from the bases. */
+export const SUN_GRID = { along: 256, up: 20 } as const;
+/** Share of the light that `buildSunGrid` has left after a metre of cloud: its natural logarithm. */
+export const SUN_GRID_LOSS = -0.004;
+/** How much lower clouds are than the field on average, as billows are cut out of them, and over how much they begin. */
+const CUT = 0.17;
+const BEGINS = 0.12;
+
+/**
+ * How much sunlight gets to each place among the clouds, 0 to 255, in layers from the bases
+ * up. It is smooth, so that no edges show in the shade that clouds cast on themselves, which
+ * they would if each place looked for cloud at a few distances towards the sun.
+ */
+export function buildSunGrid(
+	field: Float32Array,
+	slant: readonly [number, number],
+): Uint8Array<ArrayBuffer> {
+	const { along, up } = SUN_GRID;
+	const grid = new Uint8Array(along * along * up);
+	const each = SAMPLES / along;
+	const rise = DEPTH / up;
+	const length = rise * Math.hypot(slant[0], slant[1], 1);
+	const around = (n: number) => n & (along - 1);
+	const thick = new Float32Array(along * along);
+	for (let n = 0; n < thick.length; n++) {
+		const [column, row] = [(n % along) * each, Math.floor(n / along) * each];
+		// At the middle of its samples, as the GPU has both pictures.
+		for (let k = 0; k < each * each; k++) {
+			thick[n]! += field[(row + Math.floor(k / each)) * SAMPLES + column + (k % each)]!;
+		}
+		thick[n]! /= each * each;
+	}
+	// How far the sun's rays move from one layer to the next, in samples of this grid.
+	const [x, y] = slant.map((by) => (by * rise * along) / ACROSS) as [number, number];
+	const [east, north] = [Math.floor(x), Math.floor(y)];
+	const [right, over] = [x - east, y - north];
+	const weights = [(1 - right) * (1 - over), right * (1 - over), (1 - right) * over, right * over];
+	let above = new Float32Array(along * along);
+	for (let layer = up - 1; layer >= 0; layer--) {
+		const height = (layer + 0.5) / up;
+		const here = new Float32Array(along * along);
+		for (let row = 0; row < along; row++) {
+			const from = around(row + north) * along;
+			const next = around(row + north + 1) * along;
+			for (let column = 0; column < along; column++) {
+				const [a, b] = [around(column + east), around(column + east + 1)];
+				const at = row * along + column;
+				const beyond =
+					above[from + a]! * weights[0]! +
+					above[from + b]! * weights[1]! +
+					above[next + a]! * weights[2]! +
+					above[next + b]! * weights[3]!;
+				const inside = Math.min(1, Math.max(0, (thick[at]! - CUT - height) / BEGINS));
+				// Half of what is in its own layer is behind it.
+				const own = inside * length;
+				here[at] = beyond + own;
+				grid[layer * along * along + at] = Math.round(
+					255 * Math.exp(SUN_GRID_LOSS * (beyond + own / 2)),
+				);
+			}
+		}
+		above = here;
+	}
+	return grid;
 }
 
 /** Each sample blended with those beside it. */

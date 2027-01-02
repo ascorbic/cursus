@@ -1,5 +1,6 @@
 import {
 	BackSide,
+	CustomBlending,
 	DataTexture,
 	DataUtils,
 	HalfFloatType,
@@ -7,6 +8,8 @@ import {
 	Mesh,
 	type Node,
 	NodeMaterial,
+	OneFactor,
+	OneMinusSrcAlphaFactor,
 	type PerspectiveCamera,
 	RGBAFormat,
 	SphereGeometry,
@@ -28,6 +31,7 @@ import {
 	screenCoordinate,
 	smoothstep,
 	sqrt,
+	step,
 	texture,
 	uniform,
 	varying,
@@ -51,6 +55,9 @@ export const CLOUD_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, CloudTier
 /** Sine of the elevation below which the sky has one colour, which haze has too, so that no line shows. */
 const HORIZON = 0.015;
 
+/** Light inside a cloud, which comes from all round. */
+const MIST = [0.78, 0.84, 0.92] as const;
+
 /** How the light of the thinnest haze differs from that of the thickest. */
 const THIN = vec3(-0.22, -0.08, 0.05);
 
@@ -72,6 +79,11 @@ export interface SkyOptions {
  */
 export class Sky {
 	readonly object: Mesh;
+	/** Clouds in front of the land, for a viewer who is as high as they are. It is part of `object`. */
+	readonly #veil: Mesh;
+	readonly #veiled = uniform(0);
+	/** How deep in a cloud the viewer is, 0 to 1. */
+	readonly #mist = uniform(0);
 	/** For the scene's `fogNode`. */
 	readonly haze: Node<"vec4">;
 	/** Seconds for which the wind has blown. Clouds are in the same places at the same time. */
@@ -126,6 +138,22 @@ export class Sky {
 		this.object.frustumCulled = false;
 		// After the ground, which hides much of it, and before plants and trees, whose edges show it.
 		this.object.renderOrder = 1e6 + 0.5;
+		const veil = new NodeMaterial();
+		veil.name = "clouds in front";
+		veil.side = BackSide;
+		veil.fog = false;
+		veil.transparent = true;
+		veil.depthTest = veil.depthWrite = false;
+		veil.blending = CustomBlending;
+		veil.blendSrc = OneFactor;
+		veil.blendDst = OneMinusSrcAlphaFactor;
+		this.#veil = new Mesh(this.object.geometry, veil);
+		this.#veil.name = "clouds in front";
+		this.#veil.frustumCulled = false;
+		// After everything, water too.
+		this.#veil.renderOrder = 3e6;
+		this.#veil.visible = false;
+		this.object.add(this.#veil);
 		this.setLevel("off");
 	}
 
@@ -150,6 +178,11 @@ export class Sky {
 		const material = this.object.material as NodeMaterial;
 		material.fragmentNode = this.#seen(flat);
 		material.needsUpdate = true;
+		const veil = this.#veil.material as NodeMaterial;
+		const direction = normalize(varying(positionGeometry));
+		const clouds = flat ? this.#flat(direction) : this.#picture.towards(direction);
+		veil.fragmentNode = mix(clouds, vec4(...MIST, 1), this.#mist);
+		veil.needsUpdate = true;
 	}
 
 	/** Lets the wind blow for some seconds. */
@@ -175,6 +208,10 @@ export class Sky {
 		this.#light.clouds.update(this.seconds, { east, north });
 		const viewer = { easting: east + x, northing: north - z, height: y };
 		this.#picture.update(renderer, viewer, this.seconds);
+		const among = this.#level === "off" ? y > CLOUD_LAYER.base : this.#picture.among;
+		this.#veil.visible = among;
+		this.#veiled.value = among ? 1 : 0;
+		this.#mist.value = among ? 0.97 * this.#light.clouds.insideAt(this.seconds, viewer) : 0;
 	}
 
 	/** Colour of the sky at the horizon below or above a direction, which far land fades into. */
@@ -209,12 +246,14 @@ export class Sky {
 		const facing = direction.dot(sun).max(0);
 		// Glare, which whitens the sky more and more towards the sun, and the sun itself.
 		// Its wide part has less red, as that would make the blue around it look mauve.
-		const wide = vec3(0.42, 0.56, 0.5).mul(facing.pow(90));
+		const wide = vec3(0.3, 0.6, 0.42).mul(facing.pow(90));
 		const glare = vec3(2.2, 2.08, 1.8).mul(facing.pow(900)).add(wide);
 		const disc = smoothstep(0.99993, 0.99997, facing).mul(40);
 		const above = smoothstep(-0.01, 0.03, direction.y);
 		const clear = this.#clear(direction, up).add(glare.mul(above));
-		const clouds = flat ? this.#flat(direction) : this.#picture.towards(direction);
+		const all = flat ? this.#flat(direction) : this.#picture.towards(direction);
+		// What is in front of the land is drawn after it.
+		const clouds = all.mul(this.#veiled.oneMinus());
 		const left = clouds.a.oneMinus();
 		// Cloud that lets some light through still hides the shape of the sun.
 		const seen = clear
@@ -229,7 +268,9 @@ export class Sky {
 	/** Clouds as a layer without thickness, as light and as how much it hides. */
 	#flat(direction: Node<"vec3">): Node<"vec4"> {
 		const over = float(CLOUD_LAYER.base).sub(this.#viewer.y);
-		const away = over.max(1).div(direction.y.max(0.005));
+		// Up to it from below, or down to it from above.
+		const ahead = step(0, over.mul(direction.y));
+		const away = over.abs().max(1).div(direction.y.abs().max(0.005));
 		const at = this.#viewer.xz.add(direction.xz.mul(away));
 		const clouds = this.#light.clouds;
 		const thick = texture(clouds.texture, clouds.place(at)).level(float(0)).r;
@@ -242,8 +283,9 @@ export class Sky {
 		const hidden = smoothstep(0.03, 0.3, thick)
 			.mul(0.92)
 			.mul(exp(away.div(-17_000)))
-			.mul(smoothstep(0.01, 0.04, direction.y))
-			.mul(over.div(150).clamp());
+			.mul(smoothstep(0.01, 0.04, direction.y.abs()))
+			.mul(over.abs().div(150).clamp())
+			.mul(ahead);
 		return vec4(lit, 1).mul(hidden);
 	}
 

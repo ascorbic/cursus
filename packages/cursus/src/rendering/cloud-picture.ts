@@ -15,16 +15,20 @@ import {
 	type WebGPURenderer,
 } from "three/webgpu";
 import {
+	bool,
 	Break,
+	dot,
 	exp,
 	float,
 	Fn,
+	fract,
 	If,
-	interleavedGradientNoise,
 	Loop,
 	mix,
 	normalize,
 	screenCoordinate,
+	select,
+	sign,
 	smoothstep,
 	texture,
 	texture3D,
@@ -49,9 +53,9 @@ export interface CloudTier {
 
 /**
  * Frames to each strip. Going to draw anywhere else holds up the GPU by some 2 ms, however
- * little is drawn there, so it is better done seldom.
+ * little is drawn there, so it is better done seldom. Up among the clouds they go by quickly.
  */
-const EVERY = 4;
+const EVERY = { below: 4, among: 1 } as const;
 
 /** Where the viewer is: metres east and north, as the clouds have them, and above datum. */
 export interface SkyViewer {
@@ -64,27 +68,82 @@ export interface SkyViewer {
 const MIDDLE = CLOUD_LAYER.base + 200;
 /** Metres moved since a picture was made beyond which a new one is drawn all at once. */
 const JUMP = 700;
-/** Metres below the bases over which a viewer who flies up to them loses sight of the clouds. */
-const LEAVING = 150;
+/** Metres below the bases at which a viewer starts to see clouds all round, and stops. */
+const AMONG = { from: 100, until: 200 } as const;
+/** Metres from a viewer among the clouds within which they thin out to mist. */
+const MISTY = [40, 420] as const;
 /** Metres over which clouds fade into the haze, and beyond which none are looked for. */
 const FADES = 17_000;
 const FURTHEST = 60_000;
+/** Most of a picture that is kept from the one before, which takes the grain out of both. */
+const KEPT = 0.6;
+/** Share of the light that is left after a metre of cloud: its natural logarithm. */
+const THICKENS = -0.03;
+
+/** How much larger the broadest billows are than the others. It has to go into `BILLOWS.across`'s 27. */
+const BROAD = 3;
+
+/** Numbers of `startOf`: see "interleaved gradient noise". The last is the golden ratio's. */
+const GRAIN = { x: 0.06711056, y: 0.00583715, by: 52.9829189, turn: 0.618034 } as const;
 
 /**
- * Where in the picture a direction is, of any length. The half of an octahedron above the
- * horizon is opened out into a square, which needs no angles, and is as sharp all over.
+ * How far into its first stride the ray of a pixel starts, 0 to 1. Neighbours start far apart,
+ * and so does the same pixel from one picture to the next, so that strides never show as layers.
  */
-function pictured(direction: Node<"vec3">): Node<"vec2"> {
+export function startOf(x: number, y: number, turn: number): number {
+	const part = (value: number) => value - Math.floor(value);
+	return part(GRAIN.by * part(GRAIN.x * x + GRAIN.y * y) + GRAIN.turn * turn);
+}
+
+const startAt = (pixel: Node<"vec2">, turn: Node<"float">): Node<"float"> =>
+	fract(
+		fract(dot(pixel, vec2(GRAIN.x, GRAIN.y)))
+			.mul(GRAIN.by)
+			.add(turn.mul(GRAIN.turn)),
+	);
+
+/**
+ * Where in the picture a direction is, of any length. An octahedron around the viewer is
+ * opened out into a square, which needs no angles, and is as sharp all over: the half of it above
+ * the horizon, or the `whole` of it for a viewer who is up among the clouds.
+ */
+function pictured(direction: Node<"vec3">, whole: Node<"float">): Node<"vec2"> {
 	const { x, y, z } = direction;
-	const flat = direction.xz.div(x.abs().add(y.max(0)).add(z.abs()));
-	return vec2(flat.x.add(flat.y), flat.x.sub(flat.y)).mul(0.5).add(0.5);
+	const flat = direction.xz.div(x.abs().add(y.abs()).add(z.abs()));
+	const level = direction.xz.div(x.abs().add(z.abs()).max(1e-6));
+	const above = select(y.greaterThan(0), flat, level);
+	const half = vec2(above.x.add(above.y), above.x.sub(above.y));
+	const folded = vec2(flat.y.abs().oneMinus(), flat.x.abs().oneMinus()).mul(
+		vec2(select(x.lessThan(0), -1, 1), select(z.lessThan(0), -1, 1)),
+	);
+	const all = select(y.greaterThan(0), flat, folded);
+	return mix(half, all, whole).mul(0.5).add(0.5);
 }
 
 /** The direction of a place in the picture, as a unit vector. */
-function directed(place: Node<"vec2">): Node<"vec3"> {
-	const x = place.x.add(place.y).sub(1);
-	const z = place.x.sub(place.y);
-	return normalize(vec3(x, float(1).sub(x.abs()).sub(z.abs()), z));
+function directed(place: Node<"vec2">, whole: Node<"float">): Node<"vec3"> {
+	const at = place.mul(2).sub(1);
+	const half = vec2(at.x.add(at.y), at.x.sub(at.y)).mul(0.5);
+	const up = float(1).sub(at.x.abs()).sub(at.y.abs());
+	const under = up.negate().max(0);
+	const all = vec3(at.x.sub(sign(at.x).mul(under)), up, at.y.sub(sign(at.y).mul(under)));
+	const above = vec3(half.x, float(1).sub(half.x.abs()).sub(half.y.abs()), half.y);
+	return normalize(mix(above, all, whole));
+}
+
+/** Metres up and down to what is seen of the clouds above and below a viewer, about. */
+function offFrom(height: number): [up: number, down: number] {
+	const among = height > CLOUD_LAYER.base;
+	return [
+		Math.max(among ? 250 : 50, MIDDLE + (among ? 300 : 0) - height),
+		Math.max(250, height - MIDDLE),
+	];
+}
+
+/** How a direction that is seen now was seen in an earlier picture. */
+function earlier(direction: Node<"vec3">, off: Node<"vec2">, moved: Node<"vec3">): Node<"vec3"> {
+	const { y } = direction;
+	return direction.mul(select(y.greaterThan(0), off.x, off.y)).add(moved.mul(y.abs()));
 }
 
 /**
@@ -149,13 +208,19 @@ export class CloudPicture {
 	readonly #shift = uniform(new Vector2());
 	readonly #rise = uniform(0);
 	readonly #turn = uniform(0);
+	/** What of the picture before it goes into it, and how that has moved since. */
+	readonly #before;
+	readonly #kept = uniform(0);
+	readonly #keptMoved = uniform(new Vector3());
+	readonly #keptOff = uniform(new Vector2());
 
 	/** Of what is seen. */
 	readonly #shown;
 	readonly #moved = [uniform(new Vector3()), uniform(new Vector3())] as const;
 	readonly #blend = uniform(0);
-	readonly #over = uniform(0);
-	readonly #beneath = uniform(1);
+	readonly #off = uniform(new Vector2());
+	/** 1 when pictures are of what is below the viewer too. */
+	readonly #whole = uniform(0);
 
 	constructor(clouds: CloudShade, light: CloudLight) {
 		this.#clouds = clouds;
@@ -171,6 +236,7 @@ export class CloudPicture {
 		this.#empty = new DataTexture(new Uint8Array(4), 1, 1);
 		this.#empty.needsUpdate = true;
 		this.#shown = [texture(this.#empty), texture(this.#empty)] as const;
+		this.#before = texture(this.#empty);
 	}
 
 	/** Changes how the clouds are drawn, or stops drawing them. */
@@ -190,7 +256,7 @@ export class CloudPicture {
 		material.name = "clouds";
 		material.fog = false;
 		material.depthTest = material.depthWrite = false;
-		material.fragmentNode = this.#march(steps, 1 / strips);
+		material.fragmentNode = this.#march(steps, 1 / strips, pixels);
 		this.#quad.material = material;
 		this.#fresh = true;
 	}
@@ -201,12 +267,20 @@ export class CloudPicture {
 		if (!tier) return;
 		const now = { ...viewer, seconds };
 		const last = this.#pictures[1]!;
+		const whole = this.among;
+		const below = CLOUD_LAYER.base - viewer.height;
+		if (below < AMONG.from && !whole) this.#whole.value = 1;
+		if (below > AMONG.until && whole) this.#whole.value = 0;
+		if (whole !== this.among) this.#fresh = true;
+		const every = this.among ? EVERY.among : EVERY.below;
 		if (this.#fresh || movedSince(last.from, now).length() > JUMP) {
-			this.#fresh = false;
 			// Twice, so that there are two to blend.
-			for (let n = 0; n < 2; n++) this.#drawStrips(renderer, now, tier.strips);
+			for (let n = 0; n < 2; n++) {
+				this.#drawStrips(renderer, now, tier.strips);
+				this.#fresh = false;
+			}
 			this.#waited = 0;
-		} else if (++this.#waited === EVERY) {
+		} else if (++this.#waited >= every) {
 			this.#waited = 0;
 			this.#drawStrips(renderer, now, 1);
 		}
@@ -214,9 +288,13 @@ export class CloudPicture {
 			this.#shown[n].value = this.#pictures[n]!.target.texture;
 			movedSince(this.#pictures[n]!.from, now, this.#moved[n].value);
 		}
-		this.#blend.value = (this.#done + this.#waited / EVERY) / tier.strips;
-		this.#over.value = Math.max(50, MIDDLE - viewer.height);
-		this.#beneath.value = Math.min(1, Math.max(0, (CLOUD_LAYER.base - viewer.height) / LEAVING));
+		this.#blend.value = (this.#done + this.#waited / every) / tier.strips;
+		this.#off.value.set(...offFrom(viewer.height));
+	}
+
+	/** Whether the viewer is so high that clouds are all round, and in front of the land. */
+	get among(): boolean {
+		return this.#whole.value === 1;
 	}
 
 	/** Has the next picture be drawn all at once, when what is in it has changed. */
@@ -227,13 +305,12 @@ export class CloudPicture {
 	/** What is seen in a direction: light from the clouds, and how much they hide of what is behind. */
 	towards(direction: Node<"vec3">): Node<"vec4"> {
 		const [before, after] = [0, 1].map((n) => {
-			const moved = this.#moved[n]!;
-			const was = direction.mul(this.#over).add(moved.mul(direction.y));
-			return this.#shown[n]!.sample(pictured(was)).level(float(0));
+			const was = earlier(direction, this.#off, this.#moved[n]!);
+			return this.#shown[n]!.sample(pictured(was, this.#whole)).level(float(0));
 		});
-		// The picture ends at the horizon.
-		const above = smoothstep(0.002, 0.025, direction.y);
-		return mix(before!, after!, this.#blend).mul(this.#beneath).mul(above);
+		// Half a picture ends at the horizon.
+		const above = smoothstep(0.002, 0.025, direction.y).max(this.#whole);
+		return mix(before!, after!, this.#blend).mul(above);
 	}
 
 	#drawStrips(renderer: WebGPURenderer, now: SkyViewer & { seconds: number }, count: number): void {
@@ -249,8 +326,15 @@ export class CloudPicture {
 				this.#height.value = now.height;
 				this.#clouds.shiftAt(now.seconds, now.easting, now.northing, this.#shift.value);
 				// Billows rise slowly through a cloud, so that it changes as it goes.
-				this.#rise.value = (now.seconds * 1.2) % BILLOWS.across;
+				this.#rise.value = (now.seconds * 1.2) % (BROAD * BILLOWS.across);
 				this.#turn.value = (this.#turn.value + 1) % 64;
+				const last = this.#pictures[1]!;
+				this.#before.value = last.target.texture;
+				const moved = movedSince(last.from, now, this.#keptMoved.value).length();
+				this.#keptOff.value.set(...offFrom(now.height));
+				// What is near goes by faster than the picture as a whole.
+				const near = this.among ? 60 : 250;
+				this.#kept.value = this.#fresh ? 0 : KEPT * Math.exp(-moved / near);
 			}
 			this.#column.value = this.#done / strips;
 			renderer.setRenderTarget(this.#strip!);
@@ -267,110 +351,135 @@ export class CloudPicture {
 	}
 
 	/** Light from the clouds along the ray of each pixel of a strip. */
-	#march(steps: number, width: number): Node<"vec4"> {
+	#march(steps: number, width: number, pixels: number): Node<"vec4"> {
 		const { base, depth, across } = CLOUD_LAYER;
 		const field = this.#clouds.texture;
 		const { towardsSun, sun, sky, land } = this.#light;
 		/** Where a place is in the field, by its metres from the viewer. */
 		const place = (at: Node<"vec2">) => at.mul(vec2(1, -1)).div(across).add(this.#shift);
-		const thickness = (at: Node<"vec2">) => texture(field, at).level(float(0)).r;
 		// A whole number of times across the field, so that there is no seam where that repeats.
 		const times = Math.round(across / BILLOWS.across);
+		const billow = (at: Node<"vec3">) => texture3D(this.#billows, at).level(float(0)).r;
+		/** Metres towards the sun at which a place looks for a billow that shades it. */
+		const beside = vec3(towardsSun.x, towardsSun.y, towardsSun.z.negate()).mul(70 / BILLOWS.across);
 
 		return Fn(() => {
 			const own = uv();
-			const direction = directed(vec2(own.x.mul(width).add(this.#column), own.y)).toVar();
-			const up = direction.y.max(0.005);
-			const near = float(base).sub(this.#height).max(0).div(up).toVar();
-			const far = float(base + depth)
+			const spot = vec2(own.x.mul(width).add(this.#column), own.y);
+			const direction = directed(spot, this.#whole).toVar();
+			const up = direction.y
+				.abs()
+				.max(0.005)
+				.mul(select(direction.y.lessThan(0), -1, 1))
+				.toVar();
+			/** Metres to where the ray meets the bases, and the height that none reach. */
+			const first = float(base).sub(this.#height).div(up);
+			const second = float(base + depth)
 				.sub(this.#height)
-				.div(up)
-				.min(near.add(10_000));
-			const stride = far.sub(near).div(steps).toVar();
+				.div(up);
+			const near = first.min(second).max(0).toVar();
+			const among = near.lessThan(1).toVar();
+			const far = first
+				.max(second)
+				.min(near.add(select(among, float(20_000), float(10_000))))
+				.toVar();
+			// Strides are long through clear air, and short in a cloud. Those of a ray that starts among
+			// the clouds get longer as it goes.
+			const long = far.sub(near).div(steps * 0.6);
+			const clearStride = (away: Node<"float">) =>
+				select(among, away.mul(0.045).clamp(50, 600).min(long.max(50)), long);
+			const start = startAt(vec2(spot.x.mul(pixels), screenCoordinate.y), this.#turn).toVar();
 			const light = vec3(0).toVar();
 			const left = float(1).toVar();
 			/** Metres to what is seen of the clouds, weighted by how much. */
 			const seenAt = float(0).toVar();
-			// Rays start at slightly different places, which hides the steps.
-			const start = interleavedGradientNoise(screenCoordinate.xy.add(this.#turn.mul(5.588238)))
-				.mul(0.2)
-				.toVar();
-			const facing = direction.dot(towardsSun);
+			const facing = direction.dot(towardsSun).max(0).toVar();
 			// Brighter around the sun, where light comes through the edges.
-			const towards = facing.max(0).pow(6).mul(0.5).add(0.9).toVar();
+			const towards = facing.pow(6).mul(0.45).add(0.92).toVar();
+			const silver = facing.pow(28).mul(0.9).toVar();
+			const away = near.add(clearStride(near).mul(start)).toVar();
+			/** The stride that it came by, whether that was a short one, and as far as they have to be. */
+			const came = clearStride(near).mul(start).toVar();
+			const close = bool(false).toVar();
+			const until = float(0).toVar();
 
-			If(near.lessThan(FURTHEST), () => {
+			If(near.lessThan(FURTHEST).and(far.greaterThan(near)), () => {
 				Loop(steps, ({ i }) => {
-					const away = near.add(stride.mul(float(i).add(start)));
+					If(away.greaterThan(far).or(left.lessThan(0.02)), () => {
+						Break();
+					});
 					const height = this.#height.add(away.mul(up)).sub(base).div(depth).toVar();
 					const at = place(direction.xz.mul(away)).toVar();
-					const thick = thickness(at).toVar();
-					If(thick.greaterThan(height), () => {
-						const inside = vec3(
-							at.x.mul(times),
-							height.mul(depth).sub(this.#rise).div(BILLOWS.across),
-							at.y.mul(times),
-						);
-						const billow = (by: number) =>
-							texture3D(this.#billows, inside.mul(by)).level(float(0)).r;
-						const lumps = billow(1).mul(0.72).add(billow(3).mul(0.28)).toVar();
-						// Creases are cut into the tops and sides, and the base is left flat.
-						const top = thick.sub(lumps.oneMinus().mul(0.38)).sub(height);
-						const dense = smoothstep(0, 0.09, top)
-							.mul(smoothstep(0, 0.05, height.add(lumps.mul(0.03))))
-							.toVar();
-						If(dense.greaterThan(0.01), () => {
-							// How much cloud is between here and the sun.
-							const over = float(0).toVar();
-							for (const [metres, length] of [
-								[50, 90],
-								[160, 150],
-								[380, 300],
-							] as const) {
-								const beyond = thickness(at.add(place2(towardsSun.xz.mul(metres))));
-								const above = height.add(towardsSun.y.mul(metres / depth));
-								over.addAssign(
-									beyond
-										.sub(0.08)
-										.sub(above)
-										.mul(depth / 90)
-										.clamp()
-										.mul(length),
-								);
-							}
-							const sunlit = exp(over.mul(-0.011))
-								.mul(0.82)
-								.add(exp(over.mul(-0.002)).mul(0.1));
-							const shade = mix(vec3(...land), vec3(...sky), height.mul(1.3).add(0.35).clamp())
-								// Creases are darker,
-								.mul(lumps.mul(0.5).add(0.75))
-								// and so is what is beneath a great depth of cloud.
-								.mul(thick.mul(-0.55).add(1.15));
-							const own = vec3(...sun)
-								.mul(sunlit)
-								.mul(towards)
-								.add(shade);
-							const through = exp(dense.mul(stride).mul(-0.016));
-							const share = left.mul(through.oneMinus()).toVar();
-							light.addAssign(own.mul(share));
-							seenAt.addAssign(away.mul(share));
-							left.mulAssign(through);
+					const thick = texture(field, at).level(float(0)).r.toVar();
+					const inside = thick.greaterThan(height).toVar();
+					// As short as makes a difference from here, and longer when there are few left.
+					const short = away.mul(0.0035).max(13).mul(float(i).div(steps).mul(1.5).add(1)).toVar();
+					If(inside.and(close.not()), () => {
+						// It is somewhere in a cloud, so it goes back to where it last was in clear air.
+						until.assign(away);
+						away.assign(away.sub(came).max(near).add(short.mul(start)));
+						close.assign(true);
+					}).Else(() => {
+						If(inside, () => {
+							const billowed = vec3(
+								at.x.mul(times),
+								height.mul(depth).sub(this.#rise).div(BILLOWS.across),
+								at.y.mul(times),
+							).toVar();
+							const broad = billow(billowed.div(BROAD)).toVar();
+							const lumps = billow(billowed).toVar();
+							const fine = billow(billowed.mul(3));
+							// Creases are cut into the tops and sides, and a little into the base.
+							const top = thick
+								.sub(height)
+								.sub(broad.oneMinus().mul(0.12))
+								.sub(lumps.oneMinus().mul(0.26))
+								.sub(fine.oneMinus().mul(0.12));
+							const ragged = broad.oneMinus().mul(0.07).add(lumps.oneMinus().mul(0.06));
+							const dense = smoothstep(0, 0.05, top)
+								.mul(smoothstep(0, 0.05, height.sub(ragged)))
+								// Scraps of cloud, and its edges, are thin.
+								.mul(thick.mul(3.2).clamp(0.2, 1))
+								.mul(select(among, smoothstep(...MISTY, away), float(1)))
+								.toVar();
+							If(dense.greaterThan(0.01), () => {
+								const reaches = texture3D(this.#clouds.sunGrid, vec3(at, height))
+									.level(float(0))
+									.r.toVar();
+								// Each billow has a side towards the sun, and one in its own shade.
+								const shaded = billow(billowed.add(beside)).sub(lumps);
+								const sunlit = reaches
+									.pow(2.75)
+									.mul(towards.add(silver).mul(0.82))
+									.add(reaches.sqrt().mul(0.1))
+									.mul(shaded.mul(-1.7).add(0.98).clamp(0.35, 1.2));
+								const shade = mix(vec3(...land), vec3(...sky), height.mul(1.3).add(0.3).clamp())
+									// Creases are darker, and so is what is beneath a great depth of cloud.
+									.mul(mix(broad, lumps, height.mul(3).clamp(0.15, 0.6)).mul(0.9).add(0.42))
+									.mul(thick.sub(height).mul(-0.62).add(1.08));
+								const own = vec3(...sun)
+									.mul(sunlit)
+									.add(shade);
+								const through = exp(dense.mul(short).mul(THICKENS));
+								const share = left.mul(through.oneMinus()).toVar();
+								light.addAssign(own.mul(share));
+								seenAt.addAssign(away.mul(share));
+								left.mulAssign(through);
+							});
 						});
-					});
-					If(left.lessThan(0.02), () => {
-						Break();
+						close.assign(inside.or(away.lessThan(until)));
+						came.assign(select(close, short, clearStride(away)));
+						away.addAssign(came);
 					});
 				});
 			});
 			const hidden = left.oneMinus();
 			const mean = seenAt.div(hidden.max(0.001));
-			const clear = exp(mean.div(-FADES));
-			return vec4(light, hidden).mul(clear);
+			const found = vec4(light, hidden).mul(exp(mean.div(-FADES)));
+			const was = earlier(direction, this.#keptOff, this.#keptMoved);
+			const before = this.#before.sample(pictured(was, this.#whole)).level(float(0));
+			return mix(found, before, this.#kept);
 		})();
-
-		function place2(at: Node<"vec2">): Node<"vec2"> {
-			return at.mul(vec2(1, -1)).div(across);
-		}
 	}
 
 	#release(): void {
