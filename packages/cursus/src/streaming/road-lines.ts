@@ -246,9 +246,7 @@ function alongRoad(
 			strokes,
 			0.12,
 			(at, _, point, piece) =>
-				good[piece] && !inJunction(at) && open[piece]!(point)
-					? seam
-					: undefined,
+				good[piece] && !inJunction(at) && open[piece]!(point) ? seam : undefined,
 			marks,
 		);
 	}
@@ -481,7 +479,13 @@ function crackRoad(road: Road, input: LineInput, strokes: Stroke[]): void {
 		// Some of them fork.
 		const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 		const on = beside(road, inside(at + skew + (random(8) < 0.5 ? 1 : -1) * 1.5), side * end * 0.4);
-		lay(input, way, strokes, { from: middle, to: on, half: 0.01, painted: painted * 0.8, kind: "crack" });
+		lay(input, way, strokes, {
+			from: middle,
+			to: on,
+			half: 0.01,
+			painted: painted * 0.8,
+			kind: "crack",
+		});
 	}
 }
 

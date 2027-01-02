@@ -154,10 +154,7 @@ function looksOf() {
 
 function toPiece([x0, y0]: Point, [x1, y1]: Point, x: number, y: number): number {
 	const [dx, dy] = [x1 - x0, y1 - y0];
-	const t = Math.min(
-		1,
-		Math.max(0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)),
-	);
+	const t = Math.min(1, Math.max(0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
 	return Math.hypot(x0 + dx * t - x, y0 + dy * t - y);
 }
 
@@ -291,7 +288,10 @@ export function trackMouths(roads: readonly Road[], tracks: readonly Road[]): Tr
 				const room = away === 1 ? track.length - node.at : node.at;
 				if (room < road.half + 1) continue;
 				let gone = road.half;
-				while (gone < room && nearestOn(road, placeAt(track, node.at + away * gone).point).away < road.half) {
+				while (
+					gone < room &&
+					nearestOn(road, placeAt(track, node.at + away * gone).point).away < road.half
+				) {
 					gone += 0.25;
 				}
 				if (gone >= room) continue;

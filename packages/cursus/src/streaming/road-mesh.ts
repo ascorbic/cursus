@@ -75,7 +75,11 @@ function below(shape: readonly Corner[], field: number, sign: 1 | -1): Corner[] 
 		const [a, b] = [from[field]! * sign, to[field]! * sign];
 		if (a > 0 !== b > 0) {
 			const t = a / (a - b);
-			kept.push(from.map((value, n) => (n === field ? 0 : value + (to[n]! - value) * t)) as unknown as Corner);
+			kept.push(
+				from.map((value, n) =>
+					n === field ? 0 : value + (to[n]! - value) * t,
+				) as unknown as Corner,
+			);
 		}
 		if (b <= 0) kept.push(to);
 	}
@@ -89,7 +93,14 @@ class Builder {
 	readonly looks: number[] = [];
 	readonly index: number[] = [];
 
-	vertex(x: number, height: number, y: number, normal: readonly number[], look: number, part: number): number {
+	vertex(
+		x: number,
+		height: number,
+		y: number,
+		normal: readonly number[],
+		look: number,
+		part: number,
+	): number {
 		this.positions.push(x, height, -y);
 		this.normals.push(...normal);
 		this.looks.push(look, part);
@@ -155,7 +166,12 @@ function rise(field: Float32Array, size: number, spacing: number, x: number, y: 
 }
 
 /** How far the kerb is dropped at each sample, 0 to 1, for a way into somewhere that crosses it. */
-function droppedKerbs(roads: readonly Road[], ways: readonly Road[], size: number, spacing: number) {
+function droppedKerbs(
+	roads: readonly Road[],
+	ways: readonly Road[],
+	size: number,
+	spacing: number,
+) {
 	const dropped = new Float32Array(size * size);
 	const drop = (way: Road, [x, y]: Point) => {
 		const reach = way.half + 6;
@@ -225,7 +241,14 @@ export function buildPavements(
 			const lift = KERB_RISE.whole + (KERB_RISE.dropped - KERB_RISE.whole) * corner[DROP]!;
 			const beside = groundAt(ground, x - out[0] * from, y - out[1] * from);
 			const own = groundAt(ground, x, y);
-			return { x, y, from, out, own, top: Math.max(own + LAID * (from > 0.01 ? 1 : 0), beside + lift) };
+			return {
+				x,
+				y,
+				from,
+				out,
+				own,
+				top: Math.max(own + LAID * (from > 0.01 ? 1 : 0), beside + lift),
+			};
 		});
 		built.polygon(
 			corners.map(({ x, y, top, from }) =>
@@ -284,9 +307,7 @@ export function buildPlainRoads(input: PlainRoadInput): RoadMeshData | undefined
 	const up = [0, 1, 0];
 	const lay = (shape: readonly Corner[], part: number) =>
 		built.polygon(
-			shape.map(([x, y]) =>
-				built.vertex(x, groundAt(input, x, y) + RAISED.road, y, up, 0, part),
-			),
+			shape.map(([x, y]) => built.vertex(x, groundAt(input, x, y) + RAISED.road, y, up, 0, part)),
 		);
 	/** At its edge a road can be beyond what its class covers, so it is that of the nearest sample that has one. */
 	const gradeOf = (x: number, y: number) => {

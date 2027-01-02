@@ -179,7 +179,9 @@ describe("how a road is mended", () => {
 
 	it("has mends of more than one shape, all of them on the road", () => {
 		expect(mends.length).toBeGreaterThan(3);
-		expect(new Set(mends.map(({ round, half }) => Math.round((round! / half) * 10))).size).toBeGreaterThan(1);
+		expect(
+			new Set(mends.map(({ round, half }) => Math.round((round! / half) * 10))).size,
+		).toBeGreaterThan(1);
 		for (const { from, to } of mends) {
 			for (const [, y] of [from, to]) expect(Math.abs(y - 32.2)).toBeLessThan(3);
 		}
@@ -217,7 +219,13 @@ describe("a road beside a track", () => {
 			spacing: 1,
 			corner: [0, 0],
 		});
-		const pictures = buildSurfaces({ codes, size: SIZE, shares: surfaceTable(table), roads, tracks });
+		const pictures = buildSurfaces({
+			codes,
+			size: SIZE,
+			shares: surfaceTable(table),
+			roads,
+			tracks,
+		});
 		for (let x = 24; x <= 40; x++) {
 			for (let y = 30; y <= 34; y++) {
 				const across = pictures[(SIZE * SIZE + y * SIZE + x) * 4]! / 255;
@@ -300,7 +308,13 @@ describe("buildPavements", () => {
 describe("buildPlainRoads", () => {
 	const grades = new Uint8Array(256);
 	grades[2] = ROAD_PART.dark;
-	const main = street({ class: "way.road.major", highway: "trunk", speedLimit: 60, sidewalk: "no", width: 7 });
+	const main = street({
+		class: "way.road.major",
+		highway: "trunk",
+		speedLimit: 60,
+		sidewalk: "no",
+		width: 7,
+	});
 	const mesh = buildPlainRoads({
 		...ground,
 		ways: { ways: [main], decks: [] },
@@ -322,8 +336,10 @@ describe("buildPlainRoads", () => {
 		const covered = (some: typeof paint) => new Set(some.map(({ x }) => Math.floor(x))).size;
 		expect(covered(along(32, 32.4))).toBeGreaterThan(8);
 		expect(covered(along(32, 32.4))).toBeLessThan(40);
-		for (const edge of [along(29, 29.5), along(34.9, 35.4)]) expect(edge.length).toBeGreaterThan(40);
-		for (const { x, y, height } of paint) expect(height).toBeGreaterThan(groundAt(ground, x, y) + 0.02);
+		for (const edge of [along(29, 29.5), along(34.9, 35.4)])
+			expect(edge.length).toBeGreaterThan(40);
+		for (const { x, y, height } of paint)
+			expect(height).toBeGreaterThan(groundAt(ground, x, y) + 0.02);
 	});
 
 	it("has triangles that face up", () => {

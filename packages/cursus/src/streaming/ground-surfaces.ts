@@ -8,7 +8,10 @@ import type { OpenRange } from "./open-range.ts";
 import { joinRoads, type Point, type RoadInput } from "./roads.ts";
 import { buildTrackField, inSplay, isGrass, type TrackMouth, trackMouths } from "./tracks.ts";
 
-export interface GroundSurfaceInput extends Omit<SurfaceInput, "roads" | "tracks" | "canopy" | "verge"> {
+export interface GroundSurfaceInput extends Omit<
+	SurfaceInput,
+	"roads" | "tracks" | "canopy" | "verge"
+> {
 	/** Lattice position of the south-west sample. */
 	corner: readonly [i: number, j: number];
 	/** Heights of the square's samples, and how they are encoded. */
@@ -57,7 +60,11 @@ export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
 				canopy: closed && { closed, woods, leafLight: lit() },
 			}),
 			strokes: new Float32Array(STROKE_PICTURE.width * STROKE_PICTURE.height * 4),
-			setting: { edge: new Float32Array(size * size).fill(FAR), woods, splay: new Float32Array(size * size) },
+			setting: {
+				edge: new Float32Array(size * size).fill(FAR),
+				woods,
+				splay: new Float32Array(size * size),
+			},
 		};
 	}
 	const { decks } = ways;

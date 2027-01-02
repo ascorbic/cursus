@@ -153,7 +153,8 @@ export class CloseDetail {
 				cover.gpuBytes +
 				stones.bytes +
 				houses.bytes +
-				(made.pavements?.bytes ?? 0) + (made.shrubs?.plants.stats.gpuBytes ?? 0),
+				(made.pavements?.bytes ?? 0) +
+				(made.shrubs?.plants.stats.gpuBytes ?? 0),
 			textureBytes: made.surfaces.bytes + houses.textureBytes,
 			stoneTriangles: stones.triangles,
 			houseTriangles: houses.triangles,

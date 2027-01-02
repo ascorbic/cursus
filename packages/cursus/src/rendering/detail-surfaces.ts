@@ -42,11 +42,7 @@ import {
 } from "three/tsl";
 import { DETAIL_LAYERS, DETAIL_SIZE, NOISE_LAYER } from "../streaming/detail-textures.ts";
 import { CANOPY, LITTER } from "../streaming/canopy.ts";
-import {
-	CONTACT_SHADE,
-	EDGE_SPAN,
-	SURFACE_PICTURES,
-} from "../streaming/ground-cover.ts";
+import { CONTACT_SHADE, EDGE_SPAN, SURFACE_PICTURES } from "../streaming/ground-cover.ts";
 import { TRACK_REACH, WHEEL_LINE, WHEELS } from "../streaming/tracks.ts";
 import { LEVELS, STROKE_KINDS, STROKE_PICTURE } from "../streaming/road-lines.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
@@ -656,7 +652,12 @@ export class DetailSurfaces {
 						const blur = wide.min(long).mul(0.5).add(0.012).toVar();
 						const inner = vec2(middle, half).sub(look.y);
 						const corner = beside.sub(inner).toVar();
-						const out = corner.max(0).length().add(corner.x.max(corner.y).min(0)).sub(look.y).toVar();
+						const out = corner
+							.max(0)
+							.length()
+							.add(corner.x.max(corner.y).min(0))
+							.sub(look.y)
+							.toVar();
 						const inside = smoothstep(blur, blur.negate(), out);
 						// Tar is brushed along the edge, and is too thin to see from far off.
 						const tar = smoothstep(blur.add(0.03), blur.mul(0.5), abs(out))
@@ -904,7 +905,9 @@ export class DetailSurfaces {
 			// Broken tarmac and grit lie along the edge, as far as the grass has not closed over them, and
 			// soil shows through further out. Both are in grains, and are nowhere the same width.
 			const grain = noise.y.mul(0.34).add(noise.w.mul(0.16)).sub(light.mul(0.38)).toVar();
-			const besideWheels = smoothstep(1.2, 0.6, offRoad).mul(near).mul(natural.sub(shares.y).clamp());
+			const besideWheels = smoothstep(1.2, 0.6, offRoad)
+				.mul(near)
+				.mul(natural.sub(shares.y).clamp());
 			const gritty = smoothstep(0.05, -0.05, beside.sub(0.07).add(grain)).mul(besideWheels);
 			const worn = smoothstep(0.09, -0.09, beside.sub(0.24).add(grain.mul(1.5)))
 				.mul(besideWheels)
@@ -918,7 +921,11 @@ export class DetailSurfaces {
 			// Little light comes down between the blades of tall grass to the ground that they stand on.
 			const deep = sward ? sward.tall.mul(near).mul(cut.oneMinus()).mul(0.4).oneMinus() : float(1);
 			// Two lines are worn through the grass of a way that has no surface of its own.
-			const way = smoothstep(WHEEL_LINE + 0.14, WHEEL_LINE - 0.12, abs(wheel.add(noise.y.mul(0.16))))
+			const way = smoothstep(
+				WHEEL_LINE + 0.14,
+				WHEEL_LINE - 0.12,
+				abs(wheel.add(noise.y.mul(0.16))),
+			)
 				.mul(shares.y.oneMinus().mul(shares.z.oneMinus()).clamp())
 				.mul(grassy)
 				.mul(noise.w.mul(0.9).add(noise.z.mul(0.5)).add(0.95).clamp())
@@ -1023,7 +1030,11 @@ export class DetailSurfaces {
 						const unused = smoothstep(
 							0.06,
 							-0.1,
-							out.add(light.mul(0.35)).add(0.3).add(noise.y.mul(0.35)).add(grassy.mul(-0.75).add(0.5)),
+							out
+								.add(light.mul(0.35))
+								.add(0.3)
+								.add(noise.y.mul(0.35))
+								.add(grassy.mul(-0.75).add(0.5)),
 						);
 						const tufted = unused.mul(smoothstep(0.15, 0.4, grassy));
 						const turf = UNUSED_GRASS.mul(light.mul(0.8).add(0.95)).mul(noise.y.mul(0.3).add(1));
@@ -1148,7 +1159,9 @@ export class DetailSurfaces {
 				)
 					.mul(painted.w.lessThan(-0.01).select(float(1), float(0)))
 					.mul(sides);
-				const dirt = mix(DRY_MUD, TRACK_STONE, noise.z.add(0.5).clamp()).mul(light.mul(0.6).add(0.9));
+				const dirt = mix(DRY_MUD, TRACK_STONE, noise.z.add(0.5).clamp()).mul(
+					light.mul(0.6).add(0.9),
+				);
 				ground.assign(mix(ground, dirt, mud.mul(0.72)));
 				ground.assign(mix(ground, PAINT, painted.x.mul(left).mul(mud.mul(0.6).oneMinus())));
 				ground.assign(mix(ground, KERB.mul(light.mul(0.3).add(1)), painted.w.max(0)));

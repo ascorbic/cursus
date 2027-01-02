@@ -375,8 +375,7 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		if (shade === 1) return;
 		const [low, high] = height;
 		const plain =
-			look.plain ??
-			[0, 1, 2].map((channel) => linear(between(picture, x, y, 4, channel) / 255));
+			look.plain ?? [0, 1, 2].map((channel) => linear(between(picture, x, y, 4, channel) / 255));
 		const colour: number[] = swardColour(
 			NUMBERS,
 			plain as [number, number, number],
@@ -405,6 +404,8 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		});
 	};
 
+	// Most patches have no track that meets a road.
+	const splay = setting?.splay?.some((value) => value > 0) ? setting.splay : undefined;
 	/** What grows at a place, its sample chosen a little at random so that edges between crops are ragged. */
 	const growing = (x: number, y: number, cellX: number, cellY: number) => {
 		const k = at(
@@ -416,7 +417,7 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			: undefined;
 		// Nothing grows on a sample that is itself bare, however the edge beside it is blurred.
 		if (!ruleAt(at(Math.round(x), Math.round(y)))) return track && alongMiddle(track, x, y);
-		if (setting?.splay && between(setting.splay, x, y) > 0.5) return undefined;
+		if (splay && between(splay, x, y) > 0.5) return undefined;
 		const rule = ruleAt(grassNear(k, cellX, cellY));
 		if (!rule) return undefined;
 		// Little grows in deep shade.
@@ -428,9 +429,11 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		if (edge < 0.04) return undefined;
 		// Grass comes up to the tarmac in some places, and is worn back from it in others.
 		const filled =
-			edge +
-			VERGE_BITES *
-				(smoothScatter(((west + x) * spacing) / 0.7, ((south + y) * spacing) / 0.7, 97) - 0.45);
+			edge > VERGE_FILLS + VERGE_BITES
+				? edge
+				: edge +
+					VERGE_BITES *
+						(smoothScatter(((west + x) * spacing) / 0.7, ((south + y) * spacing) / 0.7, 97) - 0.45);
 		const onTrack = track?.isGrass === true && track.away < track.half + 0.25;
 		/** Of its height, and of how many plants there are, what is left where it is driven on. */
 		const trodden = !onTrack ? 1 : track.wheel ? 0.3 : 0.55;
@@ -482,18 +485,18 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			tall: onTrack
 				? 0
 				: woody
-				? // Where there is light, which is at the edge and where crowns part.
-					NUMBERS.ramp(0.25, 0.8, edgeOf(k) * 0.7 + (1 - shade) * 0.5 + pattern.tall * 0.2)
-				: Math.max(
-						pattern.tufts * pastured(NUMBERS, traits),
-						NUMBERS.ramp(
-							0.1,
-							0.72,
-							pattern.tall * (verge ? 1 : traits.rough) +
-								(verge ? 0.3 : 0.3 * lushness(NUMBERS, traits)) +
-								0.3 * Math.max(ditch, mound),
+					? // Where there is light, which is at the edge and where crowns part.
+						NUMBERS.ramp(0.25, 0.8, edgeOf(k) * 0.7 + (1 - shade) * 0.5 + pattern.tall * 0.2)
+					: Math.max(
+							pattern.tufts * pastured(NUMBERS, traits),
+							NUMBERS.ramp(
+								0.1,
+								0.72,
+								pattern.tall * (verge ? 1 : traits.rough) +
+									(verge ? 0.3 : 0.3 * lushness(NUMBERS, traits)) +
+									0.3 * Math.max(ditch, mound),
+							),
 						),
-					),
 			look: { traits, pattern, steep, woody },
 		};
 	};
