@@ -149,7 +149,7 @@ export class FeatureRenderer {
 		return this.#show(chunk, "blocks", shown);
 	}
 
-	/** The same for its buildings, as plain solids with level tops. */
+	/** The same for its buildings, in plain colours. */
 	setBuildingsShown(chunk: LayerChunk<VectorChunkData>, shown: boolean): boolean {
 		return this.#show(chunk, "buildings", shown);
 	}

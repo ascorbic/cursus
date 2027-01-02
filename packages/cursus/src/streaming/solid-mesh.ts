@@ -1,5 +1,11 @@
 import earcut from "earcut";
-import type { BlockRecord, Polygon, Position, VectorChunk } from "../data/vectors.ts";
+import type {
+	BlockRecord,
+	BuildingRecord,
+	Polygon,
+	Position,
+	VectorChunk,
+} from "../data/vectors.ts";
 import { ringArea } from "./polygon.ts";
 import { canopyShell, roofShell } from "./roof-shell.ts";
 import { type Solid, solidShape } from "./solid-shape.ts";
@@ -28,7 +34,14 @@ export interface SolidMeshData {
 export const FOOTING = 30;
 
 /** What a solid looks to be made of, as a byte. The material of the meshes reads it. */
-export const SURFACE = { wall: 0, sarsen: 32, bluestone: 64, sandstone: 96, stone: 127 } as const;
+export const SURFACE = {
+	wall: 0,
+	roof: 16,
+	sarsen: 32,
+	bluestone: 64,
+	sandstone: 96,
+	stone: 127,
+} as const;
 
 /** Any stone that is not one of those known looks like plain stone. */
 export function surfaceOf({ material }: BlockRecord): number {
@@ -109,6 +122,36 @@ function roofNormal({ slope = [0, 0] }: Solid): number[] {
 	const [east, north] = [slope[0] / 1000, slope[1] / 1000];
 	const length = Math.hypot(east, north, 1);
 	return [east === 0 ? 0 : -east / length, 1 / length, north / length];
+}
+
+/** Triangles with a flat face each, out of ones that share corners, as what a building is drawn as. */
+function faceted(shell: { positions: Float32Array; index: Uint32Array }) {
+	const positions = new Float32Array(shell.index.length * 3);
+	const surfaces = new Int8Array(shell.index.length * 4);
+	for (let k = 0; k < shell.index.length; k += 3) {
+		const corners = [0, 1, 2].map((n) => {
+			const at = shell.index[k + n]! * 3;
+			return [0, 1, 2].map((axis) => shell.positions[at + axis]!);
+		}) as [number[], number[], number[]];
+		const [u, v] = [1, 2].map((n) => corners[n]!.map((each, axis) => each - corners[0][axis]!)) as [
+			number[],
+			number[],
+		];
+		const across = [
+			u[1]! * v[2]! - u[2]! * v[1]!,
+			u[2]! * v[0]! - u[0]! * v[2]!,
+			u[0]! * v[1]! - u[1]! * v[0]!,
+		];
+		const size = Math.hypot(...across) || 1;
+		for (const [n, corner] of corners.entries()) {
+			positions.set(corner, (k + n) * 3);
+			for (let axis = 0; axis < 3; axis++) {
+				surfaces[(k + n) * 4 + axis] = Math.round((across[axis]! / size) * 127);
+			}
+			surfaces[(k + n) * 4 + 3] = across[1]! > 0.05 * size ? SURFACE.roof : SURFACE.wall;
+		}
+	}
+	return { positions, surfaces };
 }
 
 /** Raises footprints into walls and roofs, with an underside if they are held up. */
@@ -197,11 +240,15 @@ export function boundingSphere(positions: Float32Array): SolidMeshData["sphere"]
 }
 
 /**
- * Builds the buildings and blocks of a chunk as plain solids, with level tops, leaving out those that another
- * chunk draws. `undefined` if there are none. Meant to run in a worker.
+ * Builds the buildings and blocks of a chunk in plain colours, leaving out those that another chunk
+ * draws. A building has its roof, or a level top if that is not known, and a canopy has its posts. `undefined` if there are none. Meant to run in a worker.
  */
 export function buildSolidMesh(chunk: VectorChunk, chunkSize: number): SolidMeshData | undefined {
-	const solids = [];
+	const solids: {
+		solid: BuildingRecord | BlockRecord;
+		shape: Triangulated;
+		surface: number;
+	}[] = [];
 	for (const [solid, surface] of [
 		...chunk.buildings.map((each) => [each, SURFACE.wall] as const),
 		...chunk.blocks.map((each) => [each, surfaceOf(each)] as const),
@@ -210,9 +257,35 @@ export function buildSolidMesh(chunk: VectorChunk, chunkSize: number): SolidMesh
 		if (belongs(shape, chunkSize)) solids.push({ solid, shape, surface });
 	}
 	if (solids.length === 0) return undefined;
-	const mesh = build(solids);
-	const buildingIndices = solids
+	// What has a roof of its own, or stands on posts, is drawn as it is collided with.
+	const isShell = ({ solid, surface }: (typeof solids)[number]) =>
+		surface === SURFACE.wall && "open" in solid && (solid.open || solid.roofs.length > 0);
+	const shells = solids.filter(isShell).map(({ solid }) => faceted(extrudeSolid(solid)));
+	const plain = solids.filter((each) => !isShell(each));
+	const mesh = build(plain);
+	const more = shells.reduce((sum, { positions }) => sum + positions.length / 3, 0);
+	const positions = new Float32Array(more * 3 + mesh.positions.length);
+	const surfaces = new Int8Array(more * 4 + mesh.surfaces.length);
+	const index = new Uint32Array(more + mesh.index.length);
+	let at = 0;
+	for (const shell of shells) {
+		positions.set(shell.positions, at * 3);
+		surfaces.set(shell.surfaces, at * 4);
+		at += shell.positions.length / 3;
+	}
+	for (let k = 0; k < more; k++) index[k] = k;
+	positions.set(mesh.positions, more * 3);
+	surfaces.set(mesh.surfaces, more * 4);
+	for (const [k, each] of mesh.index.entries()) index[more + k] = each + more;
+	const buildingIndices = plain
 		.filter(({ surface }) => surface === SURFACE.wall)
-		.reduce((sum, { solid, shape }) => sum + indicesOf(solid, shape), 0);
-	return { ...mesh, buildingIndices, sphere: boundingSphere(mesh.positions), count: solids.length };
+		.reduce((sum, { solid, shape }) => sum + indicesOf(solid, shape), more);
+	return {
+		positions,
+		surfaces,
+		index,
+		buildingIndices,
+		sphere: boundingSphere(positions),
+		count: solids.length,
+	};
 }

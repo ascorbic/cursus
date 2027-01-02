@@ -50,7 +50,7 @@ export interface HouseMeshData {
 	places: Float32Array<ArrayBuffer>;
 	/**
 	 * Per vertex: a `WALL`, `COVER`, `TRIM` or `FASCIA`, the tint of it, the height of a storey in units of
-	 * 2 cm, and whether the woodwork is pale.
+	 * 2 cm, and how pale woodwork is. Of a wall, the last is 0 if its foot is painted black.
 	 */
 	fabrics: Uint8Array<ArrayBuffer>;
 	/** Per vertex: an `OPENING`, how many across, how many storeys, and which has a door, from 1. */
@@ -207,8 +207,8 @@ interface Stretch extends Edge {
 /** In centimetres: how low eaves are for the floor above to need windows of its own in the roof. */
 const LOW_EAVES = 425;
 
-/** Whether the upper windows of a part break its eaves, as there is no room for them beneath. */
-function hasHalfDormers(house: House, part: RoofPart): boolean {
+/** Whether the upper windows of a part are in its roof, as there is no room for them beneath. */
+function hasLowEaves(house: House, part: RoofPart): boolean {
 	return (
 		house.dress.kind === "house" &&
 		part === house.parts[0] &&
@@ -229,7 +229,7 @@ function openingsOf(house: House, part: RoofPart, edge: Stretch): Openings {
 			salt,
 		);
 	const main = part === house.parts[0];
-	const storeys = hasHalfDormers(house, part)
+	const storeys = hasLowEaves(house, part)
 		? 1
 		: main
 			? dress.storeys
@@ -382,6 +382,11 @@ function dressOf(house: House, home: number): Dress {
 	};
 }
 
+/** Whether the foot of a rendered wall is painted black. */
+const hasPlinth = ({ building, dress }: House) =>
+	dress.kind === "house" &&
+	(building.details.includes("plinth") || (dress.age === "old" && chance(building.id, 15) < 0.22));
+
 function addWalls(
 	into: Builder,
 	house: House,
@@ -396,7 +401,7 @@ function addWalls(
 		for (const edge of stretchesOf(house, part, side, side === front)) {
 			const dress = dressOf(house, edge.home);
 			const openings = openingsOf(house, part, edge);
-			into.set(WALL[dress.wall], dress.wallTint, TIMBER.pale, openings);
+			into.set(WALL[dress.wall], dress.wallTint, hasPlinth(house) ? 0 : 1, openings);
 			const normal = [edge.out[0], 0, -edge.out[1]];
 			const long = edge.length / 100;
 			// What is over a church's tower's windows is a stretch of its own, to put slats in.
@@ -659,11 +664,16 @@ function addPosts(into: Builder, { building }: House): void {
 	into.set(TRIM, 0, TIMBER.pale);
 	for (const at of posts.places) {
 		const corners = postCorners(at, posts);
+		// Those of a great roof stand at all angles, like the trunks of a wood.
+		const great = posts.places.length > 40;
+		const lean = [0, 1].map((n) =>
+			great ? (chance(`${building.id}/${at[0]}/${at[1]}`, n) - 0.5) * 130 : 0,
+		) as Position;
 		for (const [k, from] of corners.entries()) {
 			const to = corners[(k + 1) % 4]!;
 			const normal = [(to[1] - from[1]) / posts.width, 0, (to[0] - from[0]) / posts.width];
-			const corner = (place: Position, height: number) =>
-				into.add(place, building.base + height, normal, [0, height / 100, 0, 0]);
+			const corner = ([x, y]: Position, height: number) =>
+				into.add([x + (height > 0 ? lean[0] : 0), y + (height > 0 ? lean[1] : 0)], building.base + height, normal, [0, height / 100, 0, 0]);
 			// A little way into the roof, so that none of it shows between them.
 			const [low, high] = [-FOOTING, building.minHeight + 5];
 			const [a, b, c, d] = [
@@ -687,7 +697,7 @@ function addRoofWindows(
 ): void {
 	const { dress } = house;
 	if (part !== house.parts[0] || (dress.kind !== "house" && dress.kind !== "shop")) return;
-	const half = hasHalfDormers(house, part);
+	const half = hasLowEaves(house, part);
 	const has = half || dress.roomsInRoof || dress.dormers;
 	if (!has) return;
 	const clear = edges.filter((each) => !each.end && each.beside === "open" && each.length > 300);

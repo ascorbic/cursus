@@ -404,7 +404,8 @@ function choose(
 	}
 	// Those in a yard are of one make, and all as grey.
 	if (kind === "tank") return { ...made("metal", "metal", false), wallTint: 0.5, coverTint: 0.1 };
-	if (kind === "canopy") return made("metal", "metal", true);
+	// Its edge is one of the brighter paints.
+	if (kind === "canopy") return { ...made("metal", "metal", true), coverTint: at(4) * 0.48 };
 	if (kind === "bunker") return made("concrete", level ? "felt" : "metal", false);
 	if (kind === "hut") return made("daub", "thatch", false);
 	if (kind === "caravan") return { ...made("panel", "metal", true), coverTint: 0.1 };

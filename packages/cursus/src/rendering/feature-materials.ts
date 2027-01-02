@@ -26,6 +26,7 @@ function colour(css: string) {
 }
 
 const WALL = colour("#8b8273");
+const ROOF = colour("#6b5247");
 const STONE = colour("#7e7c76");
 const SARSEN = colour("#86837a");
 const BLUESTONE = colour("#6c7572");
@@ -51,8 +52,8 @@ export function createSolidMaterial(detail?: DetailSurfaces): MeshLambertNodeMat
 	const at = varying(surface.w).mul(127);
 	const upTo = (low: number, high: number) => at.lessThan((low + high) / 2);
 	material.colorNode = select(
-		upTo(SURFACE.wall, SURFACE.sarsen),
-		WALL,
+		upTo(SURFACE.roof, SURFACE.sarsen),
+		select(upTo(SURFACE.wall, SURFACE.roof), WALL, ROOF),
 		select(
 			upTo(SURFACE.sarsen, SURFACE.bluestone),
 			SARSEN,

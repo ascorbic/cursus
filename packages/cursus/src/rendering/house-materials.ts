@@ -195,9 +195,9 @@ export function createHouseMaterial(
 								.oneMinus(),
 						),
 				);
-				// Some have a plinth painted black.
+				// Some have a plinth painted black, which for a wall is what the last number says.
 				const tarred = smoothstep(blur, blur.negate(), v.sub(0.42)).mul(
-					select(fract(tint.mul(3.7).add(long.mul(0.37))).lessThan(0.3), float(1), float(0)),
+					fabric.w.div(255).oneMinus(),
 				);
 				face.assign(mix(face, TARRED, tarred));
 				bump.assign(0.25);
@@ -369,7 +369,7 @@ export function createHouseMaterial(
 			})
 			.ElseIf(is(FASCIA), () => {
 				// Plain paint, as a name or a sign would be somebody's.
-				face.assign(mix(fasciaOf(tint), colour("#d9d7d0"), 0.25));
+				face.assign(mix(fasciaOf(tint), colour("#d9d7d0"), 0.12));
 			})
 			.Else(() => {
 				face.assign(mix(colour("#3b3631"), colour("#dcdad1"), fabric.w.div(255)));
@@ -549,7 +549,7 @@ export function createHouseMaterial(
 				const isOld = isSash.or(isKind(OPENING.cottage));
 				const header = select(isBrick, brickwork.mul(0.84), face);
 				// Rain that drips from the ends of a sill leaves a stain below it.
-				const drip = smoothstep(0.85, 0, sill.sub(y))
+				const drip = smoothstep(0.6, 0, sill.sub(y))
 					.mul(select(y.lessThan(sill), float(1), float(0)))
 					.mul(smoothstep(0.1, 0.02, abs(abs(x).sub(half))))
 					.mul(select(is(WALL.render), float(0.2), float(0.08)))

@@ -8,6 +8,7 @@ import {
 	FASCIA,
 	type House,
 	OPENING,
+	tintOf,
 	TRIM,
 	WALL,
 } from "./house-rules.ts";
@@ -16,7 +17,7 @@ import { type RoofPart, roofHeight } from "./roof-shape.ts";
 // What stands out from the walls and the roofs of buildings. All of it is in centimetres.
 
 /** How dark or pale woodwork is, from 0 to 1. */
-export const TIMBER = { dark: 0, brown: 0.3, pale: 1 } as const;
+export const TIMBER = { dark: 0, brown: 0.1, pale: 1 } as const;
 
 const setWall = (into: Builder, { wall, wallTint }: Dress, openings?: Openings) =>
 	into.set(WALL[wall], wallTint, TIMBER.pale, openings);
@@ -273,30 +274,30 @@ export function addBayWindow(into: Builder, frame: Frame, dress: Dress, wide: nu
 }
 
 /**
- * Dormers along a slope: `across` centimetres wide, with their front `inset` behind the wall and
- * their foot at `foot`. One with its front in the wall is a half-dormer, which breaks the eaves.
+ * Dormers along a slope, with their fronts behind the wall. Those that are `low` are all the
+ * windows that an upper floor has, so they stand just over the eaves.
  */
 export function addDormers(
 	into: Builder,
 	house: House,
 	part: RoofPart,
 	front: { from: Position; to: Position; out: Position; length: number },
-	half: boolean,
+	low: boolean,
 ): void {
 	const { dress, building } = house;
 	const steep = part.reach > 0 ? (part.ridge - part.eaves) / part.reach : 0;
 	if (steep < 0.4 || (part.form !== "gabled" && part.form !== "hipped")) return;
-	const wide = half ? 118 : 138;
-	const count = Math.max(1, Math.round(front.length / (half ? 300 : 430)));
+	const [wide, gable] = low ? [122, 46] : [138, 52];
 	if (front.length < wide + 120) return;
-	const [tall, gable] = half ? [0, 52] : [112, 52];
-	const foot = half ? part.eaves - 12 : Math.max(part.eaves + 28, 0);
-	const eaves = half ? Math.max(part.eaves + 38, 322) : foot + tall;
+	const count = Math.max(1, Math.round(front.length / (low ? 330 : 430)));
+	const foot = part.eaves + (low ? 14 : 28);
+	// A roof that does not rise far has room for lower ones, down to what a person can see out of.
+	const tall = Math.min(low ? 96 : 112, part.ridge - 10 - gable - foot);
+	if (tall < 74) return;
+	const eaves = foot + tall;
 	const ridge = eaves + gable;
-	if (ridge > part.ridge - 8) return;
-	const inset = half ? -3 : (foot - part.eaves) / steep;
+	const inset = (foot - part.eaves) / steep;
 	const back = -(ridge - part.eaves) / steep;
-	const sill = half ? 0 : 0.86;
 	const kind = dress.age === "old" ? OPENING.cottage : OPENING.modern;
 	const window: Openings = { kind, bays: 1, storeys: 1, door: 0, storey: 236 };
 	for (let k = 0; k < count; k++) {
@@ -311,9 +312,8 @@ export function addDormers(
 		}
 		const frame = frameAt(at, front.out, building.base);
 		const shape: Gable = { half: wide / 2, front: -inset, back, eaves, ridge };
-		// A half-dormer's window starts in the wall below, so its front goes down that far.
-		const low = half ? eaves - 190 : foot;
-		addGableWalls(into, frame, dress, shape, low, window, half ? 0.35 : sill);
+		// Its window reaches to just under its eaves.
+		addGableWalls(into, frame, dress, shape, foot, window, 2.2 - tall / 100);
 		addGableRoof(into, frame, dress, shape);
 	}
 }
@@ -364,7 +364,11 @@ export function addChimneys(
 		const frame = frameAt(centre, [-y, x], building.base);
 		const [a, b] = [size.along / 2, size.across / 2];
 		const top = part.ridge + size.above + Math.round(at(11) * 20);
-		into.set(WALL.brick, chance(building.id, 9), TIMBER.pale);
+		into.set(
+			WALL.brick,
+			dress.wall === "brick" ? dress.wallTint : tintOf("brick", "red")!,
+			TIMBER.pale,
+		);
 		addBox(into, frame, [-a, -b, part.ridge - BELOW], [a, b, top - 22], { back: true });
 		// Two courses that stand out, which every stack of brick has.
 		addBox(into, frame, [-a - 5, -b - 5, top - 24], [a + 5, b + 5, top], {

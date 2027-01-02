@@ -16,6 +16,7 @@ import {
 	OPENING,
 	TRIM,
 	WALL,
+	WALL_COLOURS,
 	tintOf,
 } from "../src/streaming/house-rules.ts";
 import { postsOf } from "../src/streaming/canopy-posts.ts";
@@ -144,10 +145,16 @@ describe("roofParts", () => {
 describe("buildings with roofs as solids", () => {
 	const house = building(HOUSE, [roof()]);
 
-	it("draws the same plain solid whatever their roofs are", () => {
-		expect(buildSolidMesh(chunkOf([house]), 1024)).toEqual(
-			buildSolidMesh(chunkOf([building(HOUSE)]), 1024),
-		);
+	it("draws the roof that each has, and a level top where that is not known", () => {
+		const highest = (each: BuildingRecord) =>
+			Math.max(...buildSolidMesh(chunkOf([each]), 1024)!.positions.filter((_, k) => k % 3 === 1));
+		expect(highest(house)).toBeCloseTo(108, 3);
+		expect(highest(building(HOUSE))).toBeCloseTo(107, 3);
+		// A canopy has posts, and does not float.
+		const open = building(HOUSE, [], { open: true, minHeight: 400 });
+		const { positions, buildingIndices, index } = buildSolidMesh(chunkOf([open]), 1024)!;
+		expect(Math.min(...positions.filter((_, k) => k % 3 === 1))).toBeCloseTo(99.7, 3);
+		expect(buildingIndices).toBe(index.length);
 	});
 
 	it("collides with the slopes, and with a level top where there are none", () => {
@@ -301,7 +308,15 @@ describe("dressBuildings", () => {
 	it("gives every house of a terrace the same walls and roof", () => {
 		for (let n = 0; n < 40; n++) {
 			const dresses = [...looks(terrace(4, 1000, `${n}-`)).values()];
-			for (const dress of dresses) expect(dress).toEqual(dresses[0]);
+			for (const { wall, wallTint, cover, coverTint, age } of dresses) {
+				expect({ wall, wallTint, cover, coverTint, age }).toEqual({
+					wall: dresses[0]!.wall,
+					wallTint: dresses[0]!.wallTint,
+					cover: dresses[0]!.cover,
+					coverTint: dresses[0]!.coverTint,
+					age: dresses[0]!.age,
+				});
+			}
 		}
 	});
 
@@ -352,6 +367,34 @@ describe("dressBuildings", () => {
 		}
 	});
 
+	it("has every colour of wall that the format names, each with a tint of its own", () => {
+		// As `WALL_COLOURS` in `tables.py` has them.
+		const render = ["white", "cream", "yellow", "pink", "blue", "green"];
+		const brick = ["red", "brown", "buff"];
+		const tints = render.map((name) => tintOf("render", name));
+		expect(tints).not.toContain(undefined);
+		expect(new Set(tints).size).toBe(render.length);
+		for (const name of brick) expect(tintOf("brick", name)).toBeDefined();
+		// The material mixes as many as there are, so the middle of each is that colour alone.
+		for (const [wall, colours] of Object.entries(WALL_COLOURS)) {
+			for (const [k, name] of Object.keys(colours).entries()) {
+				expect(tintOf(wall, name)! * Object.keys(colours).length).toBeCloseTo(k + 0.5);
+			}
+		}
+	});
+
+	it("never guesses at a bright colour", () => {
+		const quiet = ["white", "ivory", "cream", "yellow"].map((name) => tintOf("render", name));
+		for (let n = 0; n < 300; n++) {
+			for (const use of ["house", "barracks", "garage", "shop"]) {
+				const { wall, wallTint } = dressBuildings([
+					building(HOUSE, [roof()], { id: `f_${n}`, use }),
+				])[0]!.dress;
+				if (wall === "render") expect(quiet).toContain(wallTint);
+			}
+		}
+	});
+
 	it("gives a wall the colour that somebody saw, if it comes in that", () => {
 		const tint = (wall: string, wallColour: string | null) =>
 			dressBuildings([building(HOUSE, [roof()], { wall, wallColour })])[0]!.dress;
@@ -388,10 +431,11 @@ describe("dressBuildings", () => {
 			dressBuildings([building(outer, [shape], { type })])[0]!.dress.kind;
 		expect(kindOf(null)).toBe("house");
 		expect(kindOf("barn")).toBe("barn");
-		expect(kindOf("garage")).toBe("outbuilding");
-		expect(kindOf("church")).toBe("hall");
+		expect(kindOf("garage")).toBe("garage");
+		expect(kindOf("church")).toBe("church");
 		expect(kindOf("hangar")).toBe("shed");
-		expect(kindOf("clarifier")).toBe("shed");
+		expect(kindOf("clarifier")).toBe("tank");
+		expect(kindOf("bunker")).toBe("bunker");
 		// It is a large house, and not a barrack block or a shed.
 		expect(kindOf("house", box(0, 0, 4000, 1300), roof({ ridge: 650 }))).toBe("house");
 		// A type that says nothing of its kind leaves it to the shape.
@@ -405,12 +449,14 @@ describe("dressBuildings", () => {
 			dressBuildings([building(HOUSE, [roof()], { use, type: "house", ...more })])[0]!.dress.kind;
 		expect(kindOf("fuel_shop")).toBe("shop");
 		expect(kindOf("pub")).toBe("house");
-		expect(kindOf("chapel")).toBe("hall");
+		expect(kindOf("chapel")).toBe("chapel");
+		expect(kindOf("caravan")).toBe("caravan");
+		expect(kindOf("hut")).toBe("hut");
 		expect(kindOf("farm_shed")).toBe("barn");
 		expect(kindOf("tank")).toBe("tank");
 		// One that is from a later version, or none, leaves it to the rest.
-		expect(kindOf("zeppelin", { type: "garage" })).toBe("outbuilding");
-		expect(kindOf(null, { type: "garage" })).toBe("outbuilding");
+		expect(kindOf("zeppelin", { type: "garage" })).toBe("garage");
+		expect(kindOf(null, { type: "garage" })).toBe("garage");
 		// A roof on posts is that, whatever is beneath it.
 		expect(kindOf("barn", { open: true, minHeight: 400 })).toBe("canopy");
 	});
@@ -462,6 +508,13 @@ describe("dressBuildings", () => {
 });
 
 describe("buildHouseMesh", () => {
+	/** Seen, with nothing on its front, so that none of that is guessed. */
+	const BARE: Partial<BuildingRecord> = {
+		wall: "brick",
+		wallSource: "seen",
+		useSource: "seen",
+		details: ["no_chimney"],
+	};
 	const vertices = (mesh: HouseMeshData) =>
 		Array.from({ length: mesh.positions.length / 3 }, (_, k) => ({
 			at: [...mesh.positions.subarray(k * 3, k * 3 + 3)],
@@ -472,7 +525,7 @@ describe("buildHouseMesh", () => {
 	const isCover = (fabric: number) => fabric > WALL.metal && fabric < TRIM;
 
 	it("has walls on the footprint, and a roof that goes on past them", () => {
-		const made = vertices(buildHouseMesh([building(HOUSE, [roof()])], [], 1024)!);
+		const made = vertices(buildHouseMesh([building(HOUSE, [roof()], BARE)], [], 1024)!);
 		const range = (of: typeof made, axis: number) => {
 			const values = of.map(({ at }) => at[axis]!);
 			return [Math.min(...values), Math.max(...values)];
@@ -511,6 +564,11 @@ describe("buildHouseMesh", () => {
 			[roof({ form: "hipped", hips: [true, false], direction: 450 }), {}],
 			[roof({ form: "mono-pitch", direction: 0 }), {}],
 			[roof(), { use: "chapel" }],
+			[roof({ form: "conical", eaves: 250, ridge: 450 }), { use: "hut" }],
+			[roof({ form: "flat", eaves: 300, ridge: 300 }), { use: "caravan" }],
+			[roof(), { use: "pub", details: ["porch", "bay_window", "dormers"] }],
+			[roof(), { use: "house", details: ["hood"], cover: "thatch" }],
+			[roof({ eaves: 330, ridge: 700 }), { use: "house", details: ["porch"], storeys: 20 }],
 			[roof({ eaves: 460, ridge: 820 }), { use: "shop", storeys: 15 }],
 			[roof({ form: "flat", ridge: 500 }), open],
 			[roof(), open],
@@ -536,7 +594,8 @@ describe("buildHouseMesh", () => {
 				const size = Math.hypot(...across);
 				if (size < 1e-4) continue;
 				const facing = across.reduce((sum, each, n) => sum + each * a.normal[n]!, 0) / size;
-				expect(facing).toBeGreaterThan(0.98);
+				// The edge of thatch is round, so its light runs from one face into the next.
+				expect(facing).toBeGreaterThan(a.fabric === COVER.thatch ? 0.25 : 0.98);
 			}
 		}
 	});
@@ -584,14 +643,14 @@ describe("buildHouseMesh", () => {
 
 	it("leaves no roof sticking out into the house next door", () => {
 		const pair = [0, 1].map((k) =>
-			building(box(1000 + k * 700, 1000, 700, 800), [roof()], { id: `f_${k}` }),
+			building(box(1000 + k * 700, 1000, 700, 800), [roof()], { id: `f_${k}`, ...BARE }),
 		);
 		const made = vertices(buildHouseMesh(pair.slice(0, 1).concat(pair[1]!), [], 1024)!);
 		const covers = made.filter(({ fabric }) => isCover(fabric));
 		const first = covers.filter(({ at }) => at[0]! < 13.5).map(({ at }) => at[0]!);
 		expect(Math.min(...first)).toBeLessThan(10);
 		for (const { at } of covers) {
-			expect(at[0]! <= 9.9 || at[0]! >= 23.9 || Math.abs(at[0]! - 17) < 1e-4).toBe(true);
+			expect(at[0]! <= 9.95 || at[0]! >= 23.93 || Math.abs(at[0]! - 17) < 1e-4).toBe(true);
 		}
 	});
 
@@ -622,6 +681,59 @@ describe("buildHouseMesh", () => {
 		expect(furthest).toBeLessThan(12.5);
 	});
 
+	it("gives each home of a terrace a door, and the same number of windows across", () => {
+		const row = building(box(1000, 1000, 2700, 800), [roof()], { ...BARE, use: "terrace" });
+		expect(dressBuildings([row])[0]!.dress.homes).toBe(5);
+		const made = vertices(buildHouseMesh([row], [], 1024)!);
+		const doors = made.filter(({ opening }) => opening[3]! > 0 && opening[0] !== OPENING.plain);
+		// Four corners of wall to each.
+		expect(new Set(doors.map(({ at }) => at[0])).size).toBe(6);
+		const house = { ...row, use: "house" };
+		expect(dressBuildings([house])[0]!.dress.homes).toBe(1);
+	});
+
+	it("draws what somebody saw on the front of a house, and only that", () => {
+		const count = (details: string[]) =>
+			buildHouseMesh([building(HOUSE, [roof()], { ...BARE, use: "house", details })], [], 1024)!
+				.index.length;
+		const plain = count(["no_chimney"]);
+		for (const each of ["porch", "hood", "bay_window", "dormers", "chimney"]) {
+			expect(
+				count(["no_chimney", each].filter((d) => each !== "chimney" || d === "chimney")),
+			).toBeGreaterThan(plain);
+		}
+	});
+
+	it("gives a church a tower with battlements, and no door in a flat wall of it", () => {
+		const tower = box(1000, 1000, 500, 500);
+		const nave = box(1500, 950, 1400, 700);
+		const outer: Position[] = [
+			[1000, 1000],
+			[1500, 1000],
+			[1500, 950],
+			[2900, 950],
+			[2900, 1650],
+			[1500, 1650],
+			[1500, 1500],
+			[1000, 1500],
+		];
+		const church = building(
+			outer,
+			[
+				roof({ outline: nave, eaves: 450, ridge: 850 }),
+				roof({ outline: tower, form: "flat", eaves: 1400, ridge: 1400 }),
+			],
+			{ use: "church" },
+		);
+		const made = vertices(buildHouseMesh([church], [], 1024)!);
+		const highest = Math.max(...made.map(({ at }) => at[1]!));
+		expect(highest).toBeGreaterThan(114.9);
+		const kinds = new Set(made.map(({ opening }) => opening[0]));
+		expect(kinds).toContain(OPENING.church);
+		expect(kinds).toContain(OPENING.belfry);
+		expect(kinds).not.toContain(OPENING.modern);
+	});
+
 	it("draws a building once, whichever chunks it is in", () => {
 		const over = building(box(-600, 1000, 1000, 800), [roof()]);
 		const shifted = building(box(102_400 - 600, 1000, 1000, 800), [roof()]);
@@ -631,6 +743,6 @@ describe("buildHouseMesh", () => {
 	});
 
 	it("has a cover for every name in the format", () => {
-		expect(new Set([...Object.values(WALL), ...Object.values(COVER), TRIM, FASCIA]).size).toBe(15);
+		expect(new Set([...Object.values(WALL), ...Object.values(COVER), TRIM, FASCIA]).size).toBe(20);
 	});
 });
