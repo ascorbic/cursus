@@ -170,6 +170,14 @@ Near the viewer, `CloseDetail` takes the edges of sealed roads from the ways the
 
 A world that does not say what type its roads are has no edge lines and nothing for giving way.
 
+**Wear and mending** are made up, by a hash of each way's identifier, so they stay where they are. The mends are the trenches of pipes along a road or across it, lanes that were surfaced again, holes that were filled, and patches with no particular shape. Some have tar around their edges. Long cracks wander across a road, and the joint down its middle has opened along about a third of it. There is more of all of these on worn tarmac. The edge has crumbled back by up to about 0.2 m, with grit beside it, and the grass comes up to it in some places and not in others.
+
+**Pavements stand above the road** by 0.1 m near the viewer, behind a kerb, as `streaming/road-mesh.ts` has it. They are level across with the edge of the road, but on a bank that is higher they follow the ground, as the ground itself is not levelled for them. They are dropped where a drive or a track crosses them. What the player walks on is still the ground.
+
+**With detail `off`** the roads within about 190 m are flat shapes with clean edges, and with the same painted lines.
+
+**Tracks** differ, as `streaming/tracks.ts` has it. What a way is surfaced with decides most of it. Gravelled ways and roads into estates are stone, and have little grass. Those of earth are brown. On open range they are wide white chalk, as tanks go along them. Others have anything from hardly any grass down the middle to an unbroken strip of it. Each changes along its length. A track through grass is two worn lines with short grass around them, and a bridleway is one. Where a track meets a road it is wider, and wheels have brought some of it out on to the tarmac.
+
 The layouts are those of the Traffic Signs Manual, [chapter 3](https://assets.publishing.service.gov.uk/media/5c78f895e5274a0ebfec719b/traffic-signs-manual-chapter-03.pdf) (3.1.6 and 3.2) and [chapter 5](https://assets.publishing.service.gov.uk/media/5c4ace6ded915d38a0611abc/traffic-signs-manual-chapter-05.pdf) (2.2 to 2.5), by the Department for Transport, under the Open Government Licence v3.0. `test/fixtures/junction-checks.json` has what photographs show at 43 junctions, and the rules are in `streaming/road-rules.ts` and `streaming/junctions.ts`.
 
 Lines are drawn by the ground's material from a list of strokes for each 4 m cell around the viewer, so they lie on the terrain at any level of detail, and on decks. They fade out by 112 m. Dead leaves lie only well inside a wood, and there is long grass beneath a row of trees.

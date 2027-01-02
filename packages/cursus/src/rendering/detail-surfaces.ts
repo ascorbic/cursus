@@ -136,7 +136,7 @@ const STONE = colour("#7e7c76");
 /** Grass that is left to grow beneath trees. */
 const SHADED_GRASS = colour("#4d5f2d");
 /** Grass that has been cut, and how far from the edge of a road it is, in metres. */
-const CUT_GRASS = colour("#76763f");
+const CUT_GRASS = colour("#6c743e");
 const CUT_STRIP = 1.1;
 /** Earth and grit beside a road, slabs and kerbs, and paint that has been driven over for years. */
 const ROADSIDE = colour("#6c5f4e");
@@ -908,8 +908,10 @@ export class DetailSurfaces {
 			const besideWheels = smoothstep(1.2, 0.6, offRoad)
 				.mul(near)
 				.mul(natural.sub(shares.y).clamp());
-			const gritty = smoothstep(0.05, -0.05, beside.sub(0.07).add(grain)).mul(besideWheels);
-			const worn = smoothstep(0.09, -0.09, beside.sub(0.24).add(grain.mul(1.5)))
+			const gritty = smoothstep(0.05, -0.05, beside.sub(mix(0.12, 0.03, good)).add(grain)).mul(
+				besideWheels,
+			);
+			const worn = smoothstep(0.09, -0.09, beside.sub(mix(0.3, 0.13, good)).add(grain.mul(1.5)))
 				.mul(besideWheels)
 				.mul(0.75);
 			// The strip along a road that is cut for drivers to see is paler, down to last year's stalks.
@@ -1066,7 +1068,7 @@ export class DetailSurfaces {
 							.mul(mix(0.34, 0.26, good))
 							.add(noise.z.mul(mix(0.24, 0.16, good)))
 							.add(noise.x.mul(noise.y).mul(0.5))
-							.add(own ? float(0) : wheels.mul(0.11).sub(0.05));
+							.add(own ? float(0) : wheels.mul(0.15).sub(0.06));
 						const road = mix(tarmacs, mix(GRIT, ROADSIDE, noise.y.add(0.5).clamp()), dusty)
 							.mul(light.mul(mix(0.95, 0.85, good).sub(mended.mul(0.2))).add(1))
 							.mul(tone.add(1))
