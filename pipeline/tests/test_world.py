@@ -353,9 +353,14 @@ def test_a_road_is_whole_over_a_lane_across_the_edge_of_the_tiles(built: Layered
     assert beyond.any() and np.abs(now - measured)[beyond].max() <= 0.3 + 1e-4
 
 
-def test_a_world_without_decks_barriers_or_water_has_no_word_of_them(built: LayeredStore) -> None:
+def test_a_world_without_decks_barriers_water_or_yards_has_no_word_of_them(
+    built: LayeredStore,
+) -> None:
     """So its files are what they were before there were any."""
-    for name, decked, bounded in (("present", {"29,6"}, {"29,6", "29,7"}), ("past", set(), set())):
+    for name, decked, bounded, yarded in (
+        ("present", {"29,6"}, {"29,6", "29,7"}, {"29,7"}),
+        ("past", set(), set(), set()),
+    ):
         world = Reader(built, name)
         for key, digest in world.manifest["vectors"]["chunks"].items():
             chunk = json.loads(brotli.decompress(world.blob("vectors", digest)))
@@ -365,6 +370,8 @@ def test_a_world_without_decks_barriers_or_water_has_no_word_of_them(built: Laye
                 *(("barriers",) if key in bounded else ()),
                 # The brook is in the chunk of the deck.
                 *(("waters",) if key in decked else ()),
+                # The cottage has a yard.
+                *(("yards",) if key in yarded else ()),
             }
 
 

@@ -18,10 +18,10 @@ import {
 } from "../src/streaming/hedge-styles.ts";
 import { keptRank } from "../src/rendering/barrier-materials.ts";
 
-/** A barrier from west to east, 40 m long, up a slope, in the middle of two patches. */
-function barrier(kind: string, more: Partial<BarrierRecord> = {}): BarrierRecord {
+/** A barrier from west to east, 40 m long, up a slope, in the first patch or from there to the next. */
+function barrier(kind: string, more: Partial<BarrierRecord> = {}, from = 1_200): BarrierRecord {
 	const line = Array.from({ length: 11 }, (_, k): [number, number, number] => [
-		1_200 + k * 400,
+		from + k * 400,
 		1_600,
 		10_000 + k * 20,
 	]);
@@ -33,7 +33,7 @@ function barrier(kind: string, more: Partial<BarrierRecord> = {}): BarrierRecord
 		state: "intact",
 		version: "observed",
 		confidence: "mapped",
-		bounds: [1_200, 1_600, 5_200, 1_600],
+		bounds: [from, 1_600, from + 4_000, 1_600],
 		line,
 		heights: line.map(() => 200),
 		widths: line.map(() => 160),
@@ -188,7 +188,8 @@ describe("what is near the viewer", () => {
 		buildBarrierDetail({ barriers, east: n * BARRIER_PATCH, north: 0 });
 
 	it("has leaves on the hedge, each in one patch", () => {
-		const hedge = barrier("hedge");
+		const west = BARRIER_PATCH - 20;
+		const hedge = barrier("hedge", {}, west * 100);
 		const patches = [0, 1].map((n) => patch([hedge], n)!.leaves!);
 		const count = patches[0]!.count + patches[1]!.count;
 		// About 26 for each square metre of the outside of 40 m of hedge, which is drawn 2.7 m high.
@@ -199,7 +200,7 @@ describe("what is near the viewer", () => {
 			const leaves = Array.from({ length: columns.first.length / 4 }, (_, k) =>
 				columns.first.subarray(k * 4, k * 4 + 3),
 			);
-			const above = leaves.map(([x, y]) => y! - (100 + (x! - 12) * 0.05));
+			const above = leaves.map(([x, y]) => y! - (100 + (x! - west) * 0.05));
 			expect(Math.max(...leaves.map(([, , z]) => Math.abs(z! + 16)))).toBeLessThan(1.5);
 			// Some go down the side of a bank.
 			expect(Math.min(...above)).toBeGreaterThan(-1.1);
