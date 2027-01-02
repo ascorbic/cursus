@@ -538,6 +538,12 @@ export function cardSpan(
 	};
 }
 
+/** The texel that a place in a texture that repeats is in. */
+function wrapped(at: number, size: number): number {
+	const place = at * 0.9999;
+	return Math.min(size - 1, Math.floor((place - Math.floor(place)) * size));
+}
+
 /** Share of the sprays that the models in the pictures have. */
 const CARD_SHARE = 0.3;
 /** Radius of a trunk in crown radii, at usual proportions. */
@@ -595,36 +601,28 @@ function drawModel(
 				const w = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / area;
 				const u = 1 - v - w;
 				if (u < 0 || v < 0 || w < 0) continue;
-				const between = (from: ArrayLike<number>, step: number, n: number) =>
-					from[a * step + n]! * u + from[b * step + n]! * v + from[c * step + n]! * w;
-				const near = between(seen, 3, 2);
+				const near = seen[a * 3 + 2]! * u + seen[b * 3 + 2]! * v + seen[c * 3 + 2]! * w;
 				const k = y * side + x;
 				if (near <= depth[k]!) continue;
-				const wrap = (at: number) =>
-					Math.min(leafSize - 1, Math.floor((at - Math.floor(at)) * leafSize));
-				const s = wrap(between(uvs, 4, 0) * 0.9999);
-				const r = wrap(between(uvs, 4, 1) * 0.9999);
-				const texel = ((layer * leafSize + r) * leafSize + s) * 4;
+				const s = uvs[a * 4]! * u + uvs[b * 4]! * v + uvs[c * 4]! * w;
+				const r = uvs[a * 4 + 1]! * u + uvs[b * 4 + 1]! * v + uvs[c * 4 + 1]! * w;
+				const texel =
+					((layer * leafSize + wrapped(r, leafSize)) * leafSize + wrapped(s, leafSize)) * 4;
 				if (!wood && leaves[texel + 3]! < 128) continue;
 				depth[k] = near;
+				const light = normals[a * 4 + 3]! * u + normals[b * 4 + 3]! * v + normals[c * 4 + 3]! * w;
+				const nx = normals[a * 4]! * u + normals[b * 4]! * v + normals[c * 4]! * w;
+				const ny = normals[a * 4 + 1]! * u + normals[b * 4 + 1]! * v + normals[c * 4 + 1]! * w;
+				const nz = normals[a * 4 + 2]! * u + normals[b * 4 + 2]! * v + normals[c * 4 + 2]! * w;
+				// Written one by one, as there are millions of these.
+				const at = k * 6;
 				// Its bark is as light as any is on average.
-				const light = between(normals, 4, 3) * (wood ? 0.5 : leaves[texel]! / 255);
-				const [nx, ny, nz] = [0, 1, 2].map((n) => between(normals, 4, n)) as [
-					number,
-					number,
-					number,
-				];
-				drawn.set(
-					[
-						light,
-						wood ? 0 : leaves[texel + 1]! / 255,
-						wood ? 1 : leaves[texel + 2]! / 255,
-						nx,
-						ny * cos - nz * sin,
-						ny * sin + nz * cos,
-					],
-					k * 6,
-				);
+				drawn[at] = light * (wood ? 0.5 : leaves[texel]! / 255);
+				drawn[at + 1] = wood ? 0 : leaves[texel + 1]! / 255;
+				drawn[at + 2] = wood ? 1 : leaves[texel + 2]! / 255;
+				drawn[at + 3] = nx;
+				drawn[at + 4] = ny * cos - nz * sin;
+				drawn[at + 5] = ny * sin + nz * cos;
 			}
 		}
 	}
