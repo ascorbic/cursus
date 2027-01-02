@@ -192,7 +192,8 @@ export class TileBlocks {
 
 /**
  * How many times over the step is doubled of a smallest block just beyond a side of a shown
- * tile, in steps of that tile's. There is none to keep to if what is there is finer, as that keeps to this one.
+ * tile, in steps of that tile's. Tiles side by side are of the same level or one apart, but
+ * either can have the coarser blocks.
  */
 export function doublingsBeside(
 	node: LodNode,
@@ -202,9 +203,20 @@ export function doublingsBeside(
 	blocksOf: (node: LodNode) => TileBlocks | undefined,
 ): number | undefined {
 	const other = node.neighbours[side];
-	if (!other || other.split) return undefined;
+	if (!other) return undefined;
 	const near = side === WEST || side === SOUTH ? across - 1 : 0;
 	const level = side === WEST || side === EAST;
+	if (other.split) {
+		// Two finer tiles lie along the side. Blocks as coarse as this tile's own are all in one of them.
+		const half = along * 2 >= across ? 1 : 0;
+		const end = near > 0 ? 1 : 0;
+		const x = other.x * 2 + (level ? end : half);
+		const y = other.y * 2 + (level ? half : end);
+		const child = other.children.find((each) => each.x === x && each.y === y);
+		const at = along * 2 - half * across;
+		const found = child && blocksOf(child)?.doublings(level ? near : at, level ? at : near);
+		return found === undefined ? undefined : found - 1;
+	}
 	if (!other.parent || other.parent.split) {
 		return blocksOf(other)?.doublings(level ? near : along, level ? along : near);
 	}

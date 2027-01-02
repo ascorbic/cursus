@@ -1,6 +1,7 @@
 import { DataUtils } from "three";
 import { describe, expect, it } from "vite-plus/test";
-import { type LodNode } from "../src/rendering/lod.ts";
+import { parseManifest, TerrainGrid } from "../src/data.ts";
+import { type LodNode, TerrainLod } from "../src/rendering/lod.ts";
 import {
 	doublingsBeside,
 	EDGE_BASE,
@@ -26,8 +27,8 @@ interface Tile {
 }
 
 /** A tile whose south-west corner is at a place, with a sample every `step` metres. */
-function tile(e: number, n: number, step: number, whole = false): Tile {
-	const measured = measureBlocks(CELLS, (a, b) => ground(e + a * step, n + b * step));
+function tile(e: number, n: number, step: number, whole = false, height = ground): Tile {
+	const measured = measureBlocks(CELLS, (a, b) => height(e + a * step, n + b * step));
 	const node = { x: e / (CELLS * step), y: n / (CELLS * step), children: [], split: false };
 	return {
 		node: { ...node, neighbours: [] } as unknown as LodNode,
@@ -151,6 +152,117 @@ describe("blocks of ground", () => {
 			const shared = along(east, 128).filter((at) => Number(at.split(",")[1]) <= 64);
 			expect(along(west, 128)).toEqual(shared);
 		}
+	});
+
+	it("has no cracks anywhere between the tiles of a whole view, however their steps differ", () => {
+		const grid = new TerrainGrid(
+			parseManifest({
+				format: "cursus-world",
+				version: 0,
+				game: "g",
+				style: "s",
+				reconstruction: "r",
+				crs: "EPSG:27700",
+				verticalDatum: "ODN",
+				lattice: { originE: 0.5, originN: 0.5, spacing: 1, width: 1024, height: 1024 },
+				heights: {
+					tileIntervals: CELLS,
+					apron: 1,
+					levels: 5,
+					encoding: "uint16-delta-planes",
+					scale: 0.005,
+					offset: 0,
+					noData: 65535,
+					rowOrder: "south-to-north",
+					blobSuffix: ".u16.br",
+					tiles: {},
+				},
+			}),
+		);
+		const tiles = [0, 1, 2, 3, 4].flatMap((level) =>
+			Array.from({ length: (16 >> level) ** 2 }, (_, k) => ({
+				level,
+				x: k % (16 >> level),
+				y: Math.floor(k / (16 >> level)),
+			})),
+		);
+		const lod = new TerrainLod(grid, tiles);
+		// Rough in places and smooth in others, and with a hole in one tile.
+		const rough = (e: number, n: number) =>
+			80 +
+			4 * Math.sin(e / 90) * Math.cos(n / 110) +
+			(e % 230 < 25 && n % 190 > 120 ? 0.5 * Math.sin(e * 2.1 + n * 1.7) : 0);
+		const made = new Map<LodNode, Tile>();
+		for (const node of lod.nodes) {
+			const step = 2 ** node.level;
+			const size = CELLS * step;
+			const hole = node.level === 0 && node.x === 5 && node.y === 6;
+			made.set(node, tile(node.x * size, node.y * size, step, hole, rough));
+			Object.assign(node, { ready: true, min: 70, max: 90, error: node.x % 3 === 0 ? 0.6 : 0.001 });
+		}
+		const blocksOf = (node: LodNode) => made.get(node)?.blocks;
+		const across = CELLS / PATCH;
+		let mixed = 0;
+		for (const [east, north] of [
+			[300.3, 410.7],
+			[20.2, 1000.9],
+			[650.1, 300.4],
+		] as const) {
+			const eye = { easting: east, northing: north, height: 92, pixelScale: 900 };
+			for (let n = 0; n < 8; n++) lod.update(eye, 1, true);
+			const shown = lod.shown.slice(0, lod.shownCount);
+			for (const each of made.values()) each.blocks.clear();
+			const isWhole = (node: LodNode) => made.get(node)!.blocks.whole;
+			const at = { ...view, x: east, y: 92, z: -north };
+			for (const node of shown) {
+				const { blocks, frame } = made.get(node)!;
+				blocks.select(frame, at, wholeBeside(node, isWhole, []), always);
+			}
+			for (const node of shown) {
+				made
+					.get(node)!
+					.blocks.stitch((side, along) => doublingsBeside(node, side, along, across, blocksOf));
+			}
+			expect(new Set(shown.map(({ level }) => level)).size).toBeGreaterThan(1);
+			/** How many blocks have each piece of an edge, which are two but at the ends of the world. */
+			const pieces = new Map<string, number>();
+			for (const node of shown) {
+				const { blocks, frame } = made.get(node)!;
+				const cells = blocks.whole ? CELLS : PATCH;
+				for (let k = 0; k < blocks.count; k++) {
+					const [i, j, step, edges] = blocks.values.subarray(k * 4) as unknown as number[];
+					for (let side = 0; side < 4; side++) {
+						// What the shader does for a tile that is beside a coarser one and drawn whole.
+						const other = node.neighbours[side];
+						const fitted = blocks.whole && other?.parent && !other.parent.split ? 2 : 1;
+						const ratio = Math.max(fitted, Math.floor(edges! / EDGE_BASE ** side) % EDGE_BASE);
+						if (ratio > 1 && step! > 1) mixed++;
+						const place = (n: number) => {
+							const kept = Math.floor(n / ratio) * ratio;
+							const [a, b] = [
+								[0, kept],
+								[cells, kept],
+								[kept, 0],
+								[kept, cells],
+							][side]! as [number, number];
+							return `${frame.x + (i! + a * step!) * frame.step},${-frame.z + (j! + b * step!) * frame.step}`;
+						};
+						for (let n = 0; n < cells; n++) {
+							const [from, to] = [place(n), place(n + 1)];
+							if (from === to) continue;
+							pieces.set(`${from} ${to}`, (pieces.get(`${from} ${to}`) ?? 0) + 1);
+						}
+					}
+				}
+			}
+			const cracks = [...pieces].filter(([piece, count]) => {
+				const [a, b] = piece.split(" ").map((end) => end.split(",").map(Number)) as number[][];
+				const outside = [0, 1].some((n) => a![n] === b![n] && (a![n] === 0 || a![n] === 1024));
+				return count !== (outside ? 1 : 2);
+			});
+			expect(cracks).toEqual([]);
+		}
+		expect(mixed).toBeGreaterThan(0);
 	});
 
 	it("has only the finest blocks beside a tile that is drawn whole", () => {
