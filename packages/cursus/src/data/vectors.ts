@@ -192,6 +192,8 @@ export interface WayRecord extends BaseRecord {
 	marks: Record<string, WayMark>;
 	/** Nodes on this piece that are mini-roundabouts, which are paint on a flat road, with no island. */
 	miniRoundabouts: string[];
+	/** Middles of the bands of red surfacing with bars across them on this piece, each in the lane that it is in. */
+	redBands: Position[];
 }
 
 /** Two broken lines for giving way, one, a kerb laid flush and no paint, or nothing. */
@@ -434,6 +436,7 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 		way.centreLine ??= null;
 		way.marks ??= {};
 		way.miniRoundabouts ??= [];
+		way.redBands ??= [];
 	}
 	for (const building of decoded.buildings) {
 		building.roofs ??= [];

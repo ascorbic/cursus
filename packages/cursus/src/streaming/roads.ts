@@ -30,6 +30,8 @@ export interface RoadWay {
 	marks: WayRecord["marks"];
 	/** Of its nodes, those that are mini-roundabouts. */
 	minis?: string[];
+	/** Middles of bands of red surfacing, each in the lane that it is in. */
+	redBands?: Point[];
 	/** What the map says it is surfaced with, and the ground class or variant that it is made of. */
 	surface?: string | null;
 	ground?: string | null;

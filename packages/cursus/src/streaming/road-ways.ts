@@ -2,7 +2,14 @@ import type { WayRecord } from "../data/vectors.ts";
 import type { FeatureStreamer } from "./feature-streamer.ts";
 import type { Placed } from "./feature-index.ts";
 import { trackPieces } from "./tracks.ts";
-import { joinRoads, rankOf, type RoadDeck, type RoadInput, type RoadWay } from "./roads.ts";
+import {
+	joinRoads,
+	type Point,
+	rankOf,
+	type RoadDeck,
+	type RoadInput,
+	type RoadWay,
+} from "./roads.ts";
 
 /** Metres around a square that have to be loaded before its roads are known. */
 const AROUND = 32;
@@ -36,7 +43,8 @@ export function isTrack({ ground, class: kind, highway, tunnel }: WayRecord): bo
 }
 
 function move(way: Found, easting: number, northing: number): RoadWay {
-	return { ...way, line: way.line.map(([x, y]) => [x - easting, y - northing]) };
+	const to = ([x, y]: Point): Point => [x - easting, y - northing];
+	return { ...way, line: way.line.map(to), redBands: way.redBands?.map(to) ?? [] };
 }
 
 /** The ways of the chunks that are loaded, which are only put together again when those change. */
@@ -182,6 +190,12 @@ export class RoadWays {
 				centreLine: record.centreLine,
 				surface: record.surface,
 				ground: record.ground,
+				redBands: run.flatMap(({ x, y, record: { redBands } }) =>
+					redBands.map(([east, north]): Point => [
+						grid.toEasting(x, east),
+						grid.toNorthing(y, north),
+					]),
+				),
 				minis: run.flatMap((piece) => piece.record.miniRoundabouts),
 				marks: Object.assign({}, ...run.map((piece) => piece.record.marks)) as WayRecord["marks"],
 				bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],

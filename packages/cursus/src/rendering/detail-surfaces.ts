@@ -160,6 +160,11 @@ const PAINT = colour("#cbcac0");
 
 /** Hard stone and earth that is trodden into a track, and grass that wheels go over now and then. */
 const TRACK_STONE = colour("#827c6d");
+/** Surfacing that is laid to slow traffic, and the bars across it, both worn. */
+const RED_SURFACE = colour("#6b4139");
+const YELLOW_PAINT = colour("#b8a063");
+/** What `#lines` has for it in place of how much lighter a mend is, which is never as much. */
+const RED_AS_TONE = 10;
 const DRY_MUD = colour("#6f6659");
 const TRODDEN_GRASS = colour("#7d7c5b");
 /** Metres to which the wheel lines of a way through grass start to fade, and are gone. */
@@ -690,7 +695,7 @@ export class DetailSurfaces {
 							),
 						);
 					})
-						.ElseIf(kind.greaterThan(STROKE_KINDS.mini - 0.5), () => {
+						.ElseIf(abs(kind.sub(STROKE_KINDS.mini)).lessThan(0.5), () => {
 							const blur = wide.max(long).mul(0.5).toVar();
 							const much = this.#mini(vec2(t.sub(half), aside), look, blur);
 							found.x.addAssign(much.mul(smoothstep(2 * most, most, wide)));
@@ -720,7 +725,11 @@ export class DetailSurfaces {
 								select(
 									kind.lessThan(STROKE_KINDS.mud - 0.5),
 									vec4(0, tar.mul(0.6), inside.mul(look.x), 0),
-									vec4(0, 0, 0, mud.negate()),
+									select(
+										kind.lessThan(STROKE_KINDS.mini),
+										vec4(0, 0, 0, mud.negate()),
+										vec4(0, 0, inside.mul(RED_AS_TONE), 0),
+									),
 								),
 							);
 						});
@@ -1349,7 +1358,18 @@ export class DetailSurfaces {
 					.mul(0.65)
 					.add(0.22);
 				const sides = smoothstep(lipBlur, lipBlur.negate(), lip);
-				ground.mulAssign(painted.z.mul(sides).add(1));
+				// No mend is as much lighter as this, so it is red surfacing.
+				const red = painted.z
+					.sub(0.3)
+					.max(0)
+					.div(RED_AS_TONE - 0.3)
+					.clamp()
+					.mul(sides)
+					.toVar();
+				ground.mulAssign(painted.z.min(0.2).mul(sides).mul(red.oneMinus()).add(1));
+				ground.assign(
+					mix(ground, RED_SURFACE.mul(light.mul(0.7).add(1)), red.mul(left.mul(0.5).add(0.5))),
+				);
 				// Tar has the look of a wet line, and a crack has dirt in it.
 				const joint = smoothstep(-0.45, 0.1, noise.w.add(noise.x)).mul(0.3).add(0.5);
 				ground.mulAssign(painted.y.mul(joint).mul(sides).oneMinus());
@@ -1365,7 +1385,13 @@ export class DetailSurfaces {
 					light.mul(0.6).add(0.9),
 				);
 				ground.assign(mix(ground, dirt, mud.mul(0.62)));
-				ground.assign(mix(ground, PAINT, painted.x.mul(left).mul(mud.mul(0.6).oneMinus())));
+				ground.assign(
+					mix(
+						ground,
+						mix(PAINT, YELLOW_PAINT, red),
+						painted.x.mul(left).mul(mud.mul(0.6).oneMinus()),
+					),
+				);
 				ground.assign(mix(ground, KERB.mul(light.mul(0.3).add(1)), painted.w.max(0)));
 			});
 			const dead = mix(

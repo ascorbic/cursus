@@ -900,6 +900,24 @@ describe("buildLines", () => {
 		}
 	});
 
+	it("lays a band of red surfacing in the lane that it was seen in, with bars across it", () => {
+		const line: Point[] = [
+			[20, 50],
+			[180, 50],
+		];
+		const found = lines([way("f_1", line, { width: 7, redBands: [[100, 51.7]] })]);
+		const [band, ...others] = found.filter(({ kind }) => kind === "red");
+		expect(others).toHaveLength(0);
+		expect(band!.from).toEqual([97, 51.75]);
+		expect(band!.to).toEqual([103, 51.75]);
+		const bars = found.filter(({ kind, from, to }) => !kind && Math.abs(from[0] - to[0]) < 0.01);
+		expect(bars).toHaveLength(4);
+		for (const { from, to } of bars) {
+			expect(Math.min(from[1], to[1])).toBeGreaterThan(50.2);
+			expect(Math.max(from[1], to[1])).toBeLessThan(53.3);
+		}
+	});
+
 	it("has a hatched strip between two broken lines where somebody has seen one", () => {
 		const road = (length: number) =>
 			lines([

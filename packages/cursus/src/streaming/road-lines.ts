@@ -38,7 +38,7 @@ export interface Stroke {
 	painted: number;
 	level: (typeof LEVELS)[keyof typeof LEVELS];
 	/** What it is, if not paint. */
-	kind?: "seam" | "patch" | "kerb" | "mud" | "crack" | "mini";
+	kind?: "seam" | "patch" | "kerb" | "mud" | "crack" | "mini" | "red";
 	/** How much lighter or darker a patch is. */
 	tone?: number;
 	/** Radius of the corners of a patch, or of the disc of a mini-roundabout, in metres. */
@@ -57,6 +57,7 @@ export const STROKE_KINDS = {
 	patch: 4,
 	mud: 5,
 	mini: 6,
+	red: 7,
 } as const;
 
 /**
@@ -72,6 +73,12 @@ export const MINI_ARROWS = {
 	head: 0.85,
 	wide: 0.3,
 } as const;
+
+/**
+ * A band of red surfacing in the lane into a village, and the yellow bars across it, in
+ * metres, as photographs of the A360 at Tilshead show them.
+ */
+const RED_BAND = { length: 6, bars: 4, bar: 0.1, edge: 0.3 } as const;
 
 interface Pattern {
 	/** Metres from the start of one mark to the start of the next, and how much of that is painted. */
@@ -250,6 +257,7 @@ export function buildLines(input: LineInput): Stroke[] {
 			trace(road, input, strokes, out, () => kerb, marks);
 		}
 	}
+	for (const road of roads) surfaceRed(road, input, strokes);
 	for (const mini of miniRoundabouts(roads)) paintMini(mini, input, strokes);
 	// Last, as what there is no room for in a cell is taken from these first.
 	for (const road of roads) {
@@ -820,6 +828,31 @@ function crossMouth(
 	else lay(half, at + gap, mouth.to, MOUTH, half);
 	if (giveWay.triangle)
 		pointBack(road, mouth, edge + GIVE_WAY.apart + 2 * GIVE_WAY.half, input, strokes);
+}
+
+/** Lays the bands of red surfacing that someone has seen on a road. */
+function surfaceRed(road: Road, input: LineInput, strokes: Stroke[]): void {
+	for (const { redBands = [] } of new Set(road.ways.map(({ way }) => way))) {
+		for (const middle of redBands) {
+			const { at } = nearestOn(road, middle);
+			const { point, direction } = placeAt(road, at);
+			const [x, y] = [middle[0] - point[0], middle[1] - point[1]];
+			const side = direction[0] * y - direction[1] * x > 0 ? 1 : -1;
+			const { length, bars, bar, edge } = RED_BAND;
+			const inside = (place: number) => Math.min(road.length, Math.max(0, place));
+			const half = road.half / 2 - edge;
+			const solid = { often: 0, phase: 0, painted: 1 };
+			const [from, to] = [-1, 1].map((sign) =>
+				beside(road, inside(at + (sign * length) / 2), (side * road.half) / 2),
+			) as [Point, Point];
+			paint({ ...solid, from, to, half, kind: "red", round: 0.02 }, road, at, input, strokes);
+			for (let n = 0; n < bars; n++) {
+				const place = inside(at + ((n + 0.5) / bars - 0.5) * length);
+				const [near, far] = [edge, road.half - edge].map((out) => beside(road, place, side * out));
+				paint({ ...solid, from: near!, to: far!, half: bar }, road, place, input, strokes);
+			}
+		}
+	}
 }
 
 /** Paints the disc and arrows of a mini-roundabout, and the line across each road that comes up to it. */
