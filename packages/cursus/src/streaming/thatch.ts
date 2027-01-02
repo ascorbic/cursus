@@ -275,7 +275,7 @@ function rim(sides: readonly ThatchSide[]): Edging[] {
 /** How its edge turns under: how far out and down, as shares of how thick it is there. */
 const ROLL = [
 	// Tucked in beneath the surface, so that no light shows where the two meet.
-	[-0.3, 0.14],
+	[-0.3, 0.02],
 	[0, 0],
 	[0.2, 0.12],
 	[0.34, 0.38],
