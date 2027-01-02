@@ -97,7 +97,7 @@ class Plotting:
 
 PLOTTING = Plotting()
 
-# A survey of 316 buildings in four villages has what stands along the front of 178 of them: a wall
+# A survey of 316 buildings in four villages has what stands along the front of 175 of them: a wall
 # before 2 in 5, a hedge before 1 in 3, and a fence before 1 in 5. Nothing that is known of a home
 # says which it is much better than chance: not its street, its neighbours, its age or its walls.
 # So where lidar does not show a hedge, each has the plainest boundary for its sort of street.

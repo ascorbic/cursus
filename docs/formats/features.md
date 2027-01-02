@@ -966,7 +966,16 @@ What surrounds a building: its land, what bounds it, and the hard ground and the
 
 **Sorts.** A home on `highway=residential` or `living_street` is on an `estate`, unless it is listed. One on any other road is `old`, and one on military land is `quarters`. Nothing else says how old a building is.
 
-**Boundaries.** What is along the front is chosen by the sort, in the proportions that a survey of 316 buildings found (see `plots.FRONTS`), by a hash of the street's name for half of the homes and of the home's ID for the rest, so a street agrees with itself in part. A wall is more often than not of what its house is of. A strip under `2.4` m deep has no hedge. Sides and backs are mostly of boards. What is at the front goes back along the sides as far as the house on some. The front is open where a drive or a path goes through, with a gate across some of them.
+**Boundaries.** What is along the front of a home, by the first of these that applies:
+
+1. What an override says.
+2. Nothing, if `60%` of the ground between the home and the road is hard, which is where cars stand. Nothing on military land or along a service road either.
+3. A hedge, if something from `0.8` to `3.2` m high grows along half of the front or more, within `3` m of it. This finds hedges that are too short for the hedge finder, which needs `25` m.
+4. A wall: `0.55` to `0.7` m on an estate and `0.85` to `1.05` m elsewhere, of brick, or rendered if the home is.
+
+A wall goes back along the sides as far as the front of the house. Where a home stands out past the front of its plot, the wall is only beside it. Behind that the sides and the back have a hedge where lidar shows one, and otherwise close boards `1.7` to `1.8` m high. The front is open where a drive or a path goes through, with a gate across some of them.
+
+Rule 4 is the plainest boundary there is, and on purpose: see [How often the front is right](#how-often-the-front-is-right).
 
 **Inside.** A drive goes to the garage, or beside the house, or in front of it, if no drive is mapped or measured and there is room for one. A path goes to the front of the house. Beds are along the inside of the front and the foot of the house. Shops, pubs, petrol stations, halls, offices and schools have tarmac between them and the road, and farm buildings in a mapped farmyard have concrete or gravel around them. A church has a churchyard with a wall of brick and flint.
 
@@ -974,7 +983,18 @@ What surrounds a building: its land, what bounds it, and the hard ground and the
 
 These are derived and not observed, so they are **not in the identity ledger**. Each has an ID that comes from the building's and from which part of its plot it is, so the same inputs give the same IDs, but a game must not keep anything against them.
 
-How often it is right, on the 169 homes of the survey that have a plot, without the overrides that the survey gave: `113` (two in three) have a boundary along the front where one was seen or none where none was, and `47` (28%) have one of the right kind, which is about what chance would give. So the front of a home that nobody has looked at is only ever typical.
+##### How often the front is right
+
+A survey of 316 buildings in Tilshead, Shrewton and Winterbourne Stoke has what stands along the front of 175 of them: a wall before 73, a hedge before 64, a fence before 32, and nothing before the rest. The rules were set on about half of those and then scored once on the others, without the overrides that the survey gave:
+
+| Homes                    | Whether there is anything | What kind it is |
+| ------------------------ | ------------------------- | --------------- |
+| `95` that set the rules  | `82%`                     | `39%`           |
+| `74` that were held back | `74%`                     | `30%`           |
+
+**The kind cannot be told.** The use of the home, its walls, its size, whether it is listed, the kind of road, how far back it stands, how much of the front has something growing on it, and what the nearest neighbour has were each tried, and then together in a fitted model. The best got `45%` of the homes held back, and so does saying that every one of them is a wall. A home has what its nearest neighbour has in `24` of `50` cases. So a street is not made varied by chance, as nothing supports it. Fences are never guessed, although one home in five has one.
+
+Of `12` homes on old streets for which the survey records nothing, photographs showed that most have only hard ground before them, so how often there is nothing is understated above.
 
 ##### Saying what was seen
 
@@ -1010,7 +1030,7 @@ Nothing names a boundary or a drive. To say what is really there, override the `
 - It moves nothing. Where the plot is, and where the drive goes, come from the building and the evidence, so to put a wall exactly where it is, map it in OpenStreetMap or write an [authored](#authored-features) barrier.
 - A front that was seen is published as `surveyed`, with its height as `authored`.
 
-`authored/overrides/fronts-seen.json` has the 178 fronts that the survey recorded.
+`authored/overrides/fronts-seen.json` has the 175 fronts that the survey recorded, and 6 that later photographs showed to be open.
 
 #### Listed buildings
 

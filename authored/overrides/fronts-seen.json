@@ -402,16 +402,6 @@
 			"note": "Along the front: brick wall and gates. Seen in Mapillary 3839179822999880 (2025-03-26), 663423366141403 (2025-02-22)."
 		},
 		{
-			"feature": "f_3b28c49eb532a2b2",
-			"version": "observed",
-			"set": {
-				"attrs.front": "fence",
-				"attrs.front_form": "boards"
-			},
-			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
-			"note": "Along the front: tiled garage wing with board doors. Seen in Mapillary 569515312817860 (2025-03-26), 24030745473181728 (2025-02-22)."
-		},
-		{
 			"feature": "f_3f34b7ef8faca1c5",
 			"version": "observed",
 			"set": {
@@ -798,10 +788,11 @@
 			"feature": "f_7014ccfe126387dd",
 			"version": "observed",
 			"set": {
-				"attrs.front": "open"
+				"attrs.front": "fence",
+				"attrs.front_form": "mesh"
 			},
-			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
-			"note": "Along the front: lawn; chain fence. Seen in Mapillary 487323952597833 (2019-09-30)."
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: chain fence; lawn. Seen in Mapillary 487323952597833 (2019-09-30)."
 		},
 		{
 			"feature": "f_71ac05a53bd27047",
@@ -1665,10 +1656,12 @@
 			"feature": "f_eee8b2a5b2dff20a",
 			"version": "observed",
 			"set": {
-				"attrs.front": "fence",
-				"attrs.front_form": "boards"
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_height": 0.7,
+				"attrs.front_over": "boards"
 			},
-			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
 			"note": "Along the front: board fence; low brick wall. Seen in Mapillary 989418898466474 (2020-08-11)."
 		},
 		{
@@ -1679,16 +1672,6 @@
 			},
 			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
 			"note": "Along the front: hedge. Seen in Mapillary 645816331156523 (2025-02-22), 1161015849313673 (2025-10-12)."
-		},
-		{
-			"feature": "f_efc74d0441c39ef8",
-			"version": "observed",
-			"set": {
-				"attrs.front": "fence",
-				"attrs.front_form": "boards"
-			},
-			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
-			"note": "Along the front: carved bargeboards. Seen in Mapillary 1179549443526879 (2025-02-22), 280892820385090 (2020-09-05)."
 		},
 		{
 			"feature": "f_f2440a03982298d8",
@@ -1718,16 +1701,6 @@
 			},
 			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
 			"note": "Along the front: brick wall. Seen in Mapillary 3808911399220067 (2020-01-25)."
-		},
-		{
-			"feature": "f_f92dd1e458e6284b",
-			"version": "observed",
-			"set": {
-				"attrs.front": "fence",
-				"attrs.front_form": "boards"
-			},
-			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
-			"note": "Along the front: white bargeboards. Seen in Mapillary 481599503266779 (2020-01-25)."
 		},
 		{
 			"feature": "f_fac5a006b79447e0",
