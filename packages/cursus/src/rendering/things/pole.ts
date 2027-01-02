@@ -1,5 +1,6 @@
 import type { ThingRecord } from "../../data/vectors.ts";
 import { type Block, chance, defineForm, numberOf, type Stance, wordOf } from "./form.ts";
+import { addPlate } from "./lattice.ts";
 import { leanOfPole } from "./pole-lean.ts";
 import { layoutOf, POWER_LAYOUTS, type PowerLayoutName } from "./power-layouts.ts";
 import { type Look, Shape, type Vector } from "./shape.ts";
@@ -274,14 +275,14 @@ export const pole = defineForm<PoleModel>({
 				IRON,
 				{ sides: 5, ends: false },
 			);
-			shape.box([thick(1.6) + 0.004, 1.6, 0], [0.006, 0.12, 0.09], NUMBER);
+			addPlate(shape, [thick(1.6) + 0.006, 1.6, 0], [0.12, 0.09], 1, NUMBER);
 			return shape.finish();
 		}
 		// What everyone is warned by, and the number of the pole.
-		for (const way of [-1, 1]) {
-			shape.box([way * (thick(2.6) + 0.004), 2.6, front], [0.006, 0.27, 0.17], WARNING);
+		for (const way of [-1, 1] as const) {
+			addPlate(shape, [way * (thick(2.6) + 0.006), 2.6, front], [0.27, 0.17], way, WARNING);
 		}
-		shape.box([thick(2.2) + 0.004, 2.2, front], [0.006, 0.09, 0.13], NUMBER);
+		addPlate(shape, [thick(2.2) + 0.006, 2.2, front], [0.09, 0.13], 1, NUMBER);
 		if (model.transformer || model.twin) {
 			for (const z of poles) {
 				for (const y of [3.0, 3.12]) {
