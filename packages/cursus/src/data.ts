@@ -12,6 +12,7 @@ export {
 	type BeyondLine,
 	type CoverGrid,
 	LandBeyond,
+	loadLandBeyond,
 } from "./data/land-beyond.ts";
 export { ChunkDecodeError, ChunkGrid } from "./data/chunks.ts";
 export { ClassTile, decodeClasses, loadClassTile } from "./data/classes.ts";
@@ -34,6 +35,7 @@ export {
 	type WorldManifestV0,
 	type WorldManifestV1,
 } from "./data/manifest.ts";
+export { loadPlaces, type Place } from "./data/places.ts";
 export {
 	decodeSamples,
 	type DecodedSamples,

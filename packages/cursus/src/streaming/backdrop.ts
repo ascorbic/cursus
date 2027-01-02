@@ -1,6 +1,5 @@
-import { backdropLayout } from "../data/backdrop.ts";
-import type { BeyondData } from "../data/land-beyond.ts";
-import { fetchBlob, type LoadOptions, type World } from "../data/world.ts";
+import { type BeyondData, fetchBeyond } from "../data/land-beyond.ts";
+import type { LoadOptions, World } from "../data/world.ts";
 import type { BackdropMeshData } from "./backdrop-mesh.ts";
 import type { JobRunner } from "./job-runner.ts";
 
@@ -15,33 +14,13 @@ export async function loadBackdrop(
 	jobs: JobRunner,
 	options: LoadOptions = {},
 ): Promise<BackdropData | undefined> {
-	const { backdrop } = world.manifest;
-	const layout = backdropLayout(world.manifest);
-	if (!backdrop || !layout) return undefined;
-	const { edge, land, ground, lines } = backdrop;
-	const files = [
-		fetchBlob(world, edge.hash, backdrop.blobSuffix, options),
-		fetchBlob(world, land.hash, backdrop.blobSuffix, options),
-		...(ground
-			? [ground.near, ground.far].map(({ hash }) =>
-					fetchBlob(world, hash, ground.blobSuffix, options),
-				)
-			: []),
-		...(lines ? [fetchBlob(world, lines.hash, lines.blobSuffix, options)] : []),
-	];
-	const buffers = await Promise.all(files);
-	const [first, second, ...rest] = buffers;
-	const [near, far] = ground ? rest : [];
-	const cover = ground && near && far && { near, far, grids: ground };
-	return jobs.run(
-		"backdrop",
-		{
-			edge: first!,
-			land: second!,
-			layout,
-			...(cover && { cover }),
-			...(lines && { lines: buffers.at(-1)! }),
-		},
-		buffers,
-	);
+	const files = await fetchBeyond(world, options);
+	if (!files) return undefined;
+	const { edge, land, cover, lines } = files;
+	return jobs.run("backdrop", files, [
+		edge,
+		land,
+		...(cover ? [cover.near, cover.far] : []),
+		...(lines ? [lines] : []),
+	]);
 }

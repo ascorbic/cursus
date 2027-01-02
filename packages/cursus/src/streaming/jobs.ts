@@ -1,11 +1,5 @@
 import type { ShrubDetail } from "./shrubs.ts";
-import { type BackdropLayout, decodeBackdrop } from "../data/backdrop.ts";
-import {
-	TileDecodeError,
-	decodeSamples,
-	type DecodedSamples,
-	type TileLayout,
-} from "../data/tile.ts";
+import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/tile.ts";
 import type { TreeKinds } from "../data/manifest.ts";
 import { decodeTrees, type TreeChunk } from "../data/trees.ts";
 import {
@@ -15,8 +9,7 @@ import {
 	type VectorChunk,
 	type WayRecord,
 } from "../data/vectors.ts";
-import type { BackdropGrid } from "../data/manifest.ts";
-import { type BeyondData, decodeBeyondLines } from "../data/land-beyond.ts";
+import { type BeyondFiles, decodeBeyond } from "../data/land-beyond.ts";
 import type { BackdropData } from "./backdrop.ts";
 import { buildBackdropMesh } from "./backdrop-mesh.ts";
 import { buildBeyondLines } from "./beyond-lines.ts";
@@ -86,17 +79,7 @@ export interface TerrainJobs {
 		output: TreeChunkData;
 	};
 	backdrop: {
-		input: {
-			edge: ArrayBuffer;
-			land: ArrayBuffer;
-			layout: BackdropLayout;
-			cover?: {
-				near: ArrayBuffer;
-				far: ArrayBuffer;
-				grids: { near: BackdropGrid; far: BackdropGrid };
-			};
-			lines?: ArrayBuffer;
-		};
+		input: BeyondFiles;
 		output: BackdropData;
 	};
 	"beyond-picture": { input: BeyondPictureInput; output: Uint8Array<ArrayBuffer> };
@@ -176,24 +159,8 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 			return { output: { records, mesh, barriers, gardens, plan, water }, transfer };
 		}
 		case "backdrop": {
-			const { edge, land, layout, cover, lines } = job.input;
-			const backdrop = decodeBackdrop(edge, land, layout);
-			const grid = (name: "near" | "far") => {
-				if (!cover) return undefined;
-				const { spacing, start, columns, rows } = cover.grids[name];
-				const codes = new Uint8Array(cover[name]);
-				if (codes.length !== columns * rows) {
-					throw new TileDecodeError(`The ${name} ground of the backdrop is the wrong size`);
-				}
-				return { spacing, start, columns, rows, codes };
-			};
-			const [near, far] = [grid("near"), grid("far")];
-			const beyond: BeyondData = {
-				backdrop,
-				...(near && { near }),
-				...(far && { far }),
-				lines: lines ? decodeBeyondLines(lines) : [],
-			};
+			const beyond = decodeBeyond(job.input);
+			const { backdrop, near, far } = beyond;
 			const ribbons = buildBeyondLines(beyond);
 			const output = { ...buildBackdropMesh(backdrop), lines: ribbons, beyond };
 			return {

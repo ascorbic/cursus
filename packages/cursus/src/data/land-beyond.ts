@@ -2,10 +2,14 @@ import {
 	type Backdrop,
 	BACKDROP_SIDES,
 	type BackdropLayout,
+	backdropLayout,
 	type BackdropSide,
 	backdropStops,
+	decodeBackdrop,
 } from "./backdrop.ts";
 import type { BackdropGrid } from "./manifest.ts";
+import { TileDecodeError } from "./tile.ts";
+import { fetchBlob, type LoadOptions, type World } from "./world.ts";
 
 /** A grid of ground classes, without where it was published. */
 export interface CoverGrid extends Omit<BackdropGrid, "hash"> {
@@ -51,6 +55,76 @@ export function decodeBeyondLines(buffer: ArrayBuffer): BeyondLine[] {
 		}
 		return { ground, width: width / 100, points, bounds };
 	});
+}
+
+/** The files of the land beyond a world, as they come, and what is needed to read them. */
+export interface BeyondFiles {
+	edge: ArrayBuffer;
+	land: ArrayBuffer;
+	layout: BackdropLayout;
+	cover?: {
+		near: ArrayBuffer;
+		far: ArrayBuffer;
+		grids: { near: BackdropGrid; far: BackdropGrid };
+	};
+	lines?: ArrayBuffer;
+}
+
+/** Downloads the files of the land beyond a world's edge, or `undefined` if the world has none. */
+export async function fetchBeyond(
+	world: World,
+	options: LoadOptions = {},
+): Promise<BeyondFiles | undefined> {
+	const { backdrop } = world.manifest;
+	const layout = backdropLayout(world.manifest);
+	if (!backdrop || !layout) return undefined;
+	const { blobSuffix, ground, lines: roads } = backdrop;
+	const [edge, land, near, far, lines] = await Promise.all([
+		fetchBlob(world, backdrop.edge.hash, blobSuffix, options),
+		fetchBlob(world, backdrop.land.hash, blobSuffix, options),
+		ground && fetchBlob(world, ground.near.hash, ground.blobSuffix, options),
+		ground && fetchBlob(world, ground.far.hash, ground.blobSuffix, options),
+		roads && fetchBlob(world, roads.hash, roads.blobSuffix, options),
+	]);
+	return {
+		edge,
+		land,
+		layout,
+		...(ground && near && far && { cover: { near, far, grids: ground } }),
+		...(lines && { lines }),
+	};
+}
+
+/** Decodes those files. Takes ownership of them. */
+export function decodeBeyond({ edge, land, layout, cover, lines }: BeyondFiles): BeyondData {
+	const grid = (name: "near" | "far"): CoverGrid | undefined => {
+		if (!cover) return undefined;
+		const { spacing, start, columns, rows } = cover.grids[name];
+		const codes = new Uint8Array(cover[name]);
+		if (codes.length !== columns * rows) {
+			throw new TileDecodeError(`The ${name} ground of the backdrop is the wrong size`);
+		}
+		return { spacing, start, columns, rows, codes };
+	};
+	const [near, far] = [grid("near"), grid("far")];
+	return {
+		backdrop: decodeBackdrop(edge, land, layout),
+		...(near && { near }),
+		...(far && { far }),
+		lines: lines ? decodeBeyondLines(lines) : [],
+	};
+}
+
+/**
+ * Loads the land beyond a world's edge on the calling thread, to ask what is there: for a map, say.
+ * To draw it, use `loadBackdrop`. `undefined` if the world has none.
+ */
+export async function loadLandBeyond(
+	world: World,
+	options: LoadOptions = {},
+): Promise<LandBeyond | undefined> {
+	const files = await fetchBeyond(world, options);
+	return files && new LandBeyond(decodeBeyond(files));
 }
 
 /** The three corners of a triangle: how far along a side and how far out each is, and its height. */

@@ -146,6 +146,8 @@ export interface WorldManifestV1 extends BaseManifest {
 	trees: ChunkedLayer & { encoding: "binary-le"; recordBytes: 16; kinds?: TreeKinds };
 	/** The table of retired feature IDs. */
 	redirects: { blobSuffix: string; hash: string };
+	/** The names of places. Worlds need not have any. */
+	places?: { blobSuffix: string; hash: string };
 }
 
 /** A manifest of any version that this client reads. */
@@ -513,5 +515,11 @@ export function parseManifest(json: unknown): WorldManifest {
 			blobSuffix: string(redirects, "blobSuffix"),
 			hash: hash(redirects, "hash", "the redirects"),
 		},
+		...(json.places !== undefined && {
+			places: {
+				blobSuffix: string(object(json, "places"), "blobSuffix"),
+				hash: hash(object(json, "places"), "hash", "the names of places"),
+			},
+		}),
 	};
 }
