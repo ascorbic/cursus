@@ -1011,6 +1011,16 @@ An element that is mapped as a line or an area is at the middle of its bounding 
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `paths` | `gate`, `kissing_gate`, `stile`, `cattle_grid`, `lift_gate` (openings in barriers), `bollard`, `cycle_barrier`, `guidepost`, `board`, `bench`, `picnic_table` |
 | `power` | `pylon`, `power_pole`, `telephone_pole`, `mast`, `tower`, `substation_kit`                                                                                    |
+| `ranges` | `hulk`, `bunker`, `flagpole`, `marker_post` |
+
+##### The ranges
+
+OpenStreetMap has these as points, and little more than what they are. So where the middle of one is, which way it lies and how high it is are measured. In the canopy height model each is a **lump**: the square metres over `0.7` m high that touch one another, from the one that is nearest to the point, if that is within `2` m. Fewer than `6` of them are no lump.
+
+- **`hulk`** (`historic=tank`) is what is left of a tracked vehicle, if it is inside a danger area (`military=danger_area`). Anywhere else it is one that is kept for show, and is left out. It is at the middle of its lump, weighted by height, along the way that the lump is longest. Nothing says which end is the front. Its `variant` is `large` if the lump is more than `28` m3, and otherwise `small`. What sort of vehicle it was is not known. One without a lump is left out, and of points on the same lump only the nearest to its middle is there.
+- **`bunker`** (`military=bunker`) is only for a point, as one that is drawn around is a building. A `pillbox` is at the middle of its lump, and its `width` is that of a circle with the area of the lump. One without a lump is left out, and so is any other kind, as nothing says what it is like.
+- **`flagpole`** (`man_made=flagpole`) has the `variant` `warning`, for the red flag of the ranges, if it is within `64` m of the edge of a danger area. That is inferred from where it is, and its `variantSource` says so: the map does not say what any of them is for.
+- **`marker_post`** (`historic=marker` with `marker=post`) is one of the concrete posts that stand where the timbers of a timber circle did. They are no range markers. Its `ring` is worked out from all of them: how far each is from their middle, if the rings are ovals that are `1.16` times as long as they are wide, along `35` degrees. Where that leaves more than `0.9` m between one post and the next, another ring begins. If there are not six, no post has one.
 
 ##### Gates and what else opens a barrier
 

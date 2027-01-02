@@ -571,6 +571,9 @@ def _shape_for(role: str, class_: str, geometry: BaseGeometry) -> BaseGeometry |
             return geometry.interpolate(0.5, normalized=True)
         return geometry if kind == "Point" else None
     if role == "thing":
+        # A bunker that is drawn around is a building, and is there as one.
+        if class_ == "thing.bunker" and kind != "Point":
+            return None
         # Wherever it is drawn around, it is at one place.
         return geometry if kind == "Point" else shapely.Point(tables.middle(geometry))
     if role in ("way", "barrier", "line") or class_ == "water.line":

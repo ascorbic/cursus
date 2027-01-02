@@ -167,7 +167,7 @@ def test_what_has_no_usable_shape_is_counted() -> None:
         ({"waterway": "river"}, [("water", "water.line")]),
         (
             {"building": "yes", "military": "bunker"},
-            [("building", "building"), ("landuse", "landuse")],
+            [("building", "building"), ("landuse", "landuse"), ("thing", "thing.bunker")],
         ),
         ({"barrier": "fence"}, [("barrier", "barrier.fence")]),
         (
