@@ -6,7 +6,7 @@ import pytest
 import shapely
 
 from cursus_pipeline import signs
-from cursus_pipeline.signs import Camera, Group, Plate, Reading, Road, Sighting
+from cursus_pipeline.signs import Camera, Group, Road, Sighting, Track
 
 NORTHWARD = Road("main", shapely.LineString([(0, 0), (0, 200)]), 6.0)
 
@@ -60,12 +60,6 @@ def sighting(photo: str, at: tuple[float, float], sign: tuple[float, float, floa
     return Sighting(
         photo, photo, *at, bearing, math.atan2(above, away), 1 / away, (0.4, 0.4, 0.5, 0.5)
     )
-
-
-def reading(what: str = "road sign", *numbers: str, **other: str) -> Reading:
-    values = {"side": "front", "confidence": "high"} | other
-    plates = tuple(Plate(number, "a sign", "") for number in numbers)
-    return Reading(what, values["side"], plates, 10, 20, values["confidence"])
 
 
 @pytest.mark.parametrize("heading", [20.0, 90.0, 250.0])
@@ -152,26 +146,6 @@ def test_a_sighting_that_nothing_agrees_with_is_left_alone() -> None:
     assert alone == [odd]
 
 
-def test_groups_that_are_almost_in_one_place_are_merged() -> None:
-    some = [sighting(f"p{n}", (1.0, n), (5.0, 40.0, 1.0)) for n in (0.0, 8.0, 16.0)]
-    found = signs.merged([Group(5, 40, some[:2]), Group(6, 41, some[2:]), Group(20, 40, [])], 2.5)
-    assert [len(each.sightings) for each in found] == [3, 0]
-
-
-def test_views_take_both_sides_of_a_sign() -> None:
-    sign = (5.0, 40.0, 1.0)
-    views = [sighting(f"s{n}", (1.0, n), sign) for n in (10.0, 20.0, 26.0, 30.0)]
-    other = [sighting("north", (1.0, 52.0), sign)]
-    chosen = signs.choose_views(Group(5, 40, views + other), defaultdict_of(1000.0), most=3)
-    assert len({each.photo for each in chosen}) == 3
-    assert chosen[0].photo == "s30.0"
-    assert chosen[1].photo == "north"
-
-
-def defaultdict_of(value: float) -> dict[str, float]:
-    return {name: value for name in ("s10.0", "s20.0", "s26.0", "s30.0", "north")}
-
-
 def test_a_crop_is_square_and_stays_in_the_photograph() -> None:
     crop = signs.crop_for("p", (0.9, 0.0, 1.0, 0.1), 2000, 1000, 336, room=2.0)
     assert (crop.right, crop.top) == (1.0, 0.0)
@@ -180,15 +154,6 @@ def test_a_crop_is_square_and_stays_in_the_photograph() -> None:
     assert crop.across(336) == pytest.approx(1.0)
     small = signs.crop_for("p", (0.5, 0.5, 0.51, 0.51), 2000, 1000, 336, least=90)
     assert (small.right - small.left) * 2000 == pytest.approx(90)
-
-
-def test_a_sign_in_the_carriageway_goes_to_the_verge_on_its_own_side() -> None:
-    x, y, moved = signs.verge([NORTHWARD], 1.0, 50.0)
-    assert (x, y) == pytest.approx((3 + signs.VERGE, 50))
-    assert moved == pytest.approx(2 + signs.VERGE)
-    assert signs.verge([NORTHWARD], -1.0, 50.0)[0] == pytest.approx(-3 - signs.VERGE)
-    assert signs.verge([NORTHWARD], 6.0, 50.0) == (6.0, 50.0, 0.0)
-    assert signs.verge([NORTHWARD], 1.0, 50.0, on_island=True) == (1.0, 50.0, 0.0)
 
 
 def test_a_sign_faces_along_its_road() -> None:
@@ -225,14 +190,6 @@ def test_one_bearing_gives_no_place() -> None:
     assert not signs.settle([(0, camera(), 0.5)]).places
 
 
-def test_readings_that_cannot_be_one_sign() -> None:
-    limit, stop = reading("road sign", "670"), reading("road sign", "601.1")
-    assert signs.likeness(limit, limit, same_side=True) == 1
-    assert signs.likeness(limit, stop, same_side=True) == 0
-    # From the other side of the post another sign may be seen.
-    assert signs.likeness(limit, stop, same_side=False) > 0
-
-
 def test_a_route_follows_the_roads() -> None:
     lines = [
         shapely.LineString([(0, 0), (0, 50), (0, 100)]),
@@ -244,41 +201,59 @@ def test_a_route_follows_the_roads() -> None:
         signs.route([*lines, shapely.LineString([(500, 0), (600, 0)])], (0, 0), (600, 0))
 
 
-KNOWN = {"670", "671", "602"}.__contains__
+def track(drive: str, east: float, north: float, looked: float = 0.0) -> Track:
+    """Something beside a road that goes north."""
+    return Track(drive, east, north, math.radians(looked), 0.0, (f"{drive}{east}{north}",))
 
 
-@pytest.mark.parametrize(
-    ("readings", "why"),
-    [
-        ([reading("road sign", "670"), reading("road sign", "670")], None),
-        # One view missed the plate that the other has.
-        ([reading("road sign", "670", "671"), reading("road sign", "670")], None),
-        ([reading("road sign", "670"), reading("road sign", "602")], "disagree about the diagram"),
-        ([reading("road sign", "670"), reading("notice")], "disagree about what it is"),
-        ([reading("road sign", "9999")], "not in the list"),
-        ([reading("road sign")], "without a diagram number"),
-        ([reading("road sign", "670", confidence="low")], "low confidence"),
-        ([reading("road sign", "602", side="back")], "only from behind"),
-        ([reading("road sign", "670"), reading("not a sign")], "as many do not"),
-        ([reading("not a sign"), reading("not a sign")], None),
-        ([reading("not a sign", confidence="low")], "unsure that it is nothing"),
-        ([reading("notice"), reading("notice")], None),
-    ],
-)
-def test_what_a_larger_model_reads_again(readings: list[Reading], why: str | None) -> None:
-    found = signs.uncertain(readings, KNOWN)
-    assert found is None if why is None else found is not None and why in found
+def same(one: Track, other: Track) -> float:
+    return 1.0
 
 
-def test_a_larger_model_says_what_it_is_and_the_smaller_one_where() -> None:
-    small = reading("road sign", confidence="low")
-    larger = reading("road sign", "670")
-    larger = replace(larger, left=50, right=60, confidence="medium")
-    found = signs.corrected(small, [larger])
-    assert found is not None
-    assert (found.plates, found.left, found.right, found.own) == (larger.plates, 10, 20, False)
-    assert signs.corrected(small, []) == small
-    # A guess that does not fit is dropped, but one that it was sure of may be another sign.
-    assert signs.corrected(reading("road sign", "602", confidence="low"), [larger]) is None
-    sure = reading("road sign", "602")
-    assert signs.corrected(sure, [larger]) == sure
+def test_what_two_drives_put_a_little_apart_is_one_sign() -> None:
+    seen = [track("a", 5, 40), track("b", 5.5, 47), track("c", 4.5, 36)]
+    assert [sorted(each) for each in signs.link(seen, same, 12)] == [[0, 1, 2]]
+    assert len(signs.link(seen, lambda a, b: 0.0, 12)) == 3
+    # It is not one if the drives put it on opposite sides of the road.
+    assert len(signs.link([track("a", 5, 40), track("b", -5, 40)], same, 12)) == 2
+
+
+def test_what_one_drive_saw_in_two_places_is_two_signs() -> None:
+    seen = [track("a", 5, 40), track("a", 5, 49), track("b", 5, 42), track("b", 5, 51)]
+    assert signs.link(seen, same, 12) == [[0, 2], [1, 3]]
+
+
+def test_the_two_sides_of_a_post_are_one_record() -> None:
+    sides = [track("a", 5, 40), track("b", 5, 52, looked=180), track("c", 5, 90, looked=180)]
+    nothing = [False, False, False]
+    assert signs.posts(sides, nothing, lambda i, j: False) == [[0], [1], [2]]
+    assert signs.posts(sides, nothing, lambda i, j: True) == [[0, 1], [2]]
+
+
+def test_views_are_the_largest_and_from_apart() -> None:
+    sign = (5.0, 40.0, 1.0)
+    views = [sighting(f"s{n}", (1.0, n), sign) for n in (10.0, 20.0, 29.0, 30.0)]
+    chosen = signs.choose_views(Group(5, 40, views), {v.photo: 1000.0 for v in views}, most=2)
+    assert chosen[0].photo == "s30.0"
+    assert chosen[1].photo != "s29.0"
+
+
+def test_few_good_drives_are_chosen_that_look_both_ways() -> None:
+    def drive(name: str, way: int, captured: int, astray: float) -> list[Camera]:
+        return [
+            replace(
+                camera(0, n, 1 if way > 0 else 181, f"{name}{n}", name, captured),
+                travel=0.0 if way > 0 else math.pi,
+                astray=astray,
+                width=2000,
+            )
+            for n in range(0, 200, 10)
+        ]
+
+    now, year = 1_700_000_000_000, 31_560_000_000
+    drives = [
+        *drive("good", 1, now, 1),
+        *drive("back", -1, now, 1),
+        *[each for i in range(9) for each in drive(f"poor{i}", 1, now - 8 * year, 9)],
+    ]
+    assert set(signs.choose_drives(drives, [NORTHWARD.line])) == {"good", "back"}

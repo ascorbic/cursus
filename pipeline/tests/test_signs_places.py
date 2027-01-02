@@ -1,0 +1,123 @@
+"""Where a sign can stand, where name plates are, and what is said of doubtful signs."""
+
+import csv
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+import shapely
+
+from cursus_pipeline import signs_plates as plates
+from cursus_pipeline import signs_review as review
+from cursus_pipeline.signs import Road
+from cursus_pipeline.signs_plates import Mouth
+from cursus_pipeline.signs_verge import CLEAR, Array, Ground, edge_in
+
+NORTHWARD = Road("main", shapely.LineString([(0, 0), (0, 200)]), 6.0)
+
+
+def test_the_edge_of_the_tarmac_is_where_it_turns_bright() -> None:
+    out = np.arange(0, 9, 0.5)
+    assert edge_in(out, np.where(out < 3.6, 20.0, 100.0), 3.0) == pytest.approx(3.75, abs=0.3)
+    assert edge_in(out, np.full(len(out), 50.0), 3.0) is None
+    assert edge_in(out, np.where(out < 7, 20.0, 100.0), 3.0) is None
+
+
+def test_a_sign_in_the_road_goes_to_the_measured_edge_on_its_own_side() -> None:
+    plain = Ground([NORTHWARD]).stand(1.0, 50.0)
+    assert (plain.was_in, plain.measured) == ("the carriageway", False)
+    assert plain.east == pytest.approx(3 + CLEAR, abs=0.3)
+
+    def strength(points: Array) -> Array:
+        return np.where(np.abs(points[:, 0]) < 4.0, 20.0, 100.0)
+
+    wide = Ground([NORTHWARD], strength=strength).stand(-1.0, 50.0)
+    assert wide.measured
+    assert -4.0 - CLEAR - 0.8 < wide.east < -3.9 - CLEAR + 0.3
+
+
+def test_a_sign_on_the_verge_or_on_an_island_stays() -> None:
+    ground = Ground([NORTHWARD])
+    assert ground.stand(6.0, 50.0).moved == 0
+    assert ground.stand(0.0, 50.0, on_island=True).moved == 0
+
+
+def test_a_sign_is_not_put_in_a_building_a_hedge_or_water() -> None:
+    house, hedge = shapely.box(3, 40, 9, 51), shapely.box(3, 51, 4.2, 53)
+
+    def classes(points: Array) -> Array:
+        return np.where(points[:, 1] > 54, 5.0, 9.0)
+
+    ground = Ground([NORTHWARD], buildings=[house], hedges=[hedge], classes=classes)
+    found = ground.stand(5.0, 49.0)
+    place = shapely.Point(found.east, found.north)
+    assert found.was_in == "a building"
+    assert found.free
+    assert house.distance(place) >= 0.3
+    assert hedge.distance(place) >= 0.3
+    assert found.north <= 54
+    assert found.east >= 3 + CLEAR
+
+
+MOUTH = Mouth("Mill Lane", 0, 0, 0.0, 2.5, 3.0, "High Street", ("High Street", "Mill Lane"))
+
+
+def test_plates_are_looked_for_at_both_corners_of_a_street() -> None:
+    (left, north), (right, _) = MOUTH.corners()
+    assert left == pytest.approx(-4)
+    assert right == pytest.approx(4)
+    assert north == pytest.approx(5)
+
+
+@pytest.mark.parametrize(
+    ("read", "kind", "name"),
+    [
+        ("MILL LANE", "match", "Mill Lane"),
+        ("Mill Ln", "match", "Mill Lane"),
+        ("MILLS LANE", "spelling", "Mill Lane"),
+        ("... LANE", "unknown", ""),
+        ("MILL...", "part", "Mill Lane"),
+        ("CHURCH WALK", "unknown", ""),
+    ],
+)
+def test_a_plate_is_checked_against_the_map(read: str, kind: str, name: str) -> None:
+    assert plates.match(read, MOUTH.near) == plates.Match(kind, name)
+
+
+def test_saint_and_street() -> None:
+    assert plates.plain("St. John\u2019s St") == "saint johns street"
+
+
+def test_a_plate_seen_from_two_mouths_is_one() -> None:
+    def record(east: float, kind: str, photo: str) -> dict[str, object]:
+        photographs = [{"id": photo}]
+        return {
+            "street": "Mill Lane", "match": kind, "views": 1, "at": [east, 0.0],
+            "photographs": photographs,
+        }  # fmt: skip
+
+    found = plates.once([record(0, "part", "a"), record(9, "match", "b"), record(60, "match", "c")])
+    assert [(each["at"][0], each["views"]) for each in found] == [(9, 2), (60, 1)]
+
+
+def test_verdicts_are_put_into_a_survey(tmp_path: Path) -> None:
+    signs = [
+        {"type": "Feature", "geometry": None, "properties": {"id": name, "status": "check"}}
+        for name in ("R1", "R2", "R3", "R4")
+    ]
+    table = tmp_path / "verdicts.csv"
+    with table.open("w", newline="") as out:
+        rows = csv.writer(out)
+        rows.writerow(review.COLUMNS)
+        for name, verdict, note in (("R1", "y", ""), ("R2", "r", ""), ("R3", "w", "a 40")):
+            rows.writerow([1, name, "", "", verdict, note])
+    kept, counts = review.apply_verdicts(signs, table)
+    assert [(each["properties"]["id"], each["properties"]["status"]) for each in kept] == [
+        ("R1", "accepted"),
+        ("R3", "check"),
+        ("R4", "check"),
+    ]
+    assert kept[1]["properties"]["note"] == "a 40"
+    assert counts["right"] == 1
+    assert math.isclose(sum(counts.values()), 3)

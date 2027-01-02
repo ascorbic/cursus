@@ -463,7 +463,10 @@ def choose_drives(
 
         def adds(name: str) -> float:
             return good[name] * sum(
-                share * (WANTED[int(have[cell])] if have[cell] < len(WANTED) - 0.3 else 0.0)
+                share
+                * (WANTED[int(have[cell])] if have[cell] < len(WANTED) - 0.3 else 0.0)
+                # A road that no other drive shows is worth a short one, or a poor one.
+                * (4.0 if have[cell] < 0.3 else 1.0)
                 for cell, share in shows[name].items()
             )
 
@@ -612,7 +615,7 @@ def posts(
 ) -> list[list[int]]:
     """Which faces are on one post: those seen from opposite ways, in almost one place.
 
-    Each way puts things some metres beyond where they are, so the two can be up to 14 m apart
+    Each way puts things some metres beyond where they are, so the two can be up to 18 m apart
     (measured on boards that are printed on both sides). That much is allowed if they are `twins`,
     which are two faces that say one thing, and a little less if only the back was seen of one,
     which is then likely to be the other's. `backs` says of which.
@@ -623,7 +626,7 @@ def posts(
             if same_way(one, places[j]):
                 continue
             length, width = gap(one, places[j])
-            reach = 14.0 if twins(i, j) else 10.0 if backs[i] != backs[j] else 5.0
+            reach = 18.0 if twins(i, j) else 10.0 if backs[i] != backs[j] else 5.0
             if width < 3.0 and length < reach:
                 pairs.append((length / reach + width / 3.0, i, j))
     joined: list[list[int]] = []

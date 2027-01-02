@@ -116,6 +116,10 @@ NOTICES = frozenset(
         "other notice",
     }
 )
+# The speed limits, of which one is on the back of another where it changes.
+LIMITS = frozenset(
+    {"red ring: speed number", "white disc with black diagonal: national speed limit"}
+)
 PRIVATE = "business, farm, house or advertisement"
 # Those that say nothing of what a sign is.
 VAGUE = frozenset({"unreadable", "other", "red triangle: other", "red ring: other"})
@@ -324,6 +328,9 @@ def likeness(one: Reading, other: Reading, same_side: bool) -> float:
     if best >= 0.4:
         return best
     signs = [{plate.sign for plate in each.plates} for each in (one, other)]
+    if signs[0] & signs[1]:
+        # Of one kind, and they say different things: two name plates with two names are two.
+        return best
     if any(signs[0] & group and signs[1] & group for group in CONFUSED):
         return 0.5
     return 0.0 if clear else 0.35
@@ -437,7 +444,7 @@ def agree(views: Sequence[View], known: Collection[str] = ()) -> Agreed:
         ]
         rival = max(rivals, key=lambda each: sum(each.values()), default={})
         beaten = sum(rival.values())
-        if beaten > 2 * strength or (beaten > strength and not enough):
+        if beaten > 1.8 * strength or (beaten > strength and not enough):
             continue
         # One drive that reads otherwise is no reason to doubt what several agree on.
         if beaten > 0.6 * strength and (len(rival) > 1 or len(drives(row)) < 3):
@@ -480,7 +487,7 @@ def one_plate(
     if SIGNS.get(sign) in ("670", "622.1A", "626.2A", "629A", "629.2A"):
         if not value:
             doubts.append("its number was not read")
-        elif other > 0.5 * strength:
+        elif other > 0:
             doubts.append("views disagree about its number")
     else:
         value = ""
@@ -500,8 +507,7 @@ def one_text(said: Sequence[tuple[View, str]], known: Collection[str]) -> tuple[
     """The words that views agree on, and whether that is enough of them.
 
     The fullest reading is gone through word by word. A word stays if another drive or another
-    photograph has it too, or if it is the name of something near here. Another spelling that is
-    such a name is put in its place. The rest become gaps.
+    photograph has it too, or if it is in the name of something near here. The rest become gaps.
     """
     texts = [(view, text) for view, text in said if words(text)]
     if not texts:
@@ -527,12 +533,8 @@ def one_text(said: Sequence[tuple[View, str]], known: Collection[str]) -> tuple[
             if not plain:
                 words_out.append(word)
                 continue
-            near = next((name for name in sorted(names) if close(plain, name)), None)
-            agreed = backing(plain, view.name) > 0
-            if near and near != plain and (agreed or len(plain) > 4):
-                words_out.append(near.upper() if word.isupper() else near.capitalize())
-                kept += 1
-            elif agreed or near:
+            # A name near here backs what was read. It never changes it: Rose is not Rise.
+            if plain in names or backing(plain, view.name):
                 words_out.append(word)
                 kept += 1
             else:

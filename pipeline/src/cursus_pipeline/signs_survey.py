@@ -225,6 +225,30 @@ def box_of(geometry: str) -> signs.Box:
 # The stages
 
 
+def camera_of(photo: Mapping[str, Any]) -> Camera | None:
+    """A photograph's camera, from Mapillary's answer, or None if it was never worked out."""
+    place = (photo.get("computed_geometry") or {}).get("coordinates")
+    lens = photo.get("camera_parameters") or []
+    everywhere = bool(photo.get("is_pano"))
+    if not place or not photo.get("computed_rotation") or (len(lens) < 3 and not everywhere):
+        return None
+    lon, lat = place
+    [east], [north] = osgb.to_national_grid(longitudes=[lon], latitudes=[lat])
+    turn = photo["computed_rotation"]
+    return Camera(
+        id=photo["id"],
+        sequence=photo["sequence"],
+        captured=photo["captured_at"],
+        east=east,
+        north=north,
+        width=photo["width"],
+        height=photo["height"],
+        lens=None if everywhere else (lens[0], lens[1], lens[2]),
+        rotation=(turn[0], turn[1], turn[2]),
+        convergence=math.radians((lon + 2) * math.sin(math.radians(lat))),
+    )
+
+
 def find_candidates(
     work: Work,
     mapillary: Mapillary,
@@ -275,30 +299,13 @@ def find_candidates(
         )
         for answer in answers:
             for photo in answer.values():
-                place = (photo.get("computed_geometry") or {}).get("coordinates")
-                lens = photo.get("camera_parameters") or []
-                pano = bool(photo.get("is_pano"))
-                if not place or not photo.get("computed_rotation") or (len(lens) < 3 and not pano):
+                camera = camera_of(photo)
+                if camera is None:
                     unplaced += 1
                     continue
-                lon, lat = place
-                [e], [n] = osgb.to_national_grid(longitudes=[lon], latitudes=[lat])
-                if not searched.contains(shapely.Point(e, n)):
+                if not searched.contains(shapely.Point(camera.east, camera.north)):
                     continue
-                cameras.append(
-                    Camera(
-                        id=photo["id"],
-                        sequence=photo["sequence"],
-                        captured=photo["captured_at"],
-                        east=e,
-                        north=n,
-                        width=photo["width"],
-                        height=photo["height"],
-                        lens=None if pano else (lens[0], lens[1], lens[2]),
-                        rotation=tuple(photo["computed_rotation"]),
-                        convergence=math.radians((lon + 2) * math.sin(math.radians(lat))),
-                    )
-                )
+                cameras.append(camera)
                 boxes[photo["id"]] = [
                     box_of(each["geometry"])
                     for each in (photo.get("detections") or {}).get("data", [])
@@ -836,7 +843,10 @@ def posts_of(survey: Survey, faces: Sequence[Face], roads: Sequence[Road]) -> li
     tracks = [track_at(survey, face, roads) for face in faces]
 
     def twins(one: int, other: int) -> bool:
-        return bool(mains[one]) and mains[one] == mains[other] and not (backs[one] or backs[other])
+        # Where a speed limit ends another begins, and their signs are back to back.
+        both = {mains[one], mains[other]}
+        same = len(both) == 1 or both <= signs_reading.LIMITS
+        return "" not in both and same and not (backs[one] or backs[other])
 
     return signs.posts(tracks, backs, twins)
 

@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 
 import shapely
 
+from cursus_pipeline import signs_plates, signs_plates_survey, signs_review, signs_verge
 from cursus_pipeline import signs_survey as survey
-from cursus_pipeline import signs_verge
 from cursus_pipeline.config import REPOSITORY_ROOT, data_directory
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.signs import Road
@@ -87,6 +87,91 @@ def add_commands(commands: "Commands") -> None:
     signs.add_argument("--readings", default="readings", help="name of the file of readings")
     signs.add_argument("--out", type=Path, help="where `place` writes the signs")
     signs.set_defaults(command=run)
+    add_reviews(surveys)
+
+
+def add_reviews(surveys: "Commands") -> None:
+    plates = surveys.add_parser(
+        "plates",
+        help="street name plates at the mouths of named streets",
+        description=(
+            "Look for the name plate of every named street where it leaves another road, in "
+            "photographs of any year, and check what it says against the map."
+        ),
+    )
+    plates.add_argument("--work", type=Path, required=True, help="as for `signs`")
+    plates.add_argument("--tile", nargs="+", type=_tile, required=True)
+    plates.add_argument(
+        "--box",
+        nargs=4,
+        type=float,
+        metavar=("WEST", "SOUTH", "EAST", "NORTH"),
+        help="only the mouths in this part of the tiles",
+    )
+    plates.add_argument("--out", type=Path, required=True, help="where to write them, as JSON")
+    plates.set_defaults(command=run_plates)
+    review = surveys.add_parser(
+        "review", help="sheets of the doubtful signs of a survey, and a table to fill in"
+    )
+    review.add_argument("--work", type=Path, required=True)
+    review.add_argument("signs", type=Path, help="what `signs place` wrote")
+    review.set_defaults(command=run_review)
+    verdicts = surveys.add_parser("verdicts", help="put a filled in table into a survey")
+    verdicts.add_argument("signs", type=Path)
+    verdicts.add_argument("table", type=Path, help="the verdicts.csv of a review, filled in")
+    verdicts.add_argument("--out", type=Path, required=True)
+    verdicts.set_defaults(command=run_verdicts)
+
+
+def _outside(work: Path, data: Path) -> survey.Work:
+    root = work.resolve()
+    for kept in (REPOSITORY_ROOT, data.resolve()):
+        if root.is_relative_to(kept):
+            raise CursusError(f"--work must be outside {kept}, as no photograph is kept")
+    return survey.Work(root)
+
+
+def run_plates(options: argparse.Namespace) -> int:
+    data = Path(options.data_dir or data_directory())
+    work = _outside(options.work, data)
+    tiles = [tile.ea_name for tile in options.tile]
+    west, south, east, north = options.box or (0.0, 0.0, 1e7, 1e7)
+    places = [
+        each
+        for each in signs_plates.mouths(signs_plates_survey.load_ways(data, tiles))
+        if west <= each.east <= east and south <= each.north <= north
+    ]
+    found = signs_plates_survey.find_plates(
+        work, survey.Mapillary(), places, survey.load_roads(data, tiles)
+    )
+    records = found.pop("records")
+    options.out.write_text(json.dumps(records, indent=1, ensure_ascii=False) + "\n")
+    print(", ".join(f"{key}: {value}" for key, value in found.items()))
+    for each in records:
+        if each["match"] in ("spelling", "unknown"):
+            print(f"not as the map has it: {each['says']!r} at the mouth of {each['mouth']}")
+    return 0
+
+
+def run_review(options: argparse.Namespace) -> int:
+    features = signs_review.read_survey(options.signs)["features"]
+    work = survey.Work(options.work.resolve())
+    signs, sheets = signs_review.sheets(work, features)
+    print(f"{signs} signs on {sheets} sheets, in {work.root / 'review'}")
+    print("fill in verdicts.csv: " + "; ".join(f"{k} {v}" for k, v in _verdicts().items()))
+    return 0
+
+
+def _verdicts() -> dict[str, str]:
+    return {key: meaning for key, meaning in signs_review.VERDICTS.items() if key}
+
+
+def run_verdicts(options: argparse.Namespace) -> int:
+    found = signs_review.read_survey(options.signs)
+    found["features"], counts = signs_review.apply_verdicts(found["features"], options.table)
+    options.out.write_text(json.dumps(found, indent=1, ensure_ascii=False) + "\n")
+    print(", ".join(f"{count} {name}" for name, count in counts.items() if count))
+    return 0
 
 
 def _tile(name: str) -> Tile:
