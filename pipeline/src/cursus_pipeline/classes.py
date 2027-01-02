@@ -153,6 +153,13 @@ FARMED = (
 )  # fmt: skip
 
 
+# What a map of crops or of land cover has on the island of a roundabout, which is all one sort of
+# grass, as no such map can tell anything that small.
+ISLAND = [CODES[name] for name in (*FARMED, *GRASSY, "built_up")]
+# Square metres of what is too large to be one: about 75 m across.
+MOST_ISLAND = 4500.0
+
+
 class Laid(Enum):
     """How a way marks the ground. The later ones go on top where two meet."""
 
@@ -248,6 +255,18 @@ def lies_on_ground(way: Version) -> bool:
     return is_on_ground(*(way.attrs.get(name) for name in ("bridge", "tunnel", "layer")))
 
 
+def islands(ways: Iterable[Version]) -> list[shapely.Geometry]:
+    """The ground that the ways of each roundabout go round."""
+    rings = [way.geometry for way in ways if way.attrs.get("roundabout")]
+    if not rings:
+        return []
+    return [
+        each
+        for each in shapely.polygonize([shapely.node(shapely.union_all(rings))]).geoms
+        if each.area < MOST_ISLAND
+    ]
+
+
 def paint_ways(
     codes: Codes,
     tile: Tile,
@@ -278,6 +297,8 @@ def paint_ways(
     farmed = np.isin(codes, [CODES[name] for name in FARMED])
     uncut = burn(tile, [(each, 1) for each in beside]) == 1
     codes = np.where(uncut & farmed, np.uint8(CODES["grassland"]), codes)
+    inside = burn(tile, [(each, 1) for each in islands(ways)]) == 1
+    codes = np.where(inside & np.isin(codes, ISLAND), np.uint8(CODES["grassland"]), codes)
     grassed = burn(tile, [(each, 1) for each in found[Laid.GRASS]]) == 1
     kept = np.isin(codes, [CODES[name] for name in (*GRASSY, "water")])
     codes = np.where(grassed & ~kept, np.uint8(CODES["grassland"]), codes)

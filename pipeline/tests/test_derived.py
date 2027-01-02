@@ -373,6 +373,25 @@ def test_farmed_land_stops_short_of_a_sealed_road(
         assert beside[20] == CODES[under]
 
 
+def test_the_island_of_a_roundabout_is_all_grass() -> None:
+    middle = shapely.Point(X + 60, Y + 60)
+    ring = np.array(middle.buffer(20).exterior.coords)
+    halves = [
+        version("way.road.major", shapely.LineString(part), {"roundabout": True}, feature=name)
+        for name, part in (("f_a", ring[: len(ring) // 2 + 1]), ("f_b", ring[len(ring) // 2 :]))
+    ]
+    codes = np.full((TILE_SIZE, TILE_SIZE), CODES["chalk_grassland"], dtype=np.uint8)
+    codes[:, :60] = CODES["arable"]
+    found = paint_ways(codes, TILE, halves, PROFILES.widths)
+    assert (found[50:70, 50:70] == CODES["grassland"]).all()
+    assert (found[:30] == codes[:30]).all()
+    # A road that only bends round on itself is no roundabout, and nor is half of one.
+    bend = version("way.road.major", shapely.LineString(ring))
+    for ways in ([bend], halves[:1]):
+        found = paint_ways(codes, TILE, ways, PROFILES.widths)
+        assert (found[50:70, 50:59] == CODES["arable"]).all()
+
+
 def cells(codes: dict[tuple[int, int], str]) -> list[Observation]:
     """Cells of the crop map, by column and row."""
     return [
