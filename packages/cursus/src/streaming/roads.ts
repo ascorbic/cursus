@@ -28,6 +28,8 @@ export interface RoadWay {
 	centreLine: WayRecord["centreLine"];
 	/** The same for what is across it where it meets others, by node. */
 	marks: WayRecord["marks"];
+	/** Of its nodes, those that are mini-roundabouts. */
+	minis?: string[];
 	/** What the map says it is surfaced with, and the ground class or variant that it is made of. */
 	surface?: string | null;
 	ground?: string | null;
@@ -76,6 +78,8 @@ export interface Road {
 	length: number;
 	/** West, south, east and north of its line. */
 	bounds: [number, number, number, number];
+	/** If it is a mini-roundabout that the map has as a ring: its middle, and metres from there to its outer edge. */
+	mini?: { middle: Point; reach: number } | undefined;
 }
 
 const RANKS: Readonly<Record<string, number>> = {
@@ -218,7 +222,7 @@ export function joinRoads(ways: readonly RoadWay[]): Road[] {
 			at = beyond({ way: at.way, last: !at.last });
 		}
 		const road = lay(chain);
-		if (road) roads.push(isRing(road) ? openRing(road) : road);
+		if (road) roads.push(isRing(road) ? { ...openRing(road), mini: miniOf(road) } : road);
 	}
 	return partHalves(roads);
 }
@@ -228,6 +232,31 @@ function isRing({ nodes, ways, length }: Road): boolean {
 	const [first, last] = [nodes[0], nodes.at(-1)];
 	const isWhole = first?.at === 0 && last !== undefined && last.at > length - 0.01;
 	return isWhole && first.id === last.id && ways[0]!.way.roundabout;
+}
+
+/**
+ * A mini-roundabout is paint on a flat road, but some are mapped as a ring, as a
+ * true roundabout is. It is one if the ring is this small, in metres from its
+ * middle, and its limit is as low as that of all of them has to be, in miles an
+ * hour (Traffic Signs Manual, chapter 5, 6.3.2). Of 77 rings around Salisbury
+ * Plain, one of 6.6 m with a limit of 40 has been seen to have an island with a
+ * kerb. The pipeline has the same rule for the ground, in `classes.py`.
+ */
+const MINI = { reach: 8, limit: 30 } as const;
+
+/** What a ring is as a mini-roundabout, if it is one. */
+function miniOf({ line, along, length, half, ways }: Road): Road["mini"] {
+	if (ways.some(({ way }) => way.speedLimit === null || way.speedLimit > MINI.limit))
+		return undefined;
+	// Its points are not evenly spaced, so each counts by how much of the ring it stands for.
+	const middle = [0, 1].map(
+		(axis) =>
+			line.slice(1).reduce((sum, to, k) => {
+				return sum + ((to[axis]! + line[k]![axis]!) / 2) * (along[k + 1]! - along[k]!);
+			}, 0) / length,
+	) as [number, number];
+	const reach = length / (2 * Math.PI);
+	return reach < MINI.reach ? { middle, reach: reach + half } : undefined;
 }
 
 /**

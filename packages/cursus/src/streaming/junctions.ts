@@ -50,6 +50,15 @@ export interface Junctions {
 	splits: Split[];
 }
 
+/** A mini-roundabout: a disc of paint, and the roads that come up to it. */
+export interface MiniRoundabout {
+	middle: Point;
+	/** Metres from there to the nearest edge of the tarmac. */
+	clear: number;
+	/** Where a road that gives way there has its line, and which way from there is away from the junction. */
+	approaches: { road: Road; at: number; away: 1 | -1 }[];
+}
+
 /** A stretch of one half of a road that divides, from there to where the two no longer overlap. */
 export interface Split {
 	from: number;
@@ -77,6 +86,7 @@ const AROUND = 60;
  * equal, the one that ends gives way.
  */
 export function readJunctions(roads: readonly Road[]): Map<Road, Junctions> {
+	const minis = new Set(roads.flatMap(({ ways }) => ways.flatMap(({ way }) => way.minis ?? [])));
 	const meetings = new Map<string, Meeting[]>();
 	const found = new Map<Road, Junctions>();
 	for (const road of roads) {
@@ -88,8 +98,17 @@ export function readJunctions(roads: readonly Road[]): Map<Road, Junctions> {
 			meetings.set(id, here);
 		}
 	}
-	for (const here of meetings.values()) {
+	for (const [node, here] of meetings) {
 		if (new Set(here.map(({ road }) => road)).size < 2) continue;
+		if (minis.has(node)) {
+			// Nobody has priority, and the lines of all of them stop short of it.
+			for (const { road, at, away } of miniAt(here).approaches) {
+				const mine = found.get(road)!;
+				mine.stops.push({ at, away, node: nodeAt(road, node) });
+				mine.at.push(nodeAt(road, node));
+			}
+			continue;
+		}
 		const halves = halvesOf(here);
 		for (const meeting of halves) {
 			for (const other of halves) {
@@ -118,6 +137,69 @@ export function readJunctions(roads: readonly Road[]): Map<Road, Junctions> {
 	}
 	for (const junctions of found.values()) junctions.mouths = separate(junctions.mouths);
 	return found;
+}
+
+/** The size of the marking in the middle of a mini-roundabout, in metres: see `miniSize`. */
+const MINI_MARK = {
+	/** Across the circle of arrows, and what the disc is smaller than that by: manual, chapter 5, 6.3.3. */
+	across: [3.5, 5],
+	around: 2.5,
+	disc: 2.4,
+	/** From the edge of the tarmac, and from the arrows to the line that a road stops at. */
+	edge: 0.25,
+	stop: 0.8,
+} as const;
+
+/**
+ * How large the circle of arrows of a mini-roundabout is, and the disc in it, in
+ * metres across. That is the smaller of the two sizes of diagram 1003.4. Where there
+ * is room it is as large as the one at Shrewton, as photographs show that.
+ */
+export function miniSize(clear: number): { arrows: number; disc: number } {
+	const [least, most] = MINI_MARK.across;
+	const arrows = Math.min(most, Math.max(least, 2 * (clear - MINI_MARK.edge)));
+	return { arrows, disc: Math.min(MINI_MARK.disc, arrows - MINI_MARK.around) };
+}
+
+const nodeAt = (road: Road, node: string) => road.nodes.find(({ id }) => id === node)!.at;
+
+/** A mini-roundabout that is a node on the map, from the roads that meet there. */
+function miniAt(here: readonly Meeting[]): MiniRoundabout {
+	const clear = Math.max(...here.map(({ road }) => road.half));
+	const approaches: MiniRoundabout["approaches"] = [];
+	for (const meeting of here) {
+		const { road, at } = meeting;
+		for (const away of [1, -1] as const) {
+			const room = away === 1 ? road.length - at : at;
+			let gone = miniSize(clear).arrows / 2 + MINI_MARK.stop;
+			for (const other of here) {
+				if (other.road === road) continue;
+				const edge = leaves(road, at, away, near(other), other.road.half);
+				if (edge !== undefined) gone = Math.max(gone, Math.abs(edge - at));
+			}
+			if (gone < room - 1) approaches.push({ road, at: at + away * gone, away });
+		}
+	}
+	return { middle: placeAt(here[0]!.road, here[0]!.at).point, clear, approaches };
+}
+
+/** Every mini-roundabout, whether the map has it as a node or as a ring. */
+export function miniRoundabouts(roads: readonly Road[]): MiniRoundabout[] {
+	const minis = new Set(roads.flatMap(({ ways }) => ways.flatMap(({ way }) => way.minis ?? [])));
+	const meetings = new Map<string, Meeting[]>();
+	const found: MiniRoundabout[] = [];
+	for (const road of roads) {
+		// What is across the roads into a ring is as at any other junction: see `crossMouth`.
+		if (road.mini) found.push({ middle: road.mini.middle, clear: road.mini.reach, approaches: [] });
+		for (const { id, at } of road.nodes) {
+			if (!minis.has(id)) continue;
+			const ends = at < 0.01 || at > road.length - 0.01;
+			const here = meetings.get(id) ?? [];
+			here.push({ node: id, road, at, ends, rank: rankAt(road, at) });
+			meetings.set(id, here);
+		}
+	}
+	return [...found, ...[...meetings.values()].map(miniAt)];
 }
 
 /** Finds where the lines along a road stop for a junction, and which road it gives way to there. */
@@ -154,6 +236,7 @@ function halvesOf(here: readonly Meeting[]): Meeting[] {
 	return ends.filter(({ road }) => found?.halves.some((half) => half.road === road));
 }
 
+const isMini = ({ road }: Meeting) => road.mini !== undefined;
 const isRing = ({ road, at }: Meeting) => wayAt(road, at).roundabout;
 
 /** How far along one half of a road the other is still beside it with no gap between the two. */
@@ -260,7 +343,7 @@ function openingIn(
 	const merges = to - from > MOST_OPEN && !isRing(major);
 	const giveWay =
 		isOver && !major.ends && !merges
-			? giveWayOf(way, wayAt(major.road, at), flow, way.marks[minor.node])
+			? giveWayOf(way, wayAt(major.road, at), flow, way.marks[minor.node], isMini(major))
 			: undefined;
 	return { side, from, to, at, back, minor: minor.road, stop, away, giveWay };
 }

@@ -1,6 +1,6 @@
 import type { TileLayout } from "../data/tile.ts";
 import { buildRoadField, FAR, type RoadField } from "./road-field.ts";
-import { buildLines, type Stroke } from "./road-lines.ts";
+import { buildLines, MINI_ARROWS, type Stroke } from "./road-lines.ts";
 import { joinRoads, nearestOn, type Point, type Road, type RoadInput, STREET } from "./roads.ts";
 
 // What of roads is drawn as shapes of its own, and not by the ground's material: pavements near the
@@ -334,8 +334,53 @@ export function buildPlainRoads(input: PlainRoadInput): RoadMeshData | undefined
 	const metres = (size - 1) * spacing;
 	for (const stroke of buildLines({ roads, decks, metres, spacing })) {
 		if (stroke.kind === undefined) layPaint(stroke, input, metres, built);
+		if (stroke.kind === "mini") layMini(stroke, input, metres, built);
 	}
 	return built.data;
+}
+
+/** Lays the disc and the three arrows of a mini-roundabout on the ground. */
+function layMini(
+	{ from, half, round = 0 }: Stroke,
+	ground: Ground,
+	metres: number,
+	built: Builder,
+) {
+	const middle: Point = [from[0] + half, from[1]];
+	/** A place so far from the middle, and so far round clockwise from east. */
+	const at = (away: number, turn: number): Point => [
+		middle[0] + away * Math.cos(turn),
+		middle[1] - away * Math.sin(turn),
+	];
+	/** From points that go round clockwise. */
+	const lay = (points: Point[]) => {
+		if (points.some(([x, y]) => x < 0 || y < 0 || x > metres || y > metres)) return;
+		built.polygon(
+			points
+				.toReversed()
+				.map(([x, y]) =>
+					built.vertex(x, groundAt(ground, x, y) + RAISED.paint, y, [0, 1, 0], 0, ROAD_PART.paint),
+				),
+		);
+	};
+	const sides = 24;
+	for (let k = 0; k < sides; k++) {
+		const turn = (n: number) => (n / sides) * 2 * Math.PI;
+		lay([middle, at(round, turn(k)), at(round, turn(k + 1))]);
+	}
+	const { length, inside, head, half: thin, wide } = MINI_ARROWS;
+	const reach = half - inside;
+	const whole = 2 * Math.asin(Math.min(1, length / 2 / half));
+	const neck = whole - head / reach;
+	const steps = 5;
+	for (let arrow = 0; arrow < 3; arrow++) {
+		const start = (arrow / 3) * 2 * Math.PI;
+		for (let k = 0; k < steps; k++) {
+			const [a, b] = [k, k + 1].map((n) => start + (neck * n) / steps) as [number, number];
+			lay([at(reach - thin, a), at(reach + thin, a), at(reach + thin, b), at(reach - thin, b)]);
+		}
+		lay([at(reach - wide, start + neck), at(reach + wide, start + neck), at(reach, start + whole)]);
+	}
 }
 
 /** Lays a painted line on the ground, mark by mark. */

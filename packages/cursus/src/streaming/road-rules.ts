@@ -62,8 +62,8 @@ export function markingsOf(way: RoadWay): Markings {
 
 /** What is across the end of a road that gives way. */
 export interface GiveWay {
-	/** Two broken lines, one, one of the longer marks at a roundabout, or a flush kerb and no paint. */
-	kind: "double" | "single" | "roundabout" | "kerb";
+	/** Two broken lines, one, one of the longer marks at a roundabout, one of shorter ones at a mini-roundabout, or a flush kerb and no paint. */
+	kind: "double" | "single" | "roundabout" | "mini" | "kerb";
 	/** Across all of its end, and not only the half that is driven on towards the junction. */
 	whole: boolean;
 	triangle: boolean;
@@ -88,6 +88,8 @@ export function giveWayOf(
 	/** Whether traffic on the minor road comes up to the junction, leaves by it, or both. */
 	flow: "both" | "towards" | "away",
 	seen?: WayRecord["marks"][string],
+	/** Whether the major road is the ring of a mini-roundabout. */
+	isMini = false,
 ): GiveWay | undefined {
 	const { highway } = minor;
 	if (seen === "none" || flow === "away") return undefined;
@@ -97,7 +99,7 @@ export function giveWayOf(
 	const hasLines = major.good && minor.laneMarkings;
 	if (!hasLines && seen === undefined) return undefined;
 	// The ring of a small one is mapped as having no lines for lanes, and has this all the same.
-	if (major.roundabout) return { kind: "roundabout", whole, triangle: false };
+	if (major.roundabout) return { kind: isMini ? "mini" : "roundabout", whole, triangle: false };
 	if (!major.laneMarkings && seen === undefined) return undefined;
 	if (seen === undefined && highway.endsWith("_link")) return undefined;
 	const residential = !/^(motorway|trunk|primary|secondary|tertiary|unclassified)$/.test(highway);

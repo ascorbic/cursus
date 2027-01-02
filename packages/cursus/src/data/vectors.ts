@@ -186,6 +186,8 @@ export interface WayRecord extends BaseRecord {
 	centreLine: "broken" | "double" | "none" | null;
 	/** What is across an end of the way where it gives way, by the node there, if that is known. */
 	marks: Record<string, WayMark>;
+	/** Nodes on this piece that are mini-roundabouts, which are paint on a flat road, with no island. */
+	miniRoundabouts: string[];
 }
 
 /** Two broken lines for giving way, one, a kerb laid flush and no paint, or nothing. */
@@ -427,6 +429,7 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 		way.roundabout ??= false;
 		way.centreLine ??= null;
 		way.marks ??= {};
+		way.miniRoundabouts ??= [];
 	}
 	for (const building of decoded.buildings) {
 		building.roofs ??= [];

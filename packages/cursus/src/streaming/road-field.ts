@@ -236,7 +236,27 @@ export function buildRoadField(input: FieldInput): RoadField {
 		field.carriageway[k] = away;
 		field.edge[k] = Math.min(away, aroundCorner ? turned(away, pavement[k]!) : pavement[k]!);
 	}
+	for (const { mini } of roads) {
+		if (!mini) continue;
+		const { middle, reach } = mini;
+		// It is tarmac all the way across.
+		around(size, spacing, middle, middle, reach, (k, x, y) => {
+			const away = Math.hypot(x, y) - reach;
+			field.carriageway[k] = Math.min(field.carriageway[k]!, away);
+			field.edge[k] = Math.min(field.edge[k]!, field.carriageway[k]!);
+		});
+	}
 	return field;
+}
+
+/** Which side of a road it always turns to, as the ring of a roundabout does: 1 is the left of its line. */
+export function insideOf({ line }: Road): 1 | -1 {
+	let turned = 0;
+	for (let k = 2; k < line.length; k++) {
+		const [[x0, y0], [x1, y1], [x2, y2]] = [line[k - 2]!, line[k - 1]!, line[k]!];
+		turned += (x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1);
+	}
+	return turned > 0 ? 1 : -1;
 }
 
 /**
@@ -384,6 +404,8 @@ function layPavements(
 	const count = Math.max(1, Math.ceil(road.length / spacing));
 	const step = road.length / count;
 	for (const side of [1, -1] as const) {
+		// Nobody walks round the island of a roundabout.
+		if (road.ways[0]!.way.roundabout && side === insideOf(road)) continue;
 		/** For each step, whether the map has a pavement here, and how built up the far side of one is. */
 		const known = new Uint8Array(count);
 		const built = new Float32Array(count + 1);

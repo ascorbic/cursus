@@ -305,6 +305,7 @@ def way_records(
     attrs = version.attrs
     ends = (("mark_start", lines[0].stations[0]), ("mark_end", lines[-1].stations[-1]))
     marks = {end.node: attrs[name] for name, end in ends if attrs.get(name) and end.node}
+    minis = frozenset(str(attrs.get("mini_roundabouts") or "").split())
     for part, (chunk, stations) in enumerate(cut(lines)):
         line = shapely.LineString([(each.easting, each.northing) for each in stations])
         yield (
@@ -343,8 +344,15 @@ def way_records(
                 "roundabout": bool(attrs.get("roundabout")),
                 "centreLine": attrs.get("centre_line"),
                 "marks": {each.node: marks[each.node] for each in stations if each.node in marks},
+                **_minis(stations, minis),
             },
         )
+
+
+def _minis(stations: Sequence[Station], minis: Collection[str]) -> Record:
+    """The mini-roundabouts on a piece of a way, if there are any."""
+    here = list(dict.fromkeys(each.node for each in stations if each.node in minis))
+    return {"miniRoundabouts": here} if here else {}
 
 
 def _highway(value: object) -> str | None:

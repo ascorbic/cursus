@@ -161,7 +161,7 @@ def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task
 
     return Task(
         name="observe-osm",
-        version="5",
+        version="6",
         scope={"tile": tile.ea_name, "snapshot": snapshot},
         inputs=inputs,
         outputs=[owned, touching],
@@ -207,7 +207,7 @@ def observations(
                 observed_to=None,
                 observed_basis="unknown",
                 class_=class_,
-                attrs=attributes(role, tags) | (giving_way(element, kept) if role == "way" else {}),
+                attrs=attributes(role, tags) | (painted_at(element, kept) if role == "way" else {}),
                 tags=tags,
                 nodes=nodes,
                 geometry=shape,
@@ -397,6 +397,17 @@ def giving_way(way: Mapping[str, Any], elements: Mapping[str, dict[str, Any]]) -
         if (before if end == "mark_start" else after) <= GIVES_WAY:
             found[end] = "double"
     return found
+
+
+def painted_at(way: Mapping[str, Any], elements: Mapping[str, dict[str, Any]]) -> Attributes:
+    """What nodes along a road say is painted there: lines for giving way, and mini-roundabouts."""
+    found = giving_way(way, elements)
+    minis = [
+        f"osm:node/{node}"
+        for node in dict.fromkeys(way["nodes"])
+        if elements.get(f"node/{node}", {"tags": {}})["tags"].get("highway") == "mini_roundabout"
+    ]
+    return found | ({"mini_roundabouts": " ".join(minis)} if minis else {})
 
 
 def _length(points: Sequence[Mapping[str, float]]) -> float:

@@ -16,6 +16,7 @@ from cursus_pipeline.observe_osm import (
     is_proposed,
     observations,
     observe_task,
+    painted_at,
     roles,
     table_key,
 )
@@ -232,6 +233,14 @@ def test_which_end_of_a_road_gives_way(
     tags = {"highway": "give_way"} | ({"direction": direction} if direction else {})
     elements = {f"node/{at + 1}": {"tags": tags}, "node/1": {"tags": {"highway": "crossing"}}}
     assert giving_way(way, elements) == expected
+
+
+def test_the_mini_roundabouts_along_a_road() -> None:
+    way = {"nodes": [1, 2, 3, 1], "geometry": [{"lat": 51.2, "lon": -1.9}] * 4}
+    mini = {"tags": {"highway": "mini_roundabout", "direction": "clockwise"}}
+    found = painted_at(way, {"node/1": mini, "node/2": {"tags": {}}, "node/3": mini})
+    assert found == {"mini_roundabouts": "osm:node/1 osm:node/3"}
+    assert painted_at(way, {}) == {}
 
 
 @pytest.mark.parametrize(

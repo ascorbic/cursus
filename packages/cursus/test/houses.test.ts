@@ -568,6 +568,7 @@ describe("buildHouseMesh", () => {
 			sidewalk: null,
 			speedLimit: null,
 			roundabout: false,
+			miniRoundabouts: [],
 			centreLine: null,
 			marks: {},
 		};

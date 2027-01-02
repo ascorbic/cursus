@@ -693,10 +693,10 @@ describe("buildLines", () => {
 	});
 
 	/** A ring of some ways, with a road in from the west and another out to the east. */
-	const roundabout = (pieces: number, turn: number) => {
+	const roundabout = (pieces: number, turn: number, size = 20, more: Partial<RoadWay> = {}) => {
 		const at = (k: number): Point => {
 			const angle = turn + (k / 24) * 2 * Math.PI;
-			return [100 + 20 * Math.cos(angle), 100 - 20 * Math.sin(angle)];
+			return [100 + size * Math.cos(angle), 100 - size * Math.sin(angle)];
 		};
 		const ring = Array.from({ length: pieces }, (_, n) => {
 			const count = 24 / pieces;
@@ -705,11 +705,12 @@ describe("buildLines", () => {
 				nodes: points.map((k) => `r${k % 24}`),
 				roundabout: true,
 				oneWay: "forward",
+				...more,
 			});
 		});
 		const arm = (id: string, k: number, more: Partial<RoadWay>) => {
 			const [x, y] = at(k);
-			const [u, v] = [(x - 100) / 20, (y - 100) / 20];
+			const [u, v] = [(x - 100) / size, (y - 100) / size];
 			return way(
 				id,
 				[
@@ -752,6 +753,94 @@ describe("buildLines", () => {
 			for (const { often } of across) expect(Math.abs(1 / often - 2)).toBeLessThan(0.8);
 		},
 	);
+
+	const isMini = ({ kind }: Stroke) => kind === "mini";
+
+	it.each([
+		[6.8, 30, true],
+		[7.9, 20, true],
+		// As large as this, or on a road as fast as this, one has an island.
+		[6.8, 40, false],
+		[6.8, null, false],
+		[12, 30, false],
+	])(
+		"knows whether a ring of %s m at %s miles an hour is no more than paint",
+		(size, limit, is) => {
+			const ways = roundabout(3, 0, size, { speedLimit: limit });
+			const { edge, carriageway } = field(ways);
+			const middle = 100 * SIZE + 100;
+			expect(edge[middle]! < 0).toBe(is);
+			expect(carriageway[middle]! < 0).toBe(is);
+			const found = lines(ways);
+			expect(found.filter(isMini)).toHaveLength(is ? 1 : 0);
+			if (!is) return;
+			const [{ from, to, half, round }] = found.filter(isMini) as [Stroke];
+			expect((from[0] + to[0]) / 2).toBeCloseTo(100, 1);
+			expect(from[1]).toBeCloseTo(100, 1);
+			// As at Shrewton: 5 m across the arrows, and a disc of 2.4 m.
+			expect([half, round]).toEqual([2.5, 1.2]);
+			// Short marks go across each way in, at the edge of the tarmac.
+			const across = giveWays(found);
+			expect(across.length).toBeGreaterThan(1);
+			for (const { often, from: a } of across) {
+				expect(Math.abs(1 / often - 0.9)).toBeLessThan(0.25);
+				expect(Math.hypot(a[0] - 100, a[1] - 100)).toBeGreaterThan(size + 3);
+			}
+		},
+	);
+
+	it("has a kerb round the island of a roundabout, and not round a mini-roundabout", () => {
+		const isKerb = ({ kind }: Stroke) => kind === "kerb";
+		const kerbs = lines(roundabout(3, 0, 20, { width: 6 })).filter(isKerb);
+		const total = kerbs.reduce((sum, { from, to }) => {
+			for (const [x, y] of [from, to]) {
+				expect(Math.abs(Math.hypot(x - 100, y - 100) - 17.07)).toBeLessThan(0.2);
+			}
+			return sum + Math.hypot(to[0] - from[0], to[1] - from[1]);
+		}, 0);
+		expect(total).toBeGreaterThan(2 * Math.PI * 16.9 * 0.97);
+		expect(lines(roundabout(3, 0, 6.8, { speedLimit: 30 })).filter(isKerb)).toHaveLength(0);
+	});
+
+	it("has a pavement round the outside of a roundabout and never round its island", () => {
+		const ways = roundabout(3, 0, 20, { sidewalk: "both", width: 6 });
+		const { edge, carriageway } = field(ways, { isBuiltUp: () => true });
+		const at = (out: number) => {
+			const k = Math.round(100 - out * Math.SQRT1_2) * (SIZE + 1);
+			return edge[k]! < 0 && carriageway[k]! > 0.2;
+		};
+		expect(at(20 + 3 + 0.8)).toBe(true);
+		expect(at(20 - 3 - 0.8)).toBe(false);
+	});
+
+	it("paints a mini-roundabout that is a node, and stops every road short of it", () => {
+		const arms = [0, 1, 2].map((k) => {
+			const turn = (k * Math.PI) / 2;
+			return way(
+				`f_${k}`,
+				[
+					[100, 100],
+					[100 + 80 * Math.cos(turn), 100 + 80 * Math.sin(turn)],
+				],
+				{ nodes: ["n_mini", `f_${k}:1`], minis: ["n_mini"], width: 6, speedLimit: 30 },
+			);
+		});
+		const found = lines(arms);
+		const [mini, ...others] = found.filter(isMini);
+		expect(others).toHaveLength(0);
+		expect((mini!.from[0] + mini!.to[0]) / 2).toBeCloseTo(100);
+		// It fits between the edges of the road that goes straight on.
+		expect(mini!.half).toBeLessThan(3);
+		for (const { from, to } of found.filter(isPaint)) {
+			for (const [x, y] of [from, to]) expect(Math.hypot(x - 100, y - 100)).toBeGreaterThan(2.99);
+		}
+		// Traffic keeps left, so what comes in from the east stops on the south half, and not the north.
+		const marks = (side: number) =>
+			Array.from({ length: 300 }, (_, k) => paintedAt(found, [103 + k / 100, 100 + side])).some(
+				Boolean,
+			);
+		expect([marks(1.2), marks(-1.2)]).toEqual([false, true]);
+	});
 
 	/** A road that divides into a way for each direction, which draw apart slowly. */
 	const divided = (width: number) => [

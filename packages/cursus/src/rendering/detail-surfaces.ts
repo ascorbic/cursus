@@ -15,6 +15,8 @@ import {
 } from "three/webgpu";
 import {
 	abs,
+	asin,
+	atan,
 	dFdx,
 	dFdy,
 	float,
@@ -45,7 +47,7 @@ import { DETAIL_LAYERS, DETAIL_SIZE, NOISE_LAYER } from "../streaming/detail-tex
 import { CANOPY, LITTER } from "../streaming/canopy.ts";
 import { CONTACT_SHADE, EDGE_SPAN, SURFACE_PICTURES } from "../streaming/ground-cover.ts";
 import { TRACK_REACH, WHEEL_LINE, WHEELS } from "../streaming/tracks.ts";
-import { LEVELS, STROKE_KINDS, STROKE_PICTURE } from "../streaming/road-lines.ts";
+import { LEVELS, MINI_ARROWS, STROKE_KINDS, STROKE_PICTURE } from "../streaming/road-lines.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
 import { YARD_FINER, YARD_SPAN } from "../streaming/yard-picture.ts";
 import {
@@ -609,9 +611,10 @@ export class DetailSurfaces {
 					const length = whole.length().max(1e-3).toVar();
 					const along = whole.div(length).toVar();
 					const kind = look.w.div(4).floor().mod(8).toVar();
-					const from = select(kind.lessThan(STROKE_KINDS.kerb + 0.5), place, rough)
-						.sub(ends.xy)
-						.toVar();
+					const isLaid = kind
+						.lessThan(STROKE_KINDS.kerb + 0.5)
+						.or(kind.greaterThan(STROKE_KINDS.mini - 0.5));
+					const from = select(isLaid, place, rough).sub(ends.xy).toVar();
 					const t = from.dot(along).toVar();
 					const sideways = (by: Node<"vec2">) => by.x.mul(along.y).sub(by.y.mul(along.x));
 					const aside = sideways(from).toVar();
@@ -673,39 +676,78 @@ export class DetailSurfaces {
 								),
 							),
 						);
-					}).Else(() => {
-						const middle = length.div(2);
-						const beside = abs(vec2(t.sub(middle), aside)).toVar();
-						// A pixel covers more of it along the view than across, and its edge is as soft as that.
-						const blur = wide.min(long).mul(0.5).add(0.012).toVar();
-						const inner = vec2(middle, half).sub(look.y);
-						const corner = beside.sub(inner).toVar();
-						const out = corner
-							.max(0)
-							.length()
-							.add(corner.x.max(corner.y).min(0))
-							.sub(look.y)
-							.toVar();
-						const inside = smoothstep(blur, blur.negate(), out);
-						// Tar is brushed along the edge, and is too thin to see from far off.
-						const tar = smoothstep(blur.add(0.03), blur.mul(0.5), abs(out))
-							.mul(float(0.035).div(blur.add(0.023)).min(1))
-							.mul(share);
-						// What is on the road is thickest in the middle and peters out, by how far along it is too.
-						const far = vec2(t.sub(middle).div(middle.add(half)), aside.div(half));
-						const mud = far.dot(far).oneMinus().max(0).mul(share);
-						found.addAssign(
-							select(
-								kind.lessThan(STROKE_KINDS.mud - 0.5),
-								vec4(0, tar.mul(0.8), inside.mul(look.x), 0),
-								vec4(0, 0, 0, mud.negate()),
-							),
-						);
-					});
+					})
+						.ElseIf(kind.greaterThan(STROKE_KINDS.mini - 0.5), () => {
+							const blur = wide.max(long).mul(0.5).toVar();
+							const much = this.#mini(vec2(t.sub(half), aside), look, blur);
+							found.x.addAssign(much.mul(smoothstep(2 * most, most, wide)));
+						})
+						.Else(() => {
+							const middle = length.div(2);
+							const beside = abs(vec2(t.sub(middle), aside)).toVar();
+							// A pixel covers more of it along the view than across, and its edge is as soft as that.
+							const blur = wide.min(long).mul(0.5).add(0.012).toVar();
+							const inner = vec2(middle, half).sub(look.y);
+							const corner = beside.sub(inner).toVar();
+							const out = corner
+								.max(0)
+								.length()
+								.add(corner.x.max(corner.y).min(0))
+								.sub(look.y)
+								.toVar();
+							const inside = smoothstep(blur, blur.negate(), out);
+							// Tar is brushed along the edge, and is too thin to see from far off.
+							const tar = smoothstep(blur.add(0.03), blur.mul(0.5), abs(out))
+								.mul(float(0.035).div(blur.add(0.023)).min(1))
+								.mul(share);
+							// What is on the road is thickest in the middle and peters out, by how far along it is too.
+							const far = vec2(t.sub(middle).div(middle.add(half)), aside.div(half));
+							const mud = far.dot(far).oneMinus().max(0).mul(share);
+							found.addAssign(
+								select(
+									kind.lessThan(STROKE_KINDS.mud - 0.5),
+									vec4(0, tar.mul(0.8), inside.mul(look.x), 0),
+									vec4(0, 0, 0, mud.negate()),
+								),
+							);
+						});
 				});
 			});
 		});
 		return vec4(found.xy.min(1), found.z, found.w.clamp(-1, 1));
+	}
+
+	/**
+	 * How much of a pixel is the paint of a mini-roundabout: a disc, and three arrows round it
+	 * that go clockwise. `from` is metres from its middle, to the east and to the south, so that
+	 * angles grow that way. `look` is as `packStrokes` has it, and `blur` half of what the pixel covers.
+	 */
+	#mini(from: Node<"vec2">, look: Node<"vec4">, blur: Node<"float">): Node<"float"> {
+		const { length, inside, half, head, wide } = MINI_ARROWS;
+		const away = from.length().toVar();
+		const within = (by: Node<"float">) => smoothstep(blur.negate(), blur, by);
+		const disc = within(look.y.sub(away));
+		/** To the middle of the arrows, and how far each goes along that. */
+		const reach = look.z.sub(inside).toVar();
+		const whole = asin(
+			float(length / 2)
+				.div(look.z)
+				.min(1),
+		)
+			.mul(2)
+			.mul(reach)
+			.toVar();
+		const third = reach.mul((2 * Math.PI) / 3);
+		const turn = atan(from.y, from.x.add(1e-4)).div((2 * Math.PI) / 3);
+		const along = turn.add(3).fract().mul(third).toVar();
+		const left = whole.sub(along).toVar();
+		const broad = select(left.lessThan(head), left.div(head).mul(wide), float(half)).toVar();
+		const arrow = within(broad.sub(abs(away.sub(reach))))
+			// What is thinner than a pixel covers only some of it.
+			.mul(broad.div(blur).clamp())
+			.mul(within(left))
+			.mul(within(along));
+		return disc.add(arrow).min(1);
 	}
 
 	/**

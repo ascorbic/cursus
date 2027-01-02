@@ -182,6 +182,7 @@ export class RoadWays {
 				centreLine: record.centreLine,
 				surface: record.surface,
 				ground: record.ground,
+				minis: run.flatMap((piece) => piece.record.miniRoundabouts),
 				marks: Object.assign({}, ...run.map((piece) => piece.record.marks)) as WayRecord["marks"],
 				bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
 			};

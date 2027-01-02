@@ -1,6 +1,14 @@
 import { scatter, smoothScatter } from "./scatter.ts";
+import { insideOf } from "./road-field.ts";
 import { isGrass, type TrackMouth } from "./tracks.ts";
-import { type Junctions, type Mouth, readJunctions } from "./junctions.ts";
+import {
+	type Junctions,
+	type MiniRoundabout,
+	miniRoundabouts,
+	type Mouth,
+	miniSize,
+	readJunctions,
+} from "./junctions.ts";
 import { type Markings, markingsOf } from "./road-rules.ts";
 import {
 	deckAt,
@@ -30,10 +38,10 @@ export interface Stroke {
 	painted: number;
 	level: (typeof LEVELS)[keyof typeof LEVELS];
 	/** What it is, if not paint. */
-	kind?: "seam" | "patch" | "kerb" | "mud" | "crack";
+	kind?: "seam" | "patch" | "kerb" | "mud" | "crack" | "mini";
 	/** How much lighter or darker a patch is. */
 	tone?: number;
-	/** Radius of the corners of a patch, in metres. */
+	/** Radius of the corners of a patch, or of the disc of a mini-roundabout, in metres. */
 	round?: number;
 }
 
@@ -41,7 +49,29 @@ export interface Stroke {
  * Numbers for the kinds of stroke in what `packStrokes` makes. Of what is not paint,
  * `painted` is how strong it is, or for a patch how much tar there is around its edge.
  */
-export const STROKE_KINDS = { paint: 0, kerb: 1, seam: 2, crack: 3, patch: 4, mud: 5 } as const;
+export const STROKE_KINDS = {
+	paint: 0,
+	kerb: 1,
+	seam: 2,
+	crack: 3,
+	patch: 4,
+	mud: 5,
+	mini: 6,
+} as const;
+
+/**
+ * The three arrows round the disc of a mini-roundabout, in metres: diagram 1003.4 of
+ * the Traffic Signs Manual, chapter 5. `length` is straight from the tail to the point,
+ * and `inside` from the outside of the circle to the middle of each. They go the way
+ * that traffic does, which is clockwise.
+ */
+export const MINI_ARROWS = {
+	length: 3.025,
+	inside: 0.3,
+	half: 0.1,
+	head: 0.85,
+	wide: 0.3,
+} as const;
 
 interface Pattern {
 	/** Metres from the start of one mark to the start of the next, and how much of that is painted. */
@@ -68,12 +98,15 @@ const LANE = [
  * way and for the rest of its width. An edge line goes past a way into somewhere
  * in the marks of diagram 1010. Manual, chapter 3, 3.2.3 and chapter 5, 2.5.4.
  */
+/** `MOUTH` is also what is across the ways in to a mini-roundabout: diagram 1003.3. */
 const MOUTH: Pattern = { every: 0.9, painted: 2 / 3 };
 const ACCESS: Pattern = { every: 2, painted: 1 / 2 };
 /** Half the width of each line of diagram 1003A, and metres between the middles of the two. */
 const GIVE_WAY = { half: 0.1, apart: 0.5 } as const;
 /** Across the ways in to a roundabout: diagram 1003.1. Manual, chapter 5, 6.2.2. */
 const ROUNDABOUT: Pattern = { every: 2, painted: 1 / 2 };
+/** Half the width of the kerb round the island of a roundabout, in metres. */
+const ISLAND_KERB = 0.07;
 /** Half the width of a kerb that is laid flush across the end of a road. */
 const FLUSH_KERB = 0.065;
 /** From the middle of a road to the middle of each of two solid lines, which are 0.175 apart: manual, chapter 5, 3.2.1. */
@@ -194,7 +227,14 @@ export function buildLines(input: LineInput): Stroke[] {
 		const here = junctions.get(road)!;
 		for (const mouth of here.mouths) crossMouth(road, mouth, marks, input, strokes);
 		alongRoad(road, marks, here, nearby, input, strokes);
+		if (!road.mini && road.ways.every(({ way }) => way.roundabout)) {
+			// The island of a roundabout has a kerb round it, wherever there is no pavement.
+			const out = insideOf(road) * (road.half - ISLAND_KERB);
+			const kerb: Style = { half: ISLAND_KERB, often: 0, phase: 0, painted: 1, kind: "kerb" };
+			trace(road, input, strokes, out, () => kerb, marks);
+		}
 	}
+	for (const mini of miniRoundabouts(roads)) paintMini(mini, input, strokes);
 	// Last, as what there is no room for in a cell is taken from these first.
 	for (const road of roads) {
 		const [west, south, east, north] = road.bounds;
@@ -636,7 +676,11 @@ function crossMouth(
 		}
 		return;
 	}
-	const isRing = giveWay.kind === "roundabout";
+	const isRing = giveWay.kind === "roundabout" || giveWay.kind === "mini";
+	const marking = giveWay.kind === "roundabout" ? ROUNDABOUT : MOUTH;
+	// What is measured along the middle of a ring is longer at its outer edge.
+	const around = isRing ? 1 + (2 * Math.PI * road.half) / road.length : 1;
+	const pattern = { ...marking, every: marking.every / around };
 	const [, far] = ends(mouth.from, mouth.to);
 	const whole = giveWay.whole || Math.abs(far - at) < LEAST_HALF;
 	const rows = [[mouth.from, mouth.to] as const, mouth.back];
@@ -644,7 +688,7 @@ function crossMouth(
 		const end = ends(from, to)[1];
 		const out = GIVE_WAY.half + row * GIVE_WAY.apart;
 		const [start, stop] = whole ? [from, to] : [Math.min(at, end), Math.max(at, end)];
-		lay(out, start, stop, isRing ? ROUNDABOUT : MOUTH, GIVE_WAY.half);
+		lay(out, start, stop, pattern, GIVE_WAY.half);
 	}
 	// Nothing is across the way out of a roundabout.
 	if (whole || isRing) return;
@@ -653,6 +697,47 @@ function crossMouth(
 	else lay(half, at + gap, mouth.to, MOUTH, half);
 	if (giveWay.triangle)
 		pointBack(road, mouth, edge + GIVE_WAY.apart + 2 * GIVE_WAY.half, input, strokes);
+}
+
+/** Paints the disc and arrows of a mini-roundabout, and the line across each road that comes up to it. */
+function paintMini(
+	{ middle, clear, approaches }: MiniRoundabout,
+	input: LineInput,
+	strokes: Stroke[],
+): void {
+	const [x, y] = middle;
+	const { arrows, disc } = miniSize(clear);
+	const reach = arrows / 2;
+	if (Math.max(-x, -y, x - input.metres, y - input.metres) < reach + 1) {
+		strokes.push({
+			from: [x - reach, y],
+			to: [x + reach, y],
+			half: reach,
+			round: disc / 2,
+			often: 0,
+			phase: 0,
+			painted: 1,
+			level: LEVELS.both,
+			kind: "mini",
+		});
+	}
+	for (const { road, at, away } of approaches) {
+		const { way, reversed } = road.ways[placeAt(road, at).piece]!;
+		if (!way.class.startsWith("way.road.") || !way.laneMarkings) continue;
+		const flow = (way.oneWay === "forward") !== reversed ? 1 : -1;
+		const comes = way.oneWay === "no" || flow !== away;
+		if (!comes) continue;
+		// Traffic keeps left, which is right of the way from the junction.
+		const side = -away;
+		const whole = way.oneWay !== "no";
+		const [near, far] = [whole ? -side * (road.half - 0.1) : side * 0.1, side * (road.half - 0.1)];
+		const { every, painted } = MOUTH;
+		const count = Math.max(1, Math.round(Math.abs(far - near) / every + 1 - painted));
+		const [from, to] = [beside(road, at, near), beside(road, at, far)];
+		const often = (count - 1 + painted) / distance(from, to);
+		const line = { from, to, half: GIVE_WAY.half, often, phase: 0, painted };
+		paint(line, road, at, input, strokes);
+	}
 }
 
 /** Adds a line of whole marks along a road, with one at each end. */

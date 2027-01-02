@@ -153,6 +153,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "mark_start": str,
     "mark_end": str,
     "centre_line": str,
+    # The nodes along it that are mini-roundabouts, which are only paint, with spaces between.
+    "mini_roundabouts": str,
     "value": str,
     "reliability": str,
     "probability": (int, float),

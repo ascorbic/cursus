@@ -9,6 +9,7 @@ sample counts once. The class with the most samples there wins.
 """
 
 import json
+import math
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -179,6 +180,12 @@ FARMED = (
 ISLAND = [CODES[name] for name in (*FARMED, *GRASSY, "built_up")]
 # Square metres of what is too large to be one: about 75 m across.
 MOST_ISLAND = 4500.0
+# A ring of road that goes round less than this, 8 m from its middle, is a mini-roundabout that was
+# drawn as a loop, if all that meets there is as slow as one has to be (Traffic Signs Manual,
+# chapter 5, 6.3.2). Of 77 rings around Salisbury Plain one of 6.6 m has a limit of 40, and an
+# island with a kerb. The client has the same rule, in `streaming/roads.ts`.
+MOST_MINI = math.pi * 8.0**2
+MINI_LIMIT = 30
 
 
 class Laid(Enum):
@@ -276,16 +283,23 @@ def lies_on_ground(way: Version) -> bool:
     return is_on_ground(*(way.attrs.get(name) for name in ("bridge", "tunnel", "layer")))
 
 
-def islands(ways: Iterable[Version]) -> list[shapely.Geometry]:
-    """The ground that the ways of each roundabout go round."""
-    rings = [way.geometry for way in ways if way.attrs.get("roundabout")]
+def islands(ways: Iterable[Version]) -> tuple[list[shapely.Geometry], list[shapely.Geometry]]:
+    """The ground that the ways of each roundabout go round, and that of each mini-roundabout, which
+    has no island: it is a disc of paint on the road."""
+    rings = [way for way in ways if way.attrs.get("roundabout")]
+    found: tuple[list[shapely.Geometry], list[shapely.Geometry]] = ([], [])
     if not rings:
-        return []
-    return [
-        each
-        for each in shapely.polygonize([shapely.node(shapely.union_all(rings))]).geoms
-        if each.area < MOST_ISLAND
-    ]
+        return found
+    lines = [way.geometry for way in rings]
+    for each in shapely.polygonize([shapely.node(shapely.union_all(lines))]).geoms:
+        if each.area >= MOST_ISLAND:
+            continue
+        limits = [
+            way.attrs.get("speed_limit") for way in rings if way.geometry.distance(each) < 0.01
+        ]
+        slow = all(isinstance(limit, int) and limit <= MINI_LIMIT for limit in limits)
+        found[each.area < MOST_MINI and slow].append(each)
+    return found
 
 
 def paint_yards(codes: Codes, tile: Tile, yards: Iterable[Yard]) -> Codes:
@@ -333,7 +347,9 @@ def paint_ways(
     farmed = np.isin(codes, [CODES[name] for name in FARMED])
     uncut = burn(tile, [(each, 1) for each in beside]) == 1
     codes = np.where(uncut & farmed, np.uint8(CODES["grassland"]), codes)
-    inside = burn(tile, [(each, 1) for each in islands(ways)]) == 1
+    grass, flat = islands(ways)
+    found[Laid.TARMAC] += flat
+    inside = burn(tile, [(each, 1) for each in grass]) == 1
     codes = np.where(inside & np.isin(codes, ISLAND), np.uint8(CODES["grassland"]), codes)
     grassed = burn(tile, [(each, 1) for each in found[Laid.GRASS]]) == 1
     kept = np.isin(codes, [CODES[name] for name in (*GRASSY, "water")])
@@ -848,7 +864,7 @@ def classes_task(
 
     return Task(
         name="reconstruct-classes",
-        version="4",
+        version="5",
         scope={"reconstruction": plan.name, "tile": tile.ea_name},
         params={
             **({"yard_inset": YARD_INSET} if yards else {}),

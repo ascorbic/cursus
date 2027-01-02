@@ -392,6 +392,28 @@ def test_the_island_of_a_roundabout_is_all_grass() -> None:
         assert (found[50:70, 50:59] == CODES["arable"]).all()
 
 
+@pytest.mark.parametrize(
+    ("radius", "limit", "under"),
+    [
+        (6.8, 30, "tarmac"),
+        (7.9, 20, "tarmac"),
+        # One of this size on a faster road has been seen to have a kerb round it.
+        (6.8, 40, "grassland"),
+        (6.8, None, "grassland"),
+        (8.5, 30, "grassland"),
+    ],
+)
+def test_a_ring_that_is_a_mini_roundabout_has_no_island(
+    radius: float, limit: int | None, under: str
+) -> None:
+    attrs: Attributes = {"roundabout": True, "speed_limit": limit}
+    ring = shapely.Point(X + 60, Y + 60).buffer(radius, quad_segs=24).exterior
+    codes = np.full((TILE_SIZE, TILE_SIZE), CODES["built_up"], dtype=np.uint8)
+    found = paint_ways(codes, TILE, [version("way.road.major", ring, attrs)], PROFILES.widths)
+    assert (found[59:61, 59:61] == CODES[under]).all()
+    assert (found[:45] == CODES["built_up"]).all()
+
+
 def cells(codes: dict[tuple[int, int], str]) -> list[Observation]:
     """Cells of the crop map, by column and row."""
     return [
