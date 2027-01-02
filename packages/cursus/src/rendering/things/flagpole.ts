@@ -10,19 +10,19 @@ interface FlagpoleModel {
 	high: number;
 }
 
-const STEEL: Look = { finish: "galvanised", colour: [0.27, 0.28, 0.28] };
+const STEEL: Look = { finish: "galvanised", colour: [0.36, 0.37, 0.37] };
 const WHITE: Look = { finish: "plain", colour: [0.48, 0.48, 0.46] };
 const CONCRETE: Look = { finish: "concrete", colour: [0.3, 0.29, 0.26] };
 const ROPE: Look = { finish: "plain", colour: [0.5, 0.49, 0.45] };
-const RED: Look = { finish: "cloth", colour: [0.27, 0.016, 0.018] };
+const RED: Look = { finish: "cloth", colour: [0.2, 0.013, 0.024] };
 /** Metres along the flag and down it. */
-const FLAG = { long: 1.83, deep: 0.92, below: 0.18 } as const;
+const FLAG = { long: 1.5, deep: 0.9, below: 0.15 } as const;
 
 const warns = (thing: ThingRecord) => wordOf(thing, "variant") === "warning";
 const highOf = (thing: ThingRecord) =>
 	thing.height === null
 		? warns(thing)
-			? 8
+			? 6.5
 			: 6 + Math.round(chance(thing, 50) * 3) * 0.5
 		: thing.height / 100;
 
