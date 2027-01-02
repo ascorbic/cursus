@@ -711,6 +711,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "things_paths",
             "things_power",
             "power",
+            "things_ranges",
         },
         "reconstruct-wires": {"wires", "power", "rasters", "tables", "tiles"},
         "reconstruct-features": {
