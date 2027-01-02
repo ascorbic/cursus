@@ -72,6 +72,8 @@ FAR = 16.0
 # A place with an error of more metres than this is none, and up to the other one it can be used.
 LOST = 15.0
 SURE = 8.0
+# How far out a camera is taken to be from those of other drives, once its own drive is mended.
+BETWEEN_DRIVES = 3.0
 # The tokens that one crop takes, as measured.
 USUAL: Mapping[str, float] = {"input": 170, "cache_write": 0, "cache_read": 2400, "output": 290}
 # Requests to the model at the same time.
@@ -977,7 +979,63 @@ def find_faces(
         for name in alone
         if not any(explains(face, survey.sizes, name, mended) for face in faces)
     ]
-    return faces, unexplained, mended
+    found = confirmed(survey, faces, alone, mended) + crossed(survey, unexplained, mended)
+    if not found:
+        return faces, unexplained, mended
+    faces += [face for face in found if face not in faces]
+    settled = settle_posts(survey, faces, roads)
+    mended = {name: (settled.mended(c), bearing) for name, (c, bearing) in survey.bearings.items()}
+    used = {name for face in faces for name in face.names}
+    return faces, [name for name in unexplained if name not in used], mended
+
+
+def confirmed(
+    survey: Survey,
+    faces: Sequence[Face],
+    alone: Sequence[str],
+    bearings: Mapping[str, tuple[Camera, float]],
+) -> list[Face]:
+    """The faces that single photographs of other drives show too, which are added to them. A drive
+    that took a photograph a second has often only one of a sign that is near enough to read."""
+    changed = []
+    for name in alone:
+        drive = survey.seen[name].sequence
+        alike = [
+            face
+            for face in faces
+            if drive not in face.drives
+            and survey.likeness(face.names, [name]) >= 1
+            and explains(face, survey.sizes, name, bearings)
+        ]
+        # Where two signs alike stand in one direction, there is no telling which it is.
+        if len(alike) == 1:
+            alike[0].names = [*alike[0].names, name]
+            alike[0].drives = sorted({*alike[0].drives, drive})
+            changed.append(alike[0])
+    return changed
+
+
+def crossed(
+    survey: Survey, alone: Sequence[str], bearings: Mapping[str, tuple[Camera, float]]
+) -> list[Face]:
+    """Signs that no drive has twice, but of which two or more have one photograph that reads the
+    same: each is where those cross."""
+    seen = [
+        replace(survey.seen[name], east=bearings[name][0].east, north=bearings[name][0].north)
+        for name in alone
+    ]
+
+    def alike(one: int, others: Any) -> Any:  # noqa: ANN401
+        fits = [survey.likeness([alone[one]], [alone[int(each)]]) for each in others]
+        return np.array([1.0 if fit >= 1 else 0.0 for fit in fits])
+
+    groups, _ = signs.group(seen, alike, BETWEEN_DRIVES)
+    found = []
+    for each in groups:
+        drives = sorted({sighting.sequence for sighting in each.sightings})
+        if len(drives) > 1:
+            found.append(Face([sighting.name for sighting in each.sightings], drives))
+    return found
 
 
 def main_sign(survey: Survey, face: Face) -> str:

@@ -2,19 +2,21 @@
 
 import csv
 import math
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 import pytest
 import shapely
 
-from cursus_pipeline import signs_fingers, signs_plates_survey
+from cursus_pipeline import signs_fingers, signs_plates_survey, signs_survey
 from cursus_pipeline import signs_plates as plates
 from cursus_pipeline import signs_review as review
-from cursus_pipeline.signs import Camera, Road
+from cursus_pipeline.signs import Camera, Road, Sighting
 from cursus_pipeline.signs_fingers import Right
 from cursus_pipeline.signs_plates import Mouth, Seen
-from cursus_pipeline.signs_survey import Work
+from cursus_pipeline.signs_survey import Face, Work
 from cursus_pipeline.signs_verge import CLEAR, Array, Ground, edge_in
 from cursus_pipeline.tables import Bound, Node, Version
 
@@ -220,3 +222,43 @@ def test_the_kind_of_a_finger_needs_two_views() -> None:
     assert (once["kind"], once["text"]) == ("unreadable", "")
     [twice] = records(MOUTH, [seen("a", "BYWAY"), seen("b", "BYWAY")], cameras, 2)
     assert (twice["kind"], twice["text"], twice["views"]) == ("byway", "BYWAY", 2)
+
+
+class OneLook:
+    """What drives read of a sign 1 m high at 3, 50, of which each took one photograph."""
+
+    def __init__(self, looks: dict[str, tuple[str, float, str]]) -> None:
+        self.kinds = {name: kind for name, (_, _, kind) in looks.items()}
+        self.seen, self.bearings, self.sizes = {}, {}, {}
+        for name, (drive, north, _) in looks.items():
+            way, away = math.atan2(3, 50 - north), math.hypot(3, 50 - north)
+            camera = Camera(name, drive, 0, 0, north, 1000, 500, (1, 0, 0), (0, 0, 0))
+            self.seen[name] = Sighting(
+                name, drive, 0, north, way, 0.0, 1 / away, (0.4, 0.4, 0.5, 0.5), name
+            )
+            self.bearings[name] = (camera, way)
+            self.sizes[name] = signs_survey.resolution(camera) / away
+
+    def likeness(self, one: Sequence[str], other: Sequence[str]) -> float:
+        return float({self.kinds[name] for name in one} == {self.kinds[name] for name in other})
+
+
+def test_single_photographs_of_two_drives_that_read_the_same_make_a_sign() -> None:
+    looks = {"a": ("x", 30.0, "stop"), "b": ("y", 38.0, "stop"), "c": ("z", 34.0, "bend")}
+    survey = cast(Any, OneLook(looks))
+    [face] = signs_survey.crossed(survey, ["a", "b", "c"], survey.bearings)
+    assert (sorted(face.names), face.drives) == (["a", "b"], ["x", "y"])
+    # Two photographs of one drive were already tried, and are no second witness.
+    twice = cast(Any, OneLook({"a": ("x", 30.0, "stop"), "b": ("x", 38.0, "stop")}))
+    assert signs_survey.crossed(twice, ["a", "b"], twice.bearings) == []
+
+
+def test_a_single_photograph_of_another_drive_bears_out_a_sign() -> None:
+    looks = {"a": ("x", 30.0, "stop"), "b": ("x", 38.0, "stop"), "c": ("y", 34.0, "stop")}
+    survey = cast(Any, OneLook(looks))
+    face = Face(["a", "b"], ["x"], (3.0, 50.0, 1.0, 2))
+    assert signs_survey.confirmed(survey, [face], ["c"], survey.bearings) == [face]
+    assert (face.names, face.drives) == (["a", "b", "c"], ["x", "y"])
+    # With two signs alike in that direction, there is no telling which one it was.
+    pair = [Face(["a"], ["x"], (3.0, 50.0, 1.0, 1)), Face(["b"], ["x"], (3.0, 51.0, 1.0, 1))]
+    assert signs_survey.confirmed(survey, pair, ["c"], survey.bearings) == []
