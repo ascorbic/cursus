@@ -116,6 +116,9 @@ class Options:
     step: float = 2.0
     # The support itself, and what grows at its foot, does not count as something in the way.
     beside: float = 4.0
+    # A pole is stayed if its wires pull it to one side by this much, as a share of the pull of a
+    # line that ends there.
+    pulled: float = 0.25
 
 
 OPTIONS = Options()
@@ -543,12 +546,26 @@ def hang(
         attrs: Attributes = {**supports[name].attrs, "carries": span.layout, "facing": end.facing}
         if any(each.strain for _, each in holds):
             attrs["strain"] = True
+        if supports[name].class_ != "thing.pylon" and (stay := _stay(name, holds, options)):
+            attrs["stay"] = stay
         for _, other in holds[1:]:
             if abs(math.sin(math.radians(turned(end.facing, other.facing)))) >= 0.35:
                 attrs["branch"] = round(other.facing, 1)
                 break
         carried[name] = replace(supports[name], attrs=attrs)
     return spans, carried
+
+
+def _stay(name: str, holds: Sequence[tuple[Span, End]], options: Options = OPTIONS) -> float | None:
+    """The bearing of a wire that holds a pole against what it carries, if that is needed."""
+    east = north = 0.0
+    for span, end in holds:
+        other = span.end if span.start.support == name else span.start
+        way = math.radians(bearing((end.easting, end.northing), (other.easting, other.northing)))
+        east, north = east + math.sin(way), north + math.cos(way)
+    if math.hypot(east, north) < options.pulled:
+        return None
+    return round(bearing((east, north), (0, 0)), 1)
 
 
 @dataclass(frozen=True)

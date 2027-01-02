@@ -319,3 +319,13 @@ def test_what_lidar_shows_of_a_height_is_the_least_that_it_is() -> None:
     _, carried = raised([line(["a", "b"])], supports, raster(flat(100)), raster(canopy))
     assert carried["a"].height > 9.2
     assert carried["a"].height_source == "inferred"
+
+
+def test_a_pole_at_an_end_or_a_bend_is_stayed_against_the_pull() -> None:
+    supports = {each.id: each for each in (pole("a", 10), pole("b", 100), pole("c", 190, 120))}
+    _, carried = hang([line(["a", "b", "c"])], supports)
+    assert carried["a"].attrs["stay"] == pytest.approx(270)
+    # Its wires go off to the west and to the north-east, so it is held from the south.
+    assert carried["b"].attrs["stay"] == pytest.approx(157.5, abs=1)
+    straight = {each.id: each for each in (pole("a", 10), pole("b", 100), pole("c", 190, 31))}
+    assert "stay" not in hang([line(["a", "b", "c"])], straight)[1]["b"].attrs
