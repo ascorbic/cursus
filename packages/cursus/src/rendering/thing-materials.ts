@@ -41,6 +41,8 @@ export interface PlacedThing {
 	distance: Node<"float">;
 }
 
+/** Half a thickness in metres from which a piece is as good as solid at any distance. */
+const THICKEST = 254 * THICKNESS;
 /** Radians across that no piece is drawn thinner than. */
 const LEAST = 0.00042;
 
@@ -194,7 +196,9 @@ function createLatticeMaterial(uniforms: ThingUniforms): MeshLambertNodeMaterial
 	const material = createThingMaterial(uniforms);
 	const half = attribute<"vec4">("thingLook", "vec4").w.mul(255 * THICKNESS);
 	const wide = placeThing(uniforms).distance.mul(LEAST);
-	seeThrough(material, varying(half.div(max(half, wide)).clamp(0.02, 1)));
+	// A byte holds no more than `THICKEST`, and 0 is for what is never made wider.
+	const faint = half.greaterThan(0).and(half.lessThan(THICKEST));
+	seeThrough(material, varying(select(faint, half.div(max(half, wide)).max(0.02), float(1))));
 	return material;
 }
 

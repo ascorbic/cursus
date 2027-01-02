@@ -39,9 +39,30 @@ export interface LatticeLooks {
 }
 
 /**
- * The legs of a tower and the crosses between them, which are all of steel angle: a flat side
- * seen from any way, with nothing behind it.
+ * A length of steel angle, in metres across. It is a square tube on its edge, as what a material
+ * makes wider from far off has to be round: a flat side only moves towards the viewer.
  */
+export function addSteel(shape: Shape, from: Vector, to: Vector, across: number, look: Look): void {
+	shape.tube([from, to], across * 0.55, look, { sides: 4, ends: false });
+}
+
+/** A thin plate that is seen from the side that it faces, along x. Without a thickness it never fades. */
+export function addPlate(
+	shape: Shape,
+	[x, y, z]: Vector,
+	[high, wide]: readonly [number, number],
+	way: 1 | -1,
+	look: Look,
+): void {
+	const at = (up: number, side: number): Vector => [
+		x,
+		y + (up * high) / 2,
+		z + (side * way * wide) / 2,
+	];
+	shape.face([at(-1, 1), at(-1, -1), at(1, -1), at(1, 1)], look);
+}
+
+/** The legs of a tower and the crosses between them. */
 export function addLattice(
 	shape: Shape,
 	taper: Taper,
@@ -54,17 +75,16 @@ export function addLattice(
 		const [x, z] = CORNERS[k % 4]!;
 		return [x * half, y, z * half];
 	};
-	const thin = { ends: false };
 	for (let k = 0; k < 4; k++) {
 		for (let n = 1; n < taper.length; n++) {
 			const [low, high] = [taper[n - 1]![0], taper[n]![0]];
-			shape.bar(corner(k, low), corner(k, high), [leg, leg], look, thin);
+			addSteel(shape, corner(k, low), corner(k, high), leg, look);
 		}
 		for (let n = 1; n < heights.length; n++) {
 			const [low, high] = [heights[n - 1]!, heights[n]!];
-			shape.bar(corner(k, low), corner(k + 1, high), [brace, brace * 0.5], look, thin);
-			shape.bar(corner(k + 1, low), corner(k, high), [brace, brace * 0.5], look, thin);
-			if (rails) shape.bar(corner(k, high), corner(k + 1, high), [brace, brace * 0.5], look, thin);
+			addSteel(shape, corner(k, low), corner(k + 1, high), brace, look);
+			addSteel(shape, corner(k + 1, low), corner(k, high), brace, look);
+			if (rails) addSteel(shape, corner(k, high), corner(k + 1, high), brace, look);
 		}
 	}
 }

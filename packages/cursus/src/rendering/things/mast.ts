@@ -1,6 +1,6 @@
 import type { ThingRecord } from "../../data/vectors.ts";
 import { type Block, chance, defineForm, wordOf } from "./form.ts";
-import { addLattice, halfAt, panelsOf, type Taper } from "./lattice.ts";
+import { addLattice, addSteel, halfAt, panelsOf, type Taper } from "./lattice.ts";
 import { type Look, Shape, type Vector } from "./shape.ts";
 
 interface MastModel {
@@ -213,12 +213,12 @@ export const mast = defineForm<MastModel>({
 		if (!whole) return shape.finish();
 		// A ladder up the inside, with the cables beside it.
 		for (const z of [-0.19, 0.19]) {
-			shape.bar([0, 0, z], [0, end, z], [0.045, 0.012], STEEL, { ends: false });
+			addSteel(shape, [0, 0, z], [0, end, z], 0.03, STEEL);
 		}
 		for (let y = 0.3; y < end; y += top > 30 ? 0.6 : 0.3) {
-			shape.bar([0, y, -0.19], [0, y, 0.19], [0.02, 0.02], STEEL, { ends: false });
+			addSteel(shape, [0, y, -0.19], [0, y, 0.19], 0.02, STEEL);
 		}
-		shape.bar([0.1, 0, 0.3], [0.1, end, 0.3], [0.16, 0.05], DARK, { ends: false });
+		addSteel(shape, [0.1, 0, 0.3], [0.1, end, 0.3], 0.11, DARK);
 		return shape.finish();
 	},
 	blocks(thing): readonly Block[] {

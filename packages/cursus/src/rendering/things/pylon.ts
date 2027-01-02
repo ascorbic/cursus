@@ -1,6 +1,6 @@
 import type { ThingRecord } from "../../data/vectors.ts";
 import { type Block, defineForm, wordOf } from "./form.ts";
-import { addLattice, halfAt, panelsOf, type Taper } from "./lattice.ts";
+import { addLattice, addPlate, addSteel, halfAt, panelsOf, type Taper } from "./lattice.ts";
 import { pole } from "./pole.ts";
 import { layoutOf, POWER_LAYOUTS } from "./power-layouts.ts";
 import { type Look, Shape, type Vector } from "./shape.ts";
@@ -106,8 +106,6 @@ function addArm(
 	const [half, high] = [halfAt(taper, y), Math.min(y + rise, top)];
 	const narrow = halfAt(taper, high);
 	const tip: Vector = [0, y, across];
-	const thin = { ends: false };
-	const size = [arm, arm] as const;
 	const along = (from: Vector, share: number): Vector => [
 		from[0] * (1 - share),
 		from[1] + (y - from[1]) * share,
@@ -120,23 +118,23 @@ function addArm(
 			[way * half, y, side * half],
 			[way * narrow, high, side * narrow],
 		];
-		shape.bar(low, tip, size, STEEL, thin);
-		shape.bar(upper, tip, size, STEEL, thin);
+		addSteel(shape, low, tip, arm, STEEL);
+		addSteel(shape, upper, tip, arm, STEEL);
 		bottoms.push(low);
 		tops.push(upper);
 	}
 	if (!whole) return;
-	const light = [arm * 0.6, arm * 0.35] as const;
+	const light = arm * 0.6;
 	const bays = 4;
 	for (let k = 0; k < bays; k++) {
 		const [here, next] = [k / bays, (k + 1) / bays];
 		for (const way of [0, 1] as const) {
 			// Up and down each side of it, and to and fro across its floor.
-			shape.bar(along(bottoms[way]!, here), along(tops[way]!, next), light, STEEL, thin);
-			if (k > 0) shape.bar(along(bottoms[way]!, here), along(tops[way]!, here), light, STEEL, thin);
+			addSteel(shape, along(bottoms[way]!, here), along(tops[way]!, next), light, STEEL);
+			if (k > 0) addSteel(shape, along(bottoms[way]!, here), along(tops[way]!, here), light, STEEL);
 		}
 		const from = k % 2;
-		shape.bar(along(bottoms[from]!, here), along(bottoms[1 - from]!, next), light, STEEL, thin);
+		addSteel(shape, along(bottoms[from]!, here), along(bottoms[1 - from]!, next), light, STEEL);
 	}
 }
 
@@ -260,8 +258,8 @@ export const pylon = defineForm<PylonModel | { pole: unknown }>({
 				shape.tube(ring, 0.006, IRON, { sides: 3, ends: false });
 			}
 			const at = halfAt(taper, 2.9) + 0.02;
-			for (const way of [-1, 1]) {
-				shape.box([way * at, 2.9, at * 0.72], [0.01, 0.42, 0.3], WARNING);
+			for (const way of [-1, 1] as const) {
+				addPlate(shape, [way * at, 2.9, at * 0.72], [0.42, 0.3], way, WARNING);
 			}
 		}
 		return shape.finish();
