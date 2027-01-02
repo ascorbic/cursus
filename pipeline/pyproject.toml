@@ -45,7 +45,17 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["brotli", "boto3.*", "botocore.*", "pyarrow.*", "rasterio.*", "shapely.*", "anthropic.*", "mapbox_vector_tile.*", "PIL.*"]
+module = [
+	"brotli",
+	"boto3.*",
+	"botocore.*",
+	"pyarrow.*",
+	"rasterio.*",
+	"shapely.*",
+	"anthropic.*",
+	"mapbox_vector_tile.*",
+	"PIL.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
