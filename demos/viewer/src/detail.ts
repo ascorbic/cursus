@@ -20,6 +20,10 @@ const MOST_SLOW = 0.25;
 /** Windows in a row that must be slow to step down, and that must be good to step up. */
 const SLOW_WINDOWS = 3;
 const GOOD_WINDOWS = 15;
+/** How many times longer the good spell has to be for each time that a level has been too slow already. */
+const PATIENCE = 4;
+/** Windows in a row that a level must be good for all such times to be forgotten. */
+const FORGOTTEN = 150;
 /** Milliseconds for which frames are not judged after something has arrived, or the level has changed. */
 const SETTLE = 500;
 const CHANGED = 3000;
@@ -33,9 +37,11 @@ const ENOUGH = 20;
  * a good spell. Frames are judged only while nothing is loading, since what holds
  * them up then is not how much is drawn.
  *
- * It never goes above the level that it started with. A level that has been too
- * slow twice is not gone back to, so it cannot go to and fro for ever. A device
- * that cannot keep up even without detail ends with none.
+ * It never goes above the level that it started with. Each time that a level has been
+ * too slow, it waits four times longer before it goes back: half a minute, two minutes, eight and
+ * so on. So a device that cannot keep up hardly ever tries, but one that was only busy with
+ * something else for a while gets its detail back. A device that cannot keep up even without detail
+ * ends with none.
  */
 export class DetailGovernor {
 	/** Milliseconds between refreshes of the display; see `measureRefresh`. */
@@ -82,12 +88,12 @@ export class DetailGovernor {
 			this.#tooSlow.set(level, (this.#tooSlow.get(level) ?? 0) + 1);
 			return LEVELS[at - 1]!;
 		}
+		if (this.#goodWindows >= FORGOTTEN) this.#tooSlow.delete(level);
 		const above = LEVELS[at + 1];
-		const mayRise =
-			above !== undefined &&
-			at < LEVELS.indexOf(this.#highest) &&
-			(this.#tooSlow.get(above) ?? 0) < 2;
-		return mayRise && this.#goodWindows >= GOOD_WINDOWS ? above : level;
+		if (above === undefined || at >= LEVELS.indexOf(this.#highest)) return level;
+		const failures = this.#tooSlow.get(above) ?? 0;
+		const enough = GOOD_WINDOWS * PATIENCE ** Math.max(0, failures - 1);
+		return this.#goodWindows >= enough ? above : level;
 	}
 
 	#startWindow(): void {

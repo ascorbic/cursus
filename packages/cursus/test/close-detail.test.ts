@@ -1,4 +1,11 @@
-import { type BufferAttribute, type Mesh, type Object3D, PerspectiveCamera } from "three/webgpu";
+import {
+	type BufferAttribute,
+	EqualDepth,
+	type Material,
+	type Mesh,
+	type Object3D,
+	PerspectiveCamera,
+} from "three/webgpu";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import {
 	CloseDetail,
@@ -135,6 +142,32 @@ describe("CloseDetail", () => {
 		const suns = light.object.children.filter((each) => each.castShadow);
 		expect(suns).toHaveLength(1);
 	}, 30_000);
+
+	it("draws each batch of trees twice from the same buffers, and before the ground", () => {
+		const near: Mesh[] = [];
+		const ground: Mesh[] = [];
+		detail.object.traverse((each) => {
+			if (each.name === "near trees" && each.layers.test(camera.layers)) near.push(each as Mesh);
+		});
+		terrain.object.traverse((each) => {
+			if ((each as Mesh).isMesh) ground.push(each as Mesh);
+		});
+		expect(near.length).toBeGreaterThan(0);
+		const depths = near.filter(({ material }) => !(material as Material).colorWrite);
+		const lit = near.filter(({ material }) => (material as Material).colorWrite);
+		expect(lit).toHaveLength(depths.length);
+		const first = Math.min(...lit.map(({ renderOrder }) => renderOrder));
+		for (const each of depths) {
+			expect(each.renderOrder).toBeLessThan(first);
+			expect(lit.filter(({ geometry }) => geometry === each.geometry)).toHaveLength(1);
+		}
+		for (const { material } of lit) {
+			expect(material).toMatchObject({ depthFunc: EqualDepth, depthWrite: false });
+		}
+		for (const each of near) {
+			for (const { renderOrder } of ground) expect(each.renderOrder).toBeLessThan(renderOrder);
+		}
+	});
 
 	it("keeps the types of what it has sent to the GPU, which a new material needs", async () => {
 		const before = types(terrain.object, standing.object, detail.object);

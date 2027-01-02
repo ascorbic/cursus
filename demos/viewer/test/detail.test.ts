@@ -79,15 +79,41 @@ describe("DetailGovernor", () => {
 		expect(levels).toEqual(["low", "off", "low"]);
 	});
 
-	it("cannot go to and fro", () => {
+	it("tries a level that is too slow less and less often", () => {
 		const { run, levels } = start("high");
-		// Slow at every level but none, whatever it does.
-		for (let n = 0; n < 3600; n++) run(1, levels.at(-1) === "off" ? 16.7 : 40);
-		expect(levels.length).toBeLessThanOrEqual(9);
-		const settled = levels.length;
-		for (let n = 0; n < 3600; n++) run(1, levels.at(-1) === "off" ? 16.7 : 40);
-		expect(levels).toHaveLength(settled);
-		expect(levels.at(-1)).toBe("off");
+		// Two hours in which only the lowest level of all is fast enough.
+		const hour = () => {
+			const before = levels.length;
+			for (let n = 0; n < 3600; n++) run(1, levels.at(-1) === "off" ? 16.7 : 40);
+			return levels.length - before;
+		};
+		expect(hour()).toBeLessThanOrEqual(12);
+		expect(hour()).toBeLessThanOrEqual(2);
+	});
+
+	it("gets back to what it can keep up with after other programs have held it up", () => {
+		const { run, levels } = start("high");
+		for (let n = 0; n < 3; n++) {
+			run(12, 40);
+			expect(levels.at(-1)).toBe("low");
+			// Each time it waits for longer, but it does not give up.
+			expect(run(25, 16.7)).toBe("low");
+			expect(run(600, 16.7)).toBe("high");
+		}
+	});
+
+	it("settles on high where high is as fast as the display, and on low where only low is", () => {
+		// Milliseconds of work at each level, and a display that shows a frame at its next refresh.
+		const shown = (work: number) => Math.ceil(work / 16.7) * 16.7;
+		const settle = (high: number, low: number) => {
+			const { run, levels } = start("high");
+			for (let n = 0; n < 1200; n++) run(1, shown(levels.at(-1) === "high" ? high : low));
+			return { last: levels.at(-1), changes: levels.length - 1 };
+		};
+		expect(settle(15.5, 8)).toEqual({ last: "high", changes: 0 });
+		const { last, changes } = settle(17.5, 8);
+		expect(last).toBe("low");
+		expect(changes).toBeLessThanOrEqual(7);
 	});
 
 	it("goes by the display's own interval", () => {
