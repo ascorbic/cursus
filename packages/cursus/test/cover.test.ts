@@ -15,10 +15,12 @@ import {
 	type CoverInput,
 	COUNT_STEPS,
 	countWithin,
+	DARK_PICTURE,
 	fade,
 	FADE_START,
 	PATCH,
 	PATCH_MARGIN,
+	SORTS_PICTURE,
 	SURFACES,
 	surfaceTable,
 	TRACK_REACH,
@@ -41,8 +43,13 @@ const NAMES = [
 	"something_new",
 	"worn_tarmac",
 	"grassy_track",
+	"dark_tarmac",
 ];
-const SORT_OF: Record<string, string> = { worn_tarmac: "tarmac", grassy_track: "chalk_track" };
+const SORT_OF: Record<string, string> = {
+	worn_tarmac: "tarmac",
+	grassy_track: "chalk_track",
+	dark_tarmac: "tarmac",
+};
 const TABLE: Record<string, GroundClass> = Object.fromEntries(
 	NAMES.map((name, code) => [
 		String(code),
@@ -280,7 +287,7 @@ describe("buildSurfaces", () => {
 
 	/** What the third picture has for a place: the share in good repair, and the road's angle. */
 	const road = (pictures: Uint8Array, a: number, b: number) => {
-		const [good, x, y] = pictures.subarray((size * size * 2 + b * size + a) * 4);
+		const [good, x, y] = pictures.subarray((size * size * SORTS_PICTURE + b * size + a) * 4);
 		return {
 			good: good! / 255,
 			angle: x === 128 && y === 128 ? undefined : Math.atan2(y! - 128, x! - 128) / 2,
@@ -293,6 +300,17 @@ describe("buildSurfaces", () => {
 			[1, 0.75, 0.25, 0].map((value) => Math.round(value * 255) / 255),
 		);
 		for (let a = 0; a < size; a++) expect(share(pictures, a, 9, "tarmac")).toBe(1);
+	});
+
+	it("tells dark tarmac from other good tarmac, where a way's own edge is known too", () => {
+		const classAt = (a: number) => (a < 16 ? "dark_tarmac" : "tarmac");
+		const dark = (pictures: Uint8Array, a: number) =>
+			pictures[(size * size * DARK_PICTURE + 9 * size + a) * 4 + 2]! / 255;
+		const pictures = build(classAt);
+		expect([12, 15, 16, 19].map((a) => dark(pictures, a))).toEqual(
+			[1, 0.75, 0.25, 0].map((value) => Math.round(value * 255) / 255),
+		);
+		expect(road(pictures, 12, 9).good).toBe(1);
 	});
 
 	it("has the chalk showing in worn ground, and not in ploughed soil", () => {
@@ -350,7 +368,7 @@ describe("buildSurfaces", () => {
 		const made = surfaceTable(table);
 		const bare = Object.keys(table).filter(
 			(code) =>
-				made.subarray(Number(code) * 7, Number(code) * 7 + 4).reduce((a, b) => a + b) < 0.99,
+				made.subarray(Number(code) * 8, Number(code) * 8 + 4).reduce((a, b) => a + b) < 0.99,
 		);
 		expect(bare.map((code) => table[code]!.name).sort()).toEqual(["building", "water"]);
 	});

@@ -95,6 +95,26 @@ export function rankOf({ highway, class: kind, roundabout }: RoadWay): number {
 	return kind === "way.road.major" ? RANKS.primary! : kind === "way.road.minor" ? STREET : 0;
 }
 
+/**
+ * The ways whose tarmac is on a deck. Besides those that it carries they are what
+ * these go on into, and so on, as a deck laps on to the road beyond the ends of
+ * the way that is mapped as the bridge.
+ */
+export function waysOnDeck(
+	ways: readonly RoadWay[],
+	{ carries, under }: { carries: readonly string[]; under: readonly string[] },
+): RoadWay[] {
+	const found = new Set(ways.filter(({ id }) => carries.includes(id)));
+	// A set that grows as it is gone through has what was added too.
+	for (const { nodes } of found) {
+		for (const other of ways) {
+			if (under.includes(other.id) || found.has(other)) continue;
+			if (other.nodes.some((node) => node !== null && nodes.includes(node))) found.add(other);
+		}
+	}
+	return [...found];
+}
+
 /** Most that rounding a corner moves a line from where it was mapped, in metres. */
 const MOST_MOVED = 0.4;
 /** Furthest from a corner that rounding it starts, in metres. */

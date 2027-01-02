@@ -89,6 +89,8 @@ TABLE = (
     # Two lines where wheels run, with grass between them. It is one class over all of the track, as
     # lines a metre wide would come and go on samples a metre apart. What draws it adds the grass.
     GroundClass(19, "grassy_track", 95, sort_of="chalk_track"),
+    # In good repair, and darker and more even than other roads.
+    GroundClass(20, "dark_tarmac", 108, sort_of="tarmac"),
 )
 CODES = {each.name: each.code for each in TABLE}
 NO_DATA = 0
@@ -138,6 +140,9 @@ SMOOTH = frozenset({"excellent", "good"})
 ROUGH = frozenset({"bad", "very_bad", "horrible", "very_horrible", "impassable"})
 # Roads that are streets, whoever owns them.
 STREETS = frozenset({"highway=living_street", "highway=residential"})
+# Roads that are surfaced for heavy traffic, and oftener. In the lidar's intensity the A303 is the
+# darkest road on six tiles, and in photographs it is darker and less brown than the rest.
+TRUNK = frozenset({"highway=motorway", "highway=motorway_link", "highway=trunk"})
 # A minor road that the public cannot use is a military, farm or works road.
 CLOSED = frozenset({"agricultural", "forestry", "military", "no", "permit", "private"})
 # The classes that grass ways leave as they are, and that they turn others into.
@@ -158,10 +163,11 @@ class Laid(Enum):
     CHALK = "chalk_track"
     WORN = "worn_tarmac"
     TARMAC = "tarmac"
+    DARK = "dark_tarmac"
 
     @property
     def is_sealed(self) -> bool:
-        return self in (Laid.WORN, Laid.TARMAC)
+        return self in (Laid.WORN, Laid.TARMAC, Laid.DARK)
 
 
 @dataclass(frozen=True)
@@ -190,7 +196,7 @@ PAINTING = Painting()
 # The one class that a way has all over a deck, for those whose marks on the ground are in parts.
 ON_DECK = {Laid.GRASS: "grassland"}
 # The classes that go on under a deck.
-PASSES = ("tarmac", "worn_tarmac", "chalk_track", "grassy_track", "path", "water")
+PASSES = ("tarmac", "dark_tarmac", "worn_tarmac", "chalk_track", "grassy_track", "path", "water")
 
 
 def laid(way: Version | Observation) -> Laid:
@@ -213,22 +219,27 @@ def laid(way: Version | Observation) -> Laid:
 
 
 def ground_of(way: Version | Observation) -> str:
-    """The name of the ground class that a way is made of."""
+    """The name of the ground class that a way is made of. Dark tarmac is only `tarmac` here, as it
+    is for how good the road is that this is read."""
     kind = laid(way)
+    if kind is Laid.DARK:
+        return Laid.TARMAC.value
     return ON_DECK.get(kind, kind.value)
 
 
 def sealed(way: Version | Observation) -> Laid:
     """How good the surface of a sealed way is, from its smoothness, then from who looks after it.
+    Trunk roads in good repair are dark.
 
     Main roads, streets and public lanes are in good repair. Service roads, tracks, paths and
     minor roads that are closed to the public are worn.
     """
     smoothness = way.attrs.get("smoothness")
+    good = Laid.DARK if way.attrs.get("value") in TRUNK else Laid.TARMAC
     if smoothness in SMOOTH or smoothness in ROUGH:
-        return Laid.TARMAC if smoothness in SMOOTH else Laid.WORN
+        return good if smoothness in SMOOTH else Laid.WORN
     if way.class_ == "way.road.major" or way.attrs.get("value") in STREETS:
-        return Laid.TARMAC
+        return good
     public = way.class_ == "way.road.minor" and way.attrs.get("access") not in CLOSED
     return Laid.TARMAC if public else Laid.WORN
 
@@ -274,7 +285,7 @@ def paint_ways(
         tile,
         [
             (shape, CODES[kind.value])
-            for kind in (Laid.WHEELS, Laid.PATH, Laid.CHALK, Laid.WORN, Laid.TARMAC)
+            for kind in (Laid.WHEELS, Laid.PATH, Laid.CHALK, Laid.WORN, Laid.TARMAC, Laid.DARK)
             for shape in found[kind]
         ],
     )

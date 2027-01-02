@@ -631,17 +631,18 @@ function linear(value: number): number {
 export const SURFACES = ["turf", "chalk", "tarmac", "soil"] as const;
 type SurfaceName = (typeof SURFACES)[number];
 /** Numbers for each class in `surfaceTable`: its shares of `SURFACES`, then how much of it is each of `SORTS`. */
-const SHARES = SURFACES.length + 3;
+const SHARES = SURFACES.length + 4;
 const CHALK = SURFACES.indexOf("chalk");
 const TARMAC = SURFACES.indexOf("tarmac");
 const GOOD = SURFACES.length;
 const CHALKY = GOOD + 1;
 const GRASSY = CHALKY + 1;
+const DARK = GRASSY + 1;
 /**
  * Parts of a surface that look different: tarmac in good repair, soil with the
- * chalk showing, and tracks with grass between the wheels.
+ * chalk showing, tracks with grass between the wheels, and tarmac that is dark.
  */
-const SORTS = ["good", "chalky", "grassy"] as const;
+const SORTS = ["good", "chalky", "grassy", "dark"] as const;
 
 /** What each class is made of close up. Those not here have no detail. */
 const SURFACE_OF: Readonly<
@@ -663,6 +664,7 @@ const SURFACE_OF: Readonly<
 	chalk_track: { chalk: 1 },
 	grassy_track: { chalk: 1, grassy: 1 },
 	tarmac: { tarmac: 1, good: 1 },
+	dark_tarmac: { tarmac: 1, good: 1, dark: 1 },
 	worn_tarmac: { tarmac: 1 },
 };
 
@@ -709,8 +711,9 @@ export const EDGE_SPAN = 2;
 const EDGE_LOOK = 6;
 /** Pictures that `buildSurfaces` makes. */
 export const SURFACE_PICTURES = 4;
-/** Which of them has how good tarmac is, from 0. */
+/** Which of them has how good tarmac is, in red, and which has how dark it is, in blue, from 0. */
 export const SORTS_PICTURE = 2;
+export const DARK_PICTURE = 3;
 
 /**
  * Turns a square of classes into `SURFACE_PICTURES` pictures, one after the
@@ -722,7 +725,8 @@ export const SORTS_PICTURE = 2;
  * in good repair, in red, and which way the road runs, in green and blue, as the
  * cosine and sine of twice its angle about a middle of 128, with the share that
  * is chalky soil in alpha; and how far it is a verge, in red, with the share
- * that is a track with grass down its middle in green. Meant to run in a worker.
+ * that is a track with grass down its middle in green, and the share
+ * that is dark tarmac in blue. Meant to run in a worker.
  */
 export function buildSurfaces({
 	codes,
@@ -789,6 +793,7 @@ export function buildSurfaces({
 			pictures[road + 3] = Math.round(sum[CHALKY]! * 255);
 			if (verge) pictures[size * size * 12 + k] = Math.round(verge[sample]! * 255);
 			pictures[size * size * 12 + k + 1] = Math.round(sum[GRASSY]! * 255);
+			pictures[size * size * 12 + k + 2] = Math.round(sum[DARK]! * 255);
 			pictures[road + 1] = 128 + (turn === undefined ? 0 : Math.round(Math.cos(turn * 2) * 127));
 			pictures[road + 2] = 128 + (turn === undefined ? 0 : Math.round(Math.sin(turn * 2) * 127));
 		}
@@ -821,6 +826,7 @@ function takeEdge(
 	const sealed = edgeShare(roads.edge[sample]!);
 	const before = sum[TARMAC]!;
 	const repair = before > 0.05 ? sum[GOOD]! / before : roads.good[sample]!;
+	const dark = before > 0.05 ? sum[DARK]! / before : 0;
 	let others = 1 - before;
 	// Not on the road itself, where nothing else shows.
 	const look = sealed < 1 && others < 0.02 ? BESIDE_LOOK : 0;
@@ -841,6 +847,7 @@ function takeEdge(
 	for (let n = 0; n < SHARES; n++) sum[n]! *= scale;
 	sum[TARMAC] = sealed;
 	sum[GOOD] = sealed * repair;
+	sum[DARK] = sealed * dark;
 }
 
 /**

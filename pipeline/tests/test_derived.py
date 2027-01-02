@@ -23,6 +23,7 @@ from cursus_pipeline.classes import (
     by_priority,
     clean_crops,
     coverage,
+    ground_of,
     laid,
     observed_cover,
     paint_ways,
@@ -219,7 +220,8 @@ def test_the_surface_of_a_way(class_: str, attrs: Attributes, expected: Laid) ->
     ("tags", "expected"),
     [
         ({"highway": "primary"}, "tarmac"),
-        ({"highway": "trunk", "access": "no"}, "tarmac"),
+        ({"highway": "trunk", "access": "no"}, "dark_tarmac"),
+        ({"highway": "trunk", "smoothness": "bad"}, "worn_tarmac"),
         ({"highway": "tertiary"}, "tarmac"),
         ({"highway": "unclassified"}, "tarmac"),
         ({"highway": "unclassified", "access": "permissive"}, "tarmac"),
@@ -248,7 +250,10 @@ def test_the_grade_of_tarmac(tags: dict[str, str], expected: str) -> None:
     """From the map's own tags, through the attributes that features keep."""
     [(_, class_)] = roles(tags)
     line = shapely.LineString([(X, Y), (X + 10, Y)])
-    assert laid(version(class_, line, attributes("way", tags))).value == expected
+    way = version(class_, line, attributes("way", tags))
+    assert laid(way).value == expected
+    # A client goes by this for whether a way is in good repair, which a dark road is.
+    assert ground_of(way) == expected.replace("dark_", "")
 
 
 @pytest.mark.parametrize("order", [("f_a", "f_b"), ("f_b", "f_a")])

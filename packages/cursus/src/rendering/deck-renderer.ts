@@ -26,10 +26,15 @@ import type { Deck } from "../data/deck.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { buildDeckMesh } from "../streaming/deck-mesh.ts";
 import { buildGroundColours, type GroundPalette } from "../streaming/ground-colours.ts";
-import { buildSurfaces, SORTS_PICTURE, surfaceTable } from "../streaming/ground-cover.ts";
+import {
+	buildSurfaces,
+	DARK_PICTURE,
+	SORTS_PICTURE,
+	surfaceTable,
+} from "../streaming/ground-cover.ts";
 import { buildRoadField } from "../streaming/road-field.ts";
 import { RoadWays } from "../streaming/road-ways.ts";
-import { joinRoads } from "../streaming/roads.ts";
+import { joinRoads, waysOnDeck } from "../streaming/roads.ts";
 import { inSunlight } from "./daylight.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { groundShade } from "./material.ts";
@@ -198,6 +203,7 @@ export class DeckRenderer {
 		const shares = new Float32Array(count * 4);
 		const sorts = new Float32Array(count * 4);
 		const sorted = surfaces.subarray(SORTS_PICTURE * size * size * 4);
+		const darkness = surfaces.subarray(DARK_PICTURE * size * size * 4);
 		const colour = new Color();
 		const at = (pixels: Uint8Array, a: number, b: number, n: number) =>
 			pixels[(Math.min(b, size - 1) * size + Math.min(a, size - 1)) * 4 + n]! / 255;
@@ -214,10 +220,7 @@ export class DeckRenderer {
 				[0, 1, 2, 3].map((n) => blend(surfaces, n)),
 				k * 4,
 			);
-			sorts.set(
-				[0, 1, 2, 3].map((n) => blend(sorted, n)),
-				k * 4,
-			);
+			sorts.set([blend(sorted, 0), blend(darkness, 2), 0, blend(sorted, 3)], k * 4);
 		}
 		return { ground, shares, sorts };
 	}
@@ -228,7 +231,7 @@ export class DeckRenderer {
 		const found = this.#ways.around(grid.toEasting(i), grid.toNorthing(j), metres);
 		if (!found) return undefined;
 		return buildRoadField({
-			roads: joinRoads(found.ways.filter(({ id }) => record.carries.includes(id))),
+			roads: joinRoads(waysOnDeck(found.ways, record)),
 			decks: [],
 			size,
 			spacing: grid.spacing,

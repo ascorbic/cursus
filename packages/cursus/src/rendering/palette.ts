@@ -38,6 +38,8 @@ export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	// Main roads and streets are in good repair, but have been there for years and are bleached to a
 	// warm grey. The rest are paler still, broken and patched.
 	tarmac: { colour: "#716f6b", varies: 0.15 },
+	// The A303, which is laid again oftener.
+	dark_tarmac: { colour: "#4d4e50", varies: 0.1 },
 	worn_tarmac: { colour: "#837f78", varies: 0.25 },
 	// Worn ground on the chalk is pale and chalky, not the brown of ploughed soil.
 	bare_ground: { colour: "#9e9580", varies: 0.35 },

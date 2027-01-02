@@ -27,6 +27,7 @@ import {
 	rankOf,
 	type RoadDeck,
 	type RoadWay,
+	waysOnDeck,
 } from "../src/streaming/roads.ts";
 
 const SIZE = 200;
@@ -865,6 +866,56 @@ describe("buildLines", () => {
 			marks.slice(from * 10, to * 10).replaceAll(".", "").length / (to - from) / 10;
 		expect(share(70, 130)).toBeGreaterThan(0.6);
 		expect(share(0, 45)).toBeLessThan(0.45);
+	});
+
+	it("has tarmac all along a deck that laps on to the road beyond the bridge, and not that beneath", () => {
+		const bridge = way(
+			"f_2",
+			[
+				[90, 50],
+				[105, 50],
+			],
+			{ nodes: ["p", "q"] },
+		);
+		const ways = [
+			way(
+				"f_1",
+				[
+					[0, 50],
+					[90, 50],
+				],
+				{ nodes: ["a", "p"] },
+			),
+			bridge,
+			way(
+				"f_3",
+				[
+					[105, 50],
+					[107, 50],
+				],
+				{ nodes: ["q", "r"], width: 7 },
+			),
+			way(
+				"f_4",
+				[
+					[107, 50],
+					[199, 50],
+				],
+				{ nodes: ["r", "b"] },
+			),
+			way(
+				"f_5",
+				[
+					[97, 0],
+					[97, 199],
+				],
+				{ nodes: ["c", "d"] },
+			),
+		];
+		const on = waysOnDeck(ways, { carries: ["f_2"], under: ["f_5"] });
+		expect(on.map(({ id }) => id).sort()).toEqual(["f_1", "f_2", "f_3", "f_4"]);
+		const all = field(on, { onDeck: true, isSealed: () => true });
+		for (let x = 78; x < 120; x++) expect(all.edge[50 * SIZE + x], `${x}`).toBeLessThan(-3);
 	});
 
 	it("tells a road on a deck from one beneath", () => {

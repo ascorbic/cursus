@@ -111,6 +111,7 @@ const GRASSY_TRACK = colour(GROUND_COLOURS.grassy_track!.colour);
 /** Between the wheels of a track that is seldom used. */
 const UNUSED_GRASS = colour(GROUND_COLOURS.rough_grassland!.colour);
 const TARMAC = colour(GROUND_COLOURS.tarmac!.colour);
+const DARK_TARMAC = colour(GROUND_COLOURS.dark_tarmac!.colour);
 const WORN_TARMAC = colour(GROUND_COLOURS.worn_tarmac!.colour);
 const CHALK = colour("#a8a497");
 const DAMP_CHALK = colour("#908672");
@@ -727,7 +728,9 @@ export class DetailSurfaces {
 			const good = smoothstep(0.42, 0.58, repair).toVar();
 			/** Of the soil here, how much has the chalk showing. */
 			const chalky = sorts.w.div(shares.w.max(0.01)).clamp().toVar();
-			const tarmacs = mix(WORN_TARMAC, TARMAC, good).toVar();
+			/** Of the tarmac here, how much is of the dark sort, as that of trunk roads is. */
+			const dark = (own?.sorts.y ?? last.z).div(shares.z.max(0.01)).clamp().toVar();
+			const tarmacs = mix(mix(WORN_TARMAC, TARMAC, good), DARK_TARMAC, dark).toVar();
 			/** Metres from the edge of the tarmac, and of where vehicles go: below 0 on it. */
 			const edgeBy = (share: Node<"float">) =>
 				float(0.5)
@@ -771,7 +774,7 @@ export class DetailSurfaces {
 			const spread = shares.y.add(shares.z).mul(near).mul(0.6).min(0.45).toVar();
 			const ways = mix(WAY_CHALK, GRASSY_TRACK, grassy)
 				.mul(shares.y)
-				.add(mix(WORN_TARMAC, TARMAC, repair.clamp()).mul(shares.z))
+				.add(mix(mix(WORN_TARMAC, TARMAC, repair.clamp()), DARK_TARMAC, dark).mul(shares.z))
 				.div(shares.y.add(shares.z).max(0.01));
 			const shown = base(
 				ragged,
