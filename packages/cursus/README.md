@@ -79,7 +79,7 @@ light.update(camera, terrain);
 
 Beyond the shadows, ground beneath trees is darkened instead. Grass and flowers take shadows and cast none. Ground casts them only where a tile is somewhere steeper than the sun's rays. A material of your own in the same scene must measure distances from `terrain.viewer`, and not from three.js's `cameraPosition`, which is the sun's while shadows are drawn. Have a mesh of your own cast shadows with `inSunlight(mesh)`.
 
-`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges, uneven faces and a slight spread at the foot, within about a decimetre of their recorded shapes, with bluestones worn rounder than sarsens, and dims the light of the sky at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and dims the light of the sky beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
+`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges, uneven faces and a slight spread at the foot, within about a decimetre of their recorded shapes (and the Heel Stone within three), with bluestones worn rounder than sarsens, fallen stones hollowed on top, and a stone that comes nearly to a point, which only the Heel Stone does, drawn as an unworked boulder, and dims the light of the sky at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and dims the light of the sky beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
 
 ```ts
 import { CloseDetail } from "@ascorbic/cursus/rendering";
@@ -144,6 +144,8 @@ Each tree is one of seven forms, stretched to fit its height and crown radius an
 
 A record under 8 m high with a crown whose radius is more than 1.15 times its height is most likely several bushes that were measured as one. It is drawn as four or five thorns that fill most of its outline (`clumpOf`), one of them of the recorded height. What the player collides with is one trunk, at the middle.
 
+A broadleaved tree of no known genus has the leaves of one that is likely for its form, by a hash of its position, so that oaks, ashes, beeches and sycamores differ beside roads too. This is for colour only, and nothing says that it is one. Conifers of no known genus are in stands of pine and stands of spruce.
+
 Sprays of leaves are a fixed size in metres for each form, so a larger tree has more of them and not larger ones, up to the 2,000 that a model has. Only the largest trees have larger sprays, of up to 1.4 m across. Only thorns have blossom, over part of the crown: about a third have none, and few are white over.
 
 A trunk spreads into roots at its foot. Main boughs leave it low down, and divide into branches and then twigs, which end among leaves. From further away the same wood is drawn with fewer sides, and without twigs.
@@ -184,6 +186,10 @@ Hedges are of several sorts, in `streaming/hedge-styles.ts`. Which one comes fro
 The sorts are those that photographs on Mapillary show here. The shares are estimates from about 20 of them, and nothing says what any one hedge is. Trimmed, with long shoots: `1373600350958529` (August 2026) and `672708958835525` (October 2025). Bare at the foot: `334245128575353` (April 2022). Ivy in a village hedge: `661160093185793` (March 2025). Mixed beside a lane: `1494693087528452` (August 2020). The beech is from an earlier survey of the villages.
 
 **Hedges are drawn higher than they are recorded**, by 0.7 m up to 2 m, and by less above that, down to nothing at 3.5 m. This is only for heights from lidar, which was flown early in April and misses the tops of twigs. Of 37 hedges that were also judged by eye in photographs, the middle one is 0.7 m higher there, those recorded under 1.6 m are 1.15 m higher, and those over 3 m are no higher. Collision goes by the recorded height.
+
+A tree that stands in a hedge is in its published heights too, as a tower. `levelled` takes those off: no part is drawn more than one and a half times as high as the lower parts of the same stretch (or 0.7 m more, if that is higher), and its top rises by no more than 0.35 m for each metre along. Hedges go on for 1.3 m below the ground at their middle, for banks. Near the viewer the body of one shrinks back by 0.24 m and is drawn as twigs, behind the sprays of leaves.
+
+Posts of a fence differ in height, lean, thickness and colour, and where wires end or turn a corner there is a stouter one with struts.
 
 There is a field gate, of galvanised tube or timber, in each gap of 3.6 m between two parts of one hedge or fence, as that is what the pipeline leaves for a gate on the map. A gap where a wider way passes through a gate, a gap at the edge of a chunk, and a narrower one for a stile or kissing gate have none. Gates do not stop a player, as fences do not.
 

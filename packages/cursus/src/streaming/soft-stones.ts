@@ -45,6 +45,14 @@ const COBBLE = { corner: 1.75, edge: 2.6, rough: 1.7, top: 1.6 } as const;
  * many metres up.
  */
 const FOOT = { out: 0.05, up: 0.28 } as const;
+/**
+ * A tall stone that comes nearly to a point, by its taper in thousandths, was never worked: it is
+ * a boulder on end, such as the Heel Stone. It is drawn in at the foot, widest below its middle,
+ * and round at the top, with deep hollows. All are shares of its width.
+ */
+const BOULDER = { taper: 450, foot: 0.1, belly: 0.17, edge: 0.3, rough: 0.085 } as const;
+/** A stone that lies down, which is one that is lower than this share of its thickness, is worn into hollows. */
+const LYING = { height: 0.85, hollow: 1.9, rough: 1.5 } as const;
 /** What a held-up stone has for its height above the ground, which is far enough not to matter. */
 const HELD_UP = 9;
 
@@ -202,13 +210,20 @@ function addStone(into: Builder, block: BlockRecord, form: StoneForm, carries: b
 	const dressed = raised ? 0.5 : 1;
 	const cobble = block.material === "bluestone" && !raised;
 	const radius = (form === "fine" ? 0.2 : 0.12) * width * dressed * (cobble ? COBBLE.corner : 1);
-	const rough = 0.05 * width * dressed * (cobble ? COBBLE.rough : 1);
+	const boulder = !raised && block.taper >= BOULDER.taper;
+	const lying = !raised && !boulder && height < thickness * LYING.height;
+	const rough = boulder
+		? BOULDER.rough * width
+		: 0.05 * width * dressed * (cobble ? COBBLE.rough : 1) * (lying ? LYING.rough : 1);
 	/** How far the middle of its faces stands out from a straight line between foot and top. */
 	const belly = raised ? 0 : Math.min(0.03 * width, height * 0.03);
 	const uneven =
 		carries || raised
 			? 0
-			: Math.min(0.11 * Math.min(1, width) * (cobble ? COBBLE.top : 1), height * 0.15);
+			: Math.min(
+					0.11 * Math.min(1, width) * (cobble ? COBBLE.top : 1) * (lying ? LYING.hollow : 1),
+					height * (lying ? 0.45 : 0.15),
+				);
 	const seed = seedOf(block);
 
 	const ring = soften(foot, radius, form);
@@ -216,7 +231,7 @@ function addStone(into: Builder, block: BlockRecord, form: StoneForm, carries: b
 	const ways = outward(ring);
 	// The top's edge is worn round by as much as its outline can be drawn in by without crossing itself.
 	let edge = Math.min(
-		0.12 * width * dressed * (cobble ? COBBLE.edge : 1),
+		(boulder ? BOULDER.edge : 0.12 * dressed * (cobble ? COBBLE.edge : 1)) * width,
 		(height - bottom) * 0.35,
 	);
 	while (edge > 0.01 && crossesItself(ring, ways, edge)) edge *= 0.7;
@@ -279,14 +294,19 @@ function addStone(into: Builder, block: BlockRecord, form: StoneForm, carries: b
 				noise(fromX / 0.9 + 9.1, fromNorth / 0.9 + 9.7, y / 0.9 + 9.3, seed) * 0.7 +
 				noise(fromX / 0.35 + 9.1, fromNorth / 0.35 + 9.7, y / 0.35 + 9.3, seed + 2) * 0.3;
 			// More in some places than others, and none where there is nothing above it to have spread.
-			const spread = raised || share < 0 ? 0 : Math.max(0, 1 - y / FOOT.up) ** 2;
+			const spread = raised || boulder || share < 0 ? 0 : Math.max(0, 1 - y / FOOT.up) ** 2;
 			const packed =
 				spread *
 				FOOT.out *
 				width *
 				Math.min(1, height / 0.8) *
 				(1 + 0.9 * noise(fromX / 0.28 + 4.3, fromNorth / 0.28 + 4.9, 0.5, seed + 3));
-			const out = bump * rough + packed + belly * Math.sin(Math.PI * Math.max(0, portion)) - inset;
+			const upward = Math.max(0, portion);
+			const swell = boulder
+				? width *
+					(BOULDER.belly * Math.sin(Math.PI * upward ** 0.75) - BOULDER.foot * (1 - upward) ** 4)
+				: belly * Math.sin(Math.PI * upward);
+			const out = bump * rough + packed + swell - inset;
 			const [wayX, wayNorth] = ways[k]!;
 			points.push(place([x + wayX * out, north + wayNorth * out], y));
 			// Up the face by the way that the surface goes, so that the texture is not drawn out

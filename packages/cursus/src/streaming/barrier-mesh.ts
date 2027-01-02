@@ -40,6 +40,12 @@ const STEP = 1.6;
 const FAR_STEP = 4;
 /** Metres that everything goes on below the ground, so that no gap shows under it. */
 const FOOTING = 0.4;
+/** The same for hedges, which are wide, and have only the height of the ground at their middle. On a bank one side is lower. */
+const HEDGE_FOOTING = 1.3;
+/** Share of the sprays that are down there, and how deep, so that leaves go down with the bank. */
+const SKIRT = { share: 0.07, deep: 0.7 } as const;
+/** How far inside the outline sprays are at most, in metres. They are darker there. */
+const DEPTH = 0.3;
 
 /** The corners of a hedge's outline that the far mesh has. */
 const FAR_SECTION = [0, 2, 5, 7] as const;
@@ -79,13 +85,33 @@ interface Section {
 }
 
 /** Points at even steps along a barrier, and at both of its ends. */
+/** How much higher than the lower part of a hedge any of it can be, and how steeply its top can rise. */
+const TOP = { times: 1.5, more: 70, rise: 0.35 } as const;
+
+/**
+ * The heights of a hedge along its top, without the trees that stand in it. Lidar
+ * has those as towers, which go straight up and down again.
+ */
+export function levelled(line: BarrierRecord["line"], heights: readonly number[]): number[] {
+	const low = heights.toSorted((a, b) => a - b)[Math.floor(heights.length * 0.3)]!;
+	const most = Math.max(low * TOP.times, low + TOP.more);
+	const found = heights.map((height) => Math.min(height, most));
+	const rise = (k: number) =>
+		Math.hypot(line[k]![0] - line[k - 1]![0], line[k]![1] - line[k - 1]![1]) * TOP.rise;
+	for (let k = 1; k < found.length; k++) found[k] = Math.min(found[k]!, found[k - 1]! + rise(k));
+	for (let k = found.length - 1; k > 0; k--) {
+		found[k - 1] = Math.min(found[k - 1]!, found[k]! + rise(k));
+	}
+	return found;
+}
+
 export function sectionsOf(
 	{ line, heights: recorded, widths, heightSource, class: name }: BarrierRecord,
 	step: number,
 ): Section[] {
 	const heights =
 		name === "barrier.hedge"
-			? recorded.map((height) => height + unmeasured(height, heightSource))
+			? levelled(line, recorded).map((height) => height + unmeasured(height, heightSource))
 			: recorded;
 	const lengths = [0];
 	for (let k = 1; k < line.length; k++) {
@@ -230,7 +256,9 @@ function addHedge(mesh: Mesh, hedge: BarrierRecord, style: HedgeStyle): void {
 			const at = onOutline(
 				section,
 				wide * end * INSIDE,
-				up === 0 ? -FOOTING / Math.max(section.height, 0.5) : high * (0.4 + end * 0.6) * INSIDE,
+				up === 0
+					? -HEDGE_FOOTING / Math.max(section.height, 0.5)
+					: high * (0.4 + end * 0.6) * INSIDE,
 			);
 			// Out from a point in the middle of it, which makes the whole round.
 			const normal = [section.right[0] * out, (up - 0.35) * 1.1, section.right[1] * out] as const;
@@ -372,6 +400,8 @@ const FENCES: Readonly<
 		uprights: 0.16,
 	},
 };
+/** A post that a fence of wire is pulled tight from: where it turns by more than about 20 degrees, and its struts, in metres. */
+const STRAINER = { turn: 0.94, thick: 1.55, strut: 1.5 } as const;
 /** Old wood out of doors is grey, and galvanised wire is pale. */
 const WEATHERED: Colour = [0.24, 0.215, 0.18];
 const WIRE: Colour = [0.33, 0.34, 0.34];
@@ -588,7 +618,9 @@ function spray(
 			const [out, up] = lumpy(style, section, evenly(around, place));
 			if (up < style.bare && random(k, 12) > 0.15 + 0.4 * (up / style.bare)) continue;
 			const ivy = random(k, 13) < style.ivy * (1.35 - 0.7 * Math.min(1, up));
-			const at = onOutline(section, out, up);
+			const skirt = random(k, 19) < SKIRT.share;
+			const at = onOutline(section, skirt ? Math.sign(out) * 0.95 : out, skirt ? 0 : up);
+			if (skirt) at[1] -= SKIRT.deep * random(k, 20);
 			const top = Math.min(1, Math.max(0, (up - 0.75) * 5));
 			// Long shoots stand up out of the top here and there.
 			const [often, long] = style.shoots;
@@ -599,8 +631,11 @@ function spray(
 				from.right[1] * out * (1 - top * 0.6) + (random(k, 5) - 0.5) * 0.7,
 			];
 			const length = Math.hypot(...normal);
-			const swell = random(k, 2) * 0.16 - 0.03;
-			const light = (0.55 + 0.5 * Math.min(1, up * 1.25)) * (0.85 + 0.3 * random(k, 6));
+			// Most are at the surface. Others are further in, and are seen through the gaps.
+			const deep = random(k, 18) < 0.3 && shoot === 0 ? random(k, 2) : 0;
+			const swell = deep > 0 ? -DEPTH * deep : random(k, 2) * 0.16 - 0.03;
+			const light =
+				(0.55 + 0.5 * Math.min(1, up * 1.25)) * (0.85 + 0.3 * random(k, 6)) * (1 - 0.5 * deep);
 			to.push({
 				rank: random(k, 7),
 				first: [
@@ -709,15 +744,37 @@ function fence(
 		if (!inside(post.x, post.z)) continue;
 		const random = (salt: number) =>
 			scatter(Math.round(post.x * 100), Math.round(post.z * 100), 350 + salt);
-		const lean = wood ? 0.05 : 0.01;
+		// At an end or a corner the wires pull, and there is a stouter post with struts.
+		const before = sections[n - 1];
+		const after = sections[n + 1];
+		const turn = before ? before.right[0] * post.right[0] + before.right[1] * post.right[1] : 0;
+		const strains = wood && thin && (!before || !after || turn < STRAINER.turn);
+		const lean = strains ? 0.03 : wood ? 0.19 : 0.01;
+		const more = strains ? 0.16 : (random(1) - 0.3) * (wood ? 0.16 : 0.03);
 		const top = [
 			post.x + (random(0) - 0.5) * lean,
-			post.ground + post.height * (1.04 + random(1) * 0.05),
+			post.ground + post.height * (1.05 + more),
 			post.z + (random(2) - 0.5) * lean,
 		];
-		const shade = 0.85 + 0.3 * random(3);
-		const tint = colour.map((each) => each * shade) as unknown as Colour;
-		piece([post.x, post.ground - FOOTING, post.z], top, made.thick / 2, tint, 0);
+		// Some have been replaced and are still pale, and others are nearly black.
+		const shade = wood ? 0.5 + 0.85 * random(3) : 0.85 + 0.3 * random(3);
+		const warm = wood ? 0.1 * (random(4) - 0.5) : 0;
+		const tint = colour.map(
+			(each, axis) => each * shade * (1 + warm * (1 - axis)),
+		) as unknown as Colour;
+		const thick = made.thick * (strains ? STRAINER.thick : wood ? 0.72 + 0.5 * random(5) : 1);
+		piece([post.x, post.ground - FOOTING, post.z], top, thick / 2, tint, 0);
+		for (const other of strains ? [before, after] : []) {
+			if (!other) continue;
+			const [dx, dz] = [other.x - post.x, other.z - post.z];
+			const t = Math.min(1, STRAINER.strut / (Math.hypot(dx, dz) || 1));
+			const foot = [
+				post.x + dx * t,
+				post.ground + (other.ground - post.ground) * t - 0.05,
+				post.z + dz * t,
+			];
+			piece(foot, [post.x, post.ground + post.height * 0.78, post.z], 0.04, tint, 0.1);
+		}
 		const next = sections[n + 1];
 		if (!next) continue;
 		const at = (section: Section, share: number) => [

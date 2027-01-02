@@ -346,7 +346,7 @@ export function createTreeMeshMaterial(
 	leaves: DataArrayTexture,
 	uniforms: TreeUniforms,
 ): MeshLambertNodeMaterial {
-	const { reach, shown } = uniforms;
+	const { reach, shown, most } = uniforms;
 	const shaped = treeShape(uniforms);
 	const { facing, place, centre, isWood, isIvy, distance, scale, up, outward } = shaped;
 	const material = createMaterial();
@@ -354,7 +354,15 @@ export function createTreeMeshMaterial(
 
 	// Together, as there can be only so many values from a corner to a pixel.
 	const leaf = varying(vec4(select(isIvy, IVY, leafColour(look.xyz)), flowering(centre, look.w)));
-	const bark = varying(vec4(barkAt(up), facing.w));
+	// At low detail leaves are not in each other's shade, so the inside of a crown and what is
+	// beneath it have to be darker by themselves.
+	const unshaded = smoothstep(0.9, 0.5, most);
+	const inner = select(
+		isWood,
+		facing.w,
+		facing.w.pow(unshaded.mul(0.9).add(1)).mul(unshaded.mul(-0.1).add(1)),
+	);
+	const bark = varying(vec4(barkAt(up), inner));
 	// The damp side is away from the sun.
 	const damp = outward
 		.dot(vec3(-0.5, 0.1, -0.86))

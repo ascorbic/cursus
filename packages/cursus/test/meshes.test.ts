@@ -460,6 +460,24 @@ describe("buildSoftStones", () => {
 		expect(narrowest("bluestone")).toBeLessThan(narrowest("sarsen") - 0.02);
 	});
 
+	it("makes a boulder of a stone that comes nearly to a point: broad above a narrow foot", () => {
+		const heel: BlockRecord = { ...upright, material: "sarsen", taper: 550 };
+		const wider = (stone: BlockRecord, low: number, high: number) => {
+			const data = buildSoftStones([stone], 1024)!;
+			const xs = [...new Set(only(data, "fine"))]
+				.filter((n) => {
+					const y = data.positions[n * 3 + 1]! - 10;
+					return y >= low && y <= high;
+				})
+				.map((n) => data.positions[n * 3]!);
+			return Math.max(...xs) - Math.min(...xs);
+		};
+		expect(wider(heel, 0.8, 1.6)).toBeGreaterThan(wider(heel, -0.01, 0.01));
+		// What was worked, such as an upright of the circle, is not.
+		const worked = { ...heel, taper: 220 };
+		expect(wider(worked, 0.8, 1.6)).toBeLessThan(wider(worked, -0.01, 0.01));
+	});
+
 	it("leaves out what another chunk draws", () => {
 		expect(
 			buildSoftStones(

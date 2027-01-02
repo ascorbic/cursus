@@ -4,7 +4,7 @@ import { cutBack, type RoadPiece, standClear } from "./roadside.ts";
 import { scatter, smoothScatter } from "./scatter.ts";
 import { BARK_NAMES, BARKS, barkOf, ivyOf } from "./tree-barks.ts";
 import { treeShape } from "./tree-instances.ts";
-import { kindOf, lookOf, typeOf } from "./tree-kinds.ts";
+import { GENUS_LOOKS, kindOf, LIKELY, lookOf, typeOf } from "./tree-kinds.ts";
 
 /**
  * Shapes of tree: a grown beech or oak, an ash, a spruce or fir, a small or
@@ -285,7 +285,10 @@ export function buildTreeLayout({
 		const type = trees.type[record]!;
 		const { crownRadius: measured } = treeShape(height, crown, typeOf(kind, type));
 		const { crown: crownRadius, lowest } = cutBack(roads, ...stands, height, measured);
-		const form = bush ? "thorn" : treeForm(height, crown, type, random(0), kind);
+		const shaped = bush ? "thorn" : treeForm(height, crown, type, random(0), kind);
+		// Conifers of no known genus are mostly Scots pine here, and a stand of them is of one kind.
+		const stand = smoothScatter(x / 15000, y / 15000, 212);
+		const form = shaped === "conifer" && !look && stand < 0.56 ? "pine" : shaped;
 		const models = modelsOf(form);
 		const model = models.first + Math.floor(random(1) * models.count);
 		const foot = [stands[0], trees.ground[record]! / 100, -stands[1]] as const;
@@ -298,11 +301,15 @@ export function buildTreeLayout({
 			: crownBase(form, height, random(3));
 		const base = Math.max(grown, lowest);
 		shapes.set([crownRadius, trunk, base, model + own], k * 4);
-		const [deep, bright] = look?.leaves ?? LEAVES[form];
+		// Neighbours are often alike in this too.
+		const likely = look ? undefined : LIKELY[form];
+		const pick = Math.min(0.999, smoothScatter(x / 4000, y / 4000, 213) * 0.4 + random(9) * 0.6);
+		const as = likely && GENUS_LOOKS[likely[Math.floor(pick * likely.length)]!];
+		const [deep, bright] = (look ?? as)?.leaves ?? LEAVES[form];
 		// Neighbours are often one kind, and come into leaf together.
 		const together = smoothScatter(x / 6000, y / 6000, 210);
 		const tint = Math.min(1, Math.max(0, together * 0.5 + random(4) * 0.75 - 0.12));
-		const light = 0.88 + 0.24 * random(5);
+		const light = 0.8 + 0.36 * random(5);
 		for (let n = 0; n < 3; n++) {
 			const value = (deep[n]! + (bright[n]! - deep[n]!) * tint) * light;
 			looks[k * 4 + n] = Math.round(Math.sqrt(value) * 255);

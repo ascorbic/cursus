@@ -258,9 +258,31 @@ describe("buildTreeLayout", () => {
 			{ length: count },
 			(_, k) => TREE_MODELS[Math.floor(shapes[k * 4 + 3]!)],
 		);
-		expect(forms.slice(-2)).toEqual(["conifer", "broad"]);
+		expect(["conifer", "pine"]).toContain(forms.at(-2));
+		expect(forms.at(-1)).toBe("broad");
 		expect(new Set(forms.slice(0, -2))).toEqual(new Set(["thorn"]));
 		expect(new Set(forms.slice(0, -2).map((_, k) => feet[k * 4])).size).toBe(count - 2);
+	});
+
+	it("has stands of pine and of spruce among conifers of no known genus, and leaves of several sorts", () => {
+		const rows = (type: number) =>
+			Array.from({ length: 900 }, (_, k) => [(k % 30) * 30, Math.floor(k / 30) * 30, 16, 5, type]);
+		const layout = (type: number) =>
+			buildTreeLayout({ trees: chunkOf(rows(type)), east: 0, north: 0 })!;
+		const { shapes } = layout(CONIFER);
+		const pine = Array.from({ length: 900 }, (_, k) =>
+			TREE_MODELS[Math.floor(shapes[k * 4 + 3]!)] === "pine" ? 1 : 0,
+		);
+		const share = pine.reduce<number>((sum, each) => sum + each, 0) / 900;
+		expect(share).toBeGreaterThan(0.3);
+		expect(share).toBeLessThan(0.85);
+		// The next one along is nearly always the same.
+		const same = pine.filter((each, k) => k % 30 > 0 && each === pine[k - 1]).length;
+		expect(same / 870).toBeGreaterThan(0.85);
+		// Red against green, which tells oak from sycamore.
+		const { looks } = layout(BROADLEAVED);
+		const hues = Array.from({ length: 900 }, (_, k) => looks[k * 4]! / looks[k * 4 + 1]!);
+		expect(Math.max(...hues) - Math.min(...hues)).toBeGreaterThan(0.2);
 	});
 
 	it("gives nothing for an empty chunk", () => {

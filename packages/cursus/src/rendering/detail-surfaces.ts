@@ -1072,10 +1072,11 @@ export class DetailSurfaces {
 				mix(
 					select(isSandstone, SANDSTONE, BLUESTONE),
 					BLUESTONE_SPOT,
-					middle.w.mul(0.22).add(fine.w.mul(0.2)),
+					// The spots are small, and weather and lichen have blurred them.
+					middle.w.mul(0.08).add(fine.w.mul(0.16)),
 				),
 				BLUESTONE_LICHEN,
-				smoothstep(-0.06, 0.16, coarse.x.sub(MIDDLE).add(middle.x.sub(MIDDLE))).mul(0.42),
+				smoothstep(-0.06, 0.16, coarse.x.sub(MIDDLE).add(middle.x.sub(MIDDLE))).mul(0.24),
 			).mul(light.mul(0.85).add(1));
 			const leaning = coarse.yz
 				.sub(MIDDLE)

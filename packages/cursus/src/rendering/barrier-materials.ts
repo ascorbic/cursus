@@ -62,8 +62,11 @@ const MORTAR = colour("#827b6e");
 /** Share of the light that walls and fences give back of what their colours say, as houses have it. */
 const BUILT = 0.62;
 
-/** How light a hedge is behind its sprays of leaves. Any darker, and every gap between them is a hole. */
-const INSIDE_LIGHT = 0.5;
+/**
+ * Near the viewer the body of a hedge is only what is seen between its sprays of leaves: a thicket
+ * of twigs, this many metres further in, with a little green among them.
+ */
+const INSIDE = { in: 0.24, twig: colour("#3a3228"), leaf: 0.3 } as const;
 
 /** Metres to which a patch has all of its instances, as a share of the reach. */
 const FULL = 0.14;
@@ -127,10 +130,22 @@ export function createBarrierMaterial({
 		smoothstep(reach.mul(0.35), reach.mul(0.9), distance),
 		float(1),
 	);
+	// Twigs are drawn out upwards, and cross each other as they lean.
+	const lean = at.y.mul(1.7);
+	const twigs = mx_noise_float(vec3(at.x.mul(26).add(lean), at.y.mul(3.1), at.z.mul(26).sub(lean)))
+		.add(mx_noise_float(vec3(at.x.mul(17).sub(lean), at.y.mul(4.3), at.z.mul(17).add(lean))))
+		.toVar();
+	const thicket = mix(
+		tint.mul(INSIDE.leaf).mul(coarse.add(0.4)),
+		INSIDE.twig.mul(fine.mul(0.8).add(0.35)),
+		smoothstep(-0.12, 0.3, twigs),
+	).mul(smoothstep(-0.75, 0.05, twigs).mul(0.8).add(0.2));
 	const white = look.w.mul(mix(float(0.55), smoothstep(0.5, 0.62, coarse.add(fine).div(2)), close));
-	const leaves = mix(tint, mix(BLOSSOM_SHADE, BLOSSOM, float(0.6)), white.mul(covered))
-		.mul(mottled)
-		.mul(mix(float(INSIDE_LIGHT), float(1), covered));
+	const leaves = mix(
+		thicket,
+		mix(tint, mix(BLOSSOM_SHADE, BLOSSOM, float(0.6)), white.mul(covered)).mul(mottled),
+		covered,
+	);
 
 	// Courses of brick or stone, which fade out before they are too fine to draw.
 	const along = select(abs(normal.x).greaterThan(abs(normal.z)), at.z, at.x);
@@ -148,6 +163,15 @@ export function createBarrierMaterial({
 		.mul(0.3)
 		.add(0.85);
 	const boards = tint.mul(mix(float(1), gap.mul(plank), courses));
+
+	// As `covered` has it, for each corner.
+	const root = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz.distance(viewer);
+	const bare = select(
+		reach.greaterThan(0).and(surface.w.mul(127).lessThan(BARRIER_SURFACE.wall / 2)),
+		smoothstep(reach.mul(0.9), reach.mul(0.35), root),
+		float(0),
+	);
+	material.positionNode = positionGeometry.sub(surface.xyz.mul(bare).mul(INSIDE.in));
 
 	const middle = (BARRIER_SURFACE.wall + BARRIER_SURFACE.boards) / 2;
 	const hedge = kind.lessThan(BARRIER_SURFACE.wall / 2);
@@ -182,7 +206,7 @@ export function createHedgeLeafMaterial(
 		.mul(near.pow(-0.42))
 		.mul(smoothstep(0, 0.35, ending))
 		// Leaves in the viewer's face would hide everything.
-		.mul(smoothstep(0.25, 1.1, distance))
+		.mul(smoothstep(0.12, 0.55, distance))
 		.mul(smoothstep(0, 0.05, share));
 
 	// It lies roughly along the surface, turned a way of its own, and tilted.

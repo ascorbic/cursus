@@ -319,7 +319,7 @@ function limbs(habit: Habit, tall: number, all: readonly Mass[], random: Random)
 		if (y <= last) return mixed(0.9, 0.5, (y - fork) / (last - fork));
 		return mixed(0.5, 0, (y - last) / (top - last));
 	};
-	const radii = levels.map((y, k) => girth(y) * ([1.5, 1.32, 1.14, 1.03][k] ?? 1));
+	const radii = levels.map((y, k) => girth(y) * ([1.42, 1.24, 1.09, 1.02][k] ?? 1));
 	// The crown shades it, most of all at the fork.
 	const shade = (y: number) =>
 		y < fork ? mixed(0.95, 0.66, (y / fork) ** 1.5) : mixed(0.66, 0.8, (y - fork) / (top - fork));
@@ -332,7 +332,7 @@ function limbs(habit: Habit, tall: number, all: readonly Mass[], random: Random)
 			sides: SIDES.trunk[0],
 			coarse: SIDES.trunk[1],
 			parent: undefined,
-			roots: [0.34, 0.26, 0.12, 0.04],
+			roots: [0.46, 0.38, 0.2, 0.06],
 		},
 	];
 	/** The middle of the trunk at a height, and its radius there. */

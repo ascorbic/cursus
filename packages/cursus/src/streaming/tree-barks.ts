@@ -28,11 +28,11 @@ export interface Bark {
 export const BARKS = {
 	beech: {
 		pattern: "smooth",
-		low: [0.115, 0.112, 0.09],
-		high: [0.15, 0.147, 0.125],
+		low: [0.068, 0.07, 0.056],
+		high: [0.1, 0.1, 0.085],
 		size: 1.1,
 		ivy: 0.3,
-		algae: 0.75,
+		algae: 1,
 	},
 	sycamore: {
 		pattern: "plated",

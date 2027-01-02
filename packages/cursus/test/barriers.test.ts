@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { BarrierRecord } from "../src/data.ts";
 import {
+	levelled,
 	BARRIER_PATCH,
 	BARRIER_SURFACE,
 	barriersWithin,
@@ -86,6 +87,26 @@ describe("the mesh of a chunk's barriers", () => {
 		expect(facing(data, data.near)).toBeGreaterThan(0.97);
 		expect(facing(data, data.far)).toBeGreaterThan(0.97);
 		expect(data.far.length).toBeLessThan(data.near.length / 4);
+	});
+
+	it("leaves out the trees that stand in a hedge, and changes height gently", () => {
+		const line = Array.from({ length: 20 }, (_, k): [number, number, number] => [k * 400, 0, 0]);
+		const low = line.map(() => 150);
+		expect(levelled(line, low)).toEqual(low);
+		const tower = low.map((height, k) => (k >= 8 && k < 11 ? 550 : height));
+		const drawn = levelled(line, tower);
+		expect(Math.max(...drawn)).toBeLessThanOrEqual(225);
+		for (const [k, height] of drawn.entries()) {
+			expect(height).toBeLessThanOrEqual(tower[k]!);
+			if (k > 0) expect(Math.abs(height - drawn[k - 1]!)).toBeLessThanOrEqual(141);
+		}
+		// One that is tall all along stays so.
+		expect(
+			levelled(
+				line,
+				line.map(() => 500),
+			),
+		).toEqual(line.map(() => 500));
 	});
 
 	it("has walls and boards, and no fences that can be seen through", () => {
@@ -179,7 +200,8 @@ describe("what is near the viewer", () => {
 			);
 			const above = leaves.map(([x, y]) => y! - (100 + (x! - 12) * 0.05));
 			expect(Math.max(...leaves.map(([, , z]) => Math.abs(z! + 16)))).toBeLessThan(1.5);
-			expect(Math.min(...above)).toBeGreaterThan(-0.5);
+			// Some go down the side of a bank.
+			expect(Math.min(...above)).toBeGreaterThan(-1.1);
 			expect(Math.max(...above)).toBeLessThan(3.9);
 		}
 	});

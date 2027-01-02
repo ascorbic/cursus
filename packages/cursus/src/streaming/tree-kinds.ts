@@ -24,16 +24,16 @@ export const GENUS_LOOKS: Readonly<Record<string, GenusLook>> = {
 	beech: {
 		form: "broad",
 		leaves: [
-			[0.13, 0.24, 0.036],
-			[0.205, 0.305, 0.058],
+			[0.14, 0.255, 0.034],
+			[0.22, 0.33, 0.056],
 		],
 	},
-	// Oak leaves come out golden brown.
+	// Oak leaves come out late, and golden brown.
 	oak: {
 		form: "broad",
 		leaves: [
-			[0.105, 0.165, 0.03],
-			[0.185, 0.225, 0.048],
+			[0.118, 0.152, 0.03],
+			[0.196, 0.215, 0.048],
 		],
 	},
 	hornbeam: {
@@ -50,19 +50,19 @@ export const GENUS_LOOKS: Readonly<Record<string, GenusLook>> = {
 			[0.155, 0.24, 0.046],
 		],
 	},
-	// Taller and more open.
+	// Taller and more open. An ash is hardly in leaf at the start of May.
 	ash: {
 		form: "tall",
 		leaves: [
-			[0.1, 0.165, 0.046],
-			[0.165, 0.222, 0.066],
+			[0.105, 0.145, 0.048],
+			[0.16, 0.2, 0.066],
 		],
 	},
 	maple: {
 		form: "tall",
 		leaves: [
-			[0.075, 0.162, 0.034],
-			[0.135, 0.222, 0.046],
+			[0.058, 0.128, 0.03],
+			[0.11, 0.185, 0.042],
 		],
 	},
 	birch: {
@@ -153,8 +153,8 @@ export const GENUS_LOOKS: Readonly<Record<string, GenusLook>> = {
 		form: "thorn",
 		blossom: true,
 		leaves: [
-			[0.08, 0.15, 0.036],
-			[0.14, 0.205, 0.052],
+			[0.055, 0.115, 0.03],
+			[0.1, 0.165, 0.044],
 		],
 	},
 	blackthorn: {
@@ -165,6 +165,16 @@ export const GENUS_LOOKS: Readonly<Record<string, GenusLook>> = {
 			[0.12, 0.18, 0.05],
 		],
 	},
+};
+
+/**
+ * What broadleaved trees of no known genus have the leaves of, by their form, as
+ * there are all sorts beside the roads here. Each has as much chance as it is often in the list.
+ */
+export const LIKELY: Readonly<Partial<Record<TreeForm, readonly string[]>>> = {
+	broad: ["maple", "maple", "beech", "oak", "maple", "ash"],
+	tall: ["ash", "maple", "ash", "birch", "poplar"],
+	open: ["maple", "hazel", "oak", "ash", "maple", "hawthorn"],
 };
 
 /** Forms that are of conifers. */
