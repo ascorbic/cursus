@@ -252,6 +252,7 @@ def solid_of(
         open=is_open,
         wall=wall,
         wall_source=wall_source,
+        wall_colour=None if block or (colour := attrs.get("wall_colour")) is None else str(colour),
         cover=cover,
         cover_source=cover_source,
         class_=version.class_,

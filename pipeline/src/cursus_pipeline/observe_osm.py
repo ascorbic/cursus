@@ -250,9 +250,9 @@ def _building(tags: Mapping[str, str]) -> str:
     return f"building={tags['building']}"
 
 
-# OpenStreetMap's words for what a building is made of, as those of `tables.FABRIC`. Others, such
-# as `stone`, have none there.
-WALL_MATERIALS = {
+# OpenStreetMap's words for what a building is made of, as those of `tables.FABRIC`. Others
+# have none there.
+BUILDING_WALLS = {
     "brick": "brick",
     "bricks": "brick",
     "cob": "render",
@@ -264,6 +264,7 @@ WALL_MATERIALS = {
     "rendered": "render",
     "steel": "metal",
     "stucco": "render",
+    **dict.fromkeys(("stone", "limestone", "sandstone"), "stone"),
     "timber": "weatherboard",
     "weatherboard": "weatherboard",
     "wood": "weatherboard",
@@ -322,7 +323,7 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
             "levels": _number(tags.get("building:levels")),
             "height": _number(tags.get("height")),
             "value": _building(tags),
-            "wall_mapped": _material(tags, "building:material", WALL_MATERIALS),
+            "wall_mapped": _material(tags, "building:material", BUILDING_WALLS),
             "cover_mapped": _material(tags, "roof:material", ROOF_MATERIALS),
         }
     elif role == "barrier":

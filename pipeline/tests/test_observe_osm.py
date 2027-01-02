@@ -9,8 +9,8 @@ import synthetic
 
 from cursus_pipeline import tables
 from cursus_pipeline.observe_osm import (
+    BUILDING_WALLS,
     ROOF_MATERIALS,
-    WALL_MATERIALS,
     attributes,
     giving_way,
     is_proposed,
@@ -212,14 +212,29 @@ def test_which_end_of_a_road_gives_way(
         ({"building": "house", "building:material": "brick;wood", "roof:material": "roof_tiles"},
          {"value": "building=house", "wall_mapped": "brick", "cover_mapped": "tile"}),
         # There is no word for these, so nothing is said.
-        ({"building": "house", "building:material": "stone", "roof:material": "eternit"},
+        ({"building": "house", "building:material": "wattle", "roof:material": "eternit"},
          {"value": "building=house"}),
+        ({"building": "house", "building:material": "limestone"},
+         {"value": "building=house", "wall_mapped": "stone"}),
     ],
 )  # fmt: skip
 def test_what_a_building_is_like(tags: dict[str, str], expected: dict[str, object]) -> None:
     assert attributes("building", tags) == expected
 
 
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"wall": "dry_stone"}, "stone"),
+        ({"material": "flint"}, "flint"),
+        ({"wall": "gabion"}, None),
+    ],
+)
+def test_what_a_wall_in_a_field_is_made_of(tags: dict[str, str], expected: str | None) -> None:
+    """Its words are not those of the walls of buildings."""
+    assert attributes("barrier", {"barrier": "wall", **tags}).get("material") == expected
+
+
 def test_every_material_has_a_word_that_is_known() -> None:
-    assert set(WALL_MATERIALS.values()) <= set(tables.WALLS)
+    assert set(BUILDING_WALLS.values()) <= set(tables.WALLS)
     assert set(ROOF_MATERIALS.values()) <= set(tables.COVERS)

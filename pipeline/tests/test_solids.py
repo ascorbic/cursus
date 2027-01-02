@@ -37,6 +37,7 @@ PLAIN = Solid(
     open=False,
     wall=None,
     wall_source=None,
+    wall_colour=None,
     cover=None,
     cover_source=None,
     class_="site.stone",

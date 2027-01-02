@@ -178,6 +178,7 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
         record["storeys"] = None if solid.storeys is None else round(solid.storeys * 10)
         record["open"] = solid.open
         record["wall"], record["wallSource"] = solid.wall, solid.wall_source
+        record["wallColour"] = solid.wall_colour
         record["cover"], record["coverSource"] = solid.cover, solid.cover_source
         record["listing"] = solid.list_entry and {
             "entry": solid.list_entry,

@@ -123,6 +123,7 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "material": str,
     "wall": str,
     "cover": str,
+    "wall_colour": str,
     "wall_mapped": str,
     "cover_mapped": str,
     "use": str,
@@ -172,7 +173,9 @@ PAINTED: Mapping[str, tuple[str, ...]] = {
 # What a stone can be made of.
 MATERIALS = ("sarsen", "bluestone", "sandstone")
 # What the walls and the roof of a building can be made of. `tile` is for tiles of no known colour.
-WALLS = ("brick", "render", "banded", "weatherboard", "metal")
+WALLS = ("brick", "render", "banded", "weatherboard", "metal", "stone")
+# The colour of those walls, where it is not what goes without saying. The last few are of brick.
+WALL_COLOURS = ("white", "cream", "yellow", "pink", "blue", "green", "red", "brown", "buff")
 COVERS = ("tile", "red_tile", "brown_tile", "grey_tile", "slate", "thatch", "metal", "felt")
 FABRIC: Mapping[str, tuple[str, ...]] = {"wall": WALLS, "cover": COVERS}
 # What a building can be used for. Without one, a client goes by its size and shape.
@@ -416,6 +419,8 @@ class Solid:
     # Then how that is known: `seen`, which an override or an authored file says, or `mapped`.
     wall: str | None
     wall_source: str | None
+    # One of WALL_COLOURS, or None if nobody has said.
+    wall_colour: str | None
     cover: str | None
     cover_source: str | None
     class_: str
@@ -919,6 +924,8 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
     for name, known in PAINTED.items():
         if (mark := attrs.get(name)) is not None and mark not in known:
             raise TableError(f"{where}: {name} cannot be {mark!r}: see tables.PAINTED")
+    if (colour := attrs.get("wall_colour")) is not None and colour not in WALL_COLOURS:
+        raise TableError(f"{where}: {colour!r} is not a colour: see tables.WALL_COLOURS")
     if (use := attrs.get("use")) is not None and use not in USES:
         raise TableError(f"{where}: {use!r} is not a use: see tables.USES")
     if (form := attrs.get("form")) is not None and form not in FENCE_FORMS:
