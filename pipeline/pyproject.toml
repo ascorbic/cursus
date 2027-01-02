@@ -45,7 +45,7 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["brotli", "boto3.*", "botocore.*", "pyarrow.*", "rasterio.*", "shapely.*"]
+module = ["brotli", "boto3.*", "botocore.*", "pyarrow.*", "rasterio.*", "shapely.*", "anthropic.*", "mapbox_vector_tile.*", "PIL.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -55,3 +55,5 @@ filterwarnings = ["error"]
 
 [dependency-groups]
 dev = ["mypy>=2.5.0", "pytest>=9.2.0", "ruff>=0.17.8"]
+# For `cursus survey signs` only, which has a model read photographs.
+survey = ["anthropic>=1.0", "mapbox-vector-tile>=2.1", "pillow>=11.0"]

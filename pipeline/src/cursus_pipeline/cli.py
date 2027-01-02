@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
 
-from cursus_pipeline import ea_lidar, fetching, ingest_sources, terrain_cli, world_cli
+from cursus_pipeline import ea_lidar, fetching, ingest_sources, signs_cli, terrain_cli, world_cli
 from cursus_pipeline.config import (
     ACCOUNT_VARIABLE,
     BUCKET_VARIABLE,
@@ -106,6 +106,7 @@ def _parser() -> argparse.ArgumentParser:
     ingest_sources.register(sources, _tile, _ingest_ea_lidar)
 
     world_cli.add_commands(commands, terrain_cli.add_commands(commands))
+    signs_cli.add_commands(commands)
 
     status = commands.add_parser(
         "status",
