@@ -31,6 +31,7 @@ import { type PlacedTrees, type TreeBatch, TreeSelection } from "../streaming/tr
 import { LEAF_LAYERS, type TreeKit } from "../streaming/tree-textures.ts";
 import { type Daylight, onlyCasts } from "./daylight.ts";
 import type { DetailTier } from "./detail-tiers.ts";
+import { DRAW_ORDER } from "./draw-order.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 import {
 	createTreeCardCaster,
@@ -360,8 +361,9 @@ export class TreeRenderer {
 				// Trees out of view are left out one by one.
 				drawn.frustumCulled = false;
 				drawn.visible = false;
-				// Nearest first, and after the terrain.
-				drawn.renderOrder = 1e6 + 2 + level;
+				// Nearest first.
+				drawn.renderOrder = DRAW_ORDER.nearTrees + level;
+				drawn.name = "near trees";
 				this.object.add(drawn);
 				const batch = selection.batches[n * MESH_SHARES.length + level]!;
 				return { mesh: drawn, batch, start, triangles: count / 3, room: 0 };
@@ -505,7 +507,8 @@ export class TreeRenderer {
 		const mesh = new Mesh(geometry as BufferGeometry, this.#made!.card);
 		// Sent to the GPU now, in view or not.
 		mesh.frustumCulled = false;
-		mesh.renderOrder = 1e6 + 9;
+		mesh.renderOrder = DRAW_ORDER.farTrees;
+		mesh.name = "far trees";
 		mesh.receiveShadow = true;
 		this.#fresh.push(mesh);
 		this.object.add(mesh);

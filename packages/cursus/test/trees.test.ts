@@ -367,10 +367,11 @@ describe("foliageOf", () => {
 		for (const form of new Set(TREE_MODELS)) {
 			const model = buildTreeModel(form, 0, SPRAYS);
 			expect(model.centres.length / 3).toBeLessThan(2 ** 16);
-			const [near, middle, far] = model.meshes.map(({ count }) => count / 3);
-			expect(near).toBeLessThan(5500);
-			expect(middle).toBeLessThan(2400);
-			expect(far).toBeLessThan(900);
+			const triangles = (share: (typeof MESH_SHARES)[number]) =>
+				model.meshes[MESH_SHARES.indexOf(share)]!.count / 3;
+			expect(triangles(1)).toBeLessThan(5500);
+			expect(triangles(0.4)).toBeLessThan(2400);
+			expect(triangles(0.1)).toBeLessThan(900);
 		}
 	});
 });
@@ -526,7 +527,9 @@ describe("levels of detail", () => {
 			}
 		}
 		expect(meshFor(kept(0, full))).toBe(0);
-		expect(meshFor(kept(150, full))).toBe(MESH_SHARES.length - 1);
+		// No tree of full size has less than this, but small ones have.
+		expect(MESH_SHARES[meshFor(kept(150, full))]).toBe(0.1);
+		expect(MESH_SHARES[meshFor(kept(150, full) * 0.3)]).toBe(0.05);
 	});
 
 	it("brings cards nearer when there are too many trees", () => {
@@ -639,13 +642,14 @@ describe("models", () => {
 			for (const [n, { start, count }] of meshes.entries()) {
 				const sprays = new Set<number>();
 				for (const corner of index.subarray(start, start + count)) {
-					expect(corners[corner * 4 + 3]).toBeLessThanOrEqual(MESH_SHARES[n]!);
+					expect(corners[corner * 4 + 3]).toBeLessThanOrEqual(MESH_SHARES[n]! + 1e-6);
 					if (uvs[corner * 4 + 2]! < IVY_SPRAY_LAYER) sprays.add(corner >> 2);
 				}
 				expect(sprays.size).toBeGreaterThanOrEqual(Math.floor(MESH_SHARES[n]! * SPRAYS));
 			}
-			expect(meshes[1]!.count).toBeLessThan(meshes[0]!.count * 0.65);
-			expect(meshes[2]!.count).toBeLessThan(meshes[1]!.count);
+			for (const [n, { count }] of meshes.slice(1).entries()) {
+				expect(count).toBeLessThan(meshes[n]!.count * 0.9);
+			}
 		}
 	});
 

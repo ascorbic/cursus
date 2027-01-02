@@ -1,7 +1,7 @@
 import { scatter } from "./scatter.ts";
 import { BARK_PATTERNS } from "./tree-barks.ts";
 import { MODEL_BASE, TREE_FORMS, type TreeForm } from "./tree-forms.ts";
-import { FOLIAGE, MESH_SHARES } from "./tree-levels.ts";
+import { FAR_BOUGHS, FOLIAGE, MESH_SHARES } from "./tree-levels.ts";
 
 /** Layers of the leaf texture: sprays of leaves, one of ivy, the patterns of bark, and ivy that covers bark. */
 export const LEAF_PICTURES = ["broad", "tall", "conifer", "thorn", "pine"] as const;
@@ -849,8 +849,8 @@ export function buildTreeModel(form: TreeForm, variant: number, count: number): 
 		}
 	}
 	const index: number[] = [];
-	const meshes = MESH_SHARES.map((share, n) => {
-		const faces = mesh.faces[n === 0 ? "near" : "far"]
+	const meshes = MESH_SHARES.map((share) => {
+		const faces = mesh.faces[share > FAR_BOUGHS ? "near" : "far"]
 			.filter(({ rank }) => rank <= share)
 			.sort((a, b) => a.rank - b.rank);
 		const start = index.length;

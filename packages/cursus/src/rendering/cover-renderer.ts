@@ -38,6 +38,7 @@ import type { CoverPatch, CoverStreamer } from "../streaming/cover-streamer.ts";
 import { FrameBudget } from "../streaming/frame-budget.ts";
 import { type CoverData, countWithin, FADE_START } from "../streaming/ground-cover.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
+import { DRAW_ORDER } from "./draw-order.ts";
 import { groundShade } from "./material.ts";
 import { CORNER_PIXELS, createPlantModels, KITES, SOLID } from "./plant-models.ts";
 import { releaseValues } from "./release.ts";
@@ -200,7 +201,7 @@ export class CoverRenderer {
 		mesh.frustumCulled = false;
 		// They cast none: there are too many, and the ground has their shade in its texture.
 		mesh.receiveShadow = true;
-		mesh.renderOrder = 1e6 + 1;
+		mesh.renderOrder = DRAW_ORDER.plants;
 		this.#fresh.push(mesh);
 		this.object.add(mesh);
 		this.#count(mesh, 1);

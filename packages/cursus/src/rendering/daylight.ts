@@ -326,6 +326,8 @@ export class Daylight {
 		renderer.toneMapping = ACESFilmicToneMapping;
 		renderer.toneMappingExposure = DAYLIGHT.exposure;
 		renderer.shadowMap.enabled = true;
+		// Leaves are drawn before what is behind them, and leave how see-through the picture is as it was.
+		renderer.setClearAlpha(1);
 	}
 
 	/** Puts the sun somewhere: degrees clockwise from north, and above the horizon. */

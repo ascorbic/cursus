@@ -10,8 +10,14 @@ import type { TreeForm } from "./tree-forms.ts";
 const LEAST = 0.08;
 /** How quickly sprays go: each one over this share of `kept`. */
 const GOING = 0.2;
-/** Share of the sprays that each mesh of a model has, and so how far out it can be used. */
-export const MESH_SHARES = [1, 0.4, 0.12] as const;
+/**
+ * Share of the sprays that each mesh of a model has, and so how far out it can be used. They look
+ * the same: sprays that a tree has none of are only so many corners to work out for nothing, so the
+ * steps are small.
+ */
+export const MESH_SHARES = [1, 0.72, 0.53, 0.4, 0.25, 0.16, 0.1, 0.05] as const;
+/** Share up to which a mesh has boughs with fewer sides. */
+export const FAR_BOUGHS = 0.4;
 /** Share of the distance to the cards at which they start to show. */
 export const CARD_FADE = 0.82;
 

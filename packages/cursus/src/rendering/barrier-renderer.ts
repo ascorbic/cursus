@@ -31,6 +31,7 @@ import {
 	keptRank,
 } from "./barrier-materials.ts";
 import { inSunlight } from "./daylight.ts";
+import { DRAW_ORDER } from "./draw-order.ts";
 import type { DetailTier } from "./detail-tiers.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 
@@ -331,7 +332,7 @@ export class BarrierRenderer {
 		const mesh = new Mesh(geometry as BufferGeometry, material) as unknown as Part["mesh"];
 		// Too fine for the maps that reach far, where the hedge behind the leaves casts alone.
 		inSunlight(mesh, "near");
-		this.#show(mesh, 1e6 + 1);
+		this.#show(mesh, kind === "sprays" ? DRAW_ORDER.hedgeLeaves : DRAW_ORDER.solids);
 		const bytes = first.byteLength + second.byteLength + look.byteLength;
 		this.#stats.gpuBytes += bytes;
 		return { mesh, counts: data.counts, kind, bytes };
@@ -349,7 +350,7 @@ export class BarrierRenderer {
 		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
 		const mesh = new Mesh(geometry, this.#hullMaterial);
 		inSunlight(mesh);
-		this.#show(mesh, 1e6);
+		this.#show(mesh, DRAW_ORDER.solids);
 		const bytes = bytesOf(data);
 		this.#stats.gpuBytes += bytes;
 		this.#stats.chunks++;

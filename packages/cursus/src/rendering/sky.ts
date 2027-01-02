@@ -43,6 +43,7 @@ import { CLOUD_LAYER, type CloudCover } from "./cloud-field.ts";
 import { CloudPicture, type CloudTier } from "./cloud-picture.ts";
 import { type Daylight, DAYLIGHT } from "./daylight.ts";
 import type { DetailLevel } from "./detail-tiers.ts";
+import { DRAW_ORDER } from "./draw-order.ts";
 import { HAZE, throughHaze } from "./haze.ts";
 import { buildSkyTable, SKY_TABLE } from "./sky-colours.ts";
 
@@ -136,8 +137,7 @@ export class Sky {
 		this.object = new Mesh(new SphereGeometry(1, 48, 24), material);
 		this.object.name = "sky";
 		this.object.frustumCulled = false;
-		// After the ground, which hides much of it, and before plants and trees, whose edges show it.
-		this.object.renderOrder = 1e6 + 0.5;
+		this.object.renderOrder = DRAW_ORDER.sky;
 		const veil = new NodeMaterial();
 		veil.name = "clouds in front";
 		veil.side = BackSide;
