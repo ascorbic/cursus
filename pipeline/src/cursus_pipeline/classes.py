@@ -101,6 +101,8 @@ TABLE = (
     GroundClass(26, "flower_bed", 13, sort_of="built_up"),
     GroundClass(27, "churchyard", 12, sort_of="built_up"),
 )
+# How much smaller yards are painted than they are, in metres, as their outlines are published too.
+YARD_INSET = 0.6
 # What is painted for the ground that goes with a building, the last on top.
 YARDS: Mapping[str, str] = {
     "plot.churchyard": "churchyard",
@@ -290,7 +292,14 @@ def paint_yards(codes: Codes, tile: Tile, yards: Iterable[Yard]) -> Codes:
     """Put the ground that goes with buildings on top of what covers a tile."""
     order = list(YARDS)
     found = sorted(yards, key=lambda each: (order.index(each.class_), each.feature))
-    marks = burn(tile, [(each.geometry, CODES[YARDS[each.class_]]) for each in found])
+    shapes = []
+    for each in found:
+        hard = each.class_.startswith("yard.") and each.class_ != "yard.bed"
+        # Colours are blended between samples, and would spread past an edge that is drawn sharp.
+        shape = each.geometry.buffer(-YARD_INSET) if hard else each.geometry
+        if not shape.is_empty:
+            shapes.append((shape, CODES[YARDS[each.class_]]))
+    marks = burn(tile, shapes)
     return np.where(marks == NO_DATA, codes, marks)
 
 
@@ -842,6 +851,7 @@ def classes_task(
         version="4",
         scope={"reconstruction": plan.name, "tile": tile.ea_name},
         params={
+            **({"yard_inset": YARD_INSET} if yards else {}),
             "producer": plan.producers["classes"],
             "fallback": plan.fallback,
             "widths": dict(widths),

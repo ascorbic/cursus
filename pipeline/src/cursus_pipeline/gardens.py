@@ -39,6 +39,9 @@ class Clearance:
     another: float = 0.45
     # Anything shorter is a post.
     shortest: float = 1.2
+    # A piece shorter than this stands alone only if it is this near to another, or to a building.
+    alone: float = 3.0
+    joins: float = 1.0
     # A gate hangs from something that is this near to one of its ends.
     hung: float = 0.6
     # The longest stretch without a vertex, so that it follows the ground.
@@ -60,6 +63,22 @@ class Around:
         return line.difference(shapely.union_all(self._shapes[near])) if near else line
 
 
+def without_strays(
+    found: Sequence[Barrier], buildings: Sequence[Version], options: Clearance = CLEARANCE
+) -> list[Barrier]:
+    """Without the short pieces that are left of a boundary with nothing to either side of them."""
+    lines = np.array([each.geometry for each in found], dtype=object)
+    others = shapely.STRtree(np.concatenate([lines, [each.geometry for each in buildings]]))
+    return [
+        each
+        for each in found
+        if each.class_ == "barrier.gate"
+        or each.geometry.length >= options.alone
+        # Itself, and another.
+        or len(others.query(each.geometry, "dwithin", options.joins)) > 1
+    ]
+
+
 def raised(
     hems: Sequence[Hem],
     ways: Sequence[Version],
@@ -77,10 +96,14 @@ def raised(
                 for each in ways
                 if not each.attrs.get("tunnel")
             ),
-            *(each.geometry.buffer(options.building) for each in buildings),
             *(each.geometry.buffer(max(each.widths) / 2 + options.barrier) for each in barriers),
         ]
     )
+    # By how wide each boundary is, as a hedge that stops at its middle would be in the wall.
+    built = {
+        width: Around([each.geometry.buffer(width / 2 + options.building) for each in buildings])
+        for width in {each.width for each in hems}
+    }
     # A gate goes across what it is the way in to.
     hard = Around(
         [
@@ -95,7 +118,7 @@ def raised(
     # Gates last, when it is known what is left to hang them from.
     for hem in sorted(hems, key=lambda each: each.class_ == "barrier.gate"):
         gate = hem.class_ == "barrier.gate"
-        rest = solid.cut(hem.geometry)
+        rest = built[hem.width].cut(solid.cut(hem.geometry))
         if not gate:
             rest = hard.cut(rest)
             if before:
@@ -159,17 +182,19 @@ def gardens_task(
 
     def run(context: TaskContext) -> dict[str, Json]:
         with Mosaic({each: context.input(name) for each, name in grounds.items()}) as ground:
+            buildings = tables.read(context.input("buildings"), Version)
             found = list(
                 raised(
                     tables.read(context.input("hems"), Hem),
                     tables.read(context.input("ways"), Version),
-                    tables.read(context.input("buildings"), Version),
+                    buildings,
                     tables.read(context.input("yards"), Yard),
                     tables.read(context.input("barriers"), Barrier),
                     ground,
                     options,
                 )
             )
+        found = without_strays(found, buildings, options)
         tables.write(context.output(gardens_key(reconstruction, tile)), Barrier, found)
         metres: Counter[str] = Counter()
         for each in found:

@@ -427,7 +427,7 @@ function anthill(): Kite[] {
 	});
 }
 
-/** A slab with a round top. Each face is a kite, with two of its corners out to the sides. */
+/** A slab with a low point to its top. Each face is a kite, with two of its corners out to the sides. */
 function headstone(): Kite[] {
 	const [half, thick, shoulder] = [0.29, 0.055, 0.8];
 	const quad = (a: Vector, b: Vector, c: Vector, colour: string): Kite => {
@@ -436,9 +436,16 @@ function headstone(): Kite[] {
 		const side = b.map((each, n) => each - middle[n]!) as unknown as Vector;
 		return { base: a, middle, tip: c, side, colour, stiff: true };
 	};
-	const face = (z: number, colour: string) => [
+	const face = (z: number, colour: string): Kite[] => [
 		quad([-half, -0.15, z], [half, -0.15, z], [half, shoulder, z], colour),
-		quad([-half, shoulder, z], [half, shoulder, z], [half * 0.9, 1.02, z], colour),
+		{
+			base: [0, 0.5, z],
+			middle: [0, shoulder, z],
+			tip: [0, 1, z],
+			side: [half, 0, 0],
+			colour,
+			stiff: true,
+		},
 	];
 	const edge = (x: number, colour: string) =>
 		quad([x, -0.15, -thick], [x, -0.15, thick], [x, shoulder, thick], colour);

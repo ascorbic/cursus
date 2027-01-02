@@ -1203,11 +1203,13 @@ def measured_yards(ground: Ground, gardens: shapely.Geometry, tile: Tile, laid: 
     for geometry, share in ground.hard:
         if owner_of(geometry) != tile:
             continue
-        # A small one that is in no garden and beside no road is mostly dug ground.
-        if geometry.area < 60 and not geometry.intersects(gardens):
-            beside = ground.edged.query(geometry, "dwithin", 1.5)
-            if not len(beside):
-                continue
+        # A small one that is beside no building, road or drive is mostly dug ground.
+        if geometry.area < 60 and not any(
+            len(tree.query(geometry, "dwithin", 1.5))
+            for tree in ((ground.built, ground.edged) if geometry.intersects(gardens)
+                         else (ground.edged,))
+        ):  # fmt: skip
+            continue
         near = ground.around(geometry, 12)
         here = middle(geometry)
         best = min(

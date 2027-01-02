@@ -8,7 +8,7 @@ from test_hedges import Canopy
 
 from cursus_pipeline import classes, plots, tables
 from cursus_pipeline.authored import AuthoredError
-from cursus_pipeline.gardens import raised
+from cursus_pipeline.gardens import raised, without_strays
 from cursus_pipeline.hardstanding import hard_ground
 from cursus_pipeline.plots import chance, dividing_line, homes_of, lay_out
 from cursus_pipeline.rasters import Mosaic
@@ -124,7 +124,8 @@ def test_boundaries_cross_nothing() -> None:
     assert hard
     for each in barriers:
         assert each.kind == "garden" and each.confidence == "inferred"
-        assert not any(each.geometry.intersects(home.geometry) for home in STREET)
+        body = each.geometry.buffer(min(each.widths) / 2, cap_style="flat")
+        assert not any(body.intersects(home.geometry) for home in STREET)
         for way in WAYS:
             assert each.geometry.distance(way.geometry) > width_of(way) / 2
         if each.class_ != "barrier.gate":
@@ -136,6 +137,18 @@ def test_boundaries_cross_nothing() -> None:
                 crossing = one.geometry.intersection(other.geometry)
                 assert crossing.length < 0.5
     assert all(len(each.geometry.coords) == len(each.heights) for each in barriers)
+
+
+def test_a_scrap_of_fence_does_not_stand_alone() -> None:
+    (whole, *_) = [each for each in stood(laid()) if each.class_ == "barrier.fence"]
+    scrap = replace(
+        whole, geometry=shapely.LineString([(EAST, NORTH + 90), (EAST + 2, NORTH + 90)])
+    )
+    beside = replace(
+        scrap, geometry=shapely.LineString([(EAST + 2, NORTH + 91), (EAST + 9, NORTH + 91)])
+    )
+    assert without_strays([scrap], STREET) == []
+    assert without_strays([scrap, beside], STREET) == [scrap, beside]
 
 
 def test_what_is_there_already_is_not_made_again() -> None:

@@ -46,9 +46,9 @@ export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	built_up: { colour: "#696c52", varies: 0.5 },
 	// Hard ground that goes with buildings, and what is between it.
 	yard_tarmac: { colour: "#67655f", varies: 0.2 },
-	yard_concrete: { colour: "#97928a", varies: 0.2 },
-	yard_gravel: { colour: "#a59881", varies: 0.2 },
-	yard_paving: { colour: "#8a7569", varies: 0.15 },
+	yard_concrete: { colour: "#7f7b73", varies: 0.2 },
+	yard_gravel: { colour: "#8c806a", varies: 0.2 },
+	yard_paving: { colour: "#7b6659", varies: 0.15 },
 	garden: { colour: "#55692f", varies: 0.45 },
 	flower_bed: { colour: "#4d4b2f", varies: 0.4 },
 	churchyard: { colour: "#5c6a37", varies: 0.8 },
