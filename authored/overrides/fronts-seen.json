@@ -422,6 +422,15 @@
 			"note": "Along the front: brick wall. Seen in Mapillary 803536083610623 (2020-09-01)."
 		},
 		{
+			"feature": "f_4279c3b2076df16a",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Nothing between it and the road but hard ground. Seen in Mapillary 1908523316585093."
+		},
+		{
 			"feature": "f_435a5ab3253d6c53",
 			"version": "observed",
 			"set": {
@@ -521,6 +530,15 @@
 			},
 			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
 			"note": "Along the front: fence. Seen in Mapillary 830367714543661 (2020-01-25), 3944476115673296 (2020-01-22)."
+		},
+		{
+			"feature": "f_4cd37028f48abed9",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Nothing between it and the road but hard ground. Seen in Mapillary 522097662126887."
 		},
 		{
 			"feature": "f_4cd636acd0b1a959",
@@ -882,6 +900,24 @@
 			"note": "Along the front: lawn. Seen in Mapillary 941529686663691 (2019-09-30)."
 		},
 		{
+			"feature": "f_7a759ee15c1cf90d",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Nothing between it and the road but hard ground. Seen in Mapillary 1163128918373746."
+		},
+		{
+			"feature": "f_7f0a4239f7b1b020",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Nothing between it and the road but hard ground. Seen in Mapillary 1474862182852774."
+		},
+		{
 			"feature": "f_7f377bfb08c71e95",
 			"version": "observed",
 			"set": {
@@ -1240,6 +1276,15 @@
 			},
 			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
 			"note": "Along the front: hedge. Seen in Mapillary 1838377173736398 (2025-10-12)."
+		},
+		{
+			"feature": "f_bd04aff1e061273b",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Nothing between it and the road but hard ground. Seen in Mapillary 2078876369656886."
 		},
 		{
 			"feature": "f_bed26da9b1a5aa6d",
@@ -1721,6 +1766,15 @@
 			},
 			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
 			"note": "Along the front: hedge. Seen in Mapillary 335062478028924 (2020-08-11)."
+		},
+		{
+			"feature": "f_fdb56f60d733f0c6",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Nothing between it and the road but hard ground. Seen in Mapillary 155242909825112."
 		},
 		{
 			"feature": "f_fdf2e269b6e6ba54",

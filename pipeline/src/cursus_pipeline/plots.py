@@ -18,18 +18,21 @@ import itertools
 import math
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 import numpy as np
 import shapely
 
-from cursus_pipeline import hardstanding, tables, way_widths
+from cursus_pipeline import hardstanding, rasters, tables, way_widths
 from cursus_pipeline import tiles as tile_grid
+from cursus_pipeline.canopy import canopy_key
+from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.identity import mint
+from cursus_pipeline.rasters import Box, Mosaic
 from cursus_pipeline.tables import Hem, Observation, Version, Yard, middle, owner_of, polygons
 from cursus_pipeline.tasks import Json, Task, TaskContext
-from cursus_pipeline.tiles import Tile
+from cursus_pipeline.tiles import AREA_EAST, AREA_NORTH, Tile
 from cursus_pipeline.versions import feature_key
 from cursus_pipeline.way_widths import width_of
 
@@ -94,32 +97,14 @@ class Plotting:
 
 PLOTTING = Plotting()
 
-# What the fronts of homes are, by the sort of street. The survey of 316 buildings in four villages
-# has what stands along the front of 185 of them: hedges before about 2 in 5, walls before 1 in 3,
-# fences or railings before most of the rest. Estates have the most open fronts in photographs.
-FRONTS: Mapping[str, Shares] = {
-    "old": {"hedge": 0.33, "wall": 0.39, "boards": 0.07, "pickets": 0.05, "rails": 0.05,
-            "bars": 0.05, "open": 0.06},
-    "estate": {"hedge": 0.34, "wall": 0.27, "boards": 0.07, "pickets": 0.02, "rails": 0.02,
-               "open": 0.28},
-    "quarters": {"open": 0.85, "hedge": 0.15},
-}  # fmt: skip
-SIDES: Mapping[str, Shares] = {
-    "old": {"boards": 0.42, "hedge": 0.38, "wall": 0.12, "wire": 0.08},
-    "estate": {"boards": 0.78, "hedge": 0.17, "wall": 0.05},
-    "quarters": {"boards": 0.9, "hedge": 0.1},
-}
-HEDGES: Mapping[str, Shares] = {
-    "old": {"privet": 0.3, "beech": 0.2, "laurel": 0.12, "mixed": 0.38},
-    "estate": {"privet": 0.42, "beech": 0.2, "laurel": 0.16, "conifer": 0.1, "mixed": 0.12},
-    "quarters": {"privet": 0.7, "beech": 0.3},
-}
-# What garden walls are of, by what the home is of, and where that is not known.
-WALLS: Mapping[str, Shares] = {
-    "old": {"banded": 0.36, "brick": 0.36, "render": 0.1, "stone": 0.1, "cob": 0.08},
-    "estate": {"brick": 0.84, "concrete": 0.1, "render": 0.06},
-    "quarters": {"brick": 1.0},
-}
+# A survey of 316 buildings in four villages has what stands along the front of 178 of them: a wall
+# before 2 in 5, a hedge before 1 in 3, and a fence before 1 in 5. Nothing that is known of a home
+# says which it is much better than chance: not its street, its neighbours, its age or its walls.
+# So where lidar does not show a hedge, each has the plainest boundary for its sort of street.
+HEDGES: Mapping[str, str] = {"old": "mixed", "estate": "privet", "quarters": "privet"}
+# What garden walls are of, by what the home is of. Of those before brick houses 2 in 3 are brick.
+WALLS: Mapping[str, str] = {"render": "render"}
+OTHER_WALLS = "brick"
 DRIVES: Mapping[str, Shares] = {
     "old": {"gravel": 0.55, "tarmac": 0.25, "concrete": 0.08, "paving": 0.12},
     "estate": {"tarmac": 0.38, "paving": 0.32, "concrete": 0.24, "gravel": 0.06},
@@ -127,25 +112,32 @@ DRIVES: Mapping[str, Shares] = {
 }
 # Lowest and highest, in metres.
 HEIGHTS: Mapping[str, tuple[float, float]] = {
-    "wall old": (0.9, 1.5),
-    "wall estate": (0.55, 0.8),
-    "wall quarters": (0.6, 0.8),
-    "wall side": (1.5, 1.8),
-    "hedge": (1.1, 1.7),
-    "hedge side": (1.5, 2.0),
-    "boards": (1.4, 1.8),
+    "wall old": (0.85, 1.05),
+    "wall estate": (0.55, 0.7),
+    "wall quarters": (0.55, 0.7),
+    "hedge": (1.2, 1.6),
+    "hedge side": (1.5, 1.9),
+    "boards": (1.5, 1.7),
     "boards side": (1.7, 1.8),
-    "pickets": (0.85, 1.05),
+    "pickets": (0.9, 1.0),
     "rails": (1.05, 1.2),
-    "bars": (1.0, 1.3),
+    "bars": (1.0, 1.2),
     "wire": (1.0, 1.15),
+    "mesh": (1.2, 1.5),
 }
 WIDTHS = {"barrier.wall": 0.25, "barrier.hedge": 0.8, "barrier.fence": 0.08, "barrier.gate": 0.06}
 OVER_HEIGHTS = {"hedge": 1.5, "boards": 1.7, "pickets": 1.3, "bars": 1.3}
 
 
 # A strip in front of a home that is narrower than this has no room for a hedge.
-HEDGE_ROOM = 2.4
+HEDGE_ROOM = 1.5
+# The share of a boundary that has to have something growing along it to be a hedge, how high that
+# is in metres, and how far to each side it can be.
+GROWN = 0.5
+HEDGE_HIGH = (0.8, 3.2)
+ASIDE = (-1.5, 3.0)
+# The share of the ground between a home and the road that is hard where cars stand on it.
+STANDING = 0.6
 
 
 def chance(name: str, salt: str) -> float:
@@ -479,8 +471,10 @@ class Ground:
         land: Sequence[Observation],
         hard: Sequence[Observation],
         options: Plotting,
+        canopy: Mosaic | None = None,
     ) -> None:
         self.options = options
+        self._canopy = canopy
         self.homes, self.others = homes_of(buildings, ways, land, options)
         self.taken = [*self.homes, *self.others]
         self._near = shapely.STRtree([each.shape for each in self.taken])
@@ -547,6 +541,28 @@ class Ground:
             return shapely.Polygon()
         whole = shapely.union_all([self.edges[each] for each in near])
         return whole.buffer(2.5).buffer(-2.5) if len(near) > 1 else whole
+
+    def grown(self, line: shapely.Geometry, out: Point, aside: tuple[float, float]) -> float:
+        """The largest share of a line, or of one a little way to either side of it, along which
+        lidar shows something as high as a hedge."""
+        parts = [each for each in shapely.get_parts(line) if each.length > 0]
+        if self._canopy is None or not parts:
+            return 0.0
+        places = [
+            _corners(part.interpolate(np.arange(0.25, max(part.length, 0.3), 0.5)))
+            for part in map(shapely.LineString, parts)
+        ]
+        points = np.array([each for part in places for each in part])
+        box = Box.around(shapely.MultiPoint(points).bounds, 6)
+        samples = np.nan_to_num(self._canopy.read(box), nan=0.0)
+        corner = np.array([AREA_EAST[0] + box.west, AREA_NORTH[0] + box.south])
+        best = 0.0
+        for by in np.arange(aside[0], aside[1] + 0.1, 0.5):
+            column, row = np.floor(points + np.array(out) * by - corner).astype(int).T
+            high = samples[row, column]
+            there = (high > HEDGE_HIGH[0]) & (high < HEDGE_HIGH[1])
+            best = max(best, float(there.mean()))
+        return best
 
     def street(self, street: Version, shape: shapely.Geometry) -> shapely.Geometry:
         """A road near a place, with all that goes on from it under the same name."""
@@ -620,7 +636,10 @@ def plot_of(home: Home, ground: Ground) -> Plot | None:
         # A footway that is mapped beside the road can be between the two.
         front = front.intersection(ground.street(home.street, whole).buffer(options.footway))
         front = _along(front, frame)
-    clip = frame.box(home.left - side - 2, -1, home.right + side + 2, home.near + 0.5)
+    # A home can stand out past the front of its plot, whose wall then goes on beside it.
+    edge = street_edge(home.street, options) + 1.5 if home.street is not None else 0.0
+    near = max(home.near + 0.5, edge)
+    clip = frame.box(home.left - side - 2, -1, home.right + side + 2, near)
     front = _lines(front.intersection(clip))
     return Plot(home, found, front if home.street is not None else shapely.LineString())
 
@@ -669,34 +688,23 @@ class Made:
 
 
 def _made(what: str, sort: str, name: str, home: Home, place: str = "") -> Made:
-    """A boundary of some kind, made up as far as nothing says."""
-    size = chance(name, "height")
+    """A boundary of some kind, as plain as such things are."""
+    limits = HEIGHTS.get(f"{what} {place}") or HEIGHTS.get(f"{what} {sort}") or HEIGHTS[what]
+    height = between(limits, chance(name, "height"))
     if what == "wall":
         known = str(home.version.attrs.get("wall") or home.version.attrs.get("wall_mapped") or "")
-        # A wall is mostly of what its house is of.
-        likes = {"brick": "brick", "banded": "banded", "stone": "stone", "render": "render"}
-        own = likes.get(known) if chance(name, "like") < 0.55 else None
-        kind = own or pick(WALLS[sort], chance(name, "wall"))
-        height = between(HEIGHTS[f"wall {place or sort}"], size)
-        over = None
-        if not place and height < 1.1 and chance(name, "over") < 0.2:
-            over = pick({"hedge": 0.6, "boards": 0.2, "pickets": 0.2}, chance(name, "which"))
-        banded = kind == "banded"
-        return Made("barrier.wall", "banded" if banded else None,
-                    "flint" if banded else kind, height, over=over)  # fmt: skip
-    limits = HEIGHTS.get(f"{what} {place}") or HEIGHTS[what]
+        return Made("barrier.wall", None, WALLS.get(known, OTHER_WALLS), height)
     if what == "hedge":
-        form = pick(HEDGES[sort], chance(name, "hedge"))
-        return Made("barrier.hedge", form, None, between(limits, size))
-    material = "metal" if what == "bars" else "wood"
-    return Made("barrier.fence", what, material, between(limits, size))
+        return Made("barrier.hedge", HEDGES[sort], None, height)
+    return Made("barrier.fence", what, "metal" if what in ("bars", "mesh") else "wood", height)
 
 
-def front_of(home: Home, setback: float) -> Made | None:
+def front_of(home: Home, setback: float, grown: float, hard: float) -> Made | None:
     """What is along the front of a home's plot, or None if nothing is.
 
-    What somebody saw comes first. Otherwise a street agrees with itself in part: more than half of
-    its homes have what most have there.
+    What somebody saw comes first. Then what lidar shows: `hard` is the share of the ground before
+    the home that is hard, where cars stand, and `grown` is the share of its front that has
+    something growing along it as high as a hedge. Otherwise it is a low wall.
     """
     attrs = home.version.attrs
     if seen := attrs.get("front"):
@@ -708,22 +716,18 @@ def front_of(home: Home, setback: float) -> Made | None:
         banded = form == "banded"
         return Made(
             class_=f"barrier.{seen}",
-            form=(None if form is None else str(form)) if seen == "wall" and material
-            else str(form or guess.form) if (form or guess.form) else None,
+            form=str(form or guess.form) if form or guess.form else None,
             material=str(material) if material else "flint" if banded else guess.material,
             height=float(attrs.get("front_height") or guess.height),
             source="seen",
             over=None if attrs.get("front_over") is None else str(attrs["front_over"]),
-        )  # fmt: skip
-    if home.street is None or home.street.class_ == "way.road.service":
+        )
+    if home.street is None or home.street.class_ == "way.road.service" or home.sort == "quarters":
         return None
-    shares = FRONTS[home.sort]
-    street = str(home.street.attrs.get("name") or home.street.feature)
-    agrees = chance(home.id, "agrees") < 0.5
-    what = pick(shares, chance(street if agrees else home.id, "front"))
-    if setback < HEDGE_ROOM and what in ("hedge", "boards", "rails"):
-        what = "wall"
-    return None if what == "open" else _made(what, home.sort, home.id, home)
+    if hard >= STANDING:
+        return None
+    hedge = grown >= GROWN and setback >= HEDGE_ROOM
+    return _made("hedge" if hedge else "wall", home.sort, home.id, home)
 
 
 def _tie(number: float) -> int:
@@ -917,7 +921,12 @@ def furnish(plot: Plot, ground: Ground, done: list[shapely.Geometry], laid: Laid
     far = _before(plot.front, home)
     setback = home.near - far
     on_street = setback < options.on_street
-    made = None if plot.front.is_empty else front_of(home, setback)
+    made = None
+    if not plot.front.is_empty:
+        before = frame.box(home.left, far - 1, home.right, max(home.near, far + 0.5))
+        before = before.difference(home.shape)
+        share = before.intersection(hard).area / before.area if before.area > 1 else 0.0
+        made = front_of(home, setback, ground.grown(plot.front, frame.out, ASIDE), share)
     openings = [each.buffer(0.3, join_style="mitre") for each in gaps]
 
     # A path to the door, unless the drive goes there.
@@ -942,7 +951,7 @@ def furnish(plot: Plot, ground: Ground, done: list[shapely.Geometry], laid: Laid
         line = plot.front
         if on_street:
             # The house itself is at the edge of the street, and a wall goes on from it.
-            line = line.difference(frame.box(home.left, 0, home.right, home.near + 1))
+            line = line.difference(frame.box(home.left, 0, home.right, home.far))
         ways_in = [*openings, *([path.buffer(0.1, join_style="mitre")] if path else [])]
         rest = line.difference(shapely.union_all(ways_in)) if ways_in else line
         for each in _pieces(rest, 1.5 if on_street else 0.6):
@@ -1021,27 +1030,34 @@ def _sides(
         away += [done[each].buffer(0.7) for each in np.flatnonzero(beside).tolist()]
     rest = ring.difference(shapely.union_all(away)) if away else ring
     wide = frame.box(home.left - 60, -5, home.right + 60, home.near + 0.3)
-    corridor = ground.corridor(plot.shape.buffer(1))
     for place, part in (("front side", rest.intersection(wide)), ("side", rest.difference(wide))):
         for line in _turns(part):
             name = f"{home.id}:{place}:{_heading(line, frame)}"
             if place == "front side":
-                # What is at the front mostly goes back along the sides as far as the house.
-                often = {"old": 0.6, "estate": 0.3}.get(home.sort, 0.0)
-                if made is None or chance(name, "has") > often or line.length < 2:
+                # A wall at the front goes back along the sides as far as the house, unless a hedge
+                # does. Over a shared drive there is nothing.
+                if made is None or line.length < 2:
                     continue
-                # Over a shared drive there is nothing.
-                for each in _pieces(line.difference(shapely.union_all(openings))
-                                    if openings else line, 1.5):  # fmt: skip
-                    laid.hem(home, name, each, made)
+                hedge = _hedged(line, ground)
+                if not hedge and made.class_ != "barrier.wall":
+                    continue
+                found = _made("hedge", home.sort, name, home) if hedge else replace(made, over=None)
+                clear = line.difference(shapely.union_all(openings)) if openings else line
+                for each in _pieces(clear, 1.5):
+                    laid.hem(home, name, each, found)
                 continue
             if line.length < 1.5:
                 continue
-            what = pick(SIDES[home.sort], chance(name, "side"))
-            if line.distance(corridor) < 0.3 and what == "wire":
-                what = "boards"
+            what = "hedge" if _hedged(line, ground) else "boards"
             laid.hem(home, name, line, _made(what, home.sort, name, home, "side"))
     done.append(ring)
+
+
+def _hedged(line: shapely.LineString, ground: Ground) -> bool:
+    """Whether lidar shows a hedge along a boundary."""
+    a, b = line.coords[0], line.coords[-1]
+    way = _unit(b[0] - a[0], b[1] - a[1])
+    return ground.grown(line, (-way[1], way[0]), (-1.5, 1.5)) >= GROWN
 
 
 def _heading(line: shapely.LineString, frame: Frame) -> str:
@@ -1125,7 +1141,7 @@ def churchyard(home: Home, ground: Ground, plots: Any, laid: Laid) -> None:  # n
             shapely.union(found, corridor)), ground), "inferred", home.id)  # fmt: skip
     laid.yard(f"{home.id}:churchyard", "plot.churchyard", found, source, home.id)
     made = Made("barrier.wall", "banded", "flint", 1.1)
-    if seen := front_of(home, 9) if home.version.attrs.get("front") else None:
+    if seen := front_of(home, 9, 0, 0) if home.version.attrs.get("front") else None:
         made = seen
     away = [each.buffer(options.there, cap_style="flat") for each in
             ground.near(ground.barred, ground.barriers, found.buffer(2))]  # fmt: skip
@@ -1218,9 +1234,10 @@ def lay_out(
     land: Sequence[Observation],
     hard: Sequence[Observation],
     options: Plotting = PLOTTING,
+    canopy: Mosaic | None = None,
 ) -> Laid:
     """The plots of the buildings that a tile owns, given what is in it and around it."""
-    ground = Ground(buildings, ways, barriers, land, hard, options)
+    ground = Ground(buildings, ways, barriers, land, hard, options, canopy)
     laid = Laid()
     shapes: dict[str, shapely.Polygon] = {}
     done: list[shapely.Geometry] = []
@@ -1263,10 +1280,13 @@ def plots_task(
     tile: Tile,
     osm: str,
     hard: Mapping[Tile, str],
+    canopies: Mapping[Tile, Survey],
     options: Plotting = PLOTTING,
 ) -> Task:
-    """Lay out the plots of a tile. `osm` is the key of the tile's `touches` table, and `hard` has
-    those of the hard ground of it and its neighbours."""
+    """Lay out the plots of a tile. `osm` is the key of the tile's `touches` table, `hard` has those
+    of the hard ground of it and its neighbours, and `canopies` has the surveys of those with a
+    canopy height model."""
+    above = {each: f"canopy_{each.ea_name.lower()}" for each in sorted(canopies)}
     names = {each: f"hard_{each.ea_name.lower()}" for each in sorted(hard)}
     yards, hems = (plots_key(reconstruction, tile, table) for table in ("yards", "hems"))
     kinds = ("building", "way", "barrier")
@@ -1274,19 +1294,21 @@ def plots_task(
     def run(context: TaskContext) -> dict[str, Json]:
         found = {kind: tables.read(context.input(kind), Version) for kind in kinds}
         rows = tables.read(context.input("osm"), Observation)
-        laid = lay_out(
-            tile,
-            found["building"],
-            found["way"],
-            found["barrier"],
-            [each for each in rows if each.role in ("landuse", "wood", "water", "place")],
-            [
-                each
-                for each in tables.read_all(map(context.input, names.values()), Observation)
-                if tables.touches(each.geometry, tile)
-            ],
-            options,
-        )
+        with Mosaic({each: context.input(name) for each, name in above.items()}) as canopy:
+            laid = lay_out(
+                tile,
+                found["building"],
+                found["way"],
+                found["barrier"],
+                [each for each in rows if each.role in ("landuse", "wood", "water", "place")],
+                [
+                    each
+                    for each in tables.read_all(map(context.input, names.values()), Observation)
+                    if tables.touches(each.geometry, tile)
+                ],
+                options,
+                canopy if above else None,
+            )
         tables.write(context.output(yards), Yard, laid.yards)
         tables.write(context.output(hems), Hem, laid.hems)
         return {"counts": dict(sorted(laid.counts.items()))}
@@ -1295,13 +1317,18 @@ def plots_task(
         name="reconstruct-plots",
         version="1",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
-        params=asdict(options),
+        params={
+            **asdict(options),
+            "hedges": [GROWN, *HEDGE_HIGH, *ASIDE, HEDGE_ROOM],
+            "standing": STANDING,
+        },
         inputs={
             "osm": osm,
             **{kind: feature_key(reconstruction, kind, tile, "touches") for kind in kinds},
             **{name: hard[each] for each, name in names.items()},
+            **{name: canopy_key(canopies[each]) for each, name in above.items()},
         },
         outputs=[yards, hems],
         run=run,
-        modules=[hardstanding, tables, tile_grid, way_widths],
+        modules=[hardstanding, rasters, tables, tile_grid, way_widths],
     )

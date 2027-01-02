@@ -119,7 +119,7 @@ def test_it_is_the_same_whatever_else_is_known_far_away() -> None:
 def test_boundaries_cross_nothing() -> None:
     found = laid()
     barriers = stood(found)
-    assert {"barrier.hedge", "barrier.fence", "barrier.wall"} <= {each.class_ for each in barriers}
+    assert {"barrier.fence", "barrier.wall"} <= {each.class_ for each in barriers}
     hard = [each for each in found.yards if each.class_[5:] in tables.YARDS[:-1]]
     assert hard
     for each in barriers:
@@ -143,6 +143,29 @@ def test_what_is_there_already_is_not_made_again() -> None:
     found = laid(barriers=[version("barrier", "barrier.hedge", hedge, "f_hedge")])
     for each in found.hems:
         assert each.geometry.intersection(hedge.buffer(0.8)).length < 2
+
+
+def test_a_hedge_is_where_lidar_shows_one() -> None:
+    """Otherwise every home has the plainest boundary, as nothing else tells which it has."""
+    plain = laid()
+    assert {each.class_ for each in plain.hems} == {
+        "barrier.wall", "barrier.fence", "barrier.gate",
+    }  # fmt: skip
+    assert {each.form for each in plain.hems if each.class_ == "barrier.fence"} == {"boards"}
+    samples = np.zeros((400, 400), dtype=np.float32)
+    # Along the front of the first homes of the first street.
+    samples[54:57, 80:160] = 1.6
+    canopy = Canopy(samples, EAST - 100 - AREA_EAST[0], NORTH - 50 - AREA_NORTH[0])
+    found = lay_out(TILE, STREET, WAYS, [], [], [], canopy=canopy)
+    hedges = {each.building for each in found.hems if each.class_ == "barrier.hedge"}
+    assert {"f_00", "f_01", "f_02"} <= hedges and not hedges & {"f_06", "f_07", "f_08"}
+
+
+def test_where_cars_stand_before_a_house_it_is_open() -> None:
+    before = shapely.box(EAST + 64, NORTH + 3, EAST + 73, NORTH + 13)
+    found = laid(hard=[observed("cover", "cover.hard", before, reflects=0.3)])
+    fronts = {each.building for each in found.hems if each.class_ == "barrier.wall"}
+    assert "f_04" not in fronts and "f_05" in fronts
 
 
 def test_an_override_says_what_the_front_is() -> None:

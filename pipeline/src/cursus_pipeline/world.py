@@ -623,7 +623,12 @@ class World:
         for each in sorted(trees.near(tile, self.mapped)):
             osm = table_key(LAYER, self.snapshot, each, "touches")
             hard = self.observe_hardstanding(each)
-            self._run(f"plots {each.os_name}", plots.plots_task(self.plan.name, each, osm, hard))
+            canopies = {it: self.surveys[it] for it in trees.near(each, self.surfaces)}
+            for it in sorted(canopies):
+                self.observe_canopy(it)
+            self._run(
+                f"plots {each.os_name}", plots.plots_task(self.plan.name, each, osm, hard, canopies)
+            )
             found[each] = plots.plots_key(self.plan.name, each, "yards")
         return found
 

@@ -617,7 +617,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         },
         "observe-hedges": {"hedges", "canopy", "rasters", "tables", "tiles"},
         "observe-hardstanding": {"hardstanding", "canopy", "tables", "way_widths", *shared},
-        "reconstruct-plots": {"plots", "hardstanding", "tables", "tiles", "way_widths"},
+        "reconstruct-plots": {"plots", "hardstanding", "tables", "way_widths", *shared},
         "reconstruct-gardens": {"gardens", "tables", "way_widths", *shared},
         "reconstruct-barriers": {"barriers", "hedges", "tables", "way_widths", *shared},
         "reconstruct-features": {
