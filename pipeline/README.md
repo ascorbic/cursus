@@ -136,6 +136,8 @@ To observe an extract, one task (`osm_elements.py`) first cuts it into a file of
 1. **Narrow** the extract to what has a node within 5 km of the tiles. This reads all of England, but never holds a position for what is further away. Ways that are kept have all of their nodes, and relations have all of their ways, however far away those are. For England on an M1 with 8 GB, the whole task takes five minutes and 1.0 GB of memory.
 2. **Cut** the small file that is left. Each tile gets every element whose bounding box reaches it or the margin around it, whole.
 
+The names of villages, downs and woods that a map is labelled with come from the same extract, in `place_names.py`. One task finds every named place as far as the land of the backdrop goes, once for a snapshot, which takes one to two minutes, and another bakes those that a world is published with. A reconstruction that does not admit OpenStreetMap has none, and nor does a world made from Overpass.
+
 A way with no node within 5 km is not found, even if its bounding box reaches a tile. That could only matter for a single straight stretch of more than 10 km, or for an area that encloses every tile.
 
 Any part can be run alone. Each command first runs whatever it needs, and skips what is up to date:

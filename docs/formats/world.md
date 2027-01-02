@@ -25,11 +25,12 @@ All the layers of a world are in one release, so they always change together. Bl
 | Vectors        | `.json.br`  | Per-chunk vector records as JSON, Brotli-compressed.                                                  | `application/json`         |
 | Trees          | `.trees.br` | Per-chunk fixed-size binary tree records, Brotli-compressed.                                          | `application/octet-stream` |
 | Backdrop       | `.u16.br`   | Heights of the [land beyond the area](terrain.md#backdrop), if the world has it.                      | `application/octet-stream` |
+| Places         | `.json.br`  | The [names of places](#places), if the world has them, Brotli-compressed.                             | `application/json`         |
 | Redirects      | `.json.br`  | The [redirect table](#redirect-table), Brotli-compressed.                                             | `application/json`         |
 
 Every blob is served with `Content-Encoding: br` and is cacheable forever.
 
-In the pipeline's data store the baked files are in `runtime/game=<game>/style=<style>/reconstruction=<name>/`, at `heights/<L>/<x>/<y>.u16.br`, `classes/<L>/<x>/<y>.u8.br`, `vectors/<x>/<y>.json.br`, `trees/<x>/<y>.trees.br`, `backdrop/<edge or land>.u16.br` and `redirects.json.br`.
+In the pipeline's data store the baked files are in `runtime/game=<game>/style=<style>/reconstruction=<name>/`, at `heights/<L>/<x>/<y>.u16.br`, `classes/<L>/<x>/<y>.u8.br`, `vectors/<x>/<y>.json.br`, `trees/<x>/<y>.trees.br`, `backdrop/<edge or land>.u16.br`, `places.json.br` and `redirects.json.br`.
 
 A world covers a set of source tiles. It has their ground, and the features that they [own](features.md#ownership-and-coverage), whole, wherever those reach.
 
@@ -320,6 +321,27 @@ It is one JSON blob, an object from each such ID to its `fate` (`continues`, `me
 
 It is always there, and is an empty object when nothing has gone. An ID is never both in the table and in the world. One that is in neither belongs to a place that the world does not cover.
 
+## Places
+
+A world can come with the **names of places**, for a map or a signpost: what has a name and no shape of its own in the chunks. Roads, buildings, sites and rivers have their names in their own records. It is one JSON blob for the whole world, serialised as the manifest is:
+
+```json
+{ "places": [{ "kind": "village", "name": "Tilshead", "point": [403288, 147847] }] }
+```
+
+| Field   | Value                                                                                                            |
+| ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `kind`  | `city`, `town`, `village`, `suburb`, `hamlet`, `farm`, `locality` (such as a down), `hill` or `wood`.            |
+| `name`  | As the source has it. Two places can have the same one, and a wood in several pieces can be there several times. |
+| `point` | Easting and northing in whole metres. A wood's is in the middle of its largest part.                             |
+
+- They are ordered by northing, then easting, kind and name.
+- **They go on past the edge of the world**: all of them for `3,000` m from the [frame](terrain.md#backdrop), and cities, towns and villages as far as the land of the backdrop goes, `25,000` m.
+- A place is not a feature. It has no ID, is not in the redirect table, and nothing should be kept against it.
+- A client must accept a `kind` that it does not know.
+
+**Compatibility.** The layer is optional. A world has it only if its reconstruction admits OpenStreetMap, from an extract of all of England. A client must load a world without it, and one that does not know of it ignores the manifest's entry, so it can be published before every client is updated.
+
 ## Trees
 
 Each chunk's trees are stored in one binary file (`.trees.br`) of fixed-size `16`-byte little-endian records, Brotli-compressed, with no header. Trees have no persistent identity and carry no IDs. Records are ordered by north, then by east.
@@ -467,6 +489,7 @@ The top-level metadata, `lattice` and `heights` fields are defined in [terrain.m
 | `trees.chunks`           | Object             | Maps `"cx,cy"` to the chunk blob's hash.                                                                                                 |
 | `redirects.blobSuffix`   | `".json.br"`       | Filename suffix appended to the blob hash.                                                                                               |
 | `redirects.hash`         | String             | Hash of the world-level redirect table blob.                                                                                             |
+| `places`                 | Object, optional   | `blobSuffix` and `hash` of the blob of the [names of places](#places).                                                                   |
 
 The manifest is written deterministically following the rules in [terrain.md](terrain.md#manifest). A level with no tiles is omitted from `heights.tiles` and `classes.tiles`. A client must read these values from the manifest rather than assuming them, and must reject a manifest whose `format` or `version` it does not recognise.
 

@@ -21,7 +21,7 @@ The area of interest is British National Grid (EPSG:27700) eastings 385000–430
 | Trees Outside Woodland v2                | Forest Research              | OGL                         | Used as a cross-check, paired with the forest inventory; measured.                          |
 | National Forest Inventory England 2025   | Forestry Commission          | OGL                         | Used for woodland type; tested.                                                             |
 | Tree Species Map England                 | Forest Research              | OGL                         | Used for the genera of trees in woods; measured.                                            |
-| OpenStreetMap                            | OpenStreetMap                | ODbL                        | Used for roads, tracks, paths and buildings; measured.                                      |
+| OpenStreetMap                            | OpenStreetMap                | ODbL                        | Used for roads, tracks, paths, buildings and names of places; measured.                     |
 | Survey of Stonehenge, 1877               | W. M. F. Petrie (1880)       | Out of copyright            | Used for the outlines, heights and numbers of the stones.                                   |
 | Books on Stonehenge, 1876 and 1895       | W. Long; E. Barclay          | Out of copyright            | Used for the heights of a few stones.                                                       |
 | Copernicus Sentinel-2                    | Copernicus                   | Open (credit required)      | Used for the widths of tracks, for worn ground and for which woods are evergreen; measured. |

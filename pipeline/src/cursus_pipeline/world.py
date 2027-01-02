@@ -32,6 +32,7 @@ from cursus_pipeline import (
     historic_england,
     identity,
     observe_heritage,
+    place_names,
     plots,
     registration,
     sentinel2,
@@ -820,6 +821,18 @@ class World:
         task = backdrop_cover.bake_task(self.build, self.tiles, self.snapshot)
         return self._bake({"bake the cover of the backdrop": task})
 
+    def bake_places(self) -> dict[str, str]:
+        """Empty if the reconstruction does not admit the map, or has one of no more than the
+        area."""
+        if LAYER not in self.plan.observations or not geofabrik.is_extract(self.snapshot):
+            return {}
+        self._run(
+            f"cut the names of places out of the OpenStreetMap extract of {self.snapshot}",
+            place_names.names_task(self.snapshot, backdrop.LAND_BOUNDS),
+        )
+        task = place_names.bake_task(self.build, self.tiles, self.snapshot)
+        return self._bake({"bake the names of places": task})
+
     def bake_redirects(self) -> dict[str, str]:
         return self._bake({"bake redirects": redirects_task(self.build, self.authored)})
 
@@ -927,7 +940,7 @@ class World:
         height_files, class_files = self.bake_heights(), self.bake_classes()
         vector_files, tree_files = self.bake_vectors(), self.bake_trees()
         land_files, redirect_files = self.bake_backdrop(), self.bake_redirects()
-        cover_files = self.bake_backdrop_cover()
+        cover_files, place_files = self.bake_backdrop_cover(), self.bake_places()
         ((_, redirects),) = redirect_files.items()
         manifest = world_manifest(
             self.build,
@@ -949,6 +962,8 @@ class World:
             if cover_files:
                 entry |= backdrop_cover.describe(self.build, cover_files, frame)
             manifest["backdrop"] = entry
+        for digest in place_files.values():
+            manifest["places"] = place_names.describe(digest)
         files = {
             BLOB: {**height_files, **land_files},
             CLASS_BLOB: {
@@ -958,6 +973,7 @@ class World:
             JSON_BLOB: {
                 **vector_files,
                 **redirect_files,
+                **place_files,
                 **{
                     key: each
                     for key, each in cover_files.items()
