@@ -89,6 +89,9 @@ const OVERHANG = {
 	old: { eaves: 20, end: 6, thick: 8 },
 } as const;
 
+/** As far as any eaves go, in centimetres. */
+const MOST_OVER = 62;
+
 /** How far a canopy goes past its posts is in its footprint, so this only gives it an edge. */
 const LIP = 1;
 
@@ -570,7 +573,12 @@ const step = ({ at, out }: { at: Position; out: Position }, far: number): Positi
 function addRoof(into: Builder, house: House, part: RoofPart, edges: readonly Edge[]): void {
 	const { building, dress } = house;
 	const { thick } = overhang(house, part);
-	const outline = spread(edges);
+	// A roof runs on into the part that it is joined to. Where that would take a corner of it out
+	// past the eaves of the building, the corner stays at the eaves.
+	const short = spread(edges.map((edge) => ({ ...edge, over: Math.min(edge.over, MOST_OVER) })));
+	const outline = spread(edges).map((at, k) =>
+		polygonDistance(building.footprint, at[0], at[1]) > MOST_OVER * 1.5 ? short[k]! : at,
+	);
 	const fabric = COVER[dress.cover];
 	const { base } = building;
 	const thatched = dress.cover === "thatch" && !building.open;

@@ -307,6 +307,15 @@ export function addDormers(
 			front.from[0] + (front.to[0] - front.from[0]) * t,
 			front.from[1] + (front.to[1] - front.from[1]) * t,
 		];
+		// A part that is not a rectangle has walls that no slope comes down to.
+		const sides = [-wide / 2, 0, wide / 2].map((aside): Position => [
+			at[0] - front.out[0] * (inset + 5) - front.out[1] * aside,
+			at[1] - front.out[1] * (inset + 5) + front.out[0] * aside,
+		]);
+		const isOver = (place: Position) =>
+			inPolygon({ outer: [...part.rings[0]!], holes: [] }, place[0], place[1]) &&
+			Math.abs(roofHeight(part, place) - foot) < 25;
+		if (!sides.every(isOver)) continue;
 		// Not through a hip.
 		if (roofHeight(part, [at[0] + front.out[0] * back, at[1] + front.out[1] * back]) < ridge - 30) {
 			continue;
