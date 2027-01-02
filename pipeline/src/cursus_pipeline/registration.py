@@ -20,6 +20,7 @@ from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from shapely.affinity import translate
 
+from cursus_pipeline import tables
 from cursus_pipeline.authored import (
     FURTHEST,
     Authored,
@@ -100,8 +101,7 @@ class Fit:
     @cached_property
     def at(self) -> tuple[float, float]:
         """The point that says which area it is in."""
-        point = self.geometry.representative_point()
-        return point.x, point.y
+        return tables.middle(self.geometry)
 
     def share(self, shift: tuple[float, float]) -> float:
         """The share of the footprint that is on raised samples, once it is shifted."""

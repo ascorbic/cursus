@@ -114,7 +114,8 @@ Node identifiers carry their source, such as `osm:node/123`. An element whose ge
 
 Ownership and coverage are different things:
 
-- `owner_tile` is the source tile containing the feature's **representative point** (a fixed point guaranteed to lie inside its geometry), with ties on a tile boundary going to the tile to the east or north (each tile includes its west and south edges).
+- `owner_tile` is the source tile that holds the **middle of the bounding box** of the feature's geometry, which need not be inside the geometry. Each tile includes its west and south edges, so a tie goes to the tile to the east or north.
+- The middle is worked out in whole numbers: each coordinate is rounded to the nearest millimetre, and the lowest and highest are added. So every machine gives the same owner, which matters because the tables of one are used with those of another. A point that a geometry library picks, such as a representative point or a centroid, must not decide an owner, an order or an identifier: it can differ from one build of the library to another.
 - Each feature is written once, in its owner's `observations.parquet`.
 - `touches.parquet` holds, for a tile, every observation that intersects the tile or a margin of `64` m around it, wherever it is owned. It has the same columns as `observations.parquet` and whole rows, so that a later per-tile task needs no other file.
 - A tile's source response has only what touches the tile itself, so Observe reads the responses of its neighbours too. They may be from different times on the same day; where they have different versions of an element, the latest counts.
@@ -228,7 +229,7 @@ Deterministic minting alone is not enough, because sources change: an OpenStreet
 | `founding`        | The observation and role that the ID was minted from, or null for an authored feature.                                                                                                          |
 | `observations`    | The observations and roles that stand for the feature now. At first this is just the founding one.                                                                                              |
 | `tile`            | Source tile that owned it when it was recorded.                                                                                                                                                 |
-| `at`, `size`      | A coarse fingerprint: a position inside it, and its area or length, to the nearest metre. It helps a person to recognise the feature, and shows when its observation has become unlike it.      |
+| `at`, `size`      | A coarse fingerprint: a position, and its area or length, to the nearest metre. The position is the middle of its bounding box if that is inside it, and otherwise the vertex nearest to that. Both are exact sums of whole millimetres, as for the [owner](#ownership-and-coverage), so every machine writes the same. An entry from before this rule has another point inside it, which is as good. It helps a person to recognise the feature, and shows when its observation has become unlike it.      |
 | `status`          | `retired` once it is in no pinned source and no authored file, and `active` until then.                                                                                                         |
 | `fate`, `into`    | What became of it, from the table below, and a list of the IDs that it went into. Every retired ID has them. An active one has them if it has left some reconstructions and is still in others. |
 | `reconstructions` | Only with a fate: the names of the reconstructions that had the feature and no longer do.                                                                                                       |
@@ -389,7 +390,7 @@ OpenStreetMap's buildings are out of place by a metre or so, and neighbours by n
 
 Reconstruct moves the `observed` version of each building as it builds the [selected versions](#version-selection), after the overrides. Everything after that, such as heights, ground classes and trees, sees only the moved footprint.
 
-- **Which area:** the one that holds the building's representative point, as the source has it. Areas of one layer may meet but not overlap. A point on a shared edge is in the first of the two by name.
+- **Which area:** the one that holds the middle of the building's bounding box, as the source has it. Areas of one layer may meet but not overlap. A point on a shared edge is in the first of the two by name.
 - **Buildings that touch** move together, by the area of the largest of them. So an edge between two areas never pulls a pair of houses apart or pushes one into the other.
 - **A building in no area** stays where it is.
 - **What does not move:** ways, stones and every other kind; authored versions; and a version whose `geometry` an override sets, even to what it was.
@@ -821,7 +822,7 @@ What a building is used for is one of a few words that a client can draw: `house
 1. `seen`: an [override](#overrides) that sets `attrs.use`.
 2. `mapped`: the building's own tags. What it was built as goes before what is done in it, so a barn with a shop in it is a barn. But `building=retail`, `commercial` and the like only say how it is used, and there what is in it goes first. The end of a name counts too, such as "Inn" or "Village Hall", unless it has "Old" in it.
 3. `point`: a place that is mapped as a point inside its footprint. A house stays a house if it only has an office or a small shop in it.
-4. `land`: what it stands in, by its representative point: a farmyard (`60` m2 or more), industrial land (`100`), a school's grounds (`60`), a petrol station's (`30`) or barracks (`150`). Smaller buildings there are left alone. Residential, retail and other military land say nothing: photographs show that retail land here is mostly the grounds of pubs.
+4. `land`: what it stands in, by the middle of its bounding box: a farmyard (`60` m2 or more), industrial land (`100`), a school's grounds (`60`), a petrol station's (`30`) or barracks (`150`). Smaller buildings there are left alone. Residential, retail and other military land say nothing: photographs show that retail land here is mostly the grounds of pubs.
 
 With no evidence there is no use, and a client goes by size and shape. This is worked out where the source has everything, before buildings are [shifted](#shift-areas).
 

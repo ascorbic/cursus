@@ -18,6 +18,7 @@ from rasterio.features import rasterize, shapes
 from rasterio.transform import from_origin
 from shapely.ops import substring
 
+from cursus_pipeline import tables
 from cursus_pipeline.rasters import Box, Mosaic, tile_box
 from cursus_pipeline.tiles import TILE_SIZE, Tile
 
@@ -540,9 +541,9 @@ def unexplained(
         bare[::-1].astype(np.uint8), mask=bare[::-1], connectivity=8, transform=shares.transform
     ):
         shape = shapely.geometry.shape(outline)
-        middle = shape.representative_point()
+        east_of, north_of = tables.middle(shape)
         west, south, east, north = tile.bounds
-        if not (west <= middle.x < east and south <= middle.y < north):
+        if not (west <= east_of < east and south <= north_of < north):
             continue
         # The sides of a rectangle with the same area and the same length of edge.
         half = shape.simplify(SPACING).length / 2

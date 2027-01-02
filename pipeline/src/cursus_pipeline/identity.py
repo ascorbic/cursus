@@ -11,17 +11,28 @@ decide is found by `review.py`, and `problems` below says whether a world may be
 
 import hashlib
 import json
+import math
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from shapely import Point
+from shapely import Point, get_parts
 from shapely.geometry.base import BaseGeometry
 
 from cursus_pipeline.authored import AuthoredError, AuthoredVersion, Fields
 from cursus_pipeline.errors import CursusError
-from cursus_pipeline.tables import KINDS, Observation, owner_of
+from cursus_pipeline.tables import (
+    KINDS,
+    MILLIMETRES,
+    Observation,
+    doubled_middle,
+    middle,
+    millimetres,
+    owner_of,
+    polygons,
+)
 
 # What became of an ID, and how many IDs it went into.
 FATES: Mapping[str, tuple[int, int | None]] = {
@@ -364,9 +375,41 @@ def append(ledger: Ledger, known: Mapping[str, Known]) -> tuple[Ledger, list[str
 
 
 def fingerprint(geometry: BaseGeometry) -> tuple[tuple[int, int], int]:
-    """Roughly where and how big something is."""
-    point = geometry.representative_point()
-    return (round(point.x), round(point.y)), round(geometry.area or geometry.length)
+    """Roughly where and how big something is.
+
+    Where it is is the middle of its bounding box, if that is inside it, and otherwise the vertex
+    nearest to that. It is all exact arithmetic, so that the ledger is the same whatever machine
+    writes it.
+    """
+    points = millimetres(geometry)
+    east, north = doubled_middle(geometry)
+    if geometry.area and geometry.covers(Point(middle(geometry))):
+        at = east, north
+    else:
+        # The first from the west, and then from the south, of any that are equally near.
+        _, x, y = min(((2 * x - east) ** 2 + (2 * y - north) ** 2, x, y) for x, y in points)
+        at = 2 * x, 2 * y
+    # In square millimetres, twice over.
+    area = sum(
+        _doubled_area(polygon.exterior) - sum(map(_doubled_area, polygon.interiors))
+        for polygon in polygons(geometry)
+    )
+    size = area / (2 * MILLIMETRES**2) if area else _length(geometry)
+    return (round(at[0] / (2 * MILLIMETRES)), round(at[1] / (2 * MILLIMETRES))), round(size)
+
+
+def _doubled_area(ring: BaseGeometry) -> int:
+    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in pairwise(millimetres(ring))))
+
+
+def _length(geometry: BaseGeometry) -> float:
+    """The length of a line, or of several. A square root is exact to the last digit everywhere."""
+    sides = (
+        math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2)
+        for part in get_parts(geometry)
+        for (x0, y0), (x1, y1) in pairwise(millimetres(part))
+    )
+    return math.fsum(sides) / MILLIMETRES
 
 
 def recorded(founding: str, each: Observation) -> Entry:

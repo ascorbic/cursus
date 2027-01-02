@@ -188,7 +188,7 @@ def test_an_override_moves_a_feature_to_another_tile(rebuilt: Rebuilt, tmp_path:
     shutil.copytree(rebuilt.store.local.root, store.local.root)
     publish(store, "present", rebuilt.files, [WEST])
     west = features(Reader(store, "present"))
-    assert west == {TRACK, BYPASS, HALL, ENCLOSURE}
+    assert west == {LANE, HALL, ENCLOSURE}
 
 
 def test_a_feature_whose_owner_is_outside_the_patch(rebuilt: Rebuilt) -> None:
@@ -260,7 +260,7 @@ def test_a_removal_is_explained_and_only_where_it_applies(rebuilt: Rebuilt, tmp_
     store = LayeredStore(LocalStore(tmp_path / "data"))
     shutil.copytree(rebuilt.store.local.root, store.local.root)
     files = synthetic.authored(tmp_path / "authored", SECOND)
-    path = store.local.path(feature_key("present", "way", WEST, "features"))
+    path = store.local.path(feature_key("present", "way", EAST, "features"))
     (track,) = (each for each in tables.read(path, Version) if each.feature == TRACK)
     removal = {"feature": TRACK, "version": "observed", "remove": True, "digest": track.revision}
     (files.root / "overrides" / "removal.json").write_text(json.dumps({"overrides": [removal]}))

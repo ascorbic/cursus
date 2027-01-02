@@ -128,8 +128,8 @@ def within(mosaic: Mosaic, polygon: shapely.Polygon) -> NDArray[Any]:
     eastings, northings = np.meshgrid(*box.positions())
     inside = shapely.contains_xy(polygon, eastings, northings)
     if not inside.any():
-        point = polygon.representative_point()
-        inside.flat[((eastings - point.x) ** 2 + (northings - point.y) ** 2).argmin()] = True
+        east, north = tables.middle(polygon)
+        inside.flat[((eastings - east) ** 2 + (northings - north) ** 2).argmin()] = True
     found: NDArray[Any] = samples[inside & np.isfinite(samples)]
     return found
 

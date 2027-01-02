@@ -257,7 +257,9 @@ def crossings(way: Version, axis: Axis, ways: Ways, options: Finding) -> list[Cr
         for place in [] if crossed.is_empty else shapely.get_parts(crossed):
             if any(place.distance(node) < 0.5 for node in shared):
                 continue
-            along = float(shapely.line_locate_point(way.geometry, place.representative_point()))
+            along = float(
+                shapely.line_locate_point(way.geometry, shapely.Point(tables.middle(place)))
+            )
             over = level > level_of(other)
             beneath = "a tunnel" if other.attrs.get("tunnel") else "a lower way"
             why = f"over {beneath}, {other.feature}" if over else f"under {other.feature}"

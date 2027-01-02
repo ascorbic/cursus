@@ -63,11 +63,11 @@ def joined_outline(group: Sequence[Deck]) -> shapely.Polygon:
     Each road finds all of the deck, so nearly always the largest outline will do.
     """
     outlines = [each.outline for each in group if each.outline is not None]
-    shapes = sorted(outlines, key=lambda each: -float(each.area))
+    shapes = tables.by_size(outlines)
     whole = shapely.union_all(shapes)
     if whole.area > 1.1 * shapes[0].area:
         whole = whole.buffer(0.5, join_style="mitre").buffer(-0.5, join_style="mitre")
-        shapes = sorted(tables.polygons(whole), key=lambda each: -float(each.area))
+        shapes = tables.by_size(tables.polygons(whole))
     return shapely.Polygon(shapes[0])
 
 

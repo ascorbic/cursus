@@ -482,14 +482,16 @@ def hedges_of(
                     left = shapely.MultiLineString(parts)
                 for piece in _lines(left.intersection(cell)):
                     if piece.length >= 1:
-                        # With a vertex between its ends, which says what tile owns it.
+                        # With a vertex between its ends, which gets a height of its own.
                         simple = shapely.simplify(piece, 0.25)
                         yield shapely.segmentize(simple, simple.length / 1.99), strip
 
 
 def _lines(geometry: shapely.Geometry) -> list[shapely.LineString]:
     found = [each for each in shapely.get_parts(geometry) if each.geom_type == "LineString"]
-    return sorted((each for each in found if each.length > 0), key=lambda each: each.bounds)
+    return sorted(
+        (each for each in found if each.length > 0), key=lambda each: (each.bounds, each.wkb)
+    )
 
 
 def observe_task(
@@ -507,7 +509,7 @@ def observe_task(
             for line, strip in hedges_of(tile, canopy, mapped, options):
                 middle = line.interpolate(0.5, normalized=True)
                 # Found again in the same place, it is the same hedge.
-                name = f"{LAYER}:{middle.x:.0f}-{middle.y:.0f}"
+                name = f"{LAYER}:{round(middle.x, 3):.0f}-{round(middle.y, 3):.0f}"
                 while name in found:
                     name += "+"
                 found[name] = Observation(

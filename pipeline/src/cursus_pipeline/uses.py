@@ -18,7 +18,7 @@ from collections.abc import Iterable, Mapping, Sequence
 import numpy as np
 import shapely
 
-from cursus_pipeline.tables import Observation
+from cursus_pipeline.tables import Observation, middle
 
 type Tags = Mapping[str, str]
 
@@ -208,12 +208,12 @@ def uses_of(
         for k in tree.query(each.geometry, predicate="intersects").tolist():
             inside.setdefault(k, []).append(use)
     standing: dict[int, list[tuple[float, str]]] = {}
-    middles = shapely.STRtree([each.geometry.representative_point() for each in buildings])
+    middles = shapely.STRtree([shapely.Point(middle(each.geometry)) for each in buildings])
     for each, use, least in grounds:
         shapely.prepare(each.geometry)
         for k in middles.query(each.geometry, predicate="intersects").tolist():
             if shapes[k].area >= least and each.obs_id != buildings[k].obs_id:
-                standing.setdefault(k, []).append((each.geometry.area, use))
+                standing.setdefault(k, []).append((round(each.geometry.area, 3), use))
     known: list[tuple[str, str] | None] = []
     for k, building in enumerate(buildings):
         own, open_to_more = own_use(building.tags)
@@ -234,7 +234,8 @@ def uses_of(
     for each in (*rows, *buildings):
         if each.tags.get("amenity") != "fuel" or not shops:
             continue
-        away = shapely.distance(shapes[shops], each.geometry)
+        # To the millimetre, so that of two as near the first is the same one on any machine.
+        away = np.round(shapely.distance(shapes[shops], each.geometry), 3)
         if away.min() <= FORECOURT:
             nearest = shops[int(away.argmin())]
             known[nearest] = "fuel_shop", (known[nearest] or ("", "mapped"))[1]

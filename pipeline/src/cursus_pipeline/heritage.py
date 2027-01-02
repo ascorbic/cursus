@@ -315,7 +315,7 @@ class _Traces:
             row.attrs["reference"] for row in self._near(version.geometry) if self._is_barrow(row)
         }
         shapes = [
-            (shape.centroid.distance(version.geometry), str(record), shape)
+            (round(shape.centroid.distance(version.geometry), 3), str(record), shape)
             for record in records
             if (shape := self.barrows[record]).length <= 3 * LONGEST
             and shape.distance(version.geometry) <= NEAR
@@ -353,7 +353,9 @@ class _Traces:
             return min(
                 rows,
                 key=lambda row: (
-                    self.barrows[row.attrs["reference"]].centroid.distance(shape.centroid),
+                    round(
+                        self.barrows[row.attrs["reference"]].centroid.distance(shape.centroid), 3
+                    ),
                     row.obs_id,
                 ),
                 default=None,
@@ -363,7 +365,9 @@ class _Traces:
         total: Counter[tuple[object, object]] = Counter()
         for row in rows:
             total[row.attrs.get("site_type"), row.attrs.get("period")] += row.geometry.area
-        largest = max(total.items(), key=lambda each: (each[1], str(each[0])), default=None)
+        largest = max(
+            total.items(), key=lambda each: (round(each[1], 3), str(each[0])), default=None
+        )
         if largest is None:
             return None
         kind = largest[0]

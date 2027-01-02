@@ -884,12 +884,12 @@ def test_the_repository_has_usable_authored_files() -> None:
 
 
 def test_what_is_left_out_is_said(copied: LayeredStore) -> None:
-    """The track and the bypass belong to the west tile, so without that one they are not here."""
+    """The tunnel belongs to the west tile, so without that one it is not here."""
     copied.local.path(synthetic.osm_key(WEST)).unlink()
     told: list[str] = []
     world = World(copied, AUTHORED, "present", Log(), tiles=[EAST], tell=told.append)
     world.graph()
-    assert f"left out: 2 observations of {WEST.ea_name}, not mirrored" in told
+    assert f"left out: 1 observations of {WEST.ea_name}, not mirrored" in told
     assert "proposed: 1" in told
     # Nor can the override of the cottage apply, but that is nothing to settle.
     assert not any("conflict" in line for line in told)

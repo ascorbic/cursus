@@ -175,7 +175,9 @@ class _Comparison:
             for each in found
             if max(covered(shape, each.geometry), covered(each.geometry, shape)) >= OVERLAP
         ]
-        return sorted(found, key=lambda each: (-alike(shape, each.geometry), each.founding))
+        return sorted(
+            found, key=lambda each: (-round(alike(shape, each.geometry), 6), each.founding)
+        )
 
     def _is_new(self, each: Observation) -> bool:
         return each.founding not in self.old and self.ledger.claimant(each.founding) is None

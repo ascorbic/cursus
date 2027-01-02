@@ -152,3 +152,19 @@ def test_every_use_has_a_word_that_is_known() -> None:
     grounds = {use for use, _ in uses.LAND.values()} - {uses.FUEL}
     assert places | grounds | set(uses.BUILDINGS.values()) <= set(USES)
     assert set(uses.BUILDINGS) >= uses.LOOSE
+
+
+def test_land_goes_by_the_middle_of_a_building() -> None:
+    """Any point inside an L will not do: which one a library picks can differ."""
+    bend = shapely.Polygon([(0, 0), (30, 0), (30, 8), (8, 8), (8, 30), (0, 30)])
+    barn = row(1, "building", bend, {"building": "yes"})
+    for side, expected in ((16, ("farm_shed", "land")), (14, None)):
+        yard = row(91, "landuse", shapely.box(-5, -5, side, side), {"landuse": "farmyard"})
+        assert use(barn, yard) == expected
+
+
+@pytest.mark.parametrize("noise", [0, 1e-10, -1e-10])
+def test_of_two_shops_as_near_the_pumps_the_first_is_theirs(noise: float) -> None:
+    shops = [building(-15 + noise, number=1, shop="art"), building(5, number=2, shop="art")]
+    found = uses.uses_of(shops, [point(0, 5, amenity="fuel")])
+    assert [each and each[0] for each in found] == ["fuel_shop", "shop"]

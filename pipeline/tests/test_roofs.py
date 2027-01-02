@@ -9,7 +9,7 @@ import shapely
 from numpy.typing import NDArray
 
 from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.roofs import FITTING, roofs_of, wings
+from cursus_pipeline.roofs import FITTING, _directions, _largest, main_angle, roofs_of, wings
 from cursus_pipeline.tables import Roof
 from cursus_pipeline.tiles import AREA_EAST, AREA_NORTH
 
@@ -284,3 +284,17 @@ def test_a_courtyard_is_left_alone() -> None:
     assert wings(yard) != [yard]
     for part in wings(yard):
         assert not part.interiors
+
+
+@pytest.mark.parametrize("noise", [0, 1e-12, -1e-12])
+def test_ties_do_not_go_by_the_last_digits(noise: float) -> None:
+    """Two maths libraries can differ there, and have to cut a footprint the same way."""
+    edges = np.arange(6.0)
+    inside = np.ones((5, 5), dtype=np.bool_)
+    inside[2, 2] = False
+    nudged = edges + noise * np.arange(6)
+    assert _largest(inside, nudged, edges)[1] == _largest(inside, edges, edges)[1]
+    # Level, or a hair off it either way, and not a right angle.
+    level = shapely.Polygon([(0, 0), (10, noise), (10, 5), (0, 5)])
+    assert main_angle(level) == pytest.approx(0, abs=1e-8)
+    assert _directions(level, FITTING) == [0]

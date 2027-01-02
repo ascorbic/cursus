@@ -240,7 +240,7 @@
 {"feature": "f_0513ed56d64128c1", "kind": "building", "founding": "osm:way/1050223157#building", "observations": ["osm:way/1050223157#building"], "tile": "SU1040", "at": [414627, 144245], "size": 81, "status": "active"}
 {"feature": "f_051a9ae9c49e018e", "kind": "way", "founding": "osm:way/1565816482#way", "observations": ["osm:way/1565816482#way"], "tile": "SU0540", "at": [409975, 141422], "size": 33, "status": "active"}
 {"feature": "f_051e133e5a1595a6", "kind": "building", "founding": "osm:way/1354752516#building", "observations": ["osm:way/1354752516#building"], "tile": "SU1040", "at": [413539, 143367], "size": 96, "status": "active"}
-{"feature": "f_0520c6f95edb60d6", "kind": "way", "founding": "osm:way/366282242#way", "observations": ["osm:way/366282242#way"], "tile": "SU0540", "at": [409053, 140009], "size": 607, "status": "active"}
+{"feature": "f_0520c6f95edb60d6", "kind": "way", "founding": "osm:way/366282242#way", "observations": ["osm:way/366282242#way"], "tile": "SU0535", "at": [409053, 140009], "size": 607, "status": "active"}
 {"feature": "f_052c59668fb2e4f6", "kind": "way", "founding": "osm:way/40826126#way", "observations": ["osm:way/40826126#way"], "tile": "SU0540", "at": [407002, 143805], "size": 43, "status": "active"}
 {"feature": "f_05317486af9e798b", "kind": "building", "founding": "osm:way/1349222858#building", "observations": ["osm:way/1349222858#building"], "tile": "SU0540", "at": [406629, 143774], "size": 82, "status": "active"}
 {"feature": "f_053861f33af85221", "kind": "wood", "founding": "osm:way/1349818676#wood", "observations": ["osm:way/1349818676#wood"], "tile": "SU1045", "at": [412268, 148103], "size": 20239, "status": "active"}
@@ -407,7 +407,7 @@
 {"feature": "f_0b2c9e57e6d8f859", "kind": "way", "founding": "osm:way/1349749998#way", "observations": ["osm:way/1349749998#way"], "tile": "SU0045", "at": [403945, 147646], "size": 177, "status": "active"}
 {"feature": "f_0b40e1a3c596433d", "kind": "building", "founding": "osm:way/1348692404#building", "observations": ["osm:way/1348692404#building"], "tile": "SU1045", "at": [414542, 148841], "size": 69, "status": "active"}
 {"feature": "f_0b5202d56a87b850", "kind": "building", "founding": "osm:way/1368840406#building", "observations": ["osm:way/1368840406#building"], "tile": "SU0540", "at": [408529, 140886], "size": 83, "status": "active"}
-{"feature": "f_0b53399d37c74396", "kind": "way", "founding": "osm:way/599464301#way", "observations": ["osm:way/599464301#way"], "tile": "SU0040", "at": [404845, 143383], "size": 3541, "status": "active"}
+{"feature": "f_0b53399d37c74396", "kind": "way", "founding": "osm:way/599464301#way", "observations": ["osm:way/599464301#way"], "tile": "SU0540", "at": [404845, 143383], "size": 3541, "status": "active"}
 {"feature": "f_0b612b06eaaafa8b", "kind": "way", "founding": "osm:way/258780177#way", "observations": ["osm:way/258780177#way"], "tile": "SU0045", "at": [404120, 147815], "size": 54, "status": "active"}
 {"feature": "f_0b68ef5d5b69855e", "kind": "building", "founding": "osm:way/952067542#building", "observations": ["osm:way/952067542#building"], "tile": "SU1040", "at": [413547, 144890], "size": 1480, "status": "active"}
 {"feature": "f_0b6c5ace0e486d24", "kind": "building", "founding": "osm:way/38333071#building", "observations": ["osm:way/38333071#building"], "tile": "SU0540", "at": [409861, 143791], "size": 868, "status": "active"}
@@ -581,7 +581,7 @@
 {"feature": "f_1117e6778fcd6b7b", "kind": "way", "founding": "osm:way/118666524#way", "observations": ["osm:way/118666524#way"], "tile": "SU0545", "at": [406873, 146136], "size": 1134, "status": "active"}
 {"feature": "f_111845075f2941ce", "kind": "way", "founding": "osm:way/884301042#way", "observations": ["osm:way/884301042#way"], "tile": "SU0545", "at": [407909, 146420], "size": 2440, "status": "active"}
 {"feature": "f_113335c13f56e80f", "kind": "building", "founding": "osm:way/1050281907#building", "observations": ["osm:way/1050281907#building"], "tile": "SU1040", "at": [413721, 144717], "size": 100, "status": "active"}
-{"feature": "f_11485b9e8b8c8ad8", "kind": "site", "founding": "monuments:1009133#site", "observations": ["monuments:1009133#site"], "tile": "SU1040", "at": [414954, 143602], "size": 376954, "status": "active"}
+{"feature": "f_11485b9e8b8c8ad8", "kind": "site", "founding": "monuments:1009133#site", "observations": ["monuments:1009133#site"], "tile": "SU1540", "at": [414954, 143602], "size": 376954, "status": "active"}
 {"feature": "f_114f569e029a5092", "kind": "site", "founding": "osm:way/152660355#site", "observations": ["osm:way/152660355#site"], "tile": "SU1040", "at": [410171, 141816], "size": 384, "status": "active"}
 {"feature": "f_1151b153c922f06e", "kind": "way", "founding": "osm:way/258780163#way", "observations": ["osm:way/258780163#way"], "tile": "SU0045", "at": [404165, 148049], "size": 32, "status": "active"}
 {"feature": "f_115baacbe2e37dac", "kind": "way", "founding": "osm:way/884301040#way", "observations": ["osm:way/884301040#way"], "tile": "SU0540", "at": [405330, 144862], "size": 48, "status": "active"}
@@ -885,6 +885,7 @@
 {"feature": "f_1b290d1537b1bcc1", "kind": "building", "founding": "osm:way/1378735911#building", "observations": ["osm:way/1378735911#building"], "tile": "SU0540", "at": [408733, 144391], "size": 504, "status": "active"}
 {"feature": "f_1b502f74499b2ab9", "kind": "wood", "founding": "osm:way/31136042#wood", "observations": ["osm:way/31136042#wood"], "tile": "SU0540", "at": [406712, 142683], "size": 1641, "status": "active"}
 {"feature": "f_1b6423ef3ee69fc1", "kind": "building", "founding": "osm:way/1050280244#building", "observations": ["osm:way/1050280244#building"], "tile": "SU1040", "at": [414459, 144607], "size": 60, "status": "active"}
+{"feature": "f_1b68b72262b0ab52", "kind": "way", "founding": "osm:way/78369359#way", "observations": ["osm:way/78369359#way"], "tile": "SU0545", "at": [405975, 150057], "size": 1167, "status": "active"}
 {"feature": "f_1b7102d9bd5524b2", "kind": "way", "founding": "osm:way/258780182#way", "observations": ["osm:way/258780182#way"], "tile": "SU0045", "at": [403979, 147752], "size": 91, "status": "active"}
 {"feature": "f_1b7990ca9b6a30f4", "kind": "barrier", "founding": "osm:way/227342845#barrier", "observations": ["osm:way/227342845#barrier"], "tile": "SU1040", "at": [410911, 142555], "size": 989, "status": "active"}
 {"feature": "f_1b7b9e36e7ec5b98", "kind": "building", "founding": "osm:way/1348712654#building", "observations": ["osm:way/1348712654#building"], "tile": "SU1040", "at": [412808, 144571], "size": 984, "status": "active"}
@@ -1285,7 +1286,7 @@
 {"feature": "f_27cacfe1e82eea3c", "kind": "barrier", "founding": "osm:way/406658927#barrier", "observations": ["osm:way/406658927#barrier"], "tile": "SU1040", "at": [414332, 141599], "size": 87, "status": "active"}
 {"feature": "f_27ce119916d35ab3", "kind": "building", "founding": "osm:way/1348692182#building", "observations": ["osm:way/1348692182#building"], "tile": "SU1045", "at": [414348, 149322], "size": 29, "status": "active"}
 {"feature": "f_27d19ef1105a9523", "kind": "wood", "founding": "osm:way/238249420#wood", "observations": ["osm:way/238249420#wood"], "tile": "SU0040", "at": [401623, 140693], "size": 61787, "status": "active"}
-{"feature": "f_27d3a5c36169e747", "kind": "barrier", "founding": "osm:way/475101574#barrier", "observations": ["osm:way/475101574#barrier"], "tile": "SU0540", "at": [409310, 144972], "size": 155, "status": "active"}
+{"feature": "f_27d3a5c36169e747", "kind": "barrier", "founding": "osm:way/475101574#barrier", "observations": ["osm:way/475101574#barrier"], "tile": "SU0545", "at": [409310, 144972], "size": 155, "status": "active"}
 {"feature": "f_27e00ad4f0a3edfc", "kind": "building", "founding": "osm:way/1349223022#building", "observations": ["osm:way/1349223022#building"], "tile": "SU0540", "at": [406778, 143432], "size": 193, "status": "active"}
 {"feature": "f_27e085aabfce0616", "kind": "building", "founding": "osm:way/258780080#building", "observations": ["osm:way/258780080#building"], "tile": "SU0045", "at": [403949, 147699], "size": 109, "status": "active"}
 {"feature": "f_27e5cd46bbfa154f", "kind": "way", "founding": "osm:way/1190057262#way", "observations": ["osm:way/1190057262#way"], "tile": "SU1040", "at": [414135, 141293], "size": 26, "status": "active"}
@@ -2291,14 +2292,14 @@
 {"feature": "f_483ef90c05299111", "kind": "site", "founding": "osm:node/3807519668#site", "observations": ["osm:node/3807519668#site"], "tile": "SU1040", "at": [413820, 142267], "size": 0, "status": "active"}
 {"feature": "f_484728a92c6f08b9", "kind": "way", "founding": "osm:way/1302134589#way", "observations": ["osm:way/1302134589#way"], "tile": "SU0545", "at": [405923, 145508], "size": 30, "status": "active"}
 {"feature": "f_4857a230b8ac786c", "kind": "building", "founding": "osm:way/1302134566#building", "observations": ["osm:way/1302134566#building"], "tile": "SU0545", "at": [405845, 145693], "size": 25, "status": "active"}
-{"feature": "f_48586a7c632d2f58", "kind": "wood", "founding": "osm:way/38485681#wood", "observations": ["osm:way/38485681#wood"], "tile": "SU1040", "at": [414925, 142098], "size": 8074, "status": "active"}
+{"feature": "f_48586a7c632d2f58", "kind": "wood", "founding": "osm:way/38485681#wood", "observations": ["osm:way/38485681#wood"], "tile": "SU1540", "at": [414925, 142098], "size": 8074, "status": "active"}
 {"feature": "f_485a54df47de8c6a", "kind": "way", "founding": "osm:way/40121618#way", "observations": ["osm:way/40121618#way"], "tile": "SU1045", "at": [413755, 146403], "size": 718, "status": "active"}
 {"feature": "f_485aa1842eec4aa1", "kind": "building", "founding": "osm:way/1378735855#building", "observations": ["osm:way/1378735855#building"], "tile": "SU1040", "at": [414062, 141446], "size": 43, "status": "active"}
 {"feature": "f_485ea108383124b1", "kind": "way", "founding": "osm:way/1354951130#way", "observations": ["osm:way/1354951130#way"], "tile": "SU1040", "at": [414252, 143604], "size": 15, "status": "active"}
 {"feature": "f_485f9e1dcc943507", "kind": "wood", "founding": "osm:way/1350414988#wood", "observations": ["osm:way/1350414988#wood"], "tile": "SU0545", "at": [408821, 147313], "size": 24262, "status": "active"}
 {"feature": "f_4860d1783a712c69", "kind": "site", "founding": "monuments:1008947#site", "observations": ["monuments:1008947#site"], "tile": "SU1040", "at": [413146, 142053], "size": 2221, "status": "active"}
 {"feature": "f_4872ba0cdf5d663b", "kind": "building", "founding": "osm:way/1050279073#building", "observations": ["osm:way/1050279073#building"], "tile": "SU1040", "at": [414531, 144564], "size": 60, "status": "active"}
-{"feature": "f_488d326d7e8e2ee7", "kind": "wood", "founding": "osm:way/258582684#wood", "observations": ["osm:way/258582684#wood"], "tile": "SU0545", "at": [405002, 149203], "size": 35680, "status": "active"}
+{"feature": "f_488d326d7e8e2ee7", "kind": "wood", "founding": "osm:way/258582684#wood", "observations": ["osm:way/258582684#wood"], "tile": "SU0045", "at": [405002, 149203], "size": 35680, "status": "active"}
 {"feature": "f_48a5e36bfe730f73", "kind": "way", "founding": "osm:way/40191325#way", "observations": ["osm:way/40191325#way"], "tile": "SU1040", "at": [412385, 144417], "size": 34, "status": "active"}
 {"feature": "f_48aaf6581ac73aba", "kind": "way", "founding": "osm:way/258780170#way", "observations": ["osm:way/258780170#way"], "tile": "SU0045", "at": [403983, 147567], "size": 29, "status": "active"}
 {"feature": "f_48c80eca1273788b", "kind": "building", "founding": "osm:way/1348712667#building", "observations": ["osm:way/1348712667#building"], "tile": "SU1040", "at": [412774, 144580], "size": 312, "status": "active"}
@@ -2516,7 +2517,7 @@
 {"feature": "f_4ec4782b915d3dfd", "kind": "building", "founding": "osm:way/1348692323#building", "observations": ["osm:way/1348692323#building"], "tile": "SU1045", "at": [414545, 148960], "size": 101, "status": "active"}
 {"feature": "f_4ec4ec8dda2d0d77", "kind": "building", "founding": "osm:way/1354752554#building", "observations": ["osm:way/1354752554#building"], "tile": "SU1040", "at": [414026, 143318], "size": 17, "status": "active"}
 {"feature": "f_4ecd9acbb833d9ef", "kind": "building", "founding": "osm:way/1348692263#building", "observations": ["osm:way/1348692263#building"], "tile": "SU1045", "at": [414522, 148958], "size": 73, "status": "active"}
-{"feature": "f_4ed375c5c69ab680", "kind": "wood", "founding": "osm:way/238038625#wood", "observations": ["osm:way/238038625#wood"], "tile": "SU1040", "at": [414991, 141831], "size": 43938, "status": "active"}
+{"feature": "f_4ed375c5c69ab680", "kind": "wood", "founding": "osm:way/238038625#wood", "observations": ["osm:way/238038625#wood"], "tile": "SU1540", "at": [414991, 141831], "size": 43938, "status": "active"}
 {"feature": "f_4ed4fb2ca623a69d", "kind": "building", "founding": "osm:way/1349222829#building", "observations": ["osm:way/1349222829#building"], "tile": "SU0540", "at": [407035, 143832], "size": 126, "status": "active"}
 {"feature": "f_4ed7e849ee8155ca", "kind": "building", "founding": "osm:way/1569647873#building", "observations": ["osm:way/1569647873#building"], "tile": "SU1040", "at": [413468, 142051], "size": 74, "status": "active"}
 {"feature": "f_4ef083fcd4e3570a", "kind": "building", "founding": "osm:way/1349222770#building", "observations": ["osm:way/1349222770#building"], "tile": "SU0540", "at": [406959, 143923], "size": 174, "status": "active"}
@@ -2576,7 +2577,7 @@
 {"feature": "f_510ed0f56b641905", "kind": "building", "founding": "osm:way/952067560#building", "observations": ["osm:way/952067560#building"], "tile": "SU1040", "at": [413208, 144780], "size": 563, "status": "active"}
 {"feature": "f_510fcb41c88ac253", "kind": "building", "founding": "osm:way/258780087#building", "observations": ["osm:way/258780087#building"], "tile": "SU0045", "at": [404197, 147755], "size": 138, "status": "active"}
 {"feature": "f_511ba87aace81ecb", "kind": "building", "founding": "osm:way/1349222719#building", "observations": ["osm:way/1349222719#building"], "tile": "SU0540", "at": [406766, 143813], "size": 192, "status": "active"}
-{"feature": "f_511c368cc5229cb5", "kind": "way", "founding": "osm:way/42862159#way", "observations": ["osm:way/42862159#way"], "tile": "SU1045", "at": [410144, 147207], "size": 3179, "status": "active"}
+{"feature": "f_511c368cc5229cb5", "kind": "way", "founding": "osm:way/42862159#way", "observations": ["osm:way/42862159#way"], "tile": "SU0545", "at": [410144, 147207], "size": 3179, "status": "active"}
 {"feature": "f_5125a232d7395aa9", "kind": "building", "founding": "osm:way/1348692217#building", "observations": ["osm:way/1348692217#building"], "tile": "SU1045", "at": [414785, 149068], "size": 71, "status": "active"}
 {"feature": "f_513801047fcc4a66", "kind": "building", "founding": "osm:way/1301311072#building", "observations": ["osm:way/1301311072#building"], "tile": "SU0045", "at": [403553, 148108], "size": 53, "status": "active"}
 {"feature": "f_513b89c6f419e126", "kind": "wood", "founding": "osm:way/424294262#wood", "observations": ["osm:way/424294262#wood"], "tile": "SU1040", "at": [410535, 140553], "size": 1221, "status": "active"}
@@ -2732,7 +2733,7 @@
 {"feature": "f_55d5d07e7df0a6dc", "kind": "building", "founding": "osm:way/1365270278#building", "observations": ["osm:way/1365270278#building"], "tile": "SU0540", "at": [407718, 141031], "size": 151, "status": "active"}
 {"feature": "f_55d6194c33b866b9", "kind": "building", "founding": "osm:way/1349222872#building", "observations": ["osm:way/1349222872#building"], "tile": "SU0540", "at": [406860, 143494], "size": 183, "status": "active"}
 {"feature": "f_55f33cfc9ad381c4", "kind": "building", "founding": "osm:way/1349222813#building", "observations": ["osm:way/1349222813#building"], "tile": "SU0540", "at": [406588, 143839], "size": 121, "status": "active"}
-{"feature": "f_55fbd06a1f3cc251", "kind": "way", "founding": "osm:way/888917608#way", "observations": ["osm:way/888917608#way"], "tile": "SU1045", "at": [414902, 149399], "size": 265, "status": "active"}
+{"feature": "f_55fbd06a1f3cc251", "kind": "way", "founding": "osm:way/888917608#way", "observations": ["osm:way/888917608#way"], "tile": "SU1545", "at": [414902, 149399], "size": 265, "status": "active"}
 {"feature": "f_5606043b70919b51", "kind": "wood", "founding": "osm:way/258405937#wood", "observations": ["osm:way/258405937#wood"], "tile": "SU1045", "at": [410328, 145337], "size": 18574, "status": "active"}
 {"feature": "f_56242ffeebf0b340", "kind": "way", "founding": "osm:way/1301311112#way", "observations": ["osm:way/1301311112#way"], "tile": "SU0045", "at": [403525, 147813], "size": 34, "status": "active"}
 {"feature": "f_562db6cb7e3181ed", "kind": "building", "founding": "osm:way/1264335162#building", "observations": ["osm:way/1264335162#building"], "tile": "SU1040", "at": [414543, 140789], "size": 375, "status": "active"}
@@ -2875,7 +2876,7 @@
 {"feature": "f_5a269135f328f0c5", "kind": "site", "founding": "osm:node/3759624653#site", "observations": ["osm:node/3759624653#site"], "tile": "SU1045", "at": [414695, 148792], "size": 0, "status": "active"}
 {"feature": "f_5a2eafd19469c8d2", "kind": "way", "founding": "osm:way/258780184#way", "observations": ["osm:way/258780184#way"], "tile": "SU0045", "at": [404178, 147988], "size": 28, "status": "active"}
 {"feature": "f_5a2feacaca6dbd0d", "kind": "building", "founding": "osm:way/1091277986#building", "observations": ["osm:way/1091277986#building"], "tile": "SU1040", "at": [412996, 144131], "size": 412, "status": "active"}
-{"feature": "f_5a3a62aaba4ef814", "kind": "way", "founding": "osm:way/33761241#way", "observations": ["osm:way/33761241#way"], "tile": "SU0040", "at": [404985, 142443], "size": 3586, "status": "active"}
+{"feature": "f_5a3a62aaba4ef814", "kind": "way", "founding": "osm:way/33761241#way", "observations": ["osm:way/33761241#way"], "tile": "SU0540", "at": [404985, 142443], "size": 3586, "status": "active"}
 {"feature": "f_5a5493b12f5aff0c", "kind": "way", "founding": "osm:way/1378735874#way", "observations": ["osm:way/1378735874#way"], "tile": "SU1040", "at": [414212, 141548], "size": 33, "status": "active"}
 {"feature": "f_5a60efc287773df2", "kind": "way", "founding": "osm:way/1348712545#way", "observations": ["osm:way/1348712545#way"], "tile": "SU1040", "at": [412793, 144884], "size": 32, "status": "active"}
 {"feature": "f_5a66cadde39d90f8", "kind": "way", "founding": "osm:way/418181420#way", "observations": ["osm:way/418181420#way"], "tile": "SU0540", "at": [407447, 140244], "size": 574, "status": "active"}
@@ -3686,6 +3687,7 @@
 {"feature": "f_74b27aefb9f4f5cb", "kind": "way", "founding": "osm:way/242149400#way", "observations": ["osm:way/242149400#way"], "tile": "SU0045", "at": [401657, 149257], "size": 3767, "status": "active"}
 {"feature": "f_74b288d7d61443a9", "kind": "building", "founding": "osm:way/1050223158#building", "observations": ["osm:way/1050223158#building"], "tile": "SU1040", "at": [414630, 144229], "size": 81, "status": "active"}
 {"feature": "f_74cf913ed616b971", "kind": "way", "founding": "osm:way/243672296#way", "observations": ["osm:way/243672296#way"], "tile": "SU0540", "at": [408040, 144694], "size": 380, "status": "active"}
+{"feature": "f_74d2dbc6ddcdafdf", "kind": "way", "founding": "osm:way/98644517#way", "observations": ["osm:way/98644517#way"], "tile": "SU0540", "at": [406244, 139952], "size": 2187, "status": "active"}
 {"feature": "f_74f031b169cde52f", "kind": "wood", "founding": "osm:way/820192028#wood", "observations": ["osm:way/820192028#wood"], "tile": "SU0045", "at": [400435, 147158], "size": 3055, "status": "active"}
 {"feature": "f_74f8f5a0c0b0ef72", "kind": "building", "founding": "osm:way/1348202844#building", "observations": ["osm:way/1348202844#building"], "tile": "SU0540", "at": [407086, 144353], "size": 60, "status": "active"}
 {"feature": "f_74faf339c3440ca1", "kind": "wood", "founding": "osm:way/1350410988#wood", "observations": ["osm:way/1350410988#wood"], "tile": "SU0545", "at": [409558, 147610], "size": 1301, "status": "active"}
@@ -3791,7 +3793,7 @@
 {"feature": "f_78c3654827549dc1", "kind": "building", "founding": "osm:way/885025066#building", "observations": ["osm:way/885025066#building"], "tile": "SU0045", "at": [403359, 147968], "size": 155, "status": "active"}
 {"feature": "f_78c535e7349c168e", "kind": "building", "founding": "osm:way/273385116#building", "observations": ["osm:way/273385116#building"], "tile": "SU0045", "at": [401732, 145340], "size": 100, "status": "active"}
 {"feature": "f_78cd8cc4787aea78", "kind": "building", "founding": "osm:way/1349330128#building", "observations": ["osm:way/1349330128#building"], "tile": "SU0545", "at": [405979, 145021], "size": 36, "status": "active"}
-{"feature": "f_78d04d6ae99b9bc0", "kind": "barrier", "founding": "osm:way/227343360#barrier", "observations": ["osm:way/227343360#barrier"], "tile": "SU0540", "at": [409883, 142457], "size": 1408, "status": "active"}
+{"feature": "f_78d04d6ae99b9bc0", "kind": "barrier", "founding": "osm:way/227343360#barrier", "observations": ["osm:way/227343360#barrier"], "tile": "SU1040", "at": [409883, 142457], "size": 1408, "status": "active"}
 {"feature": "f_78d7db4f78739145", "kind": "building", "founding": "osm:way/1091277975#building", "observations": ["osm:way/1091277975#building"], "tile": "SU1040", "at": [412988, 144183], "size": 143, "status": "active"}
 {"feature": "f_78e182c5ee10ad73", "kind": "way", "founding": "osm:way/273372765#way", "observations": ["osm:way/273372765#way"], "tile": "SU0040", "at": [403126, 141706], "size": 594, "status": "active"}
 {"feature": "f_78e62ff26fbe44c1", "kind": "building", "founding": "osm:way/273385089#building", "observations": ["osm:way/273385089#building"], "tile": "SU0045", "at": [401772, 145258], "size": 118, "status": "active"}
@@ -3904,7 +3906,7 @@
 {"feature": "f_7c4051c9321efb76", "kind": "building", "founding": "osm:way/1050260805#building", "observations": ["osm:way/1050260805#building"], "tile": "SU1040", "at": [414377, 144481], "size": 58, "status": "active"}
 {"feature": "f_7c52ab49f14925e8", "kind": "way", "founding": "osm:way/1301309761#way", "observations": ["osm:way/1301309761#way"], "tile": "SU0045", "at": [403640, 147972], "size": 10, "status": "active"}
 {"feature": "f_7c6242001985519f", "kind": "way", "founding": "osm:way/891577553#way", "observations": ["osm:way/891577553#way"], "tile": "SU0540", "at": [406927, 143935], "size": 44, "status": "active"}
-{"feature": "f_7c77bc86cc8c0daf", "kind": "wood", "founding": "osm:way/424294292#wood", "observations": ["osm:way/424294292#wood"], "tile": "SU1040", "at": [412359, 140002], "size": 1405, "status": "active"}
+{"feature": "f_7c77bc86cc8c0daf", "kind": "wood", "founding": "osm:way/424294292#wood", "observations": ["osm:way/424294292#wood"], "tile": "SU1035", "at": [412359, 140002], "size": 1405, "status": "active"}
 {"feature": "f_7c861d49d5f71f0b", "kind": "building", "founding": "osm:way/1050509209#building", "observations": ["osm:way/1050509209#building"], "tile": "SU1040", "at": [414219, 144261], "size": 69, "status": "active"}
 {"feature": "f_7c95eba94fd3c14e", "kind": "wood", "founding": "osm:way/820192001#wood", "observations": ["osm:way/820192001#wood"], "tile": "SU0045", "at": [402248, 146356], "size": 6540, "status": "active"}
 {"feature": "f_7c9e3030524f9ac0", "kind": "site", "founding": "monuments:1012387#site", "observations": ["monuments:1012387#site"], "tile": "SU1040", "at": [411885, 142093], "size": 893, "status": "active"}
@@ -4087,7 +4089,7 @@
 {"feature": "f_82af9ecc083c4476", "kind": "way", "founding": "osm:way/1347812968#way", "observations": ["osm:way/1347812968#way"], "tile": "SU1040", "at": [412549, 144254], "size": 82, "status": "active"}
 {"feature": "f_82b20ff49554c676", "kind": "wood", "founding": "osm:way/817508922#wood", "observations": ["osm:way/817508922#wood"], "tile": "SU0545", "at": [407085, 149213], "size": 8954, "status": "active"}
 {"feature": "f_82b3a241cbecb46f", "kind": "way", "founding": "osm:way/38059949#way", "observations": ["osm:way/38059949#way"], "tile": "SU1040", "at": [414017, 143349], "size": 648, "status": "active"}
-{"feature": "f_82b43ab98a7928c6", "kind": "way", "founding": "osm:way/864181466#way", "observations": ["osm:way/864181466#way"], "tile": "SU0040", "at": [400319, 140021], "size": 424, "status": "active"}
+{"feature": "f_82b43ab98a7928c6", "kind": "way", "founding": "osm:way/864181466#way", "observations": ["osm:way/864181466#way"], "tile": "SU0035", "at": [400319, 140021], "size": 424, "status": "active"}
 {"feature": "f_82b5dce57c695705", "kind": "building", "founding": "osm:way/1050279012#building", "observations": ["osm:way/1050279012#building"], "tile": "SU1040", "at": [414303, 144631], "size": 59, "status": "active"}
 {"feature": "f_82b9e0c11ce960cf", "kind": "barrier", "founding": "osm:node/8039775292#barrier", "observations": ["osm:node/8039775292#barrier"], "tile": "SU1040", "at": [414322, 144295], "size": 0, "status": "active"}
 {"feature": "f_82bc1701bb76ece0", "kind": "building", "founding": "osm:way/1349222691#building", "observations": ["osm:way/1349222691#building"], "tile": "SU0540", "at": [406778, 144254], "size": 143, "status": "active"}
@@ -4118,6 +4120,7 @@
 {"feature": "f_83786defd4dcd542", "kind": "building", "founding": "osm:way/1091287765#building", "observations": ["osm:way/1091287765#building"], "tile": "SU1040", "at": [412717, 143425], "size": 401, "status": "active"}
 {"feature": "f_837c3afae15c45db", "kind": "building", "founding": "osm:way/1354752528#building", "observations": ["osm:way/1354752528#building"], "tile": "SU1040", "at": [413555, 143342], "size": 30, "status": "active"}
 {"feature": "f_83825d1cccf0b891", "kind": "building", "founding": "osm:way/1348692367#building", "observations": ["osm:way/1348692367#building"], "tile": "SU1045", "at": [414755, 149708], "size": 137, "status": "active"}
+{"feature": "f_838400770bd8a8ce", "kind": "way", "founding": "osm:way/193486787#way", "observations": ["osm:way/193486787#way"], "tile": "SU1045", "at": [414969, 148539], "size": 48, "status": "active"}
 {"feature": "f_838aec91650ffb36", "kind": "building", "founding": "osm:way/1301311061#building", "observations": ["osm:way/1301311061#building"], "tile": "SU0045", "at": [403667, 148069], "size": 116, "status": "active"}
 {"feature": "f_838b22465232116b", "kind": "building", "founding": "osm:way/1301311073#building", "observations": ["osm:way/1301311073#building"], "tile": "SU0045", "at": [403526, 148114], "size": 52, "status": "active"}
 {"feature": "f_839003d361cecea3", "kind": "building", "founding": "osm:way/1050260688#building", "observations": ["osm:way/1050260688#building"], "tile": "SU1040", "at": [414359, 144358], "size": 59, "status": "active"}
@@ -4187,7 +4190,7 @@
 {"feature": "f_859431781b2804ca", "kind": "wood", "founding": "osm:way/1349526529#wood", "observations": ["osm:way/1349526529#wood"], "tile": "SU1045", "at": [411384, 145343], "size": 451, "status": "active"}
 {"feature": "f_85966101f88f76dd", "kind": "building", "founding": "osm:way/1365403643#building", "observations": ["osm:way/1365403643#building"], "tile": "SU0540", "at": [407688, 141007], "size": 107, "status": "active"}
 {"feature": "f_85a49bcb36192e6e", "kind": "way", "founding": "osm:way/1348774347#way", "observations": ["osm:way/1348774347#way"], "tile": "SU1045", "at": [412078, 145140], "size": 38, "status": "active"}
-{"feature": "f_85a7fdba044a314f", "kind": "way", "founding": "osm:way/1068354751#way", "observations": ["osm:way/1068354751#way"], "tile": "SU0545", "at": [405037, 146042], "size": 2409, "status": "active"}
+{"feature": "f_85a7fdba044a314f", "kind": "way", "founding": "osm:way/1068354751#way", "observations": ["osm:way/1068354751#way"], "tile": "SU0045", "at": [405037, 146042], "size": 2409, "status": "active"}
 {"feature": "f_85aaca9f306e0cfb", "kind": "building", "founding": "osm:way/1349223055#building", "observations": ["osm:way/1349223055#building"], "tile": "SU0540", "at": [406696, 143716], "size": 216, "status": "active"}
 {"feature": "f_85b149d48fe99266", "kind": "barrier", "founding": "osm:way/1349655685#barrier", "observations": ["osm:way/1349655685#barrier"], "tile": "SU0040", "at": [404828, 144197], "size": 18, "status": "active"}
 {"feature": "f_85bd4a0cf7362187", "kind": "building", "founding": "osm:way/1348692422#building", "observations": ["osm:way/1348692422#building"], "tile": "SU1045", "at": [414817, 149465], "size": 197, "status": "active"}
@@ -4546,7 +4549,7 @@
 {"feature": "f_90b7e164d1fc06b7", "kind": "building", "founding": "osm:way/1050223144#building", "observations": ["osm:way/1050223144#building"], "tile": "SU1040", "at": [414648, 144343], "size": 61, "status": "active"}
 {"feature": "f_90cbd393f447c98e", "kind": "building", "founding": "osm:way/1365270272#building", "observations": ["osm:way/1365270272#building"], "tile": "SU0540", "at": [407793, 141070], "size": 59, "status": "active"}
 {"feature": "f_90cdea76cbe88d77", "kind": "site", "founding": "monuments:1009621#site", "observations": ["monuments:1009621#site"], "tile": "SU1040", "at": [411410, 141066], "size": 1219, "status": "active"}
-{"feature": "f_90d6b9d7f0fe1f94", "kind": "way", "founding": "osm:way/864181462#way", "observations": ["osm:way/864181462#way"], "tile": "SU0040", "at": [400364, 140039], "size": 330, "status": "active"}
+{"feature": "f_90d6b9d7f0fe1f94", "kind": "way", "founding": "osm:way/864181462#way", "observations": ["osm:way/864181462#way"], "tile": "SU0035", "at": [400364, 140039], "size": 330, "status": "active"}
 {"feature": "f_90dc2e7a278901f4", "kind": "way", "founding": "osm:way/774493029#way", "observations": ["osm:way/774493029#way"], "tile": "SU1040", "at": [413929, 140105], "size": 59, "status": "active"}
 {"feature": "f_90e44ffb0315f73c", "kind": "building", "founding": "osm:way/1349222828#building", "observations": ["osm:way/1349222828#building"], "tile": "SU0540", "at": [406593, 143857], "size": 216, "status": "active"}
 {"feature": "f_90ef043206e7dfd2", "kind": "wood", "founding": "osm:way/613146600#wood", "observations": ["osm:way/613146600#wood"], "tile": "SU1040", "at": [412434, 143651], "size": 3804, "status": "active"}
@@ -4601,7 +4604,7 @@
 {"feature": "f_9255a2fd1e390b0f", "kind": "way", "founding": "osm:way/258780205#way", "observations": ["osm:way/258780205#way"], "tile": "SU0045", "at": [404011, 147952], "size": 91, "status": "active"}
 {"feature": "f_9260028013917e6c", "kind": "building", "founding": "osm:way/1050260730#building", "observations": ["osm:way/1050260730#building"], "tile": "SU1040", "at": [414362, 144418], "size": 59, "status": "active"}
 {"feature": "f_92680aee88065528", "kind": "site", "founding": "monuments:1012388#site", "observations": ["monuments:1012388#site"], "tile": "SU1040", "at": [412942, 142470], "size": 374, "status": "active"}
-{"feature": "f_9276be4f2059f201", "kind": "wood", "founding": "osm:way/38333821#wood", "observations": ["osm:way/38333821#wood"], "tile": "SU1045", "at": [412275, 145004], "size": 19665, "status": "active"}
+{"feature": "f_9276be4f2059f201", "kind": "wood", "founding": "osm:way/38333821#wood", "observations": ["osm:way/38333821#wood"], "tile": "SU1040", "at": [412275, 145004], "size": 19665, "status": "active"}
 {"feature": "f_927ae0bb8ba97f9a", "kind": "way", "founding": "osm:way/1354951145#way", "observations": ["osm:way/1354951145#way"], "tile": "SU1040", "at": [414149, 143597], "size": 14, "status": "active"}
 {"feature": "f_928126f0b4dd4ae9", "kind": "building", "founding": "osm:way/258405858#building", "observations": ["osm:way/258405858#building"], "tile": "SU0540", "at": [409226, 144788], "size": 37, "status": "active"}
 {"feature": "f_928459ad92fcc71a", "kind": "site", "founding": "osm:way/976089648#site", "observations": ["osm:way/976089648#site", "monuments:1009626#site"], "tile": "SU1040", "at": [411435, 141349], "size": 1022, "status": "active"}
@@ -4929,6 +4932,7 @@
 {"feature": "f_9d22afade96b191b", "kind": "building", "founding": "osm:way/1050509205#building", "observations": ["osm:way/1050509205#building"], "tile": "SU1040", "at": [414155, 144237], "size": 71, "status": "active"}
 {"feature": "f_9d2e943f0836fdfb", "kind": "building", "founding": "osm:way/1050509265#building", "observations": ["osm:way/1050509265#building"], "tile": "SU1040", "at": [413921, 144252], "size": 57, "status": "active"}
 {"feature": "f_9d33c75a449ea576", "kind": "building", "founding": "osm:way/258708987#building", "observations": ["osm:way/258708987#building"], "tile": "SU0045", "at": [404044, 147834], "size": 272, "status": "active"}
+{"feature": "f_9d340aa27cd5ef36", "kind": "site", "founding": "monuments:1009301#site", "observations": ["monuments:1009301#site"], "tile": "SU0045", "at": [400106, 147848], "size": 1538009, "status": "active"}
 {"feature": "f_9d35ee1d891371ac", "kind": "building", "founding": "osm:way/1375208270#building", "observations": ["osm:way/1375208270#building"], "tile": "SU0540", "at": [405861, 144227], "size": 840, "status": "active"}
 {"feature": "f_9d42a6cc7f92576a", "kind": "building", "founding": "osm:way/258708975#building", "observations": ["osm:way/258708975#building"], "tile": "SU0045", "at": [404053, 147866], "size": 380, "status": "active"}
 {"feature": "f_9d459fb6a548cd9f", "kind": "building", "founding": "osm:way/465478820#building", "observations": ["osm:way/465478820#building"], "tile": "SU1040", "at": [414892, 141223], "size": 96, "status": "active"}
@@ -5004,6 +5008,7 @@
 {"feature": "f_9f74d74bbd64ee14", "kind": "way", "founding": "osm:way/274460902#way", "observations": ["osm:way/274460902#way"], "tile": "SU0040", "at": [401727, 144197], "size": 29, "status": "active"}
 {"feature": "f_9f7798960d28f90d", "kind": "building", "founding": "osm:way/406482580#building", "observations": ["osm:way/406482580#building"], "tile": "SU1040", "at": [414611, 143494], "size": 98, "status": "active"}
 {"feature": "f_9f7a65f3fbbadfd5", "kind": "barrier", "founding": "osm:node/11780243593#barrier", "observations": ["osm:node/11780243593#barrier"], "tile": "SU1040", "at": [412719, 142102], "size": 0, "status": "active"}
+{"feature": "f_9f90268365aa4ad9", "kind": "way", "founding": "osm:way/82135033#way", "observations": ["osm:way/82135033#way"], "tile": "SU1040", "at": [415025, 143443], "size": 643, "status": "active"}
 {"feature": "f_9fa25e46f0cf51c9", "kind": "site", "founding": "osm:node/3807460972#site", "observations": ["osm:node/3807460972#site"], "tile": "SU1040", "at": [412067, 142371], "size": 0, "status": "active"}
 {"feature": "f_9faf36fe27bee61a", "kind": "barrier", "founding": "osm:way/377391129#barrier", "observations": ["osm:way/377391129#barrier"], "tile": "SU1040", "at": [411893, 141320], "size": 319, "status": "active"}
 {"feature": "f_9fb9061c26c8b33f", "kind": "building", "founding": "osm:way/1301311128#building", "observations": ["osm:way/1301311128#building"], "tile": "SU0045", "at": [404193, 146579], "size": 82, "status": "active"}
@@ -5583,6 +5588,7 @@
 {"feature": "f_b279acf279864ad1", "kind": "way", "founding": "osm:way/112403598#way", "observations": ["osm:way/112403598#way"], "tile": "SU1045", "at": [414825, 149358], "size": 28, "status": "active"}
 {"feature": "f_b27daa79ad9575a6", "kind": "site", "founding": "monuments:1011045#site", "observations": ["monuments:1011045#site"], "tile": "SU0540", "at": [409801, 141182], "size": 309, "status": "active"}
 {"feature": "f_b28572d74679e835", "kind": "building", "founding": "osm:way/1349222966#building", "observations": ["osm:way/1349222966#building"], "tile": "SU0540", "at": [407004, 144411], "size": 96, "status": "active"}
+{"feature": "f_b28aea92b6332506", "kind": "way", "founding": "osm:way/1565236666#way", "observations": ["osm:way/1565236666#way"], "tile": "SU1045", "at": [414961, 150034], "size": 192, "status": "active"}
 {"feature": "f_b28d601c5a973b49", "kind": "building", "founding": "osm:way/1348202948#building", "observations": ["osm:way/1348202948#building"], "tile": "SU0540", "at": [406593, 143462], "size": 28, "status": "active"}
 {"feature": "f_b28f6620389eda08", "kind": "building", "founding": "osm:way/1349222942#building", "observations": ["osm:way/1349222942#building"], "tile": "SU0540", "at": [407061, 143286], "size": 97, "status": "active"}
 {"feature": "f_b297d961389577c1", "kind": "site", "founding": "osm:way/976083985#site", "observations": ["osm:way/976083985#site"], "tile": "SU1040", "at": [411519, 142782], "size": 204, "status": "active"}
@@ -5808,7 +5814,7 @@
 {"feature": "f_b9ee4b25a7d29607", "kind": "way", "founding": "osm:way/147043718#way", "observations": ["osm:way/147043718#way"], "tile": "SU0540", "at": [407662, 141079], "size": 187, "status": "active"}
 {"feature": "f_b9f93eb8e336ea08", "kind": "building", "founding": "osm:way/1348692167#building", "observations": ["osm:way/1348692167#building"], "tile": "SU1045", "at": [414748, 149096], "size": 102, "status": "active"}
 {"feature": "f_ba0f9e2eba2237e4", "kind": "building", "founding": "osm:way/1349222859#building", "observations": ["osm:way/1349222859#building"], "tile": "SU0540", "at": [407265, 143765], "size": 87, "status": "active"}
-{"feature": "f_ba1a0a72a9ffd392", "kind": "way", "founding": "osm:way/258405924#way", "observations": ["osm:way/258405924#way"], "tile": "SU1040", "at": [410509, 144940], "size": 188, "status": "active"}
+{"feature": "f_ba1a0a72a9ffd392", "kind": "way", "founding": "osm:way/258405924#way", "observations": ["osm:way/258405924#way"], "tile": "SU1045", "at": [410509, 144940], "size": 188, "status": "active"}
 {"feature": "f_ba2368f64d7a96d8", "kind": "building", "founding": "osm:way/1348692194#building", "observations": ["osm:way/1348692194#building"], "tile": "SU1045", "at": [414531, 148961], "size": 110, "status": "active"}
 {"feature": "f_ba24516d0d0e81a6", "kind": "building", "founding": "osm:way/1348202744#building", "observations": ["osm:way/1348202744#building"], "tile": "SU0540", "at": [406976, 144614], "size": 101, "status": "active"}
 {"feature": "f_ba2f4591f11901ed", "kind": "building", "founding": "osm:way/1349223034#building", "observations": ["osm:way/1349223034#building"], "tile": "SU0540", "at": [406684, 144408], "size": 28, "status": "active"}
@@ -6204,11 +6210,11 @@
 {"feature": "f_c845957db31f55bc", "kind": "building", "founding": "osm:way/258780112#building", "observations": ["osm:way/258780112#building"], "tile": "SU0045", "at": [404191, 147909], "size": 75, "status": "active"}
 {"feature": "f_c8586df2d4a98702", "kind": "wood", "founding": "osm:way/273385479#wood", "observations": ["osm:way/273385479#wood"], "tile": "SU0045", "at": [402127, 145356], "size": 10976, "status": "active"}
 {"feature": "f_c862ae6d5288905a", "kind": "building", "founding": "osm:way/1349222618#building", "observations": ["osm:way/1349222618#building"], "tile": "SU0540", "at": [406920, 143311], "size": 169, "status": "active"}
-{"feature": "f_c86824d3c8c7603e", "kind": "way", "founding": "osm:way/25793547#way", "observations": ["osm:way/25793547#way"], "tile": "SU1040", "at": [412476, 144987], "size": 768, "status": "active"}
+{"feature": "f_c86824d3c8c7603e", "kind": "way", "founding": "osm:way/25793547#way", "observations": ["osm:way/25793547#way"], "tile": "SU1045", "at": [412476, 144987], "size": 768, "status": "active"}
 {"feature": "f_c87170cd94f1681d", "kind": "building", "founding": "osm:way/1349222736#building", "observations": ["osm:way/1349222736#building"], "tile": "SU0540", "at": [406891, 144385], "size": 81, "status": "active"}
 {"feature": "f_c876e381ebe1eb5a", "kind": "way", "founding": "osm:way/1379294666#way", "observations": ["osm:way/1379294666#way"], "tile": "SU0540", "at": [406971, 143301], "size": 23, "status": "active"}
 {"feature": "f_c87b56608bf3f4e5", "kind": "way", "founding": "osm:way/1348202949#way", "observations": ["osm:way/1348202949#way"], "tile": "SU0540", "at": [406601, 143445], "size": 14, "status": "active"}
-{"feature": "f_c88a7f57adadebcf", "kind": "way", "founding": "osm:way/1350884480#way", "observations": ["osm:way/1350884480#way"], "tile": "SU0545", "at": [409996, 145963], "size": 225, "status": "active"}
+{"feature": "f_c88a7f57adadebcf", "kind": "way", "founding": "osm:way/1350884480#way", "observations": ["osm:way/1350884480#way"], "tile": "SU1045", "at": [409996, 145963], "size": 225, "status": "active"}
 {"feature": "f_c8aa52cc2e3bf58e", "kind": "building", "founding": "osm:way/273357294#building", "observations": ["osm:way/273357294#building"], "tile": "SU0540", "at": [406875, 144130], "size": 99, "status": "active"}
 {"feature": "f_c8ac2e24a183ceb9", "kind": "building", "founding": "osm:way/1348712638#building", "observations": ["osm:way/1348712638#building"], "tile": "SU1040", "at": [412943, 144451], "size": 563, "status": "active"}
 {"feature": "f_c8af57f90c6069a9", "kind": "building", "founding": "osm:way/1365403686#building", "observations": ["osm:way/1365403686#building"], "tile": "SU0540", "at": [407765, 140844], "size": 26, "status": "active"}
@@ -6585,7 +6591,7 @@
 {"feature": "f_d6025d0bffe38157", "kind": "building", "founding": "osm:way/1349222562#building", "observations": ["osm:way/1349222562#building"], "tile": "SU0540", "at": [406966, 144114], "size": 55, "status": "active"}
 {"feature": "f_d6043f50ce6ca8d8", "kind": "wood", "founding": "osm:way/377338164#wood", "observations": ["osm:way/377338164#wood"], "tile": "SU1040", "at": [413816, 142053], "size": 702, "status": "active"}
 {"feature": "f_d60fd00d2ff92fb4", "kind": "building", "founding": "osm:way/1349222676#building", "observations": ["osm:way/1349222676#building"], "tile": "SU0540", "at": [407148, 143773], "size": 40, "status": "active"}
-{"feature": "f_d62180b44b6a47fd", "kind": "way", "founding": "osm:way/42862155#way", "observations": ["osm:way/42862155#way"], "tile": "SU1045", "at": [410090, 147077], "size": 1498, "status": "active"}
+{"feature": "f_d62180b44b6a47fd", "kind": "way", "founding": "osm:way/42862155#way", "observations": ["osm:way/42862155#way"], "tile": "SU0545", "at": [410090, 147077], "size": 1498, "status": "active"}
 {"feature": "f_d626796d54b91fc1", "kind": "way", "founding": "osm:way/1182022358#way", "observations": ["osm:way/1182022358#way"], "tile": "SU1040", "at": [412270, 144853], "size": 214, "status": "active"}
 {"feature": "f_d63125ecab651f07", "kind": "wood", "founding": "osm:way/38334618#wood", "observations": ["osm:way/38334618#wood"], "tile": "SU0540", "at": [409356, 144843], "size": 27045, "status": "active"}
 {"feature": "f_d632198c49d96597", "kind": "building", "founding": "osm:way/1050260777#building", "observations": ["osm:way/1050260777#building"], "tile": "SU1040", "at": [414242, 144437], "size": 59, "status": "active"}
@@ -6868,6 +6874,7 @@
 {"feature": "f_df7e5af914eff892", "kind": "building", "founding": "osm:way/1378735906#building", "observations": ["osm:way/1378735906#building"], "tile": "SU0540", "at": [408684, 144459], "size": 244, "status": "active"}
 {"feature": "f_df7fc07ed16322be", "kind": "building", "founding": "osm:way/1050260766#building", "observations": ["osm:way/1050260766#building"], "tile": "SU1040", "at": [414337, 144428], "size": 51, "status": "active"}
 {"feature": "f_df8578e993ab407f", "kind": "building", "founding": "osm:way/1050260701#building", "observations": ["osm:way/1050260701#building"], "tile": "SU1040", "at": [414311, 144375], "size": 57, "status": "active"}
+{"feature": "f_df8db29cda148aa0", "kind": "barrier", "founding": "osm:way/406831200#barrier", "observations": ["osm:way/406831200#barrier"], "tile": "SU1040", "at": [415021, 142589], "size": 379, "status": "active"}
 {"feature": "f_df8fe57ad16f7f9d", "kind": "building", "founding": "osm:way/42870993#building", "observations": ["osm:way/42870993#building"], "tile": "SU1040", "at": [413320, 144953], "size": 195, "status": "active"}
 {"feature": "f_df979bc6b874989f", "kind": "way", "founding": "osm:way/740685575#way", "observations": ["osm:way/740685575#way"], "tile": "SU0540", "at": [407080, 140897], "size": 252, "status": "active"}
 {"feature": "f_dfab2c18598cdc30", "kind": "building", "founding": "osm:way/1349222948#building", "observations": ["osm:way/1349222948#building"], "tile": "SU0540", "at": [407003, 144252], "size": 29, "status": "active"}
@@ -7117,7 +7124,7 @@
 {"feature": "f_e7b84be84e986e14", "kind": "building", "founding": "osm:way/238179425#building", "observations": ["osm:way/238179425#building"], "tile": "SU1040", "at": [412936, 143316], "size": 414, "status": "active"}
 {"feature": "f_e7b91cbf794c6ddd", "kind": "building", "founding": "osm:way/1354951134#building", "observations": ["osm:way/1354951134#building"], "tile": "SU1040", "at": [414200, 143584], "size": 87, "status": "active"}
 {"feature": "f_e7bb083c2e200249", "kind": "way", "founding": "osm:way/1348202779#way", "observations": ["osm:way/1348202779#way"], "tile": "SU0540", "at": [406774, 144454], "size": 14, "status": "active"}
-{"feature": "f_e7c6f01b99280f58", "kind": "way", "founding": "osm:way/939436910#way", "observations": ["osm:way/939436910#way"], "tile": "SU0545", "at": [409635, 145027], "size": 597, "status": "active"}
+{"feature": "f_e7c6f01b99280f58", "kind": "way", "founding": "osm:way/939436910#way", "observations": ["osm:way/939436910#way"], "tile": "SU0540", "at": [409635, 145027], "size": 597, "status": "active"}
 {"feature": "f_e7e0dff0b58ebd5d", "kind": "way", "founding": "osm:way/192090190#way", "observations": ["osm:way/192090190#way"], "tile": "SU1040", "at": [412554, 144946], "size": 218, "status": "active"}
 {"feature": "f_e7ee845550276638", "kind": "way", "founding": "osm:way/1149288965#way", "observations": ["osm:way/1149288965#way"], "tile": "SU1045", "at": [414315, 148319], "size": 64, "status": "active"}
 {"feature": "f_e7f1f81bce40447b", "kind": "way", "founding": "osm:way/891890129#way", "observations": ["osm:way/891890129#way"], "tile": "SU0540", "at": [406971, 142947], "size": 38, "status": "active"}
@@ -7637,6 +7644,7 @@
 {"feature": "f_f84b8a4e38edcbee", "kind": "way", "founding": "osm:way/40826129#way", "observations": ["osm:way/40826129#way"], "tile": "SU0540", "at": [406935, 143990], "size": 81, "status": "active"}
 {"feature": "f_f84f1a2931c98200", "kind": "building", "founding": "osm:way/1365403689#building", "observations": ["osm:way/1365403689#building"], "tile": "SU0540", "at": [407703, 140808], "size": 56, "status": "active"}
 {"feature": "f_f8533213a34c8ca8", "kind": "way", "founding": "osm:way/623780584#way", "observations": ["osm:way/623780584#way"], "tile": "SU0045", "at": [403521, 147752], "size": 245, "status": "active"}
+{"feature": "f_f85edcd8f3551196", "kind": "way", "founding": "osm:way/1111744378#way", "observations": ["osm:way/1111744378#way"], "tile": "SU1040", "at": [415035, 144251], "size": 506, "status": "active"}
 {"feature": "f_f86cb6017c7e450d", "kind": "barrier", "founding": "osm:node/2459403577#barrier", "observations": ["osm:node/2459403577#barrier"], "tile": "SU1040", "at": [414866, 144070], "size": 0, "status": "active"}
 {"feature": "f_f8729be26a7eca26", "kind": "building", "founding": "osm:way/1348202847#building", "observations": ["osm:way/1348202847#building"], "tile": "SU0540", "at": [407095, 144329], "size": 13, "status": "active"}
 {"feature": "f_f872ddf177a92bb1", "kind": "building", "founding": "osm:way/273385343#building", "observations": ["osm:way/273385343#building"], "tile": "SU0045", "at": [401681, 145350], "size": 104, "status": "active"}
@@ -7666,7 +7674,7 @@
 {"feature": "f_f962c4d692bc75ba", "kind": "building", "founding": "osm:way/1365403691#building", "observations": ["osm:way/1365403691#building"], "tile": "SU0540", "at": [407717, 140791], "size": 104, "status": "active"}
 {"feature": "f_f96385be9b0d97cc", "kind": "building", "founding": "osm:way/1091277981#building", "observations": ["osm:way/1091277981#building"], "tile": "SU1040", "at": [413006, 144080], "size": 309, "status": "active"}
 {"feature": "f_f968f68ed98dd051", "kind": "barrier", "founding": "osm:node/2908090435#barrier", "observations": ["osm:node/2908090435#barrier"], "tile": "SU1040", "at": [410192, 142833], "size": 0, "status": "active"}
-{"feature": "f_f971999696954170", "kind": "way", "founding": "osm:way/1068354762#way", "observations": ["osm:way/1068354762#way"], "tile": "SU1045", "at": [414785, 149995], "size": 114, "status": "active"}
+{"feature": "f_f971999696954170", "kind": "way", "founding": "osm:way/1068354762#way", "observations": ["osm:way/1068354762#way"], "tile": "SU1050", "at": [414785, 149995], "size": 114, "status": "active"}
 {"feature": "f_f9728db3383f371f", "kind": "way", "founding": "osm:way/40121602#way", "observations": ["osm:way/40121602#way"], "tile": "SU1045", "at": [413673, 146595], "size": 815, "status": "active"}
 {"feature": "f_f97af12d3115f099", "kind": "building", "founding": "osm:way/755380652#building", "observations": ["osm:way/755380652#building"], "tile": "SU0540", "at": [407175, 143146], "size": 64, "status": "active"}
 {"feature": "f_f98768753ecf23af", "kind": "building", "founding": "osm:way/258477945#building", "observations": ["osm:way/258477945#building"], "tile": "SU1040", "at": [412837, 144752], "size": 225, "status": "active"}

@@ -884,16 +884,44 @@ def read_trees(path: Path) -> TreeColumns:
 MARGIN = 64
 
 
+# Positions as the whole millimetres below are worked with. They are exact, and coarse enough that
+# what a machine's maths library does to the last digits of a conversion cannot be seen.
+MILLIMETRES = 1000
+
+
+def millimetres(geometry: BaseGeometry) -> list[tuple[int, int]]:
+    """Every vertex of a geometry, in whole millimetres."""
+    return [
+        (round(x * MILLIMETRES), round(y * MILLIMETRES))
+        for x, y in shapely.get_coordinates(geometry).tolist()
+    ]
+
+
+def doubled_middle(geometry: BaseGeometry) -> tuple[int, int]:
+    """Twice the middle of a geometry's bounding box, in millimetres, which is a whole number."""
+    west, south, east, north = (round(edge * MILLIMETRES) for edge in geometry.bounds)
+    return west + east, south + north
+
+
+def middle(geometry: BaseGeometry) -> tuple[float, float]:
+    """The middle of a geometry's bounding box, which need not be inside it.
+
+    This is what says where a thing belongs. It is arithmetic on the geometry's own coordinates, in
+    whole millimetres, so that every machine gives the same answer. A point that a library picks,
+    such as a representative point or a centroid, can differ from one build of it to another.
+    """
+    east, north = doubled_middle(geometry)
+    return east / (2 * MILLIMETRES), north / (2 * MILLIMETRES)
+
+
 def owner_of(geometry: BaseGeometry) -> Tile:
-    """The source tile that owns a geometry: the one that holds its representative point.
+    """The source tile that owns a geometry: the one that holds the middle of its bounding box.
 
     A tile includes its west and south edges, so a tie goes to the tile to the east or north.
     """
-    point = geometry.representative_point()
-    return Tile(
-        int(point.x // TILE_SIZE) * TILE_SIZE,
-        int(point.y // TILE_SIZE) * TILE_SIZE,
-    )
+    east, north = doubled_middle(geometry)
+    side = 2 * MILLIMETRES * TILE_SIZE
+    return Tile(east // side * TILE_SIZE, north // side * TILE_SIZE)
 
 
 def touches(geometry: BaseGeometry, tile: Tile, margin: float = MARGIN) -> bool:
@@ -945,6 +973,12 @@ def polygons(geometry: BaseGeometry) -> Sequence[shapely.Polygon]:
         if isinstance(part, shapely.Polygon) and not part.is_empty
     ]
     return sorted(found, key=lambda part: (part.bounds, part.wkb))
+
+
+def by_size(shapes: Iterable[BaseGeometry]) -> list[BaseGeometry]:
+    """Shapes from the largest to the smallest. Of any the same size to a square millimetre, the
+    first from the west and then from the south comes first."""
+    return sorted(shapes, key=lambda each: (-round(each.area, 6), millimetres(each.envelope)))
 
 
 @dataclass

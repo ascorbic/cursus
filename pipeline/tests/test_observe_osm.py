@@ -59,12 +59,13 @@ def test_each_element_is_owned_once_and_has_a_row_for_each_role(
         for tile in (WEST, EAST)
     )
     assert west == [
-        ("9001", "way"), ("9002", "way"), ("9004", "way"), ("9010", "building"), ("9030", "wood"),
+        ("9002", "way"), ("9005", "way"), ("9010", "building"), ("9030", "wood"),
         ("9071", "barrier"),
     ]  # fmt: skip
     assert east == [
-        ("node/9065", "barrier"), ("9003", "way"), ("9005", "way"), ("9020", "landuse"),
-        ("9020", "site"), ("9021", "site"), ("9022", "site"), ("9061", "barrier"),
+        ("node/9065", "barrier"), ("9001", "way"), ("9003", "way"), ("9004", "way"),
+        ("9020", "landuse"), ("9020", "site"), ("9021", "site"), ("9022", "site"),
+        ("9061", "barrier"),
     ]  # fmt: skip
 
 
@@ -72,16 +73,16 @@ def test_touches_reach_into_the_margin_and_hold_whole_rows(
     observed: dict[tuple[Tile, str], list[Observation]],
 ) -> None:
     near = {row.obs_id: row for row in observed[EAST, "touches"]}
-    # The track is the west tile's. The footpath is 60 m from the east tile, and the cottage 118 m.
-    assert {"osm:way/9001", "osm:way/9002", "osm:way/9003"} <= near.keys()
+    # The tunnel is the west tile's. The footpath is 60 m away, and the cottage 118 m.
+    assert {"osm:way/9001", "osm:way/9002", "osm:way/9005"} <= near.keys()
     assert "osm:way/9010" not in near
-    (track,) = (row for row in observed[WEST, "observations"] if row.obs_id == "osm:way/9001")
-    assert near["osm:way/9001"] == track
-    assert track.owner_tile == WEST.ea_name
+    (tunnel,) = (row for row in observed[WEST, "observations"] if row.obs_id == "osm:way/9005")
+    assert near["osm:way/9005"] == tunnel
+    assert tunnel.owner_tile == WEST.ea_name
 
 
 def test_positions_and_nodes(observed: dict[tuple[Tile, str], list[Observation]]) -> None:
-    (track,) = (row for row in observed[WEST, "observations"] if row.obs_id == "osm:way/9001")
+    (track,) = (row for row in observed[EAST, "observations"] if row.obs_id == "osm:way/9001")
     assert [node.id for node in track.nodes] == [f"osm:node/80000{end}" for end in range(1, 6)]
     for node, number in zip(track.nodes, range(1, 6), strict=True):
         x, y = synthetic.NODES[number]

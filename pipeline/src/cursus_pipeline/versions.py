@@ -330,8 +330,10 @@ def shift_buildings(
         ]
         here = [each for each in areas if each.layer == layer]
         for group in _touching([each.geometry for each in rows]):
-            largest = max(group, key=lambda index: (rows[index].geometry.area, rows[index].feature))
-            point = rows[largest].geometry.representative_point()
+            largest = max(
+                group, key=lambda index: (round(rows[index].geometry.area, 6), rows[index].feature)
+            )
+            point = shapely.Point(tables.middle(rows[largest].geometry))
             # Areas are in order of their names, and a point on a shared edge is in the first.
             area = next((each for each in here if each.geometry.intersects(point)), None)
             if area is None:

@@ -167,7 +167,8 @@ def main_angle(polygon: shapely.Polygon) -> float:
     lengths = np.hypot(steps[:, 0], steps[:, 1])
     # Four times an angle is the same for walls that are square to each other.
     fours = np.exp(4j * np.arctan2(steps[:, 1], steps[:, 0]))
-    return float(np.angle((lengths**2 * fours).sum()) / 4 % (np.pi / 2))
+    # Rounded first, as what is just below 0 would come out as a right angle.
+    return float(np.round(np.angle((lengths**2 * fours).sum()) / 4, 9) % (np.pi / 2))
 
 
 # Wings.
@@ -186,7 +187,8 @@ def _largest(inside: NDArray[np.bool_], us: Floats, vs: Floats) -> tuple[float, 
                     start = k if start is None else start
                 elif start is not None:
                     area = float((vs[high + 1] - vs[low]) * (us[k] - us[start]))
-                    if area > best:
+                    # Many can be the same size, so the last digits must not choose between them.
+                    if area > best + 1e-6:
                         best, edges = area, (start, k, low, high + 1)
                     start = None
     return best, edges
@@ -274,7 +276,7 @@ def askew(
                 for angle in angles
                 if (each := _rectangle(piece, angle))
             ),
-            key=lambda each: each[0].area,
+            key=lambda each: round(each[0].area, 6),
             default=(None, 0.0),
         )
         if best is None or best.area < options.wing:
@@ -295,8 +297,9 @@ def askew(
 def _directions(polygon: shapely.Polygon, options: Fitting) -> list[float]:
     """The different directions of the walls, as `main_angle` has them, the longest walls first."""
     steps = np.diff(shapely.get_coordinates(polygon.exterior), axis=0)
-    lengths = np.hypot(steps[:, 0], steps[:, 1])
-    turns = np.arctan2(steps[:, 1], steps[:, 0]) % (np.pi / 2)
+    # Walls of one length to the millimetre go in the order that they are drawn in.
+    lengths = np.round(np.hypot(steps[:, 0], steps[:, 1]), 3)
+    turns = np.round(np.arctan2(steps[:, 1], steps[:, 0]), 9) % (np.pi / 2)
     found: list[float] = []
     for k in np.argsort(-lengths, kind="stable"):
         if lengths[k] < options.narrow:
@@ -343,7 +346,7 @@ def _divide(polygon: shapely.Polygon, parts: Sequence[shapely.Polygon]) -> list[
     for part in parts:
         cells.append(shapely.set_precision(polygon.intersection(part), 0.001))
         rest = rest.difference(part)
-    for piece in sorted(shapely.get_parts(rest), key=lambda each: -each.area):
+    for piece in tables.by_size(shapely.get_parts(rest)):
         if piece.geom_type != "Polygon" or piece.area < 1e-4:
             continue
         # With whatever it has most of its edge along.
