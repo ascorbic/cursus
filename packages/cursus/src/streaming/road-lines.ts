@@ -28,13 +28,13 @@ export interface Stroke {
 	painted: number;
 	level: (typeof LEVELS)[keyof typeof LEVELS];
 	/** What it is, if not paint. */
-	kind?: "seam" | "patch";
+	kind?: "seam" | "patch" | "kerb";
 	/** How much lighter or darker a patch is. */
 	tone?: number;
 }
 
 /** Numbers for the kinds of stroke in what `packStrokes` makes. */
-export const STROKE_KINDS = { paint: 0, seam: 1, patch: 2 } as const;
+export const STROKE_KINDS = { paint: 0, seam: 1, patch: 2, kerb: 3 } as const;
 
 interface Pattern {
 	/** Metres from the start of one mark to the start of the next, and how much of that is painted. */
@@ -65,6 +65,12 @@ const MOUTH: Pattern = { every: 0.9, painted: 2 / 3 };
 const ACCESS: Pattern = { every: 2, painted: 1 / 2 };
 /** Half the width of each line of diagram 1003A, and metres between the middles of the two. */
 const GIVE_WAY = { half: 0.1, apart: 0.5 } as const;
+/** Across the ways in to a roundabout: diagram 1003.1. Manual, chapter 5, 6.2.2. */
+const ROUNDABOUT: Pattern = { every: 2, painted: 1 / 2 };
+/** Half the width of a kerb that is laid flush across the end of a road. */
+const FLUSH_KERB = 0.065;
+/** From the middle of a road to the middle of each of two solid lines, which are 0.175 apart: manual, chapter 5, 3.2.1. */
+const DOUBLE = { half: 0.075, out: 0.1625 } as const;
 /** Shortest line for giving way across half a road: manual, chapter 3, 3.2.3. If it would be less, it goes all the way. */
 const LEAST_HALF = 2.75;
 /**
@@ -79,8 +85,8 @@ const WARN = [30, 50] as const;
 /** A bend is sharp if the road turns by this much, in radians, within `BEND` metres. */
 const SHARP = 0.4;
 const BEND = 20;
-/** Metres from the edge of the road to the middle of the line along it. */
-const EDGE_IN = 0.3;
+/** Metres from the edge of the road to the middle of the line along it, as photographs of the A303 show. */
+const EDGE_IN = 0.45;
 /** Half the width of the narrowest road with a joint down its middle, in metres. */
 const SEAMED = 2.5;
 /** Patterns are made to fit whole marks between junctions that are at least this many marks apart. */
@@ -192,7 +198,9 @@ function alongRoad(
 	input: LineInput,
 	strokes: Stroke[],
 ): void {
-	const { stops, mouths, warned } = junctions;
+	const { stops, mouths, warned, splits } = junctions;
+	/** Where the other half of a road that divides is still under this one, lines for lanes would cross. */
+	const isSplit = (at: number) => splits.some(({ from, to }) => at > from && at < to);
 	const inJunction = (at: number) =>
 		stops.some(({ at: edge, away, node }) =>
 			away === 1 ? at > node - 0.01 && at < edge : at < node + 0.01 && at > edge,
@@ -231,13 +239,20 @@ function alongRoad(
 		strokes,
 		0,
 		(at, { fast, centre }) => {
-			if (!centre || inJunction(at)) return undefined;
+			if (centre !== "broken" || inJunction(at)) return undefined;
 			const { often, phase } = beats[0]![fast ? 1 : 0]!(at);
 			const painted = warns(at, fast) ? WARNING : CENTRE[fast ? 1 : 0].painted;
 			return { half: fast ? 0.075 : 0.05, often, phase, painted };
 		},
 		marks,
 	);
+
+	for (const side of marks.some(({ centre }) => centre === "double") ? [1, -1] : []) {
+		const solid: Style = { half: DOUBLE.half, often: 0, phase: 0, painted: 1 };
+		const at = (place: number, { centre }: Markings) =>
+			centre === "double" && !inJunction(place) ? solid : undefined;
+		trace(road, input, strokes, side * DOUBLE.out, at, marks);
+	}
 
 	const most = Math.max(...marks.map(({ lanes }) => lanes));
 	for (let lane = 1; lane <= most; lane++) {
@@ -248,7 +263,7 @@ function alongRoad(
 			strokes,
 			offset,
 			(at, { lanes, fast }) => {
-				if (lanes !== most || inJunction(at)) return undefined;
+				if (lanes !== most || inJunction(at) || isSplit(at)) return undefined;
 				const { often, phase } = beats[1]![fast ? 1 : 0]!(at);
 				return { half: 0.05, often, phase, painted: LANE[fast ? 1 : 0].painted };
 			},
@@ -428,15 +443,30 @@ function crossMouth(
 	}
 	const ends = (from: number, to: number): [near: number, far: number] =>
 		side === 1 ? [at, to] : [at, from];
+	if (giveWay.kind === "kerb") {
+		const kerb = { half: FLUSH_KERB, often: 0, phase: 0, painted: 1, kind: "kerb" } as const;
+		const count = Math.max(1, Math.ceil((mouth.to - mouth.from) / MOUTH.every));
+		const place = (k: number) => mouth.from + ((mouth.to - mouth.from) * k) / count;
+		for (let k = 0; k < count; k++) {
+			const [from, to] = [place(k), place(k + 1)].map((along) =>
+				beside(road, along, side * (road.half + FLUSH_KERB)),
+			) as [Point, Point];
+			paint({ ...kerb, from, to }, road, place(k), input, strokes);
+		}
+		return;
+	}
+	const isRing = giveWay.kind === "roundabout";
 	const [, far] = ends(mouth.from, mouth.to);
 	const whole = giveWay.whole || Math.abs(far - at) < LEAST_HALF;
-	for (const [row, [from, to]] of [[mouth.from, mouth.to] as const, mouth.back].entries()) {
+	const rows = [[mouth.from, mouth.to] as const, mouth.back];
+	for (const [row, [from, to]] of rows.slice(0, giveWay.kind === "double" ? 2 : 1).entries()) {
 		const end = ends(from, to)[1];
 		const out = GIVE_WAY.half + row * GIVE_WAY.apart;
 		const [start, stop] = whole ? [from, to] : [Math.min(at, end), Math.max(at, end)];
-		lay(out, start, stop, MOUTH, GIVE_WAY.half);
+		lay(out, start, stop, isRing ? ROUNDABOUT : MOUTH, GIVE_WAY.half);
 	}
-	if (whole) return;
+	// Nothing is across the way out of a roundabout.
+	if (whole || isRing) return;
 	const gap = MOUTH.every * (1 - MOUTH.painted);
 	if (side === 1) lay(half, mouth.from, at - gap, MOUTH, half);
 	else lay(half, at + gap, mouth.to, MOUTH, half);
@@ -455,8 +485,9 @@ function dash(
 	input: LineInput,
 	strokes: Stroke[],
 ): void {
-	const count = Math.round((to - from) / every + 1 - painted);
-	if (count < 1) return;
+	// There is no room for a mark in an opening that is hardly there.
+	if (to - from < (every * painted) / 2) return;
+	const count = Math.max(1, Math.round((to - from) / every + 1 - painted));
 	const each = (to - from) / (count - 1 + painted);
 	/** Marks from one to before another, in as few strokes as follow the road. */
 	const lay = (first: number, last: number) => {
@@ -551,6 +582,8 @@ export function packStrokes(strokes: readonly Stroke[], metres: number): Float32
 	const cells: Stroke[][] = Array.from({ length: across * across }, () => []);
 	for (const stroke of strokes) {
 		const { from, to, half } = stroke;
+		// One with no length has no direction, and would be painted all over its cells.
+		if (!(distance(from, to) > 1e-3)) continue;
 		const beyond = margin + half;
 		const range = (axis: 0 | 1) => [
 			Math.max(0, Math.floor((Math.min(from[axis], to[axis]) - beyond) / cell)),

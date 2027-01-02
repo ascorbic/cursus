@@ -45,9 +45,18 @@ export interface Junctions {
 	warned: number[];
 	/** In order, and none overlaps another on its side. */
 	mouths: Mouth[];
+	/** Where it parts from the other half of a road that divides here: which road that is, and up to where. */
+	splits: Split[];
+}
+
+/** A stretch of one half of a road that divides, from there to where the two no longer overlap. */
+export interface Split {
+	from: number;
+	to: number;
 }
 
 interface Meeting {
+	node: string;
 	road: Road;
 	at: number;
 	ends: boolean;
@@ -70,21 +79,30 @@ export function readJunctions(roads: readonly Road[]): Map<Road, Junctions> {
 	const meetings = new Map<string, Meeting[]>();
 	const found = new Map<Road, Junctions>();
 	for (const road of roads) {
-		found.set(road, { stops: [], at: [], warned: [], mouths: [] });
+		found.set(road, { stops: [], at: [], warned: [], mouths: [], splits: [] });
 		for (const { id, at } of road.nodes) {
 			const here = meetings.get(id) ?? [];
 			const ends = at < 0.01 || at > road.length - 0.01;
-			here.push({ road, at, ends, rank: rankAt(road, at) });
+			here.push({ node: id, road, at, ends, rank: rankAt(road, at) });
 			meetings.set(id, here);
 		}
 	}
 	for (const here of meetings.values()) {
 		if (new Set(here.map(({ road }) => road)).size < 2) continue;
+		const halves = halvesOf(here);
+		for (const meeting of halves) {
+			for (const other of halves) {
+				if (other !== meeting) found.get(meeting.road)!.splits.push(parting(meeting, other));
+			}
+		}
 		for (const meeting of here) {
 			const others = here.filter((other) => other.road !== meeting.road);
 			const over = readStops(meeting, others, found.get(meeting.road)!);
 			for (const major of others) {
 				if (major.rank < STREET || major.rank < meeting.rank) continue;
+				// One goes on into the other, and is no opening in its edge.
+				if (halves.includes(major) && meeting.ends) continue;
+				if (halves.includes(meeting) && major.ends) continue;
 				for (const away of [1, -1] as const) {
 					const mouth = openingIn(major, meeting, away, major === over);
 					if (!mouth) continue;
@@ -124,6 +142,37 @@ function readStops(
 		if (edge !== undefined) mine.stops.push({ at: edge, away, node: at });
 	}
 	return over;
+}
+
+/**
+ * The two halves of a road that divides into a way for each direction, as it does
+ * where a dual carriageway starts or before an island, or nothing if none does here.
+ */
+function halvesOf(here: readonly Meeting[]): Meeting[] {
+	const isOneWay = ({ road, at }: Meeting) => wayAt(road, at).oneWay !== "no";
+	const whole = here.filter((each) => each.ends && each.rank >= STREET && !isOneWay(each));
+	const halves = here.filter((each) => each.ends && isOneWay(each) && !isRing(each));
+	if (whole.length !== 1 || halves.length !== 2 || halves[0]!.road === halves[1]!.road) return [];
+	return flowOf(halves[0]!) + flowOf(halves[1]!) === 0 ? halves : [];
+}
+
+const isRing = ({ road, at }: Meeting) => wayAt(road, at).roundabout;
+
+/** Which way traffic goes on a one-way road that ends at a node: 1 is away from it. */
+function flowOf({ road, at }: Meeting): number {
+	const { way, reversed } = road.ways[placeAt(road, at).piece]!;
+	const forwards = (way.oneWay === "forward") !== reversed;
+	return forwards === at < road.length / 2 ? 1 : -1;
+}
+
+/** How far along one half of a road the other is still beside it with no gap between the two. */
+function parting(mine: Meeting, other: Meeting): Split {
+	const { road, at } = mine;
+	const away = at < road.length / 2 ? 1 : -1;
+	const beside = near(other, other.at < other.road.length / 2 ? 1 : -1);
+	const edge = leaves(road, at, away, beside, road.half + other.road.half);
+	const end = edge ?? at + away * Math.min(AROUND * 0.7, road.length);
+	return { from: Math.min(at, end), to: Math.max(at, end) };
 }
 
 /** The rank of a road at a place along it. */
@@ -217,9 +266,11 @@ function openingIn(
 	const out = way.oneWay === "no" ? 0 : (way.oneWay === "forward") !== reversed ? 1 : -1;
 	const flow = out === 0 ? "both" : out === away ? "away" : "towards";
 	// Two that run together for this long are not at a junction where one stops for the other.
-	const merges = to - from > MOST_OPEN;
+	const merges = to - from > MOST_OPEN && !isRing(major);
 	const giveWay =
-		isOver && !major.ends && !merges ? giveWayOf(way, wayAt(major.road, at), flow) : undefined;
+		isOver && !major.ends && !merges
+			? giveWayOf(way, wayAt(major.road, at), flow, way.marks[minor.node])
+			: undefined;
 	return { side, from, to, at, back, minor: minor.road, stop, away, giveWay };
 }
 

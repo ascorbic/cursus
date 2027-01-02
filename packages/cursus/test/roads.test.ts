@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { WayMark } from "../src/data/vectors.ts";
 import checks from "./fixtures/road-checks.json" with { type: "json" };
 import junctions from "./fixtures/junction-checks.json" with { type: "json" };
 import { buildCanopy, buildWoods } from "../src/streaming/canopy.ts";
@@ -45,8 +46,12 @@ const way = (id: string, line: Point[], more: Partial<RoadWay> = {}): RoadWay =>
 	sidewalk: null,
 	speedLimit: null,
 	roundabout: false,
+	centreLine: null,
+	marks: {},
 	...more,
 });
+/** Metres from the edge of a road to the line along it. */
+const EDGE_IN = 0.45;
 const minor = (id: string, line: Point[], more: Partial<RoadWay> = {}) =>
 	way(id, line, { class: "way.road.minor", highway: "tertiary", width: 5.5, ...more });
 
@@ -287,7 +292,9 @@ describe("roads that someone has looked at", () => {
 		const wrong = checks.filter((check) => {
 			const { centre, lanes, edges } = markingsOf(asWay(check));
 			const { seen } = check;
-			return centre !== seen.centre || lanes > 0 !== seen.lanes || edges !== seen.edges;
+			return (
+				(centre !== undefined) !== seen.centre || lanes > 0 !== seen.lanes || edges !== seen.edges
+			);
 		});
 		expect(checks.length).toBeGreaterThan(30);
 		// A street with a centre line, and a road that is mapped as having none.
@@ -323,18 +330,25 @@ describe("junctions that someone has looked at", () => {
 		expect(names(wrong)).toEqual(["The Common, south end"]);
 	});
 
-	it("leaves one out where the map does not tell, or the marking is another", () => {
+	it("leaves one out only where the map does not tell, or beside a way out of a roundabout", () => {
 		const wrong = known.filter((check) => !drawn(check) && check.seen.giveWay !== "none");
-		const kinds = wrong.map(({ kind }) => kind);
-		expect(new Set(kinds)).toEqual(
-			new Set([
-				"village street onto a main road",
-				"two minor roads",
-				"mini-roundabout",
-				"roundabout",
-			]),
-		);
-		expect(wrong).toHaveLength(14);
+		const kinds = Map.groupBy(wrong, ({ kind }) => kind);
+		expect([...kinds].map(([kind, all]) => [kind, all.length])).toEqual([
+			["village street onto a main road", 8],
+			["two minor roads", 3],
+			["roundabout", 1],
+		]);
+	});
+
+	it("is right at every one of them where someone has said what is there", () => {
+		for (const check of known) {
+			const seen = check.seen.giveWay as WayMark;
+			const [side, major] = [asWay(check.minor), asWay(check.major)];
+			if (major.roundabout || check.flow === "away") continue;
+			expect(giveWayOf(side, major, "both", seen)?.kind, check.name).toBe(
+				seen === "none" ? undefined : seen,
+			);
+		}
 	});
 
 	it("has solid edge lines only where they have, but for two with a line on one side", () => {
@@ -472,7 +486,7 @@ describe("buildLines", () => {
 		}
 		// The nearer carries on the line along the edge of the major road.
 		const ys = across.map(({ from }) => from[1]).sort((a, b) => a - b);
-		expect(ys[0]).toBeCloseTo(53.75 - 0.3 - 0.075 + 0.1, 5);
+		expect(ys[0]).toBeCloseTo(53.75 - EDGE_IN - 0.075 + 0.1, 5);
 		expect(ys[1]! - ys[0]!).toBeCloseTo(0.5, 5);
 		const none = (more: Partial<RoadWay>) => giveWays(lines(junction(more))).length;
 		expect(none({ highway: "service", class: "way.road.service" })).toBe(0);
@@ -499,6 +513,184 @@ describe("buildLines", () => {
 		const whole = giveWays(lines(junction({ oneWay: "backward" })));
 		expect(whole).toHaveLength(2);
 		for (const { from, to } of whole) expect(Math.min(from[0], to[0])).toBeLessThan(97.25);
+	});
+
+	it("has what someone has seen across the end of a street, whatever the rules say", () => {
+		const village = (mark?: WayMark) => {
+			const [major, side] = junction({
+				highway: "residential",
+				lanes: null,
+				marks: mark ? { x: mark } : {},
+			});
+			return lines([{ ...major!, highway: "primary", speedLimit: 30 }, side!]);
+		};
+		expect(giveWays(village())).toHaveLength(0);
+		expect(giveWays(village("double"))).toHaveLength(2);
+		expect(giveWays(village("single"))).toHaveLength(1);
+		expect(giveWays(village("none"))).toHaveLength(0);
+		// A kerb goes all the way across, with no gap, and nothing is painted.
+		const kerb = village("kerb").filter(({ kind }) => kind === "kerb");
+		expect(giveWays(village("kerb"))).toHaveLength(0);
+		const ends = kerb.flatMap(({ from, to }) => [from[0], to[0]]);
+		expect(Math.min(...ends)).toBeLessThan(97.25);
+		expect(Math.max(...ends)).toBeGreaterThan(102.75);
+		for (const { from, to } of kerb) {
+			expect(from[1]).toBeCloseTo(53.815, 2);
+			expect(to[0] - from[0]).toBeLessThan(1);
+		}
+		// It is at the one end that it was seen at, and not at the other.
+		const [major, side] = junction({ marks: { c: "none" } });
+		expect(giveWays(lines([major!, side!]))).toHaveLength(2);
+	});
+
+	it("has two solid lines down the middle where someone has seen them, and none where there are none", () => {
+		const road = (centreLine: RoadWay["centreLine"]) =>
+			lines([
+				way(
+					"f_1",
+					[
+						[0, 50],
+						[199, 50],
+					],
+					{ lanes: 2, centreLine },
+				),
+			]).filter(isPaint);
+		const solid = road("double").filter(({ often }) => often === 0);
+		expect(new Set(solid.map(({ from }) => Math.round((from[1] - 50) * 1000)))).toEqual(
+			new Set([163, -163].map((each) => each + 0)),
+		);
+		expect(along(road("double"), 50, 20, 180)).not.toContain("#");
+		expect(along(road(null), 50, 20, 180)).toContain("#");
+		expect(road("none")).toHaveLength(0);
+	});
+
+	/** A ring of some ways, with a road in from the west and another out to the east. */
+	const roundabout = (pieces: number, turn: number) => {
+		const at = (k: number): Point => {
+			const angle = turn + (k / 24) * 2 * Math.PI;
+			return [100 + 20 * Math.cos(angle), 100 - 20 * Math.sin(angle)];
+		};
+		const ring = Array.from({ length: pieces }, (_, n) => {
+			const count = 24 / pieces;
+			const points = Array.from({ length: count + 1 }, (__, k) => n * count + k);
+			return way(`f_r${n}`, points.map(at), {
+				nodes: points.map((k) => `r${k % 24}`),
+				roundabout: true,
+				oneWay: "forward",
+			});
+		});
+		const arm = (id: string, k: number, more: Partial<RoadWay>) => {
+			const [x, y] = at(k);
+			const [u, v] = [(x - 100) / 20, (y - 100) / 20];
+			return way(
+				id,
+				[
+					[x, y],
+					[x + u * 70, y + v * 70],
+				],
+				{ nodes: [`r${k}`, `${id}:1`], ...more },
+			);
+		};
+		return [
+			...ring,
+			arm("f_both", 0, {}),
+			arm("f_in", 8, { oneWay: "backward", width: 4.5 }),
+			arm("f_out", 16, { oneWay: "forward", width: 4.5 }),
+		];
+	};
+
+	// The ring starts at the first of its ways, which is where an arm can meet it.
+	it.each([
+		[1, 0],
+		[3, 0],
+		[3, 1.1],
+		[4, 2.5],
+	])(
+		"has one broken line across each way in to a roundabout of %i ways, and none across the way out",
+		(pieces, turn) => {
+			const across = giveWays(lines(roundabout(pieces, turn)));
+			const away = across.map(({ from, to }) => {
+				const middle = [(from[0] + to[0]) / 2 - 100, (from[1] + to[1]) / 2 - 100];
+				return { out: Math.hypot(...middle), angle: Math.atan2(-middle[1]!, middle[0]!) - turn };
+			});
+			const near = (k: number) =>
+				away.filter(({ angle }) => Math.cos(angle - (k / 24) * 2 * Math.PI) > 0.9);
+			expect(near(0).length).toBeGreaterThan(0);
+			expect(near(8).length).toBeGreaterThan(0);
+			expect(near(16)).toHaveLength(0);
+			// Along the edge of the ring, in one line.
+			for (const { out } of away) expect(Math.abs(out - 23.85)).toBeLessThan(0.25);
+			// Marks as long as the gaps between them, which are about a metre.
+			for (const { often } of across) expect(Math.abs(1 / often - 2)).toBeLessThan(0.8);
+		},
+	);
+
+	/** A road that divides into a way for each direction, which draw apart slowly. */
+	const divided = [
+		way(
+			"f_1",
+			[
+				[0, 100],
+				[80, 100],
+			],
+			{ nodes: ["a", "x"], highway: "trunk", lanes: 4, width: 14.6 },
+		),
+		way(
+			"f_2",
+			[
+				[80, 100],
+				[199, 112],
+			],
+			{
+				nodes: ["x", "b"],
+				highway: "trunk",
+				lanes: 2,
+				width: 7.3,
+				oneWay: "forward",
+			},
+		),
+		way(
+			"f_3",
+			[
+				[199, 88],
+				[80, 100],
+			],
+			{
+				nodes: ["c", "x"],
+				highway: "trunk",
+				lanes: 2,
+				width: 7.3,
+				oneWay: "forward",
+			},
+		),
+	];
+
+	it("paints nothing for lanes where the halves of a road that divides still overlap", () => {
+		const painted = lines(divided).filter(isPaint);
+		for (const { from, to, often } of painted) {
+			if (often === 0) continue;
+			const x = (from[0] + to[0]) / 2;
+			// They are 7.3 m apart, and so side by side, from about 36 m along.
+			expect(x < 80.01 || x > 114, `${x}`).toBe(true);
+		}
+		expect(painted.some(({ from, often }) => often > 0 && from[0] > 120)).toBe(true);
+		// The lines along the outer edges go on.
+		const outer = painted.filter(({ from, often }) => often === 0 && Math.abs(from[1] - 100) > 2);
+		expect(
+			outer.some(({ from, to }) => Math.min(from[0], to[0]) < 100 && to[0] + from[0] > 170),
+		).toBe(true);
+	});
+
+	it("never paints a stroke that has no length, which would fill the cells it is in", () => {
+		for (const ways of [divided, junction(), roundabout(3, 0)]) {
+			for (const { from, to, often } of lines(ways)) {
+				expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(0.01);
+				expect(Number.isFinite(often)).toBe(true);
+			}
+		}
+		const spot = { from: [9, 9], to: [9, 9], half: 0.1, often: Infinity, phase: 0 } as const;
+		const packed = packStrokes([{ ...spot, painted: 0.5, level: 2 } as Stroke], 32);
+		for (let cell = 0; cell < 64; cell++) expect(packed[cell * 4 + 1]).toBe(0);
 	});
 
 	describe.each([90, 60, 35, 120, 150])("where a road comes in at %i degrees", (degrees) => {
@@ -646,26 +838,6 @@ describe("buildLines", () => {
 		for (const y of [53.45, 46.55]) expect(along(street(30), y, 80, 120)).not.toContain("#");
 	});
 
-	it("draws nothing for a roundabout", () => {
-		const ring = Array.from({ length: 17 }, (_, k): Point => {
-			const angle = (k * Math.PI) / 8;
-			return [100 + 15 * Math.cos(angle), 100 + 15 * Math.sin(angle)];
-		});
-		const nodes = ring.map((_, k) => (k % 16 === 0 ? "x" : null));
-		const ways = [
-			way("f_1", ring, { nodes, roundabout: true, oneWay: "backward" }),
-			way(
-				"f_2",
-				[
-					[115, 100],
-					[199, 100],
-				],
-				{ nodes: ["x", "c"] },
-			),
-		];
-		expect(giveWays(lines(ways))).toHaveLength(0);
-	});
-
 	it("is on the deck where the junction is", () => {
 		const open = Array.from({ length: 41 * 41 }, () => 1);
 		const deck = { carries: ["f_1", "f_2"], x: 80, y: 30, columns: 41, open };
@@ -675,7 +847,7 @@ describe("buildLines", () => {
 	});
 
 	it("breaks the edge line across the mouth of a road, with its corners, and of a way into a yard", () => {
-		const edge = 50 + 7.5 / 2 - 0.3;
+		const edge = 50 + 7.5 / 2 - EDGE_IN;
 		const road = along(lines(junction()), edge, 80, 120);
 		expect(road).toMatch(/^#{130,}[#.]+#{130,}$/);
 		// It is not solid anywhere between the edges of the side road.

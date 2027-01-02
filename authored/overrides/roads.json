@@ -1,0 +1,288 @@
+{
+	"overrides": [
+		{
+			"feature": "f_6be79833dc3dc7f7",
+			"version": "observed",
+			"set": {
+				"attrs.mark_end": "kerb"
+			},
+			"digest": "1335208401d0c4ff300471e7c1f69539ed107da9696fd5f557e56a80dab438d2",
+			"note": "Back Lane, west end: No paint: the kerb of the main road goes straight across, laid flush. Seen in 2026-09, https://www.mapillary.com/app/?pKey=1393114089701530&focus=photo"
+		},
+		{
+			"feature": "f_1a364859791375bd",
+			"version": "observed",
+			"set": {
+				"attrs.mark_end": "kerb"
+			},
+			"digest": "1335208401d0c4ff300471e7c1f69539ed107da9696fd5f557e56a80dab438d2",
+			"note": "Back Lane, east end: No paint: the kerb of the main road goes straight across, laid flush. Seen in 2026-09, https://www.mapillary.com/app/?pKey=1057123276930407&focus=photo"
+		},
+		{
+			"feature": "f_699fe1c70389e181",
+			"version": "observed",
+			"set": {
+				"attrs.mark_end": "single"
+			},
+			"digest": "1335208401d0c4ff300471e7c1f69539ed107da9696fd5f557e56a80dab438d2",
+			"note": "Candown Road, west end: One broken line for giving way. Seen in 2025-03, https://www.mapillary.com/app/?pKey=660112556563102&focus=photo"
+		},
+		{
+			"feature": "f_5af5b47e7858c1aa",
+			"version": "observed",
+			"set": {
+				"attrs.mark_end": "double"
+			},
+			"digest": "1335208401d0c4ff300471e7c1f69539ed107da9696fd5f557e56a80dab438d2",
+			"note": "West End: Two broken lines for giving way. Seen in 2026-07, https://www.mapillary.com/app/?pKey=1010299155134568&focus=photo"
+		},
+		{
+			"feature": "f_a6667a54964a475e",
+			"version": "observed",
+			"set": {
+				"attrs.mark_end": "single"
+			},
+			"digest": "1335208401d0c4ff300471e7c1f69539ed107da9696fd5f557e56a80dab438d2",
+			"note": "Lane to Imber: One broken line for giving way. Seen in 2026-09, https://www.mapillary.com/app/?pKey=1538646001400112&focus=photo"
+		},
+		{
+			"feature": "f_16a3f0ead36e5013",
+			"version": "observed",
+			"set": {
+				"attrs.mark_start": "double"
+			},
+			"digest": "28743ce1cff86d5d3050e5bbb9fa0a2fea0d4f420616dc2981ed06440014db03",
+			"note": "Maddington: Two broken lines for giving way. Seen in 2020-08, https://www.mapillary.com/app/?pKey=1416568528719395&focus=photo"
+		},
+		{
+			"feature": "f_1209a341816157c3",
+			"version": "observed",
+			"set": {
+				"attrs.mark_start": "double"
+			},
+			"digest": "28743ce1cff86d5d3050e5bbb9fa0a2fea0d4f420616dc2981ed06440014db03",
+			"note": "Chalk Hill: Two broken lines for giving way. Seen in 2026-09, https://www.mapillary.com/app/?pKey=2544007626118698&focus=photo"
+		},
+		{
+			"feature": "f_b358ed6129d249e8",
+			"version": "observed",
+			"set": {
+				"attrs.mark_end": "double"
+			},
+			"digest": "1335208401d0c4ff300471e7c1f69539ed107da9696fd5f557e56a80dab438d2",
+			"note": "Nett Road: Two broken lines for giving way. Seen in 2026-09, https://www.mapillary.com/app/?pKey=2269423953878774&focus=photo"
+		},
+		{
+			"feature": "f_96b49476ebc93547",
+			"version": "observed",
+			"set": {
+				"attrs.mark_start": "double"
+			},
+			"digest": "28743ce1cff86d5d3050e5bbb9fa0a2fea0d4f420616dc2981ed06440014db03",
+			"note": "Parsons Green: Two broken lines for giving way. Seen in 2025-02, https://www.mapillary.com/app/?pKey=650595860752217&focus=photo"
+		},
+		{
+			"feature": "f_ef2d3680abd9014d",
+			"version": "observed",
+			"set": {
+				"attrs.mark_end": "double"
+			},
+			"digest": "1335208401d0c4ff300471e7c1f69539ed107da9696fd5f557e56a80dab438d2",
+			"note": "Meadway: Two broken lines for giving way. Seen in 2026-09, https://www.mapillary.com/app/?pKey=30746584088272223&focus=photo"
+		},
+		{
+			"feature": "f_06427f9f124d357b",
+			"version": "observed",
+			"set": {
+				"attrs.mark_start": "double"
+			},
+			"digest": "28743ce1cff86d5d3050e5bbb9fa0a2fea0d4f420616dc2981ed06440014db03",
+			"note": "Furlong Way: Two broken lines for giving way. Seen in 2020-01, https://www.mapillary.com/app/?pKey=481599503266779&focus=photo"
+		},
+		{
+			"feature": "f_e7f1f81bce40447b",
+			"version": "observed",
+			"set": {
+				"attrs.mark_start": "none"
+			},
+			"digest": "28743ce1cff86d5d3050e5bbb9fa0a2fea0d4f420616dc2981ed06440014db03",
+			"note": "The Common, south end: Nothing painted. Seen in 2025-10, https://www.mapillary.com/app/?pKey=1525924995095048&focus=photo"
+		},
+		{
+			"feature": "f_8c5e57a47cdf74d3",
+			"version": "observed",
+			"set": {
+				"attrs.mark_end": "single"
+			},
+			"digest": "1335208401d0c4ff300471e7c1f69539ed107da9696fd5f557e56a80dab438d2",
+			"note": "Tombs Road: One broken line for giving way. Seen in 2018-07, https://www.mapillary.com/app/?pKey=1520552501626767&focus=photo"
+		},
+		{
+			"feature": "f_6bb4e0fc716ba400",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "double"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "Two solid lines at all of 8 places along it, 130 m apart. Seen in 2026-09, such as https://www.mapillary.com/app/?pKey=2271732193683441&focus=photo"
+		},
+		{
+			"feature": "f_111845075f2941ce",
+			"version": "observed",
+			"set": {
+				"attrs.width": 3.7
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 3.5 to 3.9 m at 32 places."
+		},
+		{
+			"feature": "f_d4a782353e39aa2c",
+			"version": "observed",
+			"set": {
+				"attrs.width": 4.9
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 4.8 to 5.0 m at 6 places."
+		},
+		{
+			"feature": "f_47b67f7b74c96dad",
+			"version": "observed",
+			"set": {
+				"attrs.width": 3.9
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 3.8 to 4.3 m at 8 places."
+		},
+		{
+			"feature": "f_cba3a5b97e8987d5",
+			"version": "observed",
+			"set": {
+				"attrs.width": 4.0
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 3.8 to 4.4 m at 14 places. A lane this narrow is seen in 2025-10, https://www.mapillary.com/app/?pKey=1112097031089619&focus=photo"
+		},
+		{
+			"feature": "f_fb70fc2300d8ada8",
+			"version": "observed",
+			"set": {
+				"attrs.width": 4.2
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 3.0 to 5.3 m at the 7 places where no yard or verge runs into it. A lane this narrow is seen in 2019-03, https://www.mapillary.com/app/?pKey=760981614603668&focus=photo"
+		},
+		{
+			"feature": "f_f4048dc6fc3dd6ea",
+			"version": "observed",
+			"set": {
+				"attrs.width": 4.2
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 3.4 to 4.3 m at 12 places."
+		},
+		{
+			"feature": "f_fdef3d386431a28e",
+			"version": "observed",
+			"set": {
+				"attrs.width": 2.8
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 2.7 to 2.9 m at 7 places."
+		},
+		{
+			"feature": "f_8de6f0306813086a",
+			"version": "observed",
+			"set": {
+				"attrs.width": 4.7
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 4.6 to 4.9 m at 3 places."
+		},
+		{
+			"feature": "f_0a2d9732aacae287",
+			"version": "observed",
+			"set": {
+				"attrs.width": 6.0
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 5.8 to 6.2 m at 41 places."
+		},
+		{
+			"feature": "f_8b1912a94c309b97",
+			"version": "observed",
+			"set": {
+				"attrs.width": 5.6
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 5.5 to 5.9 m at 18 places."
+		},
+		{
+			"feature": "f_c063877fade11170",
+			"version": "observed",
+			"set": {
+				"attrs.width": 5.6
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): at 1 place, as the rest of the road."
+		},
+		{
+			"feature": "f_e411670aaa41daca",
+			"version": "observed",
+			"set": {
+				"attrs.width": 5.6
+			},
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): at 1 place, as the rest of the road."
+		},
+		{
+			"feature": "f_ee3af75c9d04386a",
+			"version": "observed",
+			"set": {
+				"attrs.width": 5.5,
+				"attrs.centre_line": "none"
+			},
+			"digest": "e16d5faf4a3c865870180b1aafc3ce44ed978d6f63a96a6c036a627ff29e3764",
+			"note": "Tarmac measured in the lidar's intensity (2021): 4.9 to 6.0 m clear of yards. No line down the middle: seen in 2026-07, https://www.mapillary.com/app/?pKey=1004739405604750&focus=photo"
+		},
+		{
+			"feature": "f_c5d664a6c87017e3",
+			"version": "observed",
+			"set": {
+				"attrs.width": 4.5,
+				"attrs.centre_line": "none"
+			},
+			"digest": "e16d5faf4a3c865870180b1aafc3ce44ed978d6f63a96a6c036a627ff29e3764",
+			"note": "Tarmac measured in the lidar's intensity (2021): as the next way. No line down the middle: seen in 2026-07, https://www.mapillary.com/app/?pKey=1505023987578612&focus=photo"
+		},
+		{
+			"feature": "f_a0d9bf1a65e5548e",
+			"version": "observed",
+			"set": {
+				"attrs.width": 4.5,
+				"attrs.centre_line": "none"
+			},
+			"digest": "e16d5faf4a3c865870180b1aafc3ce44ed978d6f63a96a6c036a627ff29e3764",
+			"note": "Tarmac measured in the lidar's intensity (2021): 4 to 5 m. No line down the middle: seen in 2026-07, https://www.mapillary.com/app/?pKey=1505023987578612&focus=photo"
+		},
+		{
+			"feature": "f_43c23866f16981ae",
+			"version": "observed",
+			"set": {
+				"attrs.width": 5.3,
+				"attrs.centre_line": "none"
+			},
+			"digest": "e16d5faf4a3c865870180b1aafc3ce44ed978d6f63a96a6c036a627ff29e3764",
+			"note": "Tarmac measured in the lidar's intensity (2021): 5.3 to 5.5 m at 2 places. No line down the middle: seen in 2026-07, https://www.mapillary.com/app/?pKey=1337848671881208&focus=photo"
+		},
+		{
+			"feature": "f_3023ee02abfef148",
+			"version": "observed",
+			"set": {
+				"attrs.width": 5.7,
+				"attrs.centre_line": "none"
+			},
+			"digest": "e16d5faf4a3c865870180b1aafc3ce44ed978d6f63a96a6c036a627ff29e3764",
+			"note": "Tarmac measured in the lidar's intensity (2021): 5.4 to 6.2 m at 18 places. No line down the middle: seen in 2026-07, at 4 of 6 places. There is one for some way near 407110, 142480, https://www.mapillary.com/app/?pKey=1030723812680170&focus=photo"
+		}
+	]
+}

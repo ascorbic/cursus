@@ -406,6 +406,8 @@ describe("buildHouseMesh", () => {
 			sidewalk: null,
 			speedLimit: null,
 			roundabout: false,
+			centreLine: null,
+			marks: {},
 		};
 		const made = vertices(buildHouseMesh(pair, [road], 1024)!);
 		const doors = made.filter(({ opening }) => opening[3]! > 0);

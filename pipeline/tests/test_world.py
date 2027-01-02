@@ -592,6 +592,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "observe-cover": {"observe_cover", "tables", "tiles"},
         "observe-osm": {"observe_osm", "osgb", "tables", "tiles"},
         "observe-bareness": {
+            "way_widths",
             "bareness",
             "classes",
             "osgb",
@@ -602,7 +603,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "worn",
         },
         "observe-hedges": {"hedges", "canopy", "rasters", "tables", "tiles"},
-        "reconstruct-barriers": {"barriers", "hedges", "rasters", "tables", "tiles"},
+        "reconstruct-barriers": {"barriers", "hedges", "tables", "way_widths", *shared},
         "reconstruct-features": {
             "versions",
             "authored",
@@ -612,11 +613,12 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "tables",
             "tiles",
         },
-        "reconstruct-graph": {"waygraph", "tables"},
+        "reconstruct-graph": {"waygraph", "tables", "way_widths"},
         "reconstruct-shaped": {"terrain_edits", "authored", *shared},
-        "reconstruct-decks": {"decks", "tables", *shared},
+        "reconstruct-decks": {"decks", "tables", "way_widths", *shared},
         "reconstruct-centrelines": {"way_profiles", "decks", "tables", *shared},
         "reconstruct-slabs": {
+            "way_widths",
             "slabs",
             "classes",
             "decks",
@@ -628,6 +630,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "reconstruct-ground": {"way_profiles", "decks", "heights", "tables", *shared},
         "reconstruct-solids": {"solids", "decks", "roofs", "tables", *shared},
         "reconstruct-classes": {
+            "way_widths",
             "classes",
             "decks",
             "heights",
@@ -640,6 +643,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "observe-heritage": {"observe_heritage", "tables", "tiles"},
         "observe-greenness": {"greenness", "osgb", "pixels", "sentinel2", "tiles"},
         "reconstruct-trees": {
+            "way_widths",
             "trees",
             "decks",
             "genera",

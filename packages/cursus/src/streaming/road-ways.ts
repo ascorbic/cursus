@@ -150,6 +150,8 @@ export class RoadWays {
 				sidewalk: record.sidewalk,
 				speedLimit: record.speedLimit,
 				roundabout: record.roundabout,
+				centreLine: record.centreLine,
+				marks: Object.assign({}, ...run.map((piece) => piece.record.marks)) as WayRecord["marks"],
 				bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
 			};
 		}

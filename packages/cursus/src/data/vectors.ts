@@ -156,7 +156,14 @@ export interface WayRecord extends BaseRecord {
 	/** In miles an hour, or null if it is not known. */
 	speedLimit: number | null;
 	roundabout: boolean;
+	/** What is painted down the middle, if the source or someone who looked says, or null. */
+	centreLine: "broken" | "double" | "none" | null;
+	/** What is across an end of the way where it gives way, by the node there, if that is known. */
+	marks: Record<string, WayMark>;
 }
+
+/** Two broken lines for giving way, one, a kerb laid flush and no paint, or nothing. */
+export type WayMark = "double" | "single" | "kerb" | "none";
 
 /**
  * A surface that carries ways over a gap in the ground, which is as it was
@@ -317,6 +324,8 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 		way.sidewalk ??= null;
 		way.speedLimit ??= null;
 		way.roundabout ??= false;
+		way.centreLine ??= null;
+		way.marks ??= {};
 	}
 	for (const building of decoded.buildings) {
 		building.roofs ??= [];

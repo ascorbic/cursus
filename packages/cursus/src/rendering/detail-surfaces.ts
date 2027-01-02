@@ -530,7 +530,7 @@ export class DetailSurfaces {
 	 * averaged over what the pixel covers, across it and along it, so that lines
 	 * fade into the road with distance and do not shimmer.
 	 */
-	#lines(place: Node<"vec2">, right: Node<"vec2">, up: Node<"vec2">, level: number): Node<"vec3"> {
+	#lines(place: Node<"vec2">, right: Node<"vec2">, up: Node<"vec2">, level: number): Node<"vec4"> {
 		const { width, cell, margin } = STROKE_PICTURE;
 		const across = Math.ceil(((WINDOW - 1) * this.#spacing) / cell);
 		const load = (n: Node<"int">) =>
@@ -538,7 +538,7 @@ export class DetailSurfaces {
 				this.#strokes,
 				ivec2(n.mod(int(width)), n.div(int(width))),
 			) as unknown as Node<"vec4">;
-		const found = vec3(0).toVar();
+		const found = vec4(0).toVar();
 		const at = place.div(cell).floor().toVar();
 		const inside = at.x
 			.greaterThanEqual(0)
@@ -612,26 +612,31 @@ export class DetailSurfaces {
 					const kind = look.w.div(4).floor().mod(4).toVar();
 					found.addAssign(
 						select(
-							kind.lessThan(STROKE_KINDS.seam - 0.5),
-							vec3(much, 0, 0),
-							// A patch has a joint around it, which closes as it gets further away.
+							kind.greaterThan(STROKE_KINDS.kerb - 0.5),
+							vec4(0, 0, 0, much),
 							select(
-								kind.lessThan(STROKE_KINDS.patch - 0.5),
-								vec3(0, much, 0),
-								vec3(
-									0,
-									smoothstep(
-										0.05,
+								kind.lessThan(STROKE_KINDS.seam - 0.5),
+								vec4(much, 0, 0, 0),
+								// A patch has a joint around it, which closes as it gets further away.
+								select(
+									kind.lessThan(STROKE_KINDS.patch - 0.5),
+									vec4(0, much, 0, 0),
+									vec4(
 										0,
-										abs(abs(aside).sub(half)).min(
-											abs(t.sub(length.div(2)))
-												.sub(length.div(2))
-												.abs(),
-										),
-									)
-										.mul(much)
-										.mul(smoothstep(0.1, 0.02, wide)),
-									much.mul(look.x),
+										smoothstep(
+											0.05,
+											0,
+											abs(abs(aside).sub(half)).min(
+												abs(t.sub(length.div(2)))
+													.sub(length.div(2))
+													.abs(),
+											),
+										)
+											.mul(much)
+											.mul(smoothstep(0.1, 0.02, wide)),
+										much.mul(look.x),
+										0,
+									),
 								),
 							),
 						),
@@ -639,7 +644,7 @@ export class DetailSurfaces {
 				});
 			});
 		});
-		return vec3(found.xy.min(1), found.z);
+		return vec4(found.xy.min(1), found.z, found.w.min(1));
 	}
 
 	/**
@@ -647,7 +652,7 @@ export class DetailSurfaces {
 	 * far away, for an offset in metres that makes the edges between classes ragged,
 	 * and has to put the colour that it reads there through `separate`. It is given the
 	 * noise to shade the ground with, where there is any. What is above
-	 * the ground gives `own`, the first and last of what `buildSurfaces` makes for
+	 * the ground gives `own`, the first and third of what `buildSurfaces` makes for
 	 * it: the square around the viewer has those of the ground beneath.
 	 */
 	ground(
@@ -935,6 +940,7 @@ export class DetailSurfaces {
 				ground.mulAssign(painted.y.mul(joint).mul(lined).oneMinus());
 				ground.mulAssign(painted.z.mul(lined).add(1));
 				ground.assign(mix(ground, PAINT, painted.x.mul(left).mul(lined)));
+				ground.assign(mix(ground, KERB.mul(light.mul(0.3).add(1)), painted.w.mul(lined)));
 			});
 			// As `underCanopy` has it.
 			const litter = smoothstep(CANOPY.litterFrom, CANOPY.litterTo, closed)

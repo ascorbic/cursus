@@ -709,6 +709,8 @@ export const EDGE_SPAN = 2;
 const EDGE_LOOK = 6;
 /** Pictures that `buildSurfaces` makes. */
 export const SURFACE_PICTURES = 4;
+/** Which of them has how good tarmac is, from 0. */
+export const SORTS_PICTURE = 2;
 
 /**
  * Turns a square of classes into `SURFACE_PICTURES` pictures, one after the

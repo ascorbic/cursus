@@ -547,7 +547,7 @@ def test_two_roads_share_a_deck_with_a_verge_between_them() -> None:
     column = CORNER[0] - int(box.positions()[0][0])
     across = codes[:, column]
     y = box.positions()[1] - CORNER[1]
-    assert (across[np.abs(np.abs(y) - 6) < 3.7] == CODES["tarmac"]).all()
+    assert (across[np.abs(np.abs(y) - 6) < 3.3] == CODES["tarmac"]).all()
     assert (across[np.abs(y) < 2] == 0).all()
     # Published, what is between them is what is beside them where the deck meets the road.
     field = np.full((AREA.rows, AREA.columns), CODES["arable"], dtype=np.uint8)

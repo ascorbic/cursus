@@ -1,3 +1,5 @@
+import type { WayRecord } from "../data/vectors.ts";
+
 /** A point in metres east and north of the corner of some square. */
 export type Point = readonly [x: number, y: number];
 
@@ -22,6 +24,10 @@ export interface RoadWay {
 	/** In miles an hour. */
 	speedLimit: number | null;
 	roundabout: boolean;
+	/** What someone has seen down its middle, or the map says is there, or null. */
+	centreLine: WayRecord["centreLine"];
+	/** The same for what is across it where it meets others, by node. */
+	marks: WayRecord["marks"];
 }
 
 /** Where a deck is above the ground, and which ways are on it. */
@@ -187,9 +193,48 @@ export function joinRoads(ways: readonly RoadWay[]): Road[] {
 			at = beyond({ way: at.way, last: !at.last });
 		}
 		const road = lay(chain);
-		if (road) roads.push(road);
+		if (road) roads.push(isRing(road) ? openRing(road) : road);
 	}
 	return roads;
+}
+
+/** Whether a road goes all the way round a roundabout, and so has no ends. */
+function isRing({ nodes, ways, length }: Road): boolean {
+	const [first, last] = [nodes[0], nodes.at(-1)];
+	const isWhole = first?.at === 0 && last !== undefined && last.at > length - 0.01;
+	return isWhole && first.id === last.id && ways[0]!.way.roundabout;
+}
+
+/**
+ * A road that comes back to where it starts, started again from where it is
+ * furthest from any other, so that nothing that meets it is at an end of it.
+ */
+function openRing(road: Road): Road {
+	const places = [...new Set(road.nodes.map(({ at }) => at))].sort((a, b) => a - b);
+	let [from, gap] = [0, 0];
+	for (const [k, at] of places.entries()) {
+		const next = places[k + 1] ?? road.length;
+		if (next - at > gap) [from, gap] = [at + (next - at) / 2, next - at];
+	}
+	const { point, piece } = placeAt(road, from);
+	const count = road.ways.length;
+	const order = Array.from({ length: count + 1 }, (_, k) => (piece + k) % count);
+	const line = [point, ...order.slice(1).map((k) => road.line[k]!), point];
+	const along = [0];
+	for (const [k, to] of line.entries()) {
+		const before = line[k - 1];
+		if (before) along.push(along.at(-1)! + Math.hypot(to[0] - before[0], to[1] - before[1]));
+	}
+	const nodes = new Map(
+		road.nodes.map(({ id, at }) => [id, { id, at: (at - from + road.length) % road.length }]),
+	);
+	return {
+		...road,
+		line,
+		along,
+		ways: order.map((k) => road.ways[k]!),
+		nodes: [...nodes.values()],
+	};
 }
 
 /** One line from the ways of a road, with its corners rounded. */

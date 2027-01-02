@@ -26,7 +26,7 @@ import type { Deck } from "../data/deck.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { buildDeckMesh } from "../streaming/deck-mesh.ts";
 import { buildGroundColours, type GroundPalette } from "../streaming/ground-colours.ts";
-import { buildSurfaces, SURFACE_PICTURES, surfaceTable } from "../streaming/ground-cover.ts";
+import { buildSurfaces, SORTS_PICTURE, surfaceTable } from "../streaming/ground-cover.ts";
 import { buildRoadField } from "../streaming/road-field.ts";
 import { RoadWays } from "../streaming/road-ways.ts";
 import { joinRoads } from "../streaming/roads.ts";
@@ -197,8 +197,7 @@ export class DeckRenderer {
 		const ground = new Float32Array(count * 4);
 		const shares = new Float32Array(count * 4);
 		const sorts = new Float32Array(count * 4);
-		/** The last of the pictures. */
-		const last = surfaces.subarray((SURFACE_PICTURES - 1) * size * size * 4);
+		const sorted = surfaces.subarray(SORTS_PICTURE * size * size * 4);
 		const colour = new Color();
 		const at = (pixels: Uint8Array, a: number, b: number, n: number) =>
 			pixels[(Math.min(b, size - 1) * size + Math.min(a, size - 1)) * 4 + n]! / 255;
@@ -216,7 +215,7 @@ export class DeckRenderer {
 				k * 4,
 			);
 			sorts.set(
-				[0, 1, 2, 3].map((n) => blend(last, n)),
+				[0, 1, 2, 3].map((n) => blend(sorted, n)),
 				k * 4,
 			);
 		}
