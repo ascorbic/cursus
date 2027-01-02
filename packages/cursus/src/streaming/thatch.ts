@@ -57,7 +57,7 @@ export interface Thatch {
 	sides: ThatchSide[];
 	lift: Lift;
 	/** Height of the outside of it over a place, going on down past the walls. */
-	top(at: Position): number;
+	top: (at: Position) => number;
 	/** Where it is highest, or as near to the middle of its ridge as that is. */
 	crown: Position;
 }
