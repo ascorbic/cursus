@@ -5,12 +5,15 @@ import {
 	buildBillows,
 	buildCloudField,
 	buildCloudShade,
+	buildSunGrid,
 	CLOUD_LAYER,
 	coverOf,
 	sampleField,
 	slantOf,
+	SUN_GRID,
+	SUN_GRID_LOSS,
 } from "../src/rendering/cloud-field.ts";
-import { movedSince } from "../src/rendering/cloud-picture.ts";
+import { movedSince, startOf } from "../src/rendering/cloud-picture.ts";
 import { CloudShade, driftAfter } from "../src/rendering/cloud-shade.ts";
 import { HAZE, hazeBetween } from "../src/rendering/haze.ts";
 import { buildSkyTable, SKY_TABLE, skyPlace } from "../src/rendering/sky-colours.ts";
@@ -138,6 +141,112 @@ describe("a cloud and its shadow", () => {
 		}
 		expect(dark).toBeGreaterThan(10);
 		expect(light).toBeGreaterThan(100);
+	});
+});
+
+describe("startOf", () => {
+	const size = 96;
+	const picture = (turn: number) =>
+		Array.from({ length: size * size }, (_, n) => startOf(n % size, Math.floor(n / size), turn));
+	/** From -1 to 1: how far two lists go up and down together. */
+	const alike = (a: readonly number[], b: readonly number[]) => {
+		const mean = (of: readonly number[]) => of.reduce((x, y) => x + y, 0) / of.length;
+		const [p, q] = [mean(a), mean(b)];
+		const both = mean(a.map((each, n) => (each - p) * (b[n]! - q)));
+		const spread = (of: readonly number[], m: number) =>
+			Math.sqrt(mean(of.map((each) => (each - m) ** 2)));
+		return both / (spread(a, p) * spread(b, q));
+	};
+
+	it("starts rays evenly all along the first stride", () => {
+		for (const turn of [0, 1, 7]) {
+			const tenths = Array.from({ length: 10 }, () => 0);
+			for (const each of picture(turn)) tenths[Math.floor(each * 10)]!++;
+			for (const count of tenths) expect(count / size ** 2).toBeCloseTo(0.1, 1);
+		}
+	});
+
+	it("has neighbours start far apart, along rows and down columns", () => {
+		const starts = picture(3);
+		const apart = (by: number) =>
+			starts.slice(0, -by).reduce((sum, each, n) => {
+				const between = Math.abs(each - starts[n + by]!);
+				return sum + Math.min(between, 1 - between);
+			}, 0) /
+			(starts.length - by);
+		// Chance would have a quarter.
+		expect(apart(1)).toBeGreaterThan(0.25);
+		expect(apart(size)).toBeGreaterThan(0.25);
+	});
+
+	it("is unlike itself from one picture to the next, so that their blend has less grain", () => {
+		for (let turn = 0; turn < 8; turn++) {
+			const [before, after] = [picture(turn), picture(turn + 1)];
+			expect(Math.abs(alike(before, after))).toBeLessThan(0.15);
+		}
+	});
+});
+
+describe("buildSunGrid", () => {
+	const field = buildCloudField("fair");
+	const slant = slantOf(towards(245, 35));
+	const grid = buildSunGrid(field, slant);
+	const { along, up } = SUN_GRID;
+	const at = (column: number, row: number, layer: number) =>
+		grid[(layer * along + row) * along + column]!;
+
+	it("lets all the light to the top, and less to the bases beneath thick cloud", () => {
+		let deep = 0;
+		for (let row = 0; row < along; row += 3) {
+			for (let column = 0; column < along; column += 3) {
+				expect(at(column, row, up - 1)).toBeGreaterThan(200);
+				if (field[(row * along * 2 + column) * 2]! < 0.75) continue;
+				deep++;
+				expect(at(column, row, 0)).toBeLessThan(150);
+			}
+		}
+		expect(deep).toBeGreaterThan(5);
+	});
+
+	it("changes little from one layer to the next, so that shade has no edges", () => {
+		// What a whole layer of cloud takes, and the slant that the light comes at.
+		const layer = (CLOUD_LAYER.depth / up) * Math.hypot(...slant, 1);
+		const most = 255 * (1 - Math.exp(SUN_GRID_LOSS * layer));
+		const between: number[] = [];
+		for (let n = 0; n < grid.length - along * along; n += 7) {
+			between.push(Math.abs(grid[n + along * along]! - grid[n]!));
+		}
+		between.sort((a, b) => a - b);
+		expect(between[Math.floor(between.length * 0.99)]!).toBeLessThan(most * 1.5);
+	});
+
+	it("is all light without clouds", () => {
+		expect(buildSunGrid(buildCloudField("clear"), slant).every((each) => each === 255)).toBe(true);
+	});
+});
+
+describe("a viewer in a cloud", () => {
+	it("is in mist inside it, and in clear air below, above and beside it", () => {
+		const clouds = new CloudShade();
+		clouds.cover = "fair";
+		const field = buildCloudField("fair");
+		const thickest = field.indexOf(field.reduce((a, b) => Math.max(a, b)));
+		const metres = CLOUD_LAYER.across / CLOUD_LAYER.samples;
+		const seconds = 400;
+		const [east, north] = driftAfter(seconds);
+		const easting = (thickest % CLOUD_LAYER.samples) * metres + east;
+		const northing = Math.floor(thickest / CLOUD_LAYER.samples) * metres + north;
+		const inside = (height: number) => clouds.insideAt(seconds, { easting, northing, height });
+		expect(inside(CLOUD_LAYER.base + 300)).toBe(1);
+		expect(inside(CLOUD_LAYER.base - 10)).toBe(0);
+		expect(inside(CLOUD_LAYER.base + CLOUD_LAYER.depth)).toBe(0);
+		const open = field.indexOf(0);
+		const beside = {
+			easting: (open % CLOUD_LAYER.samples) * metres + east,
+			northing: Math.floor(open / CLOUD_LAYER.samples) * metres + north,
+			height: CLOUD_LAYER.base + 300,
+		};
+		expect(clouds.insideAt(seconds, beside)).toBe(0);
 	});
 });
 

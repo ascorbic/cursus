@@ -88,16 +88,23 @@ const GRAIN = { x: 0.06711056, y: 0.00583715, by: 52.9829189, turn: 0.618034 } a
 
 /**
  * How far into its first stride the ray of a pixel starts, 0 to 1. Neighbours start far apart,
- * and so does the same pixel from one picture to the next, so that strides never show as layers.
+ * and so does the same pixel from one picture to the next, so that strides never show as layers. The
+ * streaks that there are in such numbers run another way in every other picture.
  */
 export function startOf(x: number, y: number, turn: number): number {
 	const part = (value: number) => value - Math.floor(value);
-	return part(GRAIN.by * part(GRAIN.x * x + GRAIN.y * y) + GRAIN.turn * turn);
+	const [a, b] = turn % 2 < 1 ? [x, y] : [y, -x];
+	return part(GRAIN.by * part(GRAIN.x * a + GRAIN.y * b) + GRAIN.turn * turn);
 }
 
 const startAt = (pixel: Node<"vec2">, turn: Node<"float">): Node<"float"> =>
 	fract(
-		fract(dot(pixel, vec2(GRAIN.x, GRAIN.y)))
+		fract(
+			dot(
+				select(turn.mod(2).lessThan(1), pixel, vec2(pixel.y, pixel.x.negate())),
+				vec2(GRAIN.x, GRAIN.y),
+			),
+		)
 			.mul(GRAIN.by)
 			.add(turn.mul(GRAIN.turn)),
 	);
@@ -405,7 +412,7 @@ export class CloudPicture {
 
 			If(near.lessThan(FURTHEST).and(far.greaterThan(near)), () => {
 				Loop(steps, ({ i }) => {
-					If(away.greaterThan(far).or(left.lessThan(0.02)), () => {
+					If(away.greaterThan(far).or(left.lessThan(0.035)), () => {
 						Break();
 					});
 					const height = this.#height.add(away.mul(up)).sub(base).div(depth).toVar();
@@ -413,7 +420,7 @@ export class CloudPicture {
 					const thick = texture(field, at).level(float(0)).r.toVar();
 					const inside = thick.greaterThan(height).toVar();
 					// As short as makes a difference from here, and longer when there are few left.
-					const short = away.mul(0.0035).max(13).mul(float(i).div(steps).mul(1.5).add(1)).toVar();
+					const short = away.mul(0.0033).max(17).mul(float(i).div(steps).mul(1.5).add(1)).toVar();
 					If(inside.and(close.not()), () => {
 						// It is somewhere in a cloud, so it goes back to where it last was in clear air.
 						until.assign(away);
@@ -428,13 +435,16 @@ export class CloudPicture {
 							).toVar();
 							const broad = billow(billowed.div(BROAD)).toVar();
 							const lumps = billow(billowed).toVar();
-							const fine = billow(billowed.mul(3));
 							// Creases are cut into the tops and sides, and a little into the base.
 							const top = thick
 								.sub(height)
 								.sub(broad.oneMinus().mul(0.12))
 								.sub(lumps.oneMinus().mul(0.26))
-								.sub(fine.oneMinus().mul(0.12));
+								.toVar();
+							// Small ones only show at the surface.
+							If(top.greaterThan(0).and(top.lessThan(0.17)), () => {
+								top.subAssign(billow(billowed.mul(3)).oneMinus().mul(0.12));
+							});
 							const ragged = broad.oneMinus().mul(0.07).add(lumps.oneMinus().mul(0.06));
 							const dense = smoothstep(0, 0.05, top)
 								.mul(smoothstep(0, 0.05, height.sub(ragged)))

@@ -69,7 +69,7 @@ const terrain = new TerrainRenderer({ streamer, jobs, light });
 light.update(camera, terrain);
 ```
 
-`DAYLIGHT` has all the numbers: the sun of about 4.30 pm on 1 May, and open shade between a sixth and an eighth as bright as sunlight on a road, and bluer. `light.setSun(bearing, elevation)` moves the sun, and `light.towardsSun` is the one place that everything reads it from. Shadows depend on the level of `CloseDetail`:
+`DAYLIGHT` has all the numbers: the sun of about 4.30 pm on 1 May, and open shade between a sixth and an eighth as bright as sunlight on a road, and bluer. Beneath trees, what is on the ground also has light that comes through the leaves, which is green: `CloseDetail` adds it where crowns close over, most in the middle of a wood. `light.setSun(bearing, elevation)` moves the sun, and `light.towardsSun` is the one place that everything reads it from. Shadows depend on the level of `CloseDetail`:
 
 | Level  | Shadows                                                                                   | What trees cast                                                              |
 | ------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -97,7 +97,8 @@ sky.update(renderer, camera, terrain);
 ```
 
 - **The sky's colour** is worked out from how air, haze and ozone scatter sunlight, into a small table that is made again when the sun moves.
-- **Clouds** are fair-weather cumulus with flat bases at 1,200 m, which go the way that grass and trees bend. They are the same for everyone at the same `sky.seconds`. With `low` and `high` they have volume. They are not drawn afresh for each view, but into a picture of the whole sky, a strip in every fourth frame, which takes about a second. With `off` they are a flat layer. They cannot be flown through: they fade as the viewer comes within 150 m of their bases.
+- **Clouds** are fair-weather cumulus with flat bases at 1,200 m and tops up to 2,000 m, which go the way that grass and trees bend. They are the same for everyone at the same `sky.seconds`. With `low` and `high` they have volume. They are not drawn afresh for each view, but into a picture of the whole sky, a strip in every fourth frame, which takes about a second. Rays take long strides through clear air and short ones in cloud, each starts at a place of its own, and each picture keeps some of the one before, so no layers or grain show. How much sun gets to each place among them is worked out once, into a small grid, when the sun or the cover changes. With `off` they are a flat layer.
+- **They can be flown through and over.** From 100 m below the bases upwards the picture is of everything around the viewer, a strip in every frame, and is drawn over the land. A cloud thins to mist as the viewer comes into it.
 - **Their shadows** are in the sun's light, as `light.clouds`, so every material that is lit has them, at any distance and at every level. It is one look at a texture for each pixel.
 - **Haze** begins 200 m from the viewer, thins with height, and takes more blue than red, so far land turns blue and then pale. It fades into the colour that the sky has at the horizon in the same direction, which is brighter and warmer towards the sun. `haze` sets its density per metre near the ground: the default, `HAZE.density`, is 0.0001, in which one sees about 40 km.
 
@@ -136,7 +137,7 @@ if (data) {
 | `low`          | Ripples of one size, and the same bed with less to the weed                                  |
 | `off`, `plain` | A flat surface over a plain bed                                                              |
 
-All of them reflect more the lower the eye is. `features.water.setSky(sky)` has them reflect a `Sky`, though without its clouds, and `{ horizon, zenith }` two colours in linear light. Grass beside water is as tall as it is beside a road.
+All of them reflect more the lower the eye is. `features.water.setSky(sky)` has them reflect a `Sky` with its clouds, and `{ horizon, zenith }` two colours in linear light. Grass beside water is as tall as it is beside a road.
 
 `CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges, uneven faces and a slight spread at the foot, within about a decimetre of their recorded shapes (and the Heel Stone within three), with bluestones worn rounder than sarsens, fallen stones hollowed on top, and a stone that comes nearly to a point, which only the Heel Stone does, drawn as an unworked boulder, and dims the light of the sky at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and dims the light of the sky beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
 

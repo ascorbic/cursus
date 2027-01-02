@@ -48,8 +48,8 @@ import { buildSkyTable, SKY_TABLE } from "./sky-colours.ts";
 
 /** Clouds with volume for each level. With detail off there is a flat layer of them. */
 export const CLOUD_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, CloudTier>> = {
-	low: { pixels: 768, strips: 16, steps: 64 },
-	high: { pixels: 1408, strips: 16, steps: 128 },
+	low: { pixels: 768, strips: 16, steps: 58 },
+	high: { pixels: 1408, strips: 16, steps: 116 },
 };
 
 /** Sine of the elevation below which the sky has one colour, which haze has too, so that no line shows. */

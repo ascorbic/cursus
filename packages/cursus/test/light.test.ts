@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Color, Frustum, Matrix4, PerspectiveCamera, Sphere, Vector3 } from "three/webgpu";
 import { describe, expect, it } from "vite-plus/test";
 import { Daylight, DAYLIGHT, DETAIL_TIERS, GROUND_COLOURS } from "../src/rendering.ts";
+import { LEAF_LIGHT } from "../src/rendering/detail-surfaces.ts";
 import { fitCascade, lightAxes, sliceBall } from "../src/rendering/cascades.ts";
 
 const SUN = new Vector3(-0.7424, 0.5736, 0.3462);
@@ -139,6 +140,21 @@ describe("DAYLIGHT", () => {
 		const road = level(GROUND_COLOURS.tarmac!.colour);
 		expect(road.shade[2]! / road.shade[0]!).toBeGreaterThan(1.2);
 		expect(road.sun[2]! / road.sun[0]!).toBeLessThan(1);
+	});
+
+	it("has light beneath leaves that is green, and still much less than the sun's", () => {
+		const [red, green, blue] = LEAF_LIGHT.colour;
+		expect(green).toBeGreaterThan(red);
+		expect(red).toBeGreaterThan(blue);
+		// With the half of the sky's that is left there, against a fleck of sun on the same ground.
+		const within = sky.map((each, n) => each * 0.5 + LEAF_LIGHT.colour[n]!);
+		const fleck = within.map((each, n) => each + sun.colour[n]! * sun.strength * height);
+		const ratio = brightness(fleck) / brightness(within);
+		expect(ratio).toBeGreaterThan(2);
+		expect(ratio).toBeLessThan(4);
+		// In an avenue hardly any of it is added to open shade.
+		const row = LEAF_LIGHT.colour.map((each) => each * LEAF_LIGHT.outside);
+		expect(brightness(row)).toBeLessThan(brightness(sky) * 0.4);
 	});
 
 	it("neither burns out the palest ground nor crushes the darkest", () => {
