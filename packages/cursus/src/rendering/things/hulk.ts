@@ -29,9 +29,9 @@ interface HulkModel {
 type TrackState = "whole" | "top" | "none";
 
 const RUSTS: readonly Colour[] = [
-	[0.2, 0.088, 0.042],
-	[0.165, 0.078, 0.043],
-	[0.225, 0.112, 0.058],
+	[0.17, 0.086, 0.047],
+	[0.14, 0.076, 0.046],
+	[0.195, 0.112, 0.064],
 ];
 const DARK: Look = { finish: "rust", colour: [0.055, 0.034, 0.024] };
 const HOLE: Look = { finish: "plain", colour: [0.008, 0.007, 0.006] };

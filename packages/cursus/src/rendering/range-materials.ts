@@ -70,9 +70,9 @@ function concrete(tint: Colour, at: Node<"vec3">, own: Float, close: Float): Col
 	return mix(mix(worn, LICHEN, crusted.mul(0.4)), GREEN, damp);
 }
 
-const ORANGE = vec3(0.27, 0.108, 0.042);
+const ORANGE = vec3(0.235, 0.11, 0.05);
 const SCALE = vec3(0.07, 0.04, 0.028);
-const BARE = vec3(0.19, 0.084, 0.04);
+const BARE = vec3(0.16, 0.084, 0.047);
 const BLEACHED = vec3(0.25, 0.215, 0.155);
 const MUD = vec3(0.2, 0.175, 0.125);
 

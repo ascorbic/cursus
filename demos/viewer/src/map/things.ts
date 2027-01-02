@@ -16,7 +16,7 @@ interface Mark {
 	/** Widest scale at which it is drawn, in metres to a pixel. */
 	until: number;
 	/** Draws it around the origin, in pixels, with y up and x along `turn`. */
-	draw: (brush: Brush, variant: string | undefined) => void;
+	draw: (brush: Brush, variant: string | undefined, scale: number) => void;
 }
 
 /** Posts at both ends of a bar. */
@@ -122,7 +122,11 @@ const MARKS: Readonly<Record<string, Mark>> = {
 	},
 	hulk: {
 		until: 5.7,
-		draw: (brush, variant) => hull(brush, variant === "large" ? 3.1 : 2.3, variant === "large"),
+		draw(brush, variant, scale) {
+			// They lie in groups, which from further off would be one blot.
+			if (scale > 1.5) hull(brush, 1, false);
+			else hull(brush, variant === "large" ? 3.1 : 2.3, variant === "large");
+		},
 	},
 	bunker: { until: 2.9, draw: hexagon },
 	flagpole: {
@@ -142,7 +146,7 @@ export function paintThings(brush: Brush, things: Iterable<MapThing>, scale: num
 		brush.translate(x, y);
 		brush.rotate(turn);
 		brush.scale(scale, scale);
-		mark.draw(brush, variant);
+		mark.draw(brush, variant, scale);
 		brush.restore();
 	}
 }

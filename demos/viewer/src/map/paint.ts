@@ -120,8 +120,8 @@ export function paintTile(
 
 	if (chunks) {
 		paintLandBeyond(brush, square, source);
-		paintDangers(brush, square, source.dangers);
 		paintChunks(brush, square, chunks);
+		paintDangers(brush, square, source.dangers);
 	}
 	return canvas;
 }
@@ -277,7 +277,10 @@ function paintLandBeyond(brush: Brush, square: Square, source: MapSource): void 
 	brush.stroke(edge);
 }
 
-/** The edges of danger areas, each with a pale band inside it that says which side it is on. */
+/**
+ * The edges of danger areas, each with a pale band that says which side it is on. They are drawn over
+ * the roads and just inside the edge, as many follow a road.
+ */
 function paintDangers(brush: Brush, square: Square, areas: readonly Line[][]): void {
 	const scale = square.metresPerPixel;
 	const near = around(square, 12);
@@ -288,12 +291,11 @@ function paintDangers(brush: Brush, square: Square, areas: readonly Line[][]): v
 		brush.save();
 		brush.clip(outline, "evenodd");
 		brush.strokeStyle = style.DANGER_BAND;
-		brush.lineWidth = 14 * scale;
+		brush.lineWidth = 16 * scale;
 		brush.stroke(outline);
-		brush.restore();
-		brush.save();
+		// Half of this is outside, and cut off.
 		brush.strokeStyle = style.DANGER;
-		brush.lineWidth = 1.1 * scale;
+		brush.lineWidth = 2.8 * scale;
 		brush.lineCap = "butt";
 		brush.setLineDash([7 * scale, 2.5 * scale, 1.5 * scale, 2.5 * scale]);
 		brush.stroke(outline);
