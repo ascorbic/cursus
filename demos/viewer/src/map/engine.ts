@@ -13,7 +13,6 @@ import { contains, landing } from "./landing.ts";
 import { ARROW, ARROW_COLOUR, WEDGE, wedgePath } from "./marker.ts";
 import type { MapName, MapStats, Picked, Viewer } from "./messages.ts";
 import {
-	around,
 	type Brush,
 	type Canvas,
 	loadGround,
