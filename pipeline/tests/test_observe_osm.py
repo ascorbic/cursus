@@ -65,7 +65,7 @@ def test_each_element_is_owned_once_and_has_a_row_for_each_role(
     assert east == [
         ("node/9065", "barrier"), ("9001", "way"), ("9003", "way"), ("9004", "way"),
         ("9020", "landuse"), ("9020", "site"), ("9021", "site"), ("9022", "site"),
-        ("9061", "barrier"),
+        ("9061", "barrier"), ("9080", "water"),
     ]  # fmt: skip
 
 
