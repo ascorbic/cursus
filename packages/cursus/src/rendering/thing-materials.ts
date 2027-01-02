@@ -18,6 +18,7 @@ import {
 	vec3,
 	vec4,
 } from "three/tsl";
+import { seeThrough } from "./see-through.ts";
 import { FINISH, type Finish, THICKNESS } from "./things/shape.ts";
 
 export interface ThingUniforms {
@@ -185,11 +186,24 @@ export function createThingMaterial(uniforms: ThingUniforms): MeshLambertNodeMat
 }
 
 /**
+ * The same for pylons, masts and poles, which are seen from far off against the sky. Their steel
+ * is thinner than a pixel there, and drawn as wide as one it would close up into a wall: so what is
+ * widened is as see-through as it is thin.
+ */
+function createLatticeMaterial(uniforms: ThingUniforms): MeshLambertNodeMaterial {
+	const material = createThingMaterial(uniforms);
+	const half = attribute<"vec4">("thingLook", "vec4").w.mul(255 * THICKNESS);
+	const wide = placeThing(uniforms).distance.mul(LEAST);
+	seeThrough(material, varying(half.div(max(half, wide)).clamp(0.02, 1)));
+	return material;
+}
+
+/**
  * The materials that draw things, by the name that a form asks for. The usual one is `solid`. A form
  * with a look that `createThingMaterial` cannot give adds its own here.
  */
 export function createThingMaterials(
 	uniforms: ThingUniforms,
 ): Readonly<Record<string, MeshLambertNodeMaterial>> {
-	return { solid: createThingMaterial(uniforms) };
+	return { solid: createThingMaterial(uniforms), lattice: createLatticeMaterial(uniforms) };
 }

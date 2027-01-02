@@ -9,7 +9,7 @@ import math
 import shapely
 
 from cursus_pipeline.power import LAYOUTS, OPTIONS, SUPPORTS, see_mast, thing_of
-from cursus_pipeline.tables import Version
+from cursus_pipeline.tables import Held, Version
 from cursus_pipeline.thing_families import Around, Family, Placed, heading
 from cursus_pipeline.way_widths import width_of
 
@@ -34,18 +34,18 @@ def place(version: Version, around: Around) -> Placed | None:
     if version.class_ in SUPPORTS:
         held = around.held.get(version.feature)
         if held is None:
-            usual = LAYOUTS["132" if class_ == "pylon" else "11"].height
+            mapped = _mapped(version)
             return Placed(
-                *here, height=_mapped(version) or usual, attrs={"variant": variant} if variant else {},
-                height_source="mapped" if _mapped(version) else "inferred",
-            )  # fmt: skip
+                *here,
+                height=mapped or LAYOUTS["132" if class_ == "pylon" else "11"].height,
+                height_source="mapped" if mapped else "inferred",
+                attrs={"variant": variant} if class_ == "power_pole" else {},
+            )
         attrs = {name: held.attrs[name] for name in CLASSES[class_] if name in held.attrs}
         for name in ("branch", "stay"):
             if name in attrs:
                 attrs[name] = round(float(attrs[name]) * 10) % 3600
-        if "stay" in attrs and not _room_for_stay(
-            held.place, float(held.attrs["stay"]), held.height, around
-        ):
+        if "stay" in attrs and not _room_for_stay(held, around):
             del attrs["stay"]
         facing = held.attrs.get("facing")
         return Placed(
@@ -84,13 +84,12 @@ def _mapped(version: Version) -> float | None:
     return float(height) if isinstance(height, int | float) else None
 
 
-def _room_for_stay(
-    place: tuple[float, float], bearing: float, height: float, around: Around
-) -> bool:
+def _room_for_stay(held: Held, around: Around) -> bool:
     """Whether the foot of a stay is clear of roads and buildings."""
-    out, way = (height - 1.05) * 0.52, math.radians(bearing)
+    out, way = (held.height - 1.05) * 0.52, math.radians(float(held.attrs["stay"]))
+    east, north = held.place
     line = shapely.LineString(
-        [place, (place[0] + out * math.sin(way), place[1] + out * math.cos(way))]
+        [(east, north), (east + out * math.sin(way), north + out * math.cos(way))]
     )
     if any(each.geometry.intersects(line) for each in around.buildings):
         return False

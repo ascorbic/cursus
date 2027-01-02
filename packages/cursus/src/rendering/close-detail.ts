@@ -34,6 +34,7 @@ import { StoneRenderer } from "./stone-renderer.ts";
 import { groundPalette } from "./palette.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 import type { ThingStats } from "./thing-renderer.ts";
+import type { WireStats } from "./wire-renderer.ts";
 import { TreeRenderer, type TreeStats } from "./tree-renderer.ts";
 
 export interface CloseDetailOptions {
@@ -57,6 +58,8 @@ export interface CloseDetailStats extends CoverStats {
 	barriers: Readonly<BarrierStats> | undefined;
 	/** Gates and other single things. Undefined in a world without features. */
 	things: Readonly<ThingStats> | undefined;
+	/** Overhead lines. Undefined in a world without features. */
+	wires: Readonly<WireStats> | undefined;
 	/** Bushes and what grows beneath trees, whose bytes are in `gpuBytes`. Undefined in a world without features. */
 	shrubs: Readonly<ShrubStats> | undefined;
 	/** Undefined in a world without trees. */
@@ -170,6 +173,7 @@ export class CloseDetail {
 			houseTriangles: houses.triangles,
 			barriers: this.#options.features?.barriers.stats,
 			things: this.#options.features?.things.stats,
+			wires: this.#options.features?.wires.stats,
 			shrubs: made.shrubs?.plants.stats,
 			trees: this.#trees?.stats,
 		};

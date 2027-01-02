@@ -329,6 +329,7 @@ def read_versions(path: Path) -> Iterator[AuthoredVersion]:
 SHAPES: Mapping[str, tuple[str, ...]] = {
     "barrier": ("LineString", "Point"),
     "thing": ("Point",),
+    "line": ("LineString",),
     "way": ("LineString",),
     "building": ("Polygon", "MultiPolygon"),
     "wood": ("Polygon", "MultiPolygon"),

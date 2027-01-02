@@ -334,6 +334,7 @@ function paintChunks(brush: Brush, square: Square, chunks: readonly Digest[]): v
 		brush.fill();
 		brush.stroke();
 	}
+	paintPylons(brush, chunks, near, scale);
 	const within = ({ x, y }: { x: number; y: number }) =>
 		x >= near[0] && y >= near[1] && x <= near[2] && y <= near[3];
 	paintThings(
@@ -341,6 +342,29 @@ function paintChunks(brush: Brush, square: Square, chunks: readonly Digest[]): v
 		chunks.flatMap(({ things }) => things.filter(within)),
 		scale,
 	);
+}
+
+/** A thin line with a tick across it at each pylon, as maps have them. */
+function paintPylons(brush: Brush, chunks: readonly Digest[], near: Box, scale: number): void {
+	if (scale > style.PYLONS.until) return;
+	const { tick, width, colour } = style.PYLONS;
+	brush.strokeStyle = colour;
+	brush.lineWidth = width * scale;
+	brush.beginPath();
+	for (const { pylons } of chunks) {
+		for (const line of pylons) {
+			if (!touches(line, near)) continue;
+			trace(brush, line);
+			for (let k = 0; k < line.length; k += 2) {
+				const [from, to] = [Math.max(0, k - 2), Math.min(line.length - 2, k + 2)];
+				const [x, y] = [line[to]! - line[from]!, line[to + 1]! - line[from + 1]!];
+				const half = (tick * scale) / (Math.hypot(x, y) || 1);
+				brush.moveTo(line[k]! - y * half, line[k + 1]! + x * half);
+				brush.lineTo(line[k]! + y * half, line[k + 1]! - x * half);
+			}
+		}
+	}
+	brush.stroke();
 }
 
 /** Earthworks: barrows as rings, and larger things by their outlines. */
@@ -444,3 +468,10 @@ function paintWater(brush: Brush, waters: MapWater[], near: Box, scale: number):
 
 /** How far past its edges a tile needs chunks for, in pixels, for what is in one to be whole. */
 export const TILE_MARGIN = 14;
+/** And in metres, as the wires between two pylons are in the chunk that their middle is in. */
+const SPAN = 230;
+
+/** The square around a tile that it needs chunks for. */
+export function chunkBox(square: Square): Box {
+	return around(square, Math.max(TILE_MARGIN, SPAN / square.metresPerPixel));
+}

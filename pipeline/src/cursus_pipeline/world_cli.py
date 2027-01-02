@@ -111,6 +111,7 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
         ("ground", "finished terrain, smoothed along ways", each_tile(World.ground)),
         ("solids", "heights of buildings and stones", each_tile(World.solids)),
         ("barriers", "hedges, fences and walls on the ground", each_tile(World.barriers)),
+        ("wires", "overhead lines, and what holds them up", each_tile(World.wires)),
         ("things", "gates, pylons and other single objects", each_tile(World.things)),
         ("plots", "gardens and yards, and what bounds them", each_tile(World.gardens)),
         ("classes", "ground classes", each_tile(World.classes)),

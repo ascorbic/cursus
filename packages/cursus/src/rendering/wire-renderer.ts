@@ -2,18 +2,13 @@ import {
 	Box3,
 	BufferAttribute,
 	BufferGeometry,
-	CustomBlending,
 	DoubleSide,
 	Group,
 	Mesh,
 	MeshLambertNodeMaterial,
 	type Node,
-	OneMinusSrcAlphaFactor,
-	OneFactor,
 	Sphere,
-	SrcAlphaFactor,
 	Vector3,
-	ZeroFactor,
 } from "three/webgpu";
 import {
 	attribute,
@@ -29,6 +24,7 @@ import {
 } from "three/tsl";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { buildWireMesh, WIRE_KINDS, WIRE_STEP } from "../streaming/wire-mesh.ts";
+import { seeThrough } from "./see-through.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 
 export interface WireStats {
@@ -55,19 +51,6 @@ const LEAST = 0.00042;
 const PICKED_OUT = 0.62;
 /** Nothing fainter than this is worth drawing. */
 const FAINTEST = 0.02;
-
-/** What is thinner than a pixel is drawn as wide as one, and as see-through as it is thin. */
-export function seeThrough(material: MeshLambertNodeMaterial, strength: Node<"float">): void {
-	material.transparent = true;
-	material.forceSinglePass = true;
-	material.opacityNode = strength;
-	material.blending = CustomBlending;
-	material.blendSrc = SrcAlphaFactor;
-	material.blendDst = OneMinusSrcAlphaFactor;
-	// The picture stays solid: see DRAW_ORDER.
-	material.blendSrcAlpha = ZeroFactor;
-	material.blendDstAlpha = OneFactor;
-}
 
 function createWireMaterial(viewer: Node<"vec3">): MeshLambertNodeMaterial {
 	const along = attribute<"vec4">("wireAlong", "vec4");
@@ -142,7 +125,8 @@ export class WireRenderer {
 			this.#count();
 		}
 		for (const { x, y, mesh } of this.#drawn.values()) {
-			if (mesh) this.#terrain.toScene(grid.toEasting(x, 0), grid.toNorthing(y, 0), 0, mesh.position);
+			if (mesh)
+				this.#terrain.toScene(grid.toEasting(x, 0), grid.toNorthing(y, 0), 0, mesh.position);
 		}
 	}
 
@@ -160,7 +144,10 @@ export class WireRenderer {
 		geometry.setAttribute("wireAlong", new BufferAttribute(data.alongs, 4, true));
 		geometry.setAttribute("wireSize", new BufferAttribute(data.sizes, 4, true));
 		geometry.setIndex(new BufferAttribute(data.index, 1));
-		geometry.boundingBox = new Box3(new Vector3(...data.bounds.min), new Vector3(...data.bounds.max));
+		geometry.boundingBox = new Box3(
+			new Vector3(...data.bounds.min),
+			new Vector3(...data.bounds.max),
+		);
 		geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
 		const mesh = new Mesh(geometry, this.#material);
 		mesh.castShadow = mesh.receiveShadow = false;

@@ -16,7 +16,7 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
-from cursus_pipeline import classes, heights, rasters, tables, waters
+from cursus_pipeline import classes, heights, power, rasters, tables, waters
 from cursus_pipeline.barriers import barriers_key
 from cursus_pipeline.decks import slabs_key
 from cursus_pipeline.errors import CursusError
@@ -35,6 +35,7 @@ from cursus_pipeline.tables import (
     Thing,
     TreeColumns,
     Version,
+    Wire,
     Yard,
     polygons,
 )
@@ -46,6 +47,7 @@ from cursus_pipeline.trees import trees_key
 from cursus_pipeline.versions import feature_key
 from cursus_pipeline.water_courses import STILL
 from cursus_pipeline.way_profiles import box_of, centreline_key
+from cursus_pipeline.wires import wires_key
 
 CHUNK_LEVEL = 2
 CHUNK_SIZE = heights.INTERVALS << CHUNK_LEVEL
@@ -454,6 +456,63 @@ def thing_record(chunk: Chunk, thing: Thing) -> Record:
     }
 
 
+def wire_records(wires: Iterable[Wire]) -> Iterator[tuple[Chunk, Record]]:
+    """The wires of some lines. Spans one after the other are one record, in the chunk that the
+    middle of each is in, as a wire cannot be cut where it hangs."""
+    spans = sorted(
+        (each for each in wires if each.refused is None), key=lambda each: (each.feature, each.part)
+    )
+    runs: list[tuple[Chunk, list[Wire]]] = []
+    for span in spans:
+        chunk = chunk_at(*tables.middle(span.geometry))
+        if (
+            runs
+            and runs[-1][0] == chunk
+            and (runs[-1][1][-1].feature, runs[-1][1][-1].part + 1) == (span.feature, span.part)
+            and runs[-1][1][-1].ends[5:] == span.ends[:5]
+        ):
+            runs[-1][1].append(span)
+        else:
+            runs.append((chunk, [span]))
+    for chunk, run in runs:
+        first, layout = run[0], power.LAYOUTS[run[0].layout]
+        ends = [
+            (*first.ends[:5], first.rises[0]),
+            *((*each.ends[5:], each.rises[1]) for each in run),
+        ]
+        yield (
+            chunk,
+            {
+                "id": first.feature,
+                "part": first.part,
+                "class": first.class_,
+                "name": first.name,
+                "state": first.state,
+                "version": first.version,
+                "confidence": first.confidence,
+                "bounds": _bounds(chunk, shapely.LineString([end[:2] for end in ends])),
+                "layout": first.layout,
+                "strands": [
+                    [centimetres(across), centimetres(below)] for across, below in layout.tips
+                ],
+                "string": centimetres(layout.string),
+                "bundle": layout.bundle,
+                "radius": round(layout.radius * 1000),
+                "ends": [
+                    [
+                        *chunk.place(east, north),
+                        centimetres(level),
+                        round(facing * 10) % 3600,
+                        int(strain),
+                        centimetres(rise),
+                    ]
+                    for east, north, level, facing, strain, rise in ends
+                ],
+                "sags": [centimetres(each.sag) for each in run],
+            },
+        )
+
+
 def cut_points(points: NDArray[np.float64]) -> list[tuple[Chunk, NDArray[np.float64]]]:
     """Cut a line exactly at the edges of chunks. Each point is an easting, a northing and values
     that go evenly from one point to the next."""
@@ -483,6 +542,7 @@ def chunk_records(
     barriers: Iterable[Barrier] = (),
     yards: Iterable[Yard] = (),
     things: Iterable[Thing] = (),
+    wires: Iterable[Wire] = (),
 ) -> dict[Chunk, dict[str, list[Record]]]:
     """Every record of some features, by chunk and kind, in the order that they are written."""
     chunks: dict[Chunk, dict[str, list[Record]]] = {}
@@ -525,6 +585,8 @@ def chunk_records(
     for thing in things:
         chunk = chunk_at(thing.geometry.x, thing.geometry.y)
         add(chunk, "things", thing_record(chunk, thing))
+    for chunk, record in wire_records(wires):
+        add(chunk, "wires", record)
     for kinds in chunks.values():
         for records in kinds.values():
             # A thing is never in parts.
@@ -735,7 +797,14 @@ def vector_sources(
             if plotted
             else {}
         ),
-        **({"things": things_key(reconstruction, tile)} if furnished else {}),
+        **(
+            {
+                "things": things_key(reconstruction, tile),
+                "wires": wires_key(reconstruction, tile, "wires"),
+            }
+            if furnished
+            else {}
+        ),
     }
 
 
@@ -753,6 +822,7 @@ def read_records(paths: Iterable[Mapping[str, Any]]) -> dict[Chunk, dict[str, li
         ),
         tables.read_all((each["yards"] for each in found if "yards" in each), Yard),
         tables.read_all((each["things"] for each in found if "things" in each), Thing),
+        tables.read_all((each["wires"] for each in found if "wires" in each), Wire),
     )
 
 
@@ -820,6 +890,7 @@ def vectors_task(
             classes,
             heights,
             tables,
+            power,
             *([rasters] if slabs or pools else []),
             *([waters] if pools else []),
         ],

@@ -44,6 +44,8 @@ export const BUILDING = "#7d7066";
 export const CHURCH = "#4b423c";
 export const STONE = "#5d5a54";
 export const THING = "#5b4a35";
+/** Lines on pylons: in pixels, and the widest scale that they are drawn at, in metres to a pixel. */
+export const PYLONS = { colour: "#77708a", width: 0.9, tick: 3, until: 12 } as const;
 export const EARTHWORK = "#9a6a3c";
 /** Over what is beyond the world's edge. */
 export const BEYOND = "rgb(239 237 220 / 46%)";

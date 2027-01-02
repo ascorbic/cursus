@@ -277,6 +277,40 @@ export interface ThingRecord extends BaseRecord {
 	attrs: Readonly<Record<string, unknown>>;
 }
 
+/**
+ * The wires of some spans of an overhead line, one after the other. They are in the chunk that the
+ * middle of each span is in, whole, so they can reach a few hundred metres out of it.
+ */
+export interface WireRecord extends BaseRecord {
+	/** `wire.bare`, or `wire.cable` for wires that are twisted together in one black cable. */
+	class: string;
+	/** What carries them: `400`, `132`, `33x2`, `33`, `11`, `11x2wire` or `low`. A client must expect others. */
+	layout: string;
+	/** How far to the right of a support each wire is held, going along the line, and how far below its top. */
+	strands: [across: number, below: number][];
+	/** Length of the insulators that hang from there, or less than 0 where the wire stands on them. */
+	string: number;
+	/** How many wires each strand is of, side by side. */
+	bundle: number;
+	/** Of a wire, in millimetres. */
+	radius: number;
+	/**
+	 * For each support: where it is, the height that `strands` are below, tenths of a degree clockwise
+	 * from north that the line goes there, 1 if the line pulls on it, so that its insulators lie along the
+	 * wires, and how far that height is above the ground.
+	 */
+	ends: (readonly [
+		east: number,
+		north: number,
+		level: number,
+		facing: number,
+		pulls: number,
+		rise: number,
+	])[];
+	/** For each span, how far the middle of a wire is below the straight line between its ends. */
+	sags: number[];
+}
+
 /** Ground that goes with a building and is no road: a yard, a drive, a path, or a bed of flowers. It is whole in every chunk that it is in. */
 export interface YardRecord {
 	id: string;
@@ -338,6 +372,8 @@ export interface VectorChunk {
 	/** Whether the world says what things there are. One that does not has gaps where its gates are, and no more. */
 	hasThings: boolean;
 	/** Empty for a chunk from before there were any, or that has none. */
+	wires: WireRecord[];
+	/** Empty for a chunk from before there were any, or that has none. */
 	waters: WaterRecord[];
 	ways: WayRecord[];
 	/** Empty for a chunk from before there were any, or that has none. */
@@ -368,6 +404,7 @@ const WATER_FIELDS = [
 ];
 const YARD_FIELDS = ["id", "part", "class", "bounds", "outline"];
 const THING_FIELDS = ["id", "class", "e", "n", "ground"];
+const WIRE_FIELDS = ["id", "class", "strands", "string", "bundle", "radius", "ends", "sags"];
 const BARRIER_FIELDS = ["line", "heights", "widths", "heightSource"];
 /** Lists that a deck has an entry in for each of its samples. */
 const DECK_SAMPLES = ["heights", "open", "classes"] as const;
@@ -417,7 +454,7 @@ function checkRecords(
  * with no `taper`, `lean` or `slope` are their footprints raised straight up, and
  * so are buildings with no `roofs`. Ways from before there was a `ground`, a
  * `highway` and the fields after them say nothing of those. Only chunks with decks,
- * barriers, water or yards have a list of them. What a thing does not say of itself goes without saying.
+ * barriers, water, yards or wires have a list of them. What a thing does not say of itself goes without saying.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
@@ -435,6 +472,8 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	chunk.hasThings = chunk.things !== undefined;
 	chunk.things ??= [];
 	checkRecords(chunk, "things", THING_FIELDS, []);
+	chunk.wires ??= [];
+	checkRecords(chunk, "wires", WIRE_FIELDS, []);
 	const decoded = chunk as unknown as VectorChunk;
 	for (const thing of decoded.things) {
 		thing.part ??= 0;

@@ -34,6 +34,7 @@ from cursus_pipeline import (
     observe_heritage,
     place_names,
     plots,
+    power,
     registration,
     sentinel2,
     slabs,
@@ -48,6 +49,7 @@ from cursus_pipeline import (
     water_courses,
     waters,
     way_widths,
+    wires,
 )
 from cursus_pipeline.authored import Authored, Cover, Plan, TerrainEdit
 from cursus_pipeline.canopy import canopy_key, canopy_task, surface_surveys
@@ -643,6 +645,7 @@ class World:
         if not self._furnished:
             return
         self.barriers(tile)
+        self.wires(tile)
         mine = [
             each.geometry
             for kind in ("barrier", "thing")
@@ -657,8 +660,39 @@ class World:
         for source in sorted(canopies):
             self.observe_canopy(source)
         osm = table_key(LAYER, self.snapshot, tile, "touches") if tile in self.mapped else None
-        task = things.things_task(self.plan.name, tile, sources, canopies, osm)
+        task = things.things_task(
+            self.plan.name,
+            tile,
+            sources,
+            canopies,
+            osm,
+            held=wires.wires_key(self.plan.name, tile, "supports"),
+        )
         self._run(f"things {tile.os_name}", task)
+
+    def wires(self, tile: Tile) -> None:
+        """The overhead lines of a tile, hung on its pylons and poles."""
+        if not self._furnished:
+            return
+        self.features()
+        lines = self._features("line", tile, "touches")
+        standing = [
+            each.geometry
+            for each in self._features("thing", tile, "features")
+            if each.class_ in power.SUPPORTS
+        ]
+        parts = [wires.near_part(each, tile) for each in lines]
+        reached = [*standing, *(each for each in parts if not each.is_empty)]
+        # A pylon can be some metres from where it is mapped.
+        sources = near(self.surveys, reached, 2 * power.OPTIONS.widest) | {tile}
+        for source in sorted(sources):
+            self.ground(source)
+        canopies = {each: self.surveys[each] for each in sources if each in self.surfaces}
+        for source in sorted(canopies):
+            self.observe_canopy(source)
+        passing = near(self.surveys, [each.geometry for each in lines], 0)
+        task = wires.wires_task(self.plan.name, tile, sources, passing, canopies)
+        self._run(f"wires {tile.os_name}", task)
 
     @cached_property
     def _plotted(self) -> bool:

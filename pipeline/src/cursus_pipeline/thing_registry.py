@@ -2,11 +2,11 @@
 
 from collections.abc import Mapping
 
-from cursus_pipeline import things_paths
+from cursus_pipeline import things_paths, things_power
 from cursus_pipeline.tables import Attributes
 from cursus_pipeline.thing_families import Family
 
-MODULES = (things_paths,)
+MODULES = (things_paths, things_power)
 FAMILIES: tuple[Family, ...] = tuple(each.FAMILY for each in MODULES)
 BY_CLASS: Mapping[str, Family] = {name: each for each in FAMILIES for name in each.classes}
 

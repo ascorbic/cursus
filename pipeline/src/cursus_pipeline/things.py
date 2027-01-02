@@ -11,13 +11,13 @@ from typing import Any
 import numpy as np
 import shapely
 
-from cursus_pipeline import rasters, tables, thing_families, thing_registry, way_widths
+from cursus_pipeline import power, rasters, tables, thing_families, thing_registry, way_widths
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.barriers import LINES, barriers_key, samples_of
 from cursus_pipeline.canopy import canopy_key
 from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.tables import Barrier, Observation, TableError, Thing, Version
+from cursus_pipeline.tables import Barrier, Held, Observation, TableError, Thing, Version
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, ground_key
 from cursus_pipeline.thing_families import REACH, Around
@@ -67,6 +67,7 @@ def placed(
     above: Mosaic | None = None,
     widths: Widths = PROFILES.widths,
     mapped: Sequence[Observation] = (),
+    held: Mapping[str, Held] | None = None,
 ) -> list[Thing]:
     """Every thing among some features, where it stands. One with no ground under it is left out."""
     rows = {kind: _Index(near.get(kind, ())) for kind in KINDS}
@@ -109,6 +110,7 @@ def placed(
                 mapped=known.near(version.geometry),
                 terrain=ground,
                 canopy=above,
+                held=held or {},
             ),
         )
         if stands is None:
@@ -151,11 +153,13 @@ def things_task(
     canopies: Mapping[Tile, Survey],
     osm: str | None = None,
     widths: Widths = PROFILES.widths,
+    held: str | None = None,
 ) -> Task:
     """Place the things that a tile owns.
 
     `sources` are the tiles that they are in or near the edge of, and `canopies` the surveys of
-    those with a canopy height model. `osm` is the table of what the map has near the tile.
+    those with a canopy height model. `osm` is the table of what the map has near the tile,
+    and `held` that of the pylons and poles that hold its wires.
     """
     edited = Reconstruction(reconstruction, edited=True)
     grounds = {each: f"ground_{each.ea_name.lower()}" for each in sorted(sources)}
@@ -181,6 +185,9 @@ def things_task(
                 surface if above else None,
                 widths,
                 tables.read(context.input("osm"), Observation) if osm else (),
+                {each.feature: each for each in tables.read(context.input("held"), Held)}
+                if held
+                else None,
             )
         tables.write(context.output(things_key(reconstruction, tile)), Thing, found)
         openings = [each for each in found if "through" in each.attrs or "rise" in each.attrs]
@@ -201,6 +208,7 @@ def things_task(
         inputs={
             "stretches": barriers_key(reconstruction, tile),
             **({"osm": osm} if osm else {}),
+            **({"held": held} if held else {}),
             **{
                 f"near_{kind}": feature_key(reconstruction, kind, tile, "touches") for kind in KINDS
             },
@@ -217,5 +225,6 @@ def things_task(
             thing_families,
             thing_registry,
             *thing_registry.MODULES,
+            power,
         ],
     )

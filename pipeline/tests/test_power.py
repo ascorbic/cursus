@@ -173,7 +173,7 @@ def test_a_line_has_only_the_nodes_that_hold_it_up() -> None:
     found = line_from("w", {"voltage": "11000"}, nodes, {"a": 1, "c": 1, "d": 1})
     assert found is not None
     assert found.supports == ("a", "c", "d")
-    assert found.astray == (pytest.approx(6), 0)
+    assert found.astray == pytest.approx((6, 0))
     assert line_from("w", {}, nodes, {"a": 1}) is None
 
 

@@ -62,6 +62,7 @@ export {
 	type RoofRecord,
 	type SiteRecord,
 	type ThingRecord,
+	type WireRecord,
 	type VectorChunk,
 	type VectorRecord,
 	type WaterRecord,

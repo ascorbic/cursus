@@ -94,7 +94,12 @@ function addArms(
 	if (carries === "low") {
 		// A hook, with the clamp that the cable lies in.
 		const [, below] = tips[0]!;
-		shape.bar(turn([0, top - below + 0.06, -0.16]), turn([0, top - below, 0.03]), [0.03, 0.03], IRON);
+		shape.bar(
+			turn([0, top - below + 0.06, -0.16]),
+			turn([0, top - below, 0.03]),
+			[0.03, 0.03],
+			IRON,
+		);
 		return;
 	}
 	for (const below of new Set(tips.map(([, each]) => each))) {
@@ -103,13 +108,10 @@ function addArms(
 		const y = top - below;
 		if (widest > 0) {
 			const end = widest + 0.12;
-			shape.bar(
-				turn([0.11, y - 0.05, -end]),
-				turn([0.11, y - 0.05, end]),
-				[0.1, 0.055],
-				IRON,
-				{ ...thin, across: [0, 1, 0] },
-			);
+			shape.bar(turn([0.11, y - 0.05, -end]), turn([0.11, y - 0.05, end]), [0.1, 0.055], IRON, {
+				...thin,
+				across: [0, 1, 0],
+			});
 			if (whole) {
 				for (const side of [-1, 1]) {
 					shape.bar(
@@ -226,6 +228,10 @@ export const pole = defineForm<PoleModel>({
 			}
 		}
 		if (model.carries) addArms(shape, model.carries, top, straight, whole);
+		if (model.twin && model.carries === "11") {
+			// What stands on the top of one pole has nothing under it between two.
+			shape.bar([0.11, top - 0.3, 0], [0, top, 0], [0.07, 0.05], IRON, { ends: whole });
+		}
 		if (model.branch !== undefined && model.carries) {
 			const turn = (model.branch * Math.PI) / 18;
 			const [cosine, sine] = [Math.cos(turn), Math.sin(turn)];

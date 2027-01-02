@@ -60,12 +60,15 @@ def test_each_element_is_owned_once_and_has_a_row_for_each_role(
         for tile in (WEST, EAST)
     )
     assert west == [
+        ("node/800091", "structure"), ("node/800091", "thing"),
+        ("node/800092", "structure"), ("node/800092", "thing"),
         ("node/9066", "thing"), ("node/9067", "thing"),
         ("9002", "way"), ("9005", "way"), ("9010", "building"), ("9030", "wood"),
-        ("9071", "barrier"),
+        ("9071", "barrier"), ("9095", "line"),
     ]  # fmt: skip
     assert east == [
-        ("node/9065", "barrier"), ("9001", "way"), ("9003", "way"), ("9004", "way"),
+        ("node/800093", "structure"), ("node/800093", "thing"),
+        ("node/9065", "barrier"), ("node/9068", "structure"), ("node/9068", "thing"), ("9001", "way"), ("9003", "way"), ("9004", "way"),
         ("9020", "landuse"), ("9020", "site"), ("9021", "site"), ("9022", "site"),
         ("9061", "barrier"), ("9080", "water"),
     ]  # fmt: skip
