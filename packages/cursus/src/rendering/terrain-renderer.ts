@@ -48,7 +48,7 @@ import {
 	doublingsBeside,
 	TileBlocks,
 	type TileFrame,
-	wholeBeside,
+	holesBeside,
 } from "./terrain-blocks.ts";
 
 export interface TerrainRendererOptions {
@@ -154,7 +154,7 @@ export class TerrainRenderer {
 	/** Corners of a block, and its triangles. */
 	readonly #corners: BufferAttribute;
 	readonly #index: BufferAttribute;
-	/** The same for a whole tile, for those with an index of their own. */
+	/** The same for a whole tile, for parts of tiles that have an index of their own. */
 	#positions: BufferAttribute | undefined;
 	#tolerance = 0;
 	readonly #states = new Map<LodNode, TileState>();
@@ -169,7 +169,7 @@ export class TerrainRenderer {
 	readonly #sphere = new Sphere();
 	readonly #keep: (state: TileState) => boolean;
 	readonly #blocksOf = (node: LodNode) => this.#states.get(node)?.blocks;
-	readonly #isWhole = (node: LodNode) => this.#states.get(node)?.blocks?.whole ?? false;
+	readonly #hasHoles = (node: LodNode) => this.#states.get(node)?.blocks?.holes ?? false;
 	readonly #beside = [false, false, false, false];
 	readonly #view: LodView = { easting: 0, northing: 0, height: 0, pixelScale: 1 };
 	readonly #stats: TerrainStats = {
@@ -433,7 +433,7 @@ export class TerrainRenderer {
 			state.blocks = new TileBlocks(this.#grid.intervals, data.blocks, data.index !== undefined);
 			state.mesh = this.#createMesh(data, state.blocks);
 			state.steepest = data.steepest;
-			state.triangles = (data.index?.length ?? this.#index.count) / 3;
+			state.triangles = this.#index.count / 3;
 			this.#pool.add(state, bytes, frame);
 			this.object.add(state.mesh);
 			this.#uploading.push(state);
@@ -448,13 +448,12 @@ export class TerrainRenderer {
 	#createMesh(data: TerrainMeshData, blocks: TileBlocks): TileMesh {
 		const { intervals } = this.#grid;
 		const geometry = new InstancedBufferGeometry();
-		if (data.index) this.#positions ??= cornersOf(intervals);
-		geometry.setAttribute("position", data.index ? this.#positions! : this.#corners);
+		geometry.setAttribute("position", this.#corners);
 		const values = new InstancedBufferAttribute(blocks.values, 4);
 		values.setUsage(DynamicDrawUsage);
 		geometry.setAttribute("terrainBlock", values);
 		geometry.instanceCount = 1;
-		geometry.setIndex(data.index ? new BufferAttribute(data.index, 1) : this.#index);
+		geometry.setIndex(this.#index);
 		// Rendered once as a single triangle squashed to nothing by the zero
 		// placement below, which uploads the buffers ahead of their use.
 		geometry.setDrawRange(0, 3);
@@ -469,7 +468,27 @@ export class TerrainRenderer {
 			normals: samplePicture(data.normals, intervals + 1),
 		};
 		if (data.ground) mesh.userData.ground = this.#createPicture(data.ground);
-		mesh.visible = geometry.index!.count > 0;
+		if (data.index && data.index.length > 0) mesh.add(this.#createHoled(mesh, data.index));
+		mesh.receiveShadow = true;
+		mesh.frustumCulled = false;
+		mesh.matrixAutoUpdate = false;
+		return mesh;
+	}
+
+	/** What draws the blocks of a tile that have holes, which are not like any others. */
+	#createHoled({ userData }: TileMesh, index: Uint32Array<ArrayBuffer>): Mesh {
+		const geometry = new InstancedBufferGeometry();
+		this.#positions ??= cornersOf(this.#grid.intervals);
+		geometry.setAttribute("position", this.#positions);
+		geometry.setAttribute(
+			"terrainBlock",
+			new InstancedBufferAttribute(new Float32Array([0, 0, 1, 0]), 4),
+		);
+		geometry.instanceCount = 1;
+		geometry.setIndex(new BufferAttribute(index, 1));
+		const mesh = new Mesh(geometry as BufferGeometry, this.#material.material);
+		// Where the tile is, which is the same for both.
+		mesh.userData = userData;
 		mesh.receiveShadow = true;
 		mesh.frustumCulled = false;
 		mesh.matrixAutoUpdate = false;
@@ -493,9 +512,11 @@ export class TerrainRenderer {
 		const { ground, heights, normals } = mesh.userData;
 		for (const each of [ground, heights, normals]) each?.dispose();
 		// Disposing a geometry destroys all its buffers, so detach the shared ones.
-		mesh.geometry.deleteAttribute("position");
-		if (mesh.geometry.index === this.#index) mesh.geometry.setIndex(null);
-		mesh.geometry.dispose();
+		for (const each of [mesh, ...(mesh.children as Mesh[])]) {
+			each.geometry.deleteAttribute("position");
+			if (each.geometry.index === this.#index) each.geometry.setIndex(null);
+			each.geometry.dispose();
+		}
 		state.mesh = state.blocks = undefined;
 		node.ready = false;
 	}
@@ -562,12 +583,19 @@ export class TerrainRenderer {
 			blocks.select(
 				frame,
 				view,
-				wholeBeside(node, this.#isWhole, this.#beside),
+				holesBeside(node, this.#hasHoles, this.#beside),
 				casts ? seesOrCasts : sees,
 			);
 			this.#shown.push(state);
 		}
 		for (const { node, mesh, blocks, inView, triangles } of this.#shown) {
+			const [holed] = mesh!.children as Mesh[];
+			if (holed) {
+				holed.visible = blocks!.holesShown;
+				holed.castShadow = mesh!.castShadow;
+				holed.layers.mask = mesh!.layers.mask;
+				holed.renderOrder = mesh!.renderOrder;
+			}
 			const across = grid.intervals / blockCells(grid.intervals);
 			blocks!.stitch((side, along) => doublingsBeside(node, side, along, across, this.#blocksOf));
 			const { geometry } = mesh!;
@@ -579,10 +607,11 @@ export class TerrainRenderer {
 				blocks!.changed = false;
 			}
 			geometry.instanceCount = blocks!.count;
-			mesh!.visible = blocks!.count > 0;
+			mesh!.visible = blocks!.count > 0 || blocks!.holesShown;
 			if (!inView) continue;
 			stats.visible++;
 			stats.triangles += triangles * blocks!.count;
+			if (holed?.visible) stats.triangles += holed.geometry.index!.count / 3;
 		}
 	}
 }

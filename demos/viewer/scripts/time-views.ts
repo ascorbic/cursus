@@ -252,7 +252,9 @@ globalThis.goTo = async ([e, n, h, bearing, pitch]) => {
 		await ease(100);
 		const { pending, active } = streamer.stats;
 		const waiting = pending + active + terrain.stats.waiting + features.vectors.waiting +
-			features.trees.waiting + standing.stats.waiting + (detail.busy ? 1 : 0);
+			features.trees.waiting + standing.stats.waiting + (detail.busy ? 1 : 0) +
+			// The land beyond the edge, if the world has any, comes by itself.
+			(cursus.world.manifest.backdrop && !cursus.scene.getObjectByName("backdrop") ? 1 : 0);
 		quiet = k > 5 && ground !== undefined && terrain.lod.settled && waiting === 0 ? quiet + 1 : 0;
 	}
 	// Trees fade in, and the distance at which they become cards moves slowly.

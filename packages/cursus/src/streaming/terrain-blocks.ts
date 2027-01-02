@@ -9,7 +9,10 @@
 export const BLOCK_CELLS = 16;
 export const BLOCK_DOUBLINGS = 3;
 
-/** Values for each block: its lowest and highest metres, and the most metres that it is off by. */
+/**
+ * Values for each block: its lowest and highest metres, and the most metres that it is off by. That is
+ * infinite for a block of the finest step with a hole in it, and for coarser ones that it is in or beside.
+ */
 export const BLOCK_VALUES = 3;
 
 /** Cells along a side of a block of a tile, which can itself be small. */
@@ -31,8 +34,7 @@ export function firstBlock(intervals: number, doublings: number): number {
 
 /**
  * Measures a tile's blocks, those of the finest step first and each step's by rows from the
- * south-west. `height` is that of a vertex, or `undefined` where there is no data. A
- * block with any such vertex can only be drawn at full detail.
+ * south-west. `height` is that of a vertex, or `undefined` where there is no data, which makes a hole.
  */
 export function measureBlocks(
 	intervals: number,
@@ -46,6 +48,16 @@ export function measureBlocks(
 		for (let a = 0; a < row; a++) heights[b * row + a] = height(a, b) ?? NaN;
 	}
 	const blocks = new Float32Array(firstBlock(intervals, most + 1) * BLOCK_VALUES);
+	/** Whether any of the finest blocks from one to another has a hole, where there are such blocks. */
+	const across = intervals / cells;
+	const holed = (west: number, east: number, south: number, north: number) => {
+		for (let j = Math.max(0, south); j <= Math.min(across - 1, north); j++) {
+			for (let i = Math.max(0, west); i <= Math.min(across - 1, east); i++) {
+				if (blocks[(j * across + i) * BLOCK_VALUES + 2] === Infinity) return true;
+			}
+		}
+		return false;
+	};
 	let at = 0;
 	for (let m = 0; m <= most; m++) {
 		const step = 1 << m;
@@ -59,7 +71,7 @@ export function measureBlocks(
 					for (let a = west; a <= west + size; a++) {
 						const here = heights[b * row + a]!;
 						if (Number.isNaN(here)) {
-							if (step > 1) off = Infinity;
+							off = Infinity;
 							continue;
 						}
 						low = Math.min(low, here);
@@ -80,6 +92,11 @@ export function measureBlocks(
 						// Without data at one of them there is nothing to compare with.
 						off = Math.max(off, Number.isNaN(drawn) ? Infinity : Math.abs(drawn - here));
 					}
+				}
+				if (step > 1) {
+					// What is drawn around a hole keeps to no other's edge, so all beside it have to fit it.
+					const [i, j] = [west / cells, south / cells];
+					if (holed(i - 1, i + step, j - 1, j + step)) off = Infinity;
 				}
 				blocks[at++] = low;
 				blocks[at++] = high;

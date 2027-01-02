@@ -1,6 +1,6 @@
 import type { TileLayout } from "../data/tile.ts";
 import { buildGroundColours, type GroundInput } from "./ground-colours.ts";
-import { measureBlocks } from "./terrain-blocks.ts";
+import { BLOCK_VALUES, blockCells, measureBlocks } from "./terrain-blocks.ts";
 
 /**
  * Stored in place of a vertex's parent height when the vertex has nothing to
@@ -34,7 +34,7 @@ export interface TerrainMeshData {
 	normals: Uint16Array<ArrayBuffer>;
 	/** How high each block of it is, and how far off with fewer samples; see `measureBlocks`. */
 	blocks: Float32Array<ArrayBuffer>;
-	/** Triangles, or `undefined` when every cell has data and the shared grid applies. */
+	/** Triangles of the blocks that have holes in them, or `undefined` when every cell has data. */
 	index: Uint32Array<ArrayBuffer> | undefined;
 	/** Furthest that the parent level's surface is from this tile's, in metres. */
 	error: number;
@@ -182,9 +182,15 @@ export function buildTerrainMesh(input: TerrainMeshInput): TerrainMeshData {
 
 	let index: Uint32Array<ArrayBuffer> | undefined;
 	if (hasNoData) {
+		const cells = blockCells(intervals);
+		const holed = (a: number, b: number) => {
+			const block = Math.floor(b / cells) * (intervals / cells) + Math.floor(a / cells);
+			return blocks[block * BLOCK_VALUES + 2] === Infinity;
+		};
 		index = gridIndex(
 			intervals,
 			(a, b) =>
+				holed(a, b) &&
 				samples[at(a, b)] !== noData &&
 				samples[at(a + 1, b)] !== noData &&
 				samples[at(a, b + 1)] !== noData &&

@@ -6,7 +6,7 @@ import {
 	doublingsBeside,
 	EDGE_BASE,
 	TileBlocks,
-	wholeBeside,
+	holesBeside,
 } from "../src/rendering/terrain-blocks.ts";
 import { blockDoublings, measureBlocks } from "../src/streaming/terrain-blocks.ts";
 import { halfFloat } from "../src/streaming/terrain-mesh.ts";
@@ -26,13 +26,15 @@ interface Tile {
 	frame: { x: number; z: number; step: number };
 }
 
-/** A tile whose south-west corner is at a place, with a sample every `step` metres. */
-function tile(e: number, n: number, step: number, whole = false, height = ground): Tile {
-	const measured = measureBlocks(CELLS, (a, b) => height(e + a * step, n + b * step));
+/** A tile whose south-west corner is at a place, with a sample every `step` metres, and perhaps a hole in it. */
+function tile(e: number, n: number, step: number, hole = false, height = ground): Tile {
+	const measured = measureBlocks(CELLS, (a, b) =>
+		hole && a === 40 && b === 39 ? undefined : height(e + a * step, n + b * step),
+	);
 	const node = { x: e / (CELLS * step), y: n / (CELLS * step), children: [], split: false };
 	return {
 		node: { ...node, neighbours: [] } as unknown as LodNode,
-		blocks: new TileBlocks(CELLS, measured, whole),
+		blocks: new TileBlocks(CELLS, measured, hole),
 		frame: { x: e, z: -n, step },
 	};
 }
@@ -78,9 +80,10 @@ describe("blocks of ground", () => {
 		expect(spike[16 * 3 + 2]).toBe(3);
 		expect(spike[17 * 3 + 2]).toBe(0);
 		// Ground with a hole in it is only right in full.
-		const hole = measureBlocks(64, (a) => (a === 40 ? undefined : 10));
-		expect(hole[17 * 3 + 2]).toBe(Infinity);
-		expect(hole[16 * 3 + 2]).toBe(0);
+		const hole = measureBlocks(64, (a, b) => (a === 40 && b === 8 ? undefined : 10));
+		expect([0, 1, 2, 3].map((i) => hole[i * 3 + 2])).toEqual([0, 0, Infinity, 0]);
+		// So is what is beside it, but not what is further away.
+		expect([16, 17, 18, 19].map((i) => hole[i * 3 + 2])).toEqual([Infinity, Infinity, 0, 0]);
 	});
 
 	it("draws every sample when none may be left out, and far fewer when they would not be seen", () => {
@@ -212,11 +215,11 @@ describe("blocks of ground", () => {
 			for (let n = 0; n < 8; n++) lod.update(eye, 1, true);
 			const shown = lod.shown.slice(0, lod.shownCount);
 			for (const each of made.values()) each.blocks.clear();
-			const isWhole = (node: LodNode) => made.get(node)!.blocks.whole;
+			const hasHoles = (node: LodNode) => made.get(node)!.blocks.holes;
 			const at = { ...view, x: east, y: 92, z: -north };
 			for (const node of shown) {
 				const { blocks, frame } = made.get(node)!;
-				blocks.select(frame, at, wholeBeside(node, isWhole, []), always);
+				blocks.select(frame, at, holesBeside(node, hasHoles, []), always);
 			}
 			for (const node of shown) {
 				made
@@ -228,26 +231,41 @@ describe("blocks of ground", () => {
 			const pieces = new Map<string, number>();
 			for (const node of shown) {
 				const { blocks, frame } = made.get(node)!;
-				const cells = blocks.whole ? CELLS : PATCH;
-				for (let k = 0; k < blocks.count; k++) {
-					const [i, j, step, edges] = blocks.values.subarray(k * 4) as unknown as number[];
+				const drawn = Array.from({ length: blocks.count }, (_, k) => [
+					...blocks.values.subarray(k * 4, k * 4 + 4),
+				]);
+				// Blocks with holes are not among them, and are drawn sample by sample.
+				const own = drawn.length;
+				for (let n = 0; n < across ** 2; n++) {
+					const [i, j] = [(n % across) * PATCH, Math.floor(n / across) * PATCH];
+					const isDrawn = drawn.slice(0, own).some(([a, b, step]) => {
+						const size = PATCH * step!;
+						return i >= a! && j >= b! && i < a! + size && j < b! + size;
+					});
+					if (!isDrawn) drawn.push([i, j, 1, 0]);
+				}
+				expect(drawn.length > own).toBe(blocks.holesShown);
+				for (const [k, [i, j, step, edges]] of drawn.entries()) {
 					for (let side = 0; side < 4; side++) {
-						// What the shader does for a tile that is beside a coarser one and drawn whole.
+						// The edge of a tile beside a coarser one is fitted to that by how far it is morphed.
 						const other = node.neighbours[side];
-						const fitted = blocks.whole && other?.parent && !other.parent.split ? 2 : 1;
+						const end = side % 2 === 0 ? 0 : CELLS - PATCH;
+						const atEnd = (side < 2 ? i : j) === end;
+						const coarser = atEnd && other?.parent && !other.parent.split;
+						const fitted = k >= own && coarser ? 2 : 1;
 						const ratio = Math.max(fitted, Math.floor(edges! / EDGE_BASE ** side) % EDGE_BASE);
 						if (ratio > 1 && step! > 1) mixed++;
 						const place = (n: number) => {
 							const kept = Math.floor(n / ratio) * ratio;
 							const [a, b] = [
 								[0, kept],
-								[cells, kept],
+								[PATCH, kept],
 								[kept, 0],
-								[kept, cells],
+								[kept, PATCH],
 							][side]! as [number, number];
 							return `${frame.x + (i! + a * step!) * frame.step},${-frame.z + (j! + b * step!) * frame.step}`;
 						};
-						for (let n = 0; n < cells; n++) {
+						for (let n = 0; n < PATCH; n++) {
 							const [from, to] = [place(n), place(n + 1)];
 							if (from === to) continue;
 							pieces.set(`${from} ${to}`, (pieces.get(`${from} ${to}`) ?? 0) + 1);
@@ -265,18 +283,23 @@ describe("blocks of ground", () => {
 		expect(mixed).toBeGreaterThan(0);
 	});
 
-	it("has only the finest blocks beside a tile that is drawn whole", () => {
-		const whole = tile(704, 0, 1, true);
+	it("has only the finest blocks beside a hole, or a tile with one", () => {
+		const holed = tile(704, 0, 1, true);
 		const west = tile(640, 0, 1);
-		west.node.neighbours[1] = whole.node;
-		const beside = wholeBeside(west.node, (node) => node === whole.node, []);
+		west.node.neighbours[1] = holed.node;
+		const beside = holesBeside(west.node, (node) => node === holed.node, []);
 		expect(beside).toEqual([false, true, false, false]);
 		west.blocks.select(west.frame, view, beside, always);
 		west.blocks.stitch(() => undefined);
 		for (let j = 0; j < 4; j++) expect(west.blocks.doublings(3, j)).toBe(0);
-		whole.blocks.select(whole.frame, view, [], always);
-		whole.blocks.stitch(() => undefined);
-		expect([...whole.blocks.values.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+		holed.blocks.select(holed.frame, { ...view, tolerance: 50 }, [], always);
+		holed.blocks.stitch(() => undefined);
+		expect(holed.blocks.holesShown).toBe(true);
+		for (let j = 0; j < 4; j++) {
+			for (let i = 0; i < 4; i++) expect(holed.blocks.doublings(i, j)).toBe(0);
+		}
+		// All but the one that has the hole in it.
+		expect(holed.blocks.count).toBe(15);
 	});
 
 	it("says whether what is drawn has changed", () => {

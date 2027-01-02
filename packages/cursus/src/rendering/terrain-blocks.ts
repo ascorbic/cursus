@@ -51,8 +51,10 @@ export class TileBlocks {
 	count = 0;
 	/** Whether the values have changed since this was last set to false. */
 	changed = false;
-	/** Whether all of it is drawn as one piece with an index of its own, as some of it has no data. */
-	readonly whole: boolean;
+	/** Whether any of it has no data. Blocks with such holes are drawn by an index of their own. */
+	readonly holes: boolean;
+	/** Whether any blocks with holes are to be drawn. */
+	holesShown = false;
 	readonly #measured: Float32Array;
 	readonly #intervals: number;
 	readonly #cells: number;
@@ -64,10 +66,10 @@ export class TileBlocks {
 	#found = 0;
 	#drawn = false;
 
-	constructor(intervals: number, measured: Float32Array, whole: boolean) {
+	constructor(intervals: number, measured: Float32Array, holes: boolean) {
 		this.#intervals = intervals;
 		this.#measured = measured;
-		this.whole = whole;
+		this.holes = holes;
 		this.#cells = blockCells(intervals);
 		this.#doublings = blockDoublings(intervals);
 		this.#across = intervals / this.#cells;
@@ -77,18 +79,13 @@ export class TileBlocks {
 	}
 
 	/**
-	 * Chooses blocks for a view. `fine` says along which sides of the tile there is one that is
-	 * drawn whole, beside which only the finest blocks fit.
+	 * Chooses blocks for a view. `fine` says along which sides of the tile there is one with
+	 * holes, beside which only the finest blocks fit.
 	 */
 	select(frame: TileFrame, view: BlockView, fine: readonly boolean[], wanted: BlockWanted): void {
 		this.#found = 0;
 		this.#drawn = true;
-		if (this.whole) {
-			this.#steps.fill(0);
-			this.#next.set([0, 0, 1, 0]);
-			this.#found = 1;
-			return;
-		}
+		this.holesShown = false;
 		this.#steps.fill(NOT_DRAWN);
 		const m = this.#doublings;
 		const many = this.#across >> m;
@@ -136,6 +133,10 @@ export class TileBlocks {
 		for (let b = j << m; b < (j + 1) << m; b++) {
 			this.#steps.fill(m, b * this.#across + (i << m), b * this.#across + ((i + 1) << m));
 		}
+		if (m === 0 && this.#measured[at + 2] === Infinity) {
+			this.holesShown = true;
+			return;
+		}
 		const to = this.#found++ * 4;
 		this.#next[to] = (i << m) * this.#cells;
 		this.#next[to + 1] = (j << m) * this.#cells;
@@ -162,7 +163,7 @@ export class TileBlocks {
 	stitch(beside: (side: number, along: number) => number | undefined): void {
 		const across = this.#across;
 		const next = this.#next;
-		for (let n = 0; n < this.#found && !this.whole; n++) {
+		for (let n = 0; n < this.#found; n++) {
 			const step = next[n * 4 + 2]!;
 			const m = 31 - Math.clz32(step);
 			const i = next[n * 4]! / this.#cells;
@@ -226,17 +227,17 @@ export function doublingsBeside(
 	return (blocksOf(other.parent)?.doublings(Math.floor(a), Math.floor(b)) ?? 0) + 1;
 }
 
-/** Along which sides of a shown tile there is one that is drawn whole. */
-export function wholeBeside(
+/** Along which sides of a shown tile there is one with holes. */
+export function holesBeside(
 	node: LodNode,
-	isWhole: (node: LodNode) => boolean,
+	hasHoles: (node: LodNode) => boolean,
 	found: boolean[],
 ): readonly boolean[] {
 	for (const side of [WEST, EAST, SOUTH, NORTH]) {
 		const other = node.neighbours[side];
 		const shown = other?.parent && !other.parent.split ? other.parent : other;
 		found[side] =
-			shown !== undefined && (shown.split ? shown.children.some(isWhole) : isWhole(shown));
+			shown !== undefined && (shown.split ? shown.children.some(hasHoles) : hasHoles(shown));
 	}
 	return found;
 }
