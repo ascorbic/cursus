@@ -3,16 +3,25 @@
 import argparse
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import shapely
 
-from cursus_pipeline import signs_plates, signs_plates_survey, signs_review, signs_verge
+from cursus_pipeline import (
+    signs_fingers,
+    signs_plates,
+    signs_plates_survey,
+    signs_review,
+    signs_verge,
+)
 from cursus_pipeline import signs_survey as survey
 from cursus_pipeline.config import REPOSITORY_ROOT, data_directory
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.signs import Road
+from cursus_pipeline.signs_plates import Mouth
+from cursus_pipeline.signs_plates_survey import Question
 from cursus_pipeline.tiles import Tile, parse_tile
 
 if TYPE_CHECKING:
@@ -42,7 +51,8 @@ def add_commands(commands: "Commands") -> None:
         "stage",
         nargs="*",
         metavar="STAGE",
-        help=f"any of {', '.join(STAGES)} (default: all of them), or clean",
+        help=f"any of {', '.join(STAGES)} (default: all of them), look, which goes before group "
+        "and has the model find signs in drives that have no detections, or clean",
     )
     signs.add_argument(
         "--work",
@@ -91,30 +101,44 @@ def add_commands(commands: "Commands") -> None:
 
 
 def add_reviews(surveys: "Commands") -> None:
-    plates = surveys.add_parser(
-        "plates",
-        help="street name plates at the mouths of named streets",
-        description=(
-            "Look for the name plate of every named street where it leaves another road, in "
-            "photographs of any year, and check what it says against the map."
-        ),
-    )
-    plates.add_argument("--work", type=Path, required=True, help="as for `signs`")
-    plates.add_argument("--tile", nargs="+", type=_tile, required=True)
-    plates.add_argument(
-        "--box",
-        nargs=4,
-        type=float,
-        metavar=("WEST", "SOUTH", "EAST", "NORTH"),
-        help="only the mouths in this part of the tiles",
-    )
-    plates.add_argument("--out", type=Path, required=True, help="where to write them, as JSON")
-    plates.set_defaults(command=run_plates)
+    for name, what, run in (
+        ("plates", "street name plates, at the mouths of named streets", run_plates),
+        ("fingers", "finger posts, where rights of way leave public roads", run_fingers),
+        ("give-ways", "give way and stop signs, where roads end on others", run_give_ways),
+    ):
+        places = surveys.add_parser(
+            name,
+            help=what,
+            description=f"Look for {what}, in photographs of any year and with no detections.",
+        )
+        places.add_argument("--work", type=Path, required=True, help="as for `signs`")
+        places.add_argument("--tile", nargs="+", type=_tile, required=True)
+        places.add_argument(
+            "--box",
+            nargs=4,
+            type=float,
+            metavar=("WEST", "SOUTH", "EAST", "NORTH"),
+            help="only the places in this part of the tiles",
+        )
+        places.add_argument(
+            "--limit", type=float, default=1.0, help="dollars that it may cost (default: 1)"
+        )
+        places.add_argument("--out", type=Path, required=True, help="where to write them, as JSON")
+        places.set_defaults(command=run)
     review = surveys.add_parser(
         "review", help="sheets of the doubtful signs of a survey, and a table to fill in"
     )
-    review.add_argument("--work", type=Path, required=True)
-    review.add_argument("signs", type=Path, help="what `signs place` wrote")
+    review.add_argument(
+        "--work",
+        type=Path,
+        required=True,
+        help="the working directory of the survey, or the one above those of several, each with "
+        "the name of its file of signs",
+    )
+    review.add_argument("signs", type=Path, nargs="+", help="what `signs place` wrote")
+    review.add_argument(
+        "--all", action="store_true", help="every sign, and not only those marked `check`"
+    )
     review.set_defaults(command=run_review)
     verdicts = surveys.add_parser("verdicts", help="put a filled in table into a survey")
     verdicts.add_argument("signs", type=Path)
@@ -131,33 +155,72 @@ def _outside(work: Path, data: Path) -> survey.Work:
     return survey.Work(root)
 
 
-def run_plates(options: argparse.Namespace) -> int:
+def _look(
+    options: argparse.Namespace, find: Callable[[Path, list[str]], list[Mouth]], question: Question
+) -> list[dict[str, Any]]:
+    """Look for something at the places that `find` gives, and write what there is."""
     data = Path(options.data_dir or data_directory())
     work = _outside(options.work, data)
     tiles = [tile.ea_name for tile in options.tile]
     west, south, east, north = options.box or (0.0, 0.0, 1e7, 1e7)
     places = [
         each
-        for each in signs_plates.mouths(signs_plates_survey.load_ways(data, tiles))
+        for each in find(data, tiles)
         if west <= each.east <= east and south <= each.north <= north
     ]
-    found = signs_plates_survey.find_plates(
-        work, survey.Mapillary(), places, survey.load_roads(data, tiles)
+    found = signs_plates_survey.find_things(
+        work, survey.Mapillary(), places, survey.load_roads(data, tiles), question, options.limit
     )
-    records = found.pop("records")
+    records: list[dict[str, Any]] = found.pop("records")
+    if question is signs_plates_survey.PLATES:
+        records = signs_plates.once(records)
     options.out.write_text(json.dumps(records, indent=1, ensure_ascii=False) + "\n")
     print(", ".join(f"{key}: {value}" for key, value in found.items()))
-    for each in records:
+    print(f"{len(records)} {question.name}, in {options.out}")
+    return records
+
+
+def run_plates(options: argparse.Namespace) -> int:
+    def find(data: Path, tiles: list[str]) -> list[Mouth]:
+        return signs_plates.mouths(signs_plates_survey.load_ways(data, tiles))
+
+    for each in _look(options, find, signs_plates_survey.PLATES):
         if each["match"] in ("spelling", "unknown"):
             print(f"not as the map has it: {each['says']!r} at the mouth of {each['mouth']}")
     return 0
 
 
+def run_fingers(options: argparse.Namespace) -> int:
+    def find(data: Path, tiles: list[str]) -> list[Mouth]:
+        return signs_fingers.finger_places(
+            signs_plates_survey.load_rights(data, tiles), signs_plates_survey.load_ways(data, tiles)
+        )
+
+    _look(options, find, signs_plates_survey.FINGERS)
+    return 0
+
+
+def run_give_ways(options: argparse.Namespace) -> int:
+    def find(data: Path, tiles: list[str]) -> list[Mouth]:
+        return signs_fingers.give_way_places(signs_plates_survey.load_ways(data, tiles))
+
+    _look(options, find, signs_plates_survey.GIVE_WAYS)
+    return 0
+
+
 def run_review(options: argparse.Namespace) -> int:
-    features = signs_review.read_survey(options.signs)["features"]
-    work = survey.Work(options.work.resolve())
-    signs, sheets = signs_review.sheets(work, features)
-    print(f"{signs} signs on {sheets} sheets, in {work.root / 'review'}")
+    root = options.work.resolve()
+    parts = [
+        signs_review.Part(
+            path.stem,
+            survey.Work(root / path.stem if (root / path.stem).is_dir() else root),
+            signs_review.read_survey(path)["features"],
+        )
+        for path in options.signs
+    ]
+    statuses = ("accepted", "check", "aside") if options.all else ("check",)
+    signs, counts = signs_review.sheets(root / "review", parts, statuses)
+    print(f"{signs} signs on {len(counts)} sheets ({counts}), in {root / 'review'}")
     print("fill in verdicts.csv: " + "; ".join(f"{k} {v}" for k, v in _verdicts().items()))
     return 0
 
@@ -168,7 +231,9 @@ def _verdicts() -> dict[str, str]:
 
 def run_verdicts(options: argparse.Namespace) -> int:
     found = signs_review.read_survey(options.signs)
-    found["features"], counts = signs_review.apply_verdicts(found["features"], options.table)
+    found["features"], counts = signs_review.apply_verdicts(
+        found["features"], options.table, options.signs.stem
+    )
     options.out.write_text(json.dumps(found, indent=1, ensure_ascii=False) + "\n")
     print(", ".join(f"{count} {name}" for name, count in counts.items() if count))
     return 0
@@ -191,7 +256,7 @@ def run(options: argparse.Namespace) -> int:
     stages = options.stage or list(STAGES)
     if stages == ["clean"]:
         return _clean(root)
-    if unknown := set(stages) - set(STAGES):
+    if unknown := set(stages) - {*STAGES, "look"}:
         raise CursusError(f"no such stage: {', '.join(sorted(unknown))}")
     if not options.tile:
         raise CursusError("name the tiles with --tile")
@@ -205,6 +270,8 @@ def run(options: argparse.Namespace) -> int:
     print(f"{sum(line.length for line in lines) / 1000:.2f} km of road", flush=True)
     if "candidates" in stages:
         survey.find_candidates(work, survey.Mapillary(), lines, roads, options.since)
+    if "look" in stages:
+        survey.look_through(work, survey.Mapillary(), lines, options.limit)
     if "group" in stages:
         survey.group_candidates(work, lines, options.views)
     if "crops" in stages:

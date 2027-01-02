@@ -56,8 +56,13 @@ PRICES: Mapping[str, tuple[float, float, float]] = {
 SMALL = "claude-haiku-5-5"
 # How far from the surveyed roads something may be and still be taken for one of their signs.
 BESIDE = 30.0
-# Photographs from before this, in milliseconds since 1970, have next to no detections: 2024.
-DETECTED = 1_704_067_200_000
+# Photographs from before this, in milliseconds since 1970, have next to no detections: 2022.
+DETECTED = 1_640_995_200_000
+# Those from before this are too old to go by: 2018.
+OLDEST = 1_514_764_800_000
+# How far apart the whole photographs of a drive are that a model looks through, and their size.
+EVERY = 10.0
+WHOLE = (1008, 756)
 # How far out a camera is taken to be from the others of its own drive, in metres.
 WITHIN_DRIVE = 1.0
 # How far apart along the road drives are taken to put one sign, each time round.
@@ -67,6 +72,8 @@ FAR = 16.0
 # A place with an error of more metres than this is none, and up to the other one it can be used.
 LOST = 15.0
 SURE = 8.0
+# The tokens that one crop takes, as measured.
+USUAL: Mapping[str, float] = {"input": 170, "cache_write": 0, "cache_read": 2400, "output": 290}
 # Requests to the model at the same time.
 AT_ONCE = 16
 IN_BATCH = 500
@@ -329,6 +336,148 @@ def find_candidates(
     )
 
 
+LOOK = """\
+You are shown a whole photograph taken from a road in Britain. Find every sign and board that \
+stands beside the road: traffic signs, direction signs, finger posts, village names, street names, and \
+notices on posts. Count those that are small or far off too, and those seen from behind, which are \
+plain grey. Leave out number plates, writing on vehicles, marks on the road, lamps and bare posts.
+For each one give its left, top, right and bottom in pixels. Put everything on one post in one \
+box. Give none if you see none. Most photographs of open road have none.
+"""
+LOOKED: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "signs": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    key: {"type": "integer"} for key in ("left", "top", "right", "bottom")
+                },
+                "required": ["left", "top", "right", "bottom"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["signs"],
+    "additionalProperties": False,
+}
+
+
+def thinned(cameras: Sequence[Camera], apart: float) -> list[Camera]:
+    """The photographs of one drive, without those that are nearer than this to the last."""
+    kept: list[Camera] = []
+    for each in sorted(cameras, key=lambda camera: camera.captured):
+        if not kept or math.dist((each.east, each.north), (kept[-1].east, kept[-1].north)) >= apart:
+            kept.append(each)
+    return kept
+
+
+def look_through(
+    work: Work, mapillary: Mapillary, lines: Sequence[shapely.LineString], limit: float
+) -> None:
+    """Find what looks like a sign in drives that the detector was never run on, with the model.
+
+    It takes the place of the detector's boxes and is used in the same way: each box is cut out and
+    read by itself, in several photographs, before anything is said of it.
+    """
+    import anthropic
+    from PIL import Image
+
+    began = time.monotonic()
+    stored = work.read("photographs")
+    of: dict[str, list[Camera]] = defaultdict(list)
+    for each in map(camera_from, stored["cameras"]):
+        of[each.sequence].append(each)
+    bare = [
+        camera
+        for drive in of.values()
+        if not any(stored["boxes"][each.id] for each in drive)
+        for camera in drive
+        if camera.captured >= OLDEST
+    ]
+    drives = signs.choose_drives(bare, lines)
+    chosen = [camera for name in drives for camera in thinned(of[name], EVERY)]
+    links: dict[str, str] = {}
+    for some in chunks([each.id for each in chosen], 50):
+        answer = mapillary.get("", ids=",".join(some), fields="id,thumb_1024_url")
+        links |= {key: each["thumb_1024_url"] for key, each in answer.items()}
+    client = anthropic.Anthropic()
+    usage: Counter[str] = Counter()
+
+    def look(camera: Camera) -> tuple[Any, tuple[int, int], bool]:
+        with Image.open(BytesIO(mapillary.photograph(links[camera.id]))) as picture:
+            image = picture.convert("RGB")
+        image.thumbnail(WHOLE)
+        inverted = camera.ray(0.5, 0.3)[1] < camera.ray(0.5, 0.7)[1]
+        if inverted:
+            image = image.rotate(180)
+        kept = BytesIO()
+        image.save(kept, "JPEG", quality=88)
+        message = client.messages.create(
+            model=SMALL,
+            max_tokens=3000,
+            system=LOOK,
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": LOOKED}},
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": "image/jpeg",
+                                "data": base64.b64encode(kept.getvalue()).decode(),
+                            },
+                        },
+                        {"type": "text", "text": f"It is {image.width} by {image.height} pixels."},
+                    ],
+                }
+            ],
+        )
+        return message, image.size, inverted
+
+    looked = []
+    for lot in chunks(chosen, 60):
+        if dollars(usage, SMALL, False) > limit:
+            raise SurveyError(f"stopped at the limit of ${limit:.2f}")
+        with ThreadPoolExecutor(6) as pool:
+            for camera, (message, (wide, tall), inverted) in zip(
+                lot, pool.map(look, lot), strict=True
+            ):
+                usage["requests"] += 1
+                usage["input"] += message.usage.input_tokens
+                usage["output"] += message.usage.output_tokens
+                if message.stop_reason != "end_turn":
+                    continue
+                text = next(each.text for each in reversed(message.content) if each.type == "text")
+                boxes = []
+                for box in json.loads(text)["signs"]:
+                    left, right = sorted((box["left"] / wide, box["right"] / wide))
+                    top, bottom = sorted((box["top"] / tall, box["bottom"] / tall))
+                    if inverted:
+                        left, right, top, bottom = 1 - right, 1 - left, 1 - bottom, 1 - top
+                    if 0 <= left < right <= 1 and 0 <= top < bottom <= 1:
+                        boxes.append((left, top, right, bottom))
+                stored["boxes"][camera.id] = boxes
+                looked.append(camera.id)
+    stored["looked"] = sorted(drives)
+    work.write("photographs", stored)
+    spent = dollars(usage, SMALL, False)
+    with (work.root / "spending.jsonl").open("a") as out:
+        out.write(json.dumps({"store": "look", "dollars": spent, "batch": False, **usage}) + "\n")
+    work.count(
+        "look",
+        drives=len(drives),
+        photographs=len(looked),
+        boxes=sum(len(stored["boxes"][each]) for each in looked),
+        dollars=spent,
+        seconds=time.monotonic() - began,
+    )
+    print(f"looked through {len(looked)} photographs of {len(drives)} drives, ${spent:.4f}")
+
+
 def resolution(camera: Camera) -> float:
     """Pixels to the radian, at the middle of a photograph."""
     if camera.lens is None:
@@ -368,9 +517,10 @@ def group_candidates(work: Work, lines: Sequence[shapely.LineString], views: int
     stored = work.read("photographs")
     cameras = {each["id"]: camera_from(each) for each in stored["cameras"]}
     pixels = {key: resolution(camera) for key, camera in cameras.items()}
+    looked = set(stored.get("looked", ()))
     drives = signs.choose_drives(
         # The detector has not been run on most old photographs, and there is nothing to go on.
-        [each for each in cameras.values() if each.captured >= DETECTED],
+        [each for each in cameras.values() if each.captured >= DETECTED or each.sequence in looked],
         lines,
     )
     area = shapely.union_all(list(lines))
@@ -560,6 +710,13 @@ def read_crops(
     # A batch that was sent and not collected, because the command was stopped, is picked up.
     waiting = work.root / f"{store}-batch.txt"
     try:
+        if batch and todo and not waiting.is_file():
+            # A batch cannot be stopped at a limit, so what it will cost is worked out first.
+            likely = dollars({key: each * len(todo) for key, each in USUAL.items()}, model, True)
+            if likely > limit:
+                raise SurveyError(
+                    f"{len(todo)} crops would cost about ${likely:.2f}, over ${limit:.2f}"
+                )
         if batch and (todo or waiting.is_file()):
             if not waiting.is_file():
                 # In parts, as a request with thousands of pictures takes too long to send.
@@ -989,6 +1146,7 @@ def place_signs(
             ],
             "doubts": found.doubts,
             "views": len(names),
+            "crops": sorted(names, key=lambda name: -survey.sizes[name]),
         }
 
     def evidence(names: Sequence[str]) -> dict[str, Any]:

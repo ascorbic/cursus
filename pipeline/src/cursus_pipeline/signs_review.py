@@ -2,19 +2,24 @@
 
 `review` writes numbered pictures of the doubtful signs of a survey, with what was read beside each,
 and a table with a row for each to fill in. `verdicts` puts what was filled in into the survey. The
-sheets hold pieces of photographs, so they stay in the working directory, and go with it.
+sheets hold pieces of photographs, so they stay in the working directory, and go with it. Surveys of
+several stretches can be reviewed together: each sign's name then begins with that of its survey.
 """
 
 import csv
 import json
 import textwrap
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from cursus_pipeline.signs_survey import SurveyError, Work
+from cursus_pipeline.signs_survey import PHOTOGRAPH, SurveyError, Work
 
-COLUMNS = ("number", "id", "read", "doubts", "verdict", "note")
+COLUMNS = (
+    "number", "sheet", "id", "status", "easting", "northing", "read", "doubts", "photographs",
+    "verdict", "note",
+)  # fmt: skip
 ACROSS, DOWN = 3, 5
 PICTURE, WORDS = 200, 230
 VERDICTS = {
@@ -48,55 +53,92 @@ def describe(record: Mapping[str, Any]) -> str:
 
 
 def best_crops(work: Work, record: Mapping[str, Any], most: int = 2) -> list[Path]:
-    """The crops to show of a sign: those cut from most pixels, and from each side if it has two."""
-    crops, photographs = work.read("crops"), work.read("photographs")["cameras"]
-    widths = {each["id"]: each["width"] for each in photographs}
-    names = sorted(
-        record["crops"],
-        key=lambda name: (
-            -(crops[name]["right"] - crops[name]["left"]) * widths[crops[name]["photo"]]
-        ),
-    )
+    """The crops to show of a sign: the largest of each of its faces, and then the next largest."""
+    by_face = [face["crops"] for face in record["faces"]]
+    names = [crops[place] for place in range(most) for crops in by_face if place < len(crops)]
     return [work.root / "crops" / f"{name}.jpg" for name in names[:most]]
 
 
+@dataclass(frozen=True)
+class Part:
+    """One survey of those that are reviewed together."""
+
+    name: str
+    work: Work
+    features: Sequence[Mapping[str, Any]]
+
+
 def sheets(
-    work: Work, features: Sequence[Mapping[str, Any]], statuses: Sequence[str] = ("check",)
-) -> tuple[int, int]:
-    """Write the sheets and the table, and give how many signs and sheets there are."""
+    folder: Path, parts: Sequence[Part], statuses: Sequence[str] = ("check",)
+) -> tuple[int, list[int]]:
+    """Write the sheets and the table, and give how many signs there are, and on each sheet.
+
+    Signs come in the order that they have along the map, so that repeats are near each other. Those
+    that were set aside come after all the others, on sheets of their own.
+    """
     from PIL import Image, ImageDraw
 
-    folder = work.root / "review"
-    folder.mkdir(exist_ok=True)
-    chosen = [each["properties"] for each in features if each["properties"]["status"] in statuses]
+    folder.mkdir(parents=True, exist_ok=True)
+    lots = [
+        [each for each in statuses if each != "aside"],
+        ["aside"] if "aside" in statuses else [],
+    ]
     wide, tall = 2 * PICTURE + WORDS, PICTURE + 6
-    count = 0
-    for start in range(0, len(chosen), ACROSS * DOWN):
-        sheet = Image.new("RGB", (ACROSS * wide, DOWN * tall), "white")
-        draw = ImageDraw.Draw(sheet)
-        for at, record in enumerate(chosen[start : start + ACROSS * DOWN]):
-            x, y = at % ACROSS * wide, at // ACROSS * tall
-            for place, path in enumerate(best_crops(work, record)):
-                with Image.open(path) as picture:
-                    sheet.paste(picture.resize((PICTURE, PICTURE)), (x + place * PICTURE, y))
-            words = [f"{start + at + 1}  {record['id']}"]
-            for line in describe(record).split("\n"):
-                words += textwrap.wrap(line, 36)
-            draw.multiline_text((x + 2 * PICTURE + 6, y + 2), "\n".join(words[:15]), fill="black")
-        sheet.save(folder / f"sheet-{count + 1:02d}.jpg", quality=85)
-        count += 1
+    number, counts = 0, []
     with (folder / "verdicts.csv").open("w", newline="") as out:
         table = csv.writer(out)
         table.writerow(COLUMNS)
-        for number, record in enumerate(chosen, 1):
-            table.writerow(
-                [number, record["id"], describe(record), "; ".join(record["doubts"]), "", ""]
-            )
-    return len(chosen), count
+        for lot in lots:
+            chosen = [
+                (part, feature)
+                for part in parts
+                for feature in part.features
+                if feature["properties"]["status"] in lot
+            ]
+            for start in range(0, len(chosen), ACROSS * DOWN):
+                here = chosen[start : start + ACROSS * DOWN]
+                counts.append(len(here))
+                sheet = Image.new("RGB", (ACROSS * wide, DOWN * tall), "white")
+                draw = ImageDraw.Draw(sheet)
+                for at, (part, feature) in enumerate(here):
+                    number += 1
+                    record = feature["properties"]
+                    place = (feature["geometry"] or {}).get("coordinates", ["", ""])
+                    x, y = at % ACROSS * wide, at // ACROSS * tall
+                    for side, path in enumerate(best_crops(part.work, record)):
+                        with Image.open(path) as picture:
+                            shown = picture.resize((PICTURE, PICTURE))
+                        sheet.paste(shown, (x + side * PICTURE, y))
+                    words = [
+                        f"{number}  {part.name}/{record['id']}",
+                        f"{record['status']}  {place[0]}, {place[1]}",
+                    ]
+                    for line in describe(record).split("\n"):
+                        words += textwrap.wrap(line, 36)
+                    draw.multiline_text(
+                        (x + 2 * PICTURE + 6, y + 2), "\n".join(words[:15]), fill="black"
+                    )
+                    links = [PHOTOGRAPH.format(each["id"]) for each in record["photographs"][:3]]
+                    table.writerow(
+                        [
+                            number,
+                            len(counts),
+                            f"{part.name}/{record['id']}",
+                            record["status"],
+                            *place,
+                            describe(record),
+                            "; ".join(record["doubts"]),
+                            " ".join(links),
+                            "",
+                            "",
+                        ]
+                    )
+                sheet.save(folder / f"sheet-{len(counts):02d}.jpg", quality=85)
+    return number, counts
 
 
 def apply_verdicts(
-    features: Sequence[Mapping[str, Any]], table: Path
+    features: Sequence[Mapping[str, Any]], table: Path, part: str
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """The signs with what was said of them: right ones accepted, the others left out, and those
     that were read wrongly kept to be written by hand, with the note."""
@@ -108,7 +150,7 @@ def apply_verdicts(
     kept, counts = [], dict.fromkeys(VERDICTS.values(), 0)
     for feature in features:
         record = dict(feature["properties"])
-        row = rows.get(record["id"])
+        row = rows.get(f"{part}/{record['id']}")
         if row is not None:
             counts[VERDICTS[row["verdict"]]] += 1
             if row["verdict"] in ("n", "r"):

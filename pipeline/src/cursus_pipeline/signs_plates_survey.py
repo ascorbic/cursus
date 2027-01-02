@@ -3,19 +3,23 @@
 import base64
 import json
 import math
-from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Any
 
-from cursus_pipeline import osgb, signs, tables
+from cursus_pipeline import osgb, osm_elements, signs, signs_fingers, tables
 from cursus_pipeline import signs_plates as plates
 from cursus_pipeline import signs_survey as survey
 from cursus_pipeline.signs import Camera, Road
 from cursus_pipeline.signs_plates import Mouth, Seen
+
+# What one sheet costs, with the crops that are read of it, in dollars.
+A_SHEET = 0.0005
 
 
 def load_ways(data: Path, tiles: Sequence[str]) -> list[tables.Version]:
@@ -103,10 +107,31 @@ def ask(
     return found
 
 
-def find_plates(
-    work: survey.Work, mapillary: survey.Mapillary, places: Sequence[Mouth], roads: Sequence[Road]
+type Records = Callable[[Mouth, Sequence[Seen], Mapping[str, Camera], int], list[dict[str, Any]]]
+
+
+@dataclass(frozen=True)
+class Question:
+    """What is looked for at some places: how the model is asked to find it on a sheet and then to
+    read it, which answers count, and how those about one place become records."""
+
+    name: str
+    find: str
+    read: str
+    reading: Mapping[str, Any]
+    counts: Callable[[Mapping[str, Any]], bool]
+    records: Records
+
+
+def find_things(
+    work: survey.Work,
+    mapillary: survey.Mapillary,
+    places: Sequence[Mouth],
+    roads: Sequence[Road],
+    question: Question,
+    limit: float,
 ) -> dict[str, Any]:
-    """Look for the plate of every mouth, and read those that there are."""
+    """Look for something at every place, and read what there is."""
     from PIL import Image, ImageDraw
 
     work.root.mkdir(parents=True, exist_ok=True)
@@ -159,7 +184,10 @@ def find_plates(
             sheet.save(kept, "JPEG", quality=88)
             sheets[name], parts[name] = kept.getvalue(), cut
             (work.root / "sheets" / f"{name}.jpg").write_bytes(kept.getvalue())
-    answers = ask(work, "find", sheets, plates.FIND, plates.FOUND)
+    likely = len(sheets) * A_SHEET
+    if likely > limit:
+        raise survey.SurveyError(f"{len(sheets)} sheets would cost about ${likely:.2f}")
+    answers = ask(work, f"find {question.name}", sheets, question.find, plates.FOUND)
 
     crops: dict[str, bytes] = {}
     boxes: dict[str, tuple[int, int, float, float]] = {}
@@ -172,7 +200,8 @@ def find_plates(
             x = (box["left"] + box["right"]) / 2 - at % 2 * wide
             y = (box["top"] + box["bottom"]) / 2 - at // 2 * tall
             scale = piece.width / wide
-            side = max(2.0 * abs(box["right"] - box["left"]) * scale, 90.0)
+            longest = max(abs(box["right"] - box["left"]), abs(box["bottom"] - box["top"]))
+            side = max(2.0 * longest * scale, 90.0)
             left, top = x * scale - side / 2, y * scale - side / 2
             crop = piece.crop((round(left), round(top), round(left + side), round(top + side)))
             kept = BytesIO()
@@ -180,11 +209,11 @@ def find_plates(
             key = f"{name}-{at}-{count}"
             crops[key], boxes[key] = kept.getvalue(), (int(name[1:]), at, left, side)
             (work.root / "sheets" / f"{key}.jpg").write_bytes(kept.getvalue())
-    read = ask(work, "read plates", crops, plates.READ, plates.READING)
+    read = ask(work, f"read {question.name}", crops, question.read, question.reading)
 
     seen: dict[int, list[Seen]] = defaultdict(list)
     for key, answer in read.items():
-        if not answer["plate"] or not plates.plain(answer["name"]):
+        if not question.counts(answer):
             continue
         number, at, left, side = boxes[key]
         region, camera = views[number][at], near[number][views[number][at].photo]
@@ -197,12 +226,13 @@ def find_plates(
     records = [
         record
         for number, mouth in enumerate(places)
-        for record in records_of(mouth, seen.get(number, []), near[number], len(views[number]))
+        for record in question.records(
+            mouth, seen.get(number, []), near[number], len(views[number])
+        )
     ]
-    records = plates.once(records)
-    work.write("plates", records)
+    work.write("found", records)
     return {
-        "mouths": len(places),
+        "places": len(places),
         "with photographs": sum(bool(each) for each in views),
         "sheets with something": sum(bool(each["plates"]) for each in answers.values()),
         "crops read": len(crops),
@@ -212,7 +242,26 @@ def find_plates(
     }
 
 
-def records_of(
+def photographs_of(seen: Sequence[Seen], cameras: Mapping[str, Camera]) -> list[dict[str, str]]:
+    taken = {
+        each.photo: datetime.fromtimestamp(cameras[each.photo].captured / 1000, UTC)
+        for each in seen
+    }
+    return [{"id": photo, "date": when.date().isoformat()} for photo, when in sorted(taken.items())]
+
+
+def looked(seen: Sequence[Seen], east: float, north: float) -> int:
+    """The bearing from a place to the cameras that saw something there, on average, in degrees."""
+    x, y = sum(each.east - east for each in seen), sum(each.north - north for each in seen)
+    return round(math.degrees(math.atan2(x, y))) % 360
+
+
+def widest(seen: Sequence[Seen]) -> Mapping[str, Any]:
+    """The answer about the picture in which something was largest."""
+    return max(seen, key=lambda each: each.answer["right"] - each.answer["left"]).answer
+
+
+def plate_records(
     mouth: Mouth, seen: Sequence[Seen], cameras: Mapping[str, Camera], views: int
 ) -> list[dict[str, Any]]:
     """What was read at a mouth, as one record for each name on each side of it."""
@@ -223,35 +272,95 @@ def records_of(
     records = []
     for (kind, name), some in sorted(groups.items()):
         east, north, error = plates.where(mouth, some)
-        facing = math.atan2(
-            sum(each.east - east for each in some), sum(each.north - north for each in some)
-        )
-        best = max(some, key=lambda each: each.answer["right"] - each.answer["left"])
+        best = widest(some)
         records.append(
             {
                 "street": name if kind != "unknown" else None,
-                "says": best.answer["name"],
-                "below": best.answer["below"],
+                "says": best["name"],
+                "below": best["below"],
                 "match": kind,
                 "mouth": mouth.name,
                 "joins": mouth.other,
                 "at": [round(east, 1), round(north, 1)],
                 "error": round(error, 1),
-                "facing": round(math.degrees(facing)) % 360,
-                "mount": best.answer["mount"],
-                "style": best.answer["style"],
-                "lines": best.answer["lines"],
+                "facing": looked(some, east, north),
+                "mount": best["mount"],
+                "style": best["style"],
+                "lines": best["lines"],
                 "views": len({each.photo for each in some}),
                 "views_looked_at": views,
-                "photographs": [
-                    {
-                        "id": each.photo,
-                        "date": datetime.fromtimestamp(cameras[each.photo].captured / 1000, UTC)
-                        .date()
-                        .isoformat(),
-                    }
-                    for each in some
-                ],
+                "photographs": photographs_of(some, cameras),
             }
         )
     return records
+
+
+def thing_records(kind: Callable[[Mapping[str, Any]], str], keep: Sequence[str]) -> Records:
+    """Records of things of which a place has one: what most views say that it is, and how many."""
+
+    def records(
+        mouth: Mouth, seen: Sequence[Seen], cameras: Mapping[str, Camera], views: int
+    ) -> list[dict[str, Any]]:
+        if not seen:
+            return []
+        said = Counter(kind(each.answer) for each in seen)
+        named = {name: count for name, count in said.items() if name != "unreadable"}
+        most = max(named, key=lambda name: named[name]) if named else "unreadable"
+        east, north, error = plates.where(mouth, seen)
+        best = widest([each for each in seen if kind(each.answer) == most])
+        return [
+            {
+                "kind": most,
+                "disputed": len(named) > 1,
+                "place": mouth.name,
+                "joins": mouth.other,
+                "at": [round(east, 1), round(north, 1)],
+                "error": round(error, 1),
+                "seen_from": looked(seen, east, north),
+                **{key: best[key] for key in keep},
+                "views": len({each.photo for each in seen}),
+                "views_looked_at": views,
+                "photographs": photographs_of(seen, cameras),
+            }
+        ]
+
+    return records
+
+
+PLATES = Question(
+    "plates",
+    plates.FIND,
+    plates.READ,
+    plates.READING,
+    lambda answer: bool(answer["plate"] and plates.plain(answer["name"])),
+    plate_records,
+)
+FINGERS = Question(
+    "fingers",
+    signs_fingers.FIND_FINGER,
+    signs_fingers.READ_FINGER,
+    signs_fingers.FINGER,
+    lambda answer: bool(answer["finger"]),
+    thing_records(signs_fingers.kind_read, ("text", "arms", "material")),
+)
+GIVE_WAYS = Question(
+    "give-ways",
+    signs_fingers.FIND_GIVE_WAY,
+    signs_fingers.READ_GIVE_WAY,
+    signs_fingers.GIVE_WAY,
+    lambda answer: answer["sign"] in ("give way", "stop"),
+    thing_records(lambda answer: str(answer["sign"]), ("side", "text")),
+)
+
+
+def load_rights(data: Path, tiles: Sequence[str]) -> list[signs_fingers.Right]:
+    """The public rights of way in some tiles, from the newest copy of the map that is there."""
+    snapshots = sorted((data / "work/observe/osm-elements").glob("snapshot=*"))
+    if not snapshots:
+        raise survey.SurveyError("there are no map elements: run the build that cuts them")
+    found = {}
+    for tile in tiles:
+        path = snapshots[-1] / f"tile={tile}" / "elements.jsonl.gz"
+        for right in signs_fingers.rights_of(osm_elements.read_elements(path)):
+            found[right.id] = right
+    return list(found.values())

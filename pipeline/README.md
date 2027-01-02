@@ -226,7 +226,7 @@ Without `--from` and `--to`, `signs` takes every public road of the tiles, which
 | `place`      | Matches what the drives saw, finds how far each drive was out, takes what the drives agree on, and puts each post where one could stand (`signs_verge`) |
 
 - **Every record has a `status`.** `accepted` is for signs that two drives or more agree on, `check` for those that someone should look at, and `aside` for what is too poor to ask about. `doubts` says why. In the first tests about one in six of the accepted ones still had a fault, so look at those too before anything is published.
-- **`review` makes sheets** of the signs to check, with what was read beside each, and a table to fill in: `y` right, `n` no sign, `r` a repeat, `w` read wrongly.
+- **`review` makes sheets** of the signs to check, with what was read beside each, and a table to fill in: `y` right, `n` no sign, `r` a repeat, `w` read wrongly. With `--all` it shows every sign, and it can take the files of several surveys at once.
 - **`plates` needs no detections.** It looks at the mouth of every named street, and checks what a plate says against the names that the map has there. A nearby name never changes what was read.
 - **Mapillary's detections are only an index** of where to look, as its terms do not let them be published. Neither they nor any part of a photograph may be kept: remove the working directory. It cannot be inside the repository or the data directory.
 - **The model is sent a crop and a general instruction**, with nothing about where it is or what it is for. What each run cost is in `spending.jsonl`. `--limit` stops a stage that has spent that many dollars, but not a batch that has been sent.

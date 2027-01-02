@@ -8,11 +8,15 @@ import numpy as np
 import pytest
 import shapely
 
+from cursus_pipeline import signs_fingers
 from cursus_pipeline import signs_plates as plates
 from cursus_pipeline import signs_review as review
 from cursus_pipeline.signs import Road
+from cursus_pipeline.signs_fingers import Right
 from cursus_pipeline.signs_plates import Mouth
+from cursus_pipeline.signs_survey import Work
 from cursus_pipeline.signs_verge import CLEAR, Array, Ground, edge_in
+from cursus_pipeline.tables import Bound, Node, Version
 
 NORTHWARD = Road("main", shapely.LineString([(0, 0), (0, 200)]), 6.0)
 
@@ -111,8 +115,8 @@ def test_verdicts_are_put_into_a_survey(tmp_path: Path) -> None:
         rows = csv.writer(out)
         rows.writerow(review.COLUMNS)
         for name, verdict, note in (("R1", "y", ""), ("R2", "r", ""), ("R3", "w", "a 40")):
-            rows.writerow([1, name, "", "", verdict, note])
-    kept, counts = review.apply_verdicts(signs, table)
+            rows.writerow([1, 1, f"road/{name}", "", "", "", "", "", "", verdict, note])
+    kept, counts = review.apply_verdicts(signs, table, "road")
     assert [(each["properties"]["id"], each["properties"]["status"]) for each in kept] == [
         ("R1", "accepted"),
         ("R3", "check"),
@@ -121,3 +125,78 @@ def test_verdicts_are_put_into_a_survey(tmp_path: Path) -> None:
     assert kept[1]["properties"]["note"] == "a 40"
     assert counts["right"] == 1
     assert math.isclose(sum(counts.values()), 3)
+
+
+def test_a_sheet_shows_each_face_first() -> None:
+    record = {"faces": [{"crops": ["a1", "a2"]}, {"crops": ["b1"]}]}
+    shown = review.best_crops(Work(Path("w")), record)
+    assert [each.stem for each in shown] == ["a1", "b1"]
+    assert [each.stem for each in review.best_crops(Work(Path("w")), record, 3)][2] == "a2"
+
+
+def road(name: str, class_: str, *points: tuple[float, float]) -> Version:
+    nodes = tuple(Node(f"osm:node/{x:g},{y:g}", x, y) for x, y in points)
+    return Version(
+        feature=name,
+        version="observed",
+        revision="1",
+        basis="observed",
+        valid_from=Bound("unknown"),
+        valid_to=Bound("unknown"),
+        observed_from=None,
+        observed_to=None,
+        state="intact",
+        confidence="mapped",
+        patched_by=(),
+        owner_tile="SU0045",
+        kind="way",
+        class_=class_,
+        geometry=shapely.LineString(points),
+        nodes=nodes,
+        evidence=(f"osm:way/{name}",),
+        attrs={"name": name},
+    )
+
+
+def right(name: str, kind: str, *points: tuple[float, float]) -> Right:
+    return Right(f"osm:way/{name}", kind, tuple(f"osm:node/{x:g},{y:g}" for x, y in points), points)
+
+
+MAIN = road("Main Road", "way.road.major", (0, -100), (0, 0), (0, 100))
+
+
+def test_fingers_are_looked_for_where_a_right_of_way_leaves_a_road() -> None:
+    ends = right("1", "footpath", (0, 0), (50, 0))
+    crosses = right("2", "byway", (-50, 100), (0, 100), (50, 100))
+    far = right("3", "footpath", (500, 0), (600, 0))
+    found = signs_fingers.finger_places([ends, crosses, far], [MAIN])
+    assert [(each.name, each.north, round(math.degrees(each.into))) for each in found] == [
+        ("footpath", 0, 90),
+        ("byway", 100, -90),
+        ("byway", 100, 90),
+    ]
+    # One that is the road itself leaves it nowhere.
+    along = right("Main Road", "byway", (0, -100), (0, 0), (0, 100))
+    assert signs_fingers.finger_places([along], [MAIN]) == []
+
+
+def test_give_way_signs_are_looked_for_where_a_road_ends_on_another() -> None:
+    lane = road("Lane", "way.road.minor", (0, 0), (-80, 0))
+    [found] = signs_fingers.give_way_places([MAIN, lane])
+    assert (found.east, found.north, found.other) == (0, 0, "Main Road")
+    assert math.degrees(found.into) == pytest.approx(-90)
+
+
+def test_a_finger_says_only_what_was_read_on_it() -> None:
+    assert signs_fingers.kind_read({"kind": "byway", "text": "BYWAY"}) == "byway"
+    assert signs_fingers.kind_read({"kind": "footpath", "text": "..."}) == "unreadable"
+
+
+def test_rights_of_way_are_taken_from_the_map() -> None:
+    line = [{"lon": -1.9, "lat": 51.2}, {"lon": -1.901, "lat": 51.2}]
+    way = {"type": "way", "id": 7, "nodes": [1, 2], "geometry": line}
+    path = way | {"tags": {"highway": "path", "designation": "restricted_byway"}}
+    found = signs_fingers.rights_of([path, path, way | {"id": 8, "tags": {"highway": "path"}}])
+    assert [(each.id, each.kind, each.nodes) for each in found] == [
+        ("osm:way/7", "restricted byway", ("osm:node/1", "osm:node/2"))
+    ]
