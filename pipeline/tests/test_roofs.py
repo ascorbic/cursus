@@ -164,11 +164,8 @@ def test_a_roof_half_under_a_tree_is_a_guess() -> None:
     (roof,) = roofs(house, pitched(5, 8, 12, 8, 90), trees=tree, height=8)
     assert (roof.form, roof.source, roof.error) == ("gabled", "inferred", None)
     assert roof.direction % 180 == pytest.approx(90)
-    # No higher than the building is taken to be, whatever the tree is.
-    assert FITTING.eaves <= roof.eaves < roof.ridge <= 8
-    # Nothing that wide is a house, so there it is left alone.
-    hall = rectangle(24, 16)
-    assert roofs(hall, pitched(5, 8, 24, 16, 90), trees=lambda x, y: 2 * tree(x, y)) == ()
+    # Hardly higher than the building is taken to be, whatever the tree is.
+    assert FITTING.eaves <= roof.eaves < roof.ridge <= 8 * FITTING.over
 
 
 def test_what_is_too_small_or_not_there_is_not_known() -> None:

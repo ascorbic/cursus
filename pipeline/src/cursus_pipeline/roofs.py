@@ -31,21 +31,33 @@ class Fitting:
     samples: int = 14
     # Samples nearer to a wall than this are left out, as the beam can catch the ground beside it.
     # A small building keeps those that are nearer.
-    margin: float = 0.7
+    margin: float = 0.4
     # Anything lower than this is not a roof, and a sample beside one can be partly of it. They are
     # left out if this share of the samples is left, as there is then a footprint past its roof.
     low: float = 1.5
     left: float = 0.6
     # How far the roof may be from the middle of its footprint, which may be out of place.
     shifts: tuple[float, ...] = (-1.0, -0.5, 0.0, 0.5, 1.0)
-    # A footprint that no roof fits is slid up to this far each way, in steps of this, to where most
-    # of it is on something high and most of what is around it is not. Heights count up to a limit.
+    # Every footprint is slid up to this far each way, in steps of this, to where it agrees best
+    # with what is high and what is not. An area's shift leaves many out by a metre or two, and a
+    # footprint that is past its roof at one end makes a gable look like a hip. Heights count up to
+    # a limit.
     astray: float = 3.0
     step: float = 0.5
     high: float = 3.0
-    # So is one whose roof is out by more than this, if it then comes to no more than this share.
-    doubtful: float = 0.12
-    better: float = 0.75
+    # It is slid only if that brings the two into better agreement, as a correlation, by this much
+    # for each metre.
+    dear: float = 0.01
+    # Where a footprint goes on past the roof by more than `short`, the roof ends this far past the
+    # last sample of it.
+    short: float = 1.4
+    past: float = 0.5
+    # A part that no form fits well takes the one that fits it least badly, if that explains this
+    # share of its samples to within this, as a root mean square. It is marked as inferred.
+    rough_share: float = 0.7
+    rough: float = 0.9
+    # Each thing that makes such a roof less simple has to take away this share of the error.
+    rougher: float = 0.15
     # The share of samples that a roof has to explain. Chimneys, dormers and boughs are the rest.
     share: float = 0.85
     # The most that the rest may be out, as a root mean square, and that for a level roof.
@@ -85,6 +97,8 @@ class Fitting:
     strip: float = 6.0
     # A rectangle that fills this share of a footprint, or more, stands for all of it.
     fills: float = 0.88
+    # Whether a ridge can have a slope at its end.
+    hips: bool = True
     # Without that, rectangles have to fill this much of it between them.
     covers: float = 0.8
     # Where nothing fits: how steep a roof is then taken to be, which is what most houses measure,
@@ -94,6 +108,28 @@ class Fitting:
     tall: float = 2.6
     widths: tuple[float, float] = (3.5, 13.0)
     uneven: float = 0.3
+    # Where somebody has said how many storeys a building has, a roof that is a guess has its eaves
+    # no higher than this for each, and this much more.
+    storey: float = 2.7
+    plinth: float = 0.6
+    # How much higher than the building is taken to be the top of a guess may be.
+    over: float = 1.15
+    # The tower of a church: squares with sides from and to these lengths are tried, in steps. One
+    # has to stand over what is around it by `proud`, and have this share of itself in the
+    # footprint. If its top differs by more than `spire` it comes to a point.
+    tower: tuple[float, float] = (3.5, 8.0)
+    proud: float = 1.5
+    within: float = 0.5
+    spire: float = 2.5
+    # A church is cut into nave, chancel, aisles and porch even if they fill this share of a
+    # rectangle. None of them has a hip.
+    parts: float = 0.97
+    # An edge of a tower this near to the line of a wall is at it.
+    snap: float = 1.3
+    # A footprint is round if its area is this share of that of a circle as long around.
+    round: float = 0.93
+    # How far a cone has to rise, in metres, or it is level.
+    cone: float = 0.4
 
 
 FITTING = Fitting()
@@ -423,7 +459,7 @@ def _candidates(
         k, found = explain([up, 1 - up])
         high = Frame(each.east, each.north, each.angle + k * np.pi, each.along, each.across)
         yield 1, Fit("mono-pitch", high, none, *found)
-        for hips in HIPS:
+        for hips in HIPS if options.hips else HIPS[:1]:
             # Without a hip it is the same wherever it is along the ridge.
             shifts = [
                 (du, dv)
@@ -471,7 +507,7 @@ def fit(
             inner = inner & better
             break
     heights = returns.heights[inner]
-    frame = frame_of(polygon, angle)
+    frame = _held(frame_of(polygon, angle), returns, polygon, options)
     along, across = frame.local(returns.east[inner], returns.north[inner])
     (_, level), *pitched = _candidates(frame, along, across, heights, options)
     best: tuple[int, Fit] | None = None
@@ -493,18 +529,85 @@ def fit(
     return level if level.error <= options.level else None
 
 
+def _held(frame: Frame, returns: Returns, polygon: shapely.Polygon, options: Fitting) -> Frame:
+    """The part of a rectangle that the roof is over, where its footprint goes on past that."""
+    over = returns.over(polygon) & returns.raised
+    if over.sum() < options.samples:
+        return frame
+    along, across = frame.local(returns.east[over], returns.north[over])
+    edges = []
+    for values, half in ((along, frame.along), (across, frame.across)):
+        # A few stray samples do not hold it out.
+        low, high = np.percentile(values, [2, 98])
+        edges.append(
+            (
+                float(low) - options.past if low + half > options.short else -half,
+                float(high) + options.past if half - high > options.short else half,
+            )
+        )
+    (west, east), (south, north) = edges
+    if min(east - west, north - south) < options.narrow:
+        return frame
+    cos, sin = np.cos(frame.angle), np.sin(frame.angle)
+    u, v = (west + east) / 2, (south + north) / 2
+    return Frame(
+        float(frame.east + u * cos - v * sin),
+        float(frame.north + u * sin + v * cos),
+        frame.angle,
+        (east - west) / 2,
+        (north - south) / 2,
+    )
+
+
+def rough(
+    polygon: shapely.Polygon, angle: float, returns: Returns, options: Fitting = FITTING
+) -> Fit | None:
+    """The form that is the least badly out over a rectangle that none fits well. Most of what is
+    over it has to be a roof and not a tree."""
+    inner = returns.over(polygon.buffer(-0.2)) & returns.raised
+    if inner.sum() < options.samples:
+        return None
+    frame = _held(frame_of(polygon, angle), returns, polygon, options)
+    along, across = frame.local(returns.east[inner], returns.north[inner])
+    loose = replace(options, share=options.rough_share)
+    best: Fit | None = None
+    worth = np.inf
+    for steps, each in _candidates(frame, along, across, returns.heights[inner], loose):
+        # One slope, or a level top on something like a house, is what trees and valleys come to.
+        if each.form == "mono-pitch" or (
+            each.form == "flat"
+            and each.error > 2 * options.level
+            and polygon.area < 2 * options.large
+        ):
+            continue
+        if each.error > options.rough or (
+            steps and not options.gentle <= each.slope <= options.steep
+        ):
+            continue
+        score = each.score * (1 + options.rougher * (steps or 3))
+        if score < worth - 1e-9:
+            best, worth = each, score
+    return replace(best, error=np.nan) if best else None
+
+
 def astray(
     polygon: shapely.Polygon, returns: Returns, options: Fitting = FITTING
 ) -> tuple[float, float]:
     """How far east and north of a footprint the thing that it is an outline of seems to be."""
-    heights = np.clip(returns.heights, 0, options.high) - options.high / 2
-    ring = polygon.buffer(2).difference(polygon)
+    heights = np.clip(returns.heights, 0, options.high)
+    around = polygon.buffer(3)
     far = round(options.astray / options.step)
     steps = [k * options.step for k in range(-far, far + 1)]
     best, found = -np.inf, (0.0, 0.0)
-    for dx, dy in sorted(product(steps, steps), key=lambda each: np.hypot(*each)):
+    for dx, dy in sorted(product(steps, steps), key=lambda each: (np.hypot(*each), each)):
         moved = returns.moved(-dx, -dy)
-        score = heights[moved.over(polygon)].sum() - heights[moved.over(ring)].sum() / 2
+        near = moved.over(around)
+        inside, above = moved.over(polygon)[near], heights[near]
+        over, rise = inside - inside.mean(), above - above.mean()
+        spread = float(np.sqrt((over**2).sum() * (rise**2).sum()))
+        if spread <= 0:
+            continue
+        score = float((over * rise).sum()) / spread - options.dear * float(np.hypot(dx, dy))
         if score > best + 1e-9:
             best, found = score, (dx, dy)
     return found
@@ -546,12 +649,17 @@ def roofs_of(
     base: float,
     height: float,
     options: Fitting = FITTING,
+    *,
+    use: str | None = None,
+    storeys: float | None = None,
 ) -> tuple[Roof, ...]:
     """The roofs of a building whose ground is at `base`, or nothing if they cannot be told.
 
-    The largest part has to fit. A wing that does not is taken to have two slopes, about the height
-    that is over it, which is marked as inferred. So are all of the parts if the largest does not
-    fit but is like a house, going by the building's `height`.
+    A part that no form fits well has the one that is least badly out, which is marked as inferred.
+    So are two slopes, about as high as the building, where that cannot be told either but it is
+    like a house. No roof that is inferred is higher than `height`, or than its `storeys` allow.
+    The `use` says what may have a tower, and what is round. Nobody lives in a church or a chapel,
+    so its storeys say little of its height.
     """
     box = Box.around(polygon.bounds, options.astray + 3)
     surface = canopy.read(box).astype(np.float64) + ground.read(box)
@@ -563,22 +671,191 @@ def roofs_of(
     returns = Returns(
         easts[known], norths[known], surface[known] - base, raised[known], clear[known]
     )
-    found = _fitted(polygon, returns, options)
-    if not found or (found[0].error or 0) > options.doubtful:
-        # As if the roof were where the footprint is, which is where it will be drawn.
-        east, north = astray(polygon, returns, options)
-        other = _fitted(polygon, returns.moved(-east, -north), options)
-        if other and not (found and (other[0].error or 0) > options.better * (found[0].error or 0)):
-            found = other
-    return tuple(found or _guessed(polygon, returns, height, options))
+    # As if the roof were where the footprint is, which is where it will be drawn.
+    east, north = astray(polygon, returns, options)
+    placed = returns.moved(-east, -north)
+    if use == "hut" or is_round(polygon, options):
+        return _cone(polygon, placed, height, options)
+    if use == "church":
+        options = replace(options, fills=options.parts, hips=False)
+    if use == "church" and (tower := _tower(polygon, placed, options)):
+        rest = _around(polygon, tower.outline)
+        if rest is not None:
+            found = [tower]
+            for piece in rest:
+                found += (
+                    _fitted(piece, placed, options)
+                    or _fitted(piece, placed, options, roughly=True)
+                    or _guessed(piece, placed, height, options)
+                    or [_level(piece, placed, options)]
+                )
+            return tuple(sorted(found, key=lambda each: -round(each.outline.area, 3)))
+    found = _fitted(polygon, placed, options)
+    if not found and (east or north):
+        found = _fitted(polygon, returns, options)
+    found = (
+        found
+        or _fitted(polygon, placed, options, roughly=True)
+        or _guessed(polygon, placed, height, options)
+    )
+    storeys = None if use in ("church", "chapel") else storeys
+    return tuple(_lowered(each, height, storeys, options) for each in found)
 
 
-def _fitted(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> list[Roof]:
+def _lowered(roof: Roof, height: float, storeys: float | None, options: Fitting) -> Roof:
+    """A roof that is a guess, brought down to where it can be."""
+    if roof.source != "inferred":
+        return roof
+    down = max(0.0, roof.ridge - max(options.over * height, options.eaves))
+    if storeys:
+        most = int(max(1, storeys)) * options.storey + options.plinth
+        down = max(down, roof.eaves - most)
+    eaves = max(roof.eaves - down, min(options.eaves, roof.eaves))
+    return replace(roof, eaves=eaves, ridge=max(roof.ridge - down, eaves))
+
+
+# What is round.
+
+
+def is_round(polygon: shapely.Polygon, options: Fitting = FITTING) -> bool:
+    points = len(polygon.exterior.coords) - 1
+    around = 4 * np.pi * polygon.area / polygon.exterior.length**2
+    return points >= 8 and not polygon.interiors and bool(around >= options.round)
+
+
+def _cone(
+    polygon: shapely.Polygon, returns: Returns, height: float, options: Fitting
+) -> tuple[Roof, ...]:
+    """A cone over a round footprint, or a level top if it hardly rises."""
+    inside = returns.over(polygon.buffer(-options.margin)) & returns.raised
+    if inside.sum() < 4:
+        # Too small to measure, but what it is says what it looks like.
+        rise = 0.35 * height
+        fit = height - rise, height, np.nan
+    else:
+        east, north = polygon.centroid.x, polygon.centroid.y
+        away = np.hypot(returns.east[inside] - east, returns.north[inside] - north)
+        up = np.clip(1 - away / np.sqrt(polygon.area / np.pi), 0, 1)
+        bases, rises, errors, _ = _explain(up[None, :], returns.heights[inside], options)
+        fit = float(bases[0]), float(bases[0] + rises[0]), float(errors[0])
+    eaves, ridge, error = fit
+    level = ridge - eaves < options.cone
+    if level:
+        eaves = ridge = (eaves + ridge) / 2
+    known = np.isfinite(error) and error <= options.worst
+    return (
+        Roof(
+            form="flat" if level else "conical",
+            direction=0.0,
+            hip_start=False,
+            hip_end=False,
+            eaves=max(eaves, 0.8),
+            ridge=max(ridge, 0.8),
+            source="measured" if known else "inferred",
+            error=float(error) if known else None,
+            outline=polygon,
+        ),
+    )
+
+
+# Towers.
+
+
+def _tower(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> Roof | None:
+    """The tower of a church: the square that stands the furthest over all that is around it."""
+    angle = main_angle(polygon)
+    frame = frame_of(polygon, angle)
+    u, v = frame.local(returns.east, returns.north)
+    near = (np.abs(u) < frame.along + 3) & (np.abs(v) < frame.across + 3)
+    u, v, heights = u[near], v[near], returns.heights[near]
+    cos, sin = np.cos(angle), np.sin(angle)
+
+    def outline(west: float, east: float, south: float, north: float) -> shapely.Polygon:
+        return shapely.Polygon(
+            [
+                (frame.east + x * cos - y * sin, frame.north + x * sin + y * cos)
+                for x, y in ((west, south), (east, south), (east, north), (west, north))
+            ]
+        )
+
+    best, found = options.proud, None
+    for side in np.arange(options.tower[0], options.tower[1] + 0.1, 0.5):
+        reach = [
+            np.arange(-half + side / 2 - 0.5, half - side / 2 + 0.6, 0.5)
+            for half in (frame.along, frame.across)
+        ]
+        for x, y in product(*reach):
+            away = np.maximum(np.abs(u - x), np.abs(v - y))
+            inner = heights[away < side / 2 - 0.3]
+            ring = heights[(away > side / 2 + 0.7) & (away < side / 2 + 2.2)]
+            if len(inner) < 9 or len(ring) < 9:
+                continue
+            low, middle, high = np.percentile(inner, [15, 50, 90])
+            drop = float(low - np.percentile(ring, 85))
+            score = drop - 0.25 * float(high - low) + 0.1 * float(side)
+            if drop < options.proud or score <= best + 1e-6:
+                continue
+            square = outline(x - side / 2, x + side / 2, y - side / 2, y + side / 2)
+            if square.intersection(polygon).area < options.within * square.area:
+                continue
+            best = score
+            found = (float(x), float(y), float(side), float(low), float(middle), float(high))
+    if found is None:
+        return None
+    x, y, side, low, middle, high = found
+    walls = frame.local(*shapely.get_coordinates(polygon).T)
+    edges = []
+    for at, lines in ((x, walls[0]), (y, walls[1])):
+        for edge in (at - side / 2, at + side / 2):
+            apart = np.abs(lines - edge)
+            nearest = int(np.argmin(np.round(apart, 3)))
+            edges.append(float(lines[nearest]) if apart[nearest] <= options.snap else float(edge))
+    square = outline(*edges).intersection(polygon)
+    if square.geom_type != "Polygon" or square.area < 0.5 * side**2:
+        return None
+    pointed = high - low > options.spire
+    return Roof(
+        form="hipped" if pointed else "flat",
+        direction=float(np.degrees(np.pi / 2 - angle) % 360) if pointed else 0.0,
+        hip_start=pointed,
+        hip_end=pointed,
+        eaves=low if pointed else middle,
+        ridge=high + (high - middle) if pointed else middle,
+        source="measured",
+        error=None,
+        outline=shapely.set_precision(square, 0.001),
+    )
+
+
+def _around(polygon: shapely.Polygon, tower: shapely.Polygon) -> list[shapely.Polygon] | None:
+    """What is left of a church beside its tower, in pieces. Nothing if that is not simple."""
+    rest = shapely.set_precision(polygon.difference(tower.buffer(0.005, join_style="mitre")), 0.001)
+    found = [each for each in tables.by_size(tables.polygons(rest)) if each.area >= 2]
+    if any(each.interiors for each in found):
+        return None
+    return found
+
+
+def _level(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> Roof:
+    """A level top as high as most of what is over a part."""
+    over = returns.heights[returns.over(polygon)]
+    middle = max(float(np.median(over)) if over.size else 0.0, options.eaves)
+    none = (False, False)
+    frame = frame_of(polygon, main_angle(polygon))
+    return _roof(Fit("flat", frame, none, middle, middle, np.nan, np.nan), polygon)
+
+
+def _fitted(
+    polygon: shapely.Polygon, returns: Returns, options: Fitting, *, roughly: bool = False
+) -> list[Roof]:
+    """A roof for each part, going by the largest. With `roughly`, one that fits badly will do."""
     main = main_angle(polygon)
     highest = np.inf if polygon.area >= options.large else options.ridge
 
     def measured(part: shapely.Polygon, angle: float = main) -> Fit | None:
         each = fit(part, angle, returns, options)
+        if roughly and not each:
+            each = rough(part, angle, returns, options)
         return each if each and each.eaves >= options.eaves and each.ridge <= highest else None
 
     whole = None if polygon.interiors else measured(polygon)
@@ -615,7 +892,7 @@ def _fitted(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> lis
 
     def told(found: Sequence[Roof]) -> float:
         """How much of the footprint is under a roof that was measured."""
-        return sum(each.outline.area for each in found if each.source == "measured")
+        return sum(each.outline.area for each in found if roughly or each.source == "measured")
 
     square = over([(part, main) for part in parts])
     other = over(askew(polygon, options))

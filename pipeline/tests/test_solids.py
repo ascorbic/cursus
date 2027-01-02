@@ -39,6 +39,7 @@ PLAIN = Solid(
     wall_colour=None,
     cover=None,
     cover_source=None,
+    details=(),
     class_="site.stone",
     list_entry=None,
     listed_name=None,

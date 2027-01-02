@@ -127,6 +127,7 @@ const building = (outer: Position[]): BuildingRecord => ({
 	wall: null,
 	wallSource: null,
 	wallColour: null,
+	details: [],
 	cover: null,
 	coverSource: null,
 });

@@ -1,5 +1,5 @@
 import type { BuildingRecord, Position, RoofForm } from "../data/vectors.ts";
-import { polygonDistance } from "./polygon.ts";
+import { polygonDistance, ringArea } from "./polygon.ts";
 
 // Everything here is in centimetres, as the records are, and heights are above a building's base.
 
@@ -39,6 +39,23 @@ export function roofHeight({ slopes }: RoofPart, at: Position): number {
 	return lowest;
 }
 
+/** The middle of a ring by area. */
+export function centroid(ring: readonly Position[]): Position {
+	const [x0, y0] = ring[0]!;
+	let [x, y] = [0, 0];
+	const area = ringArea(ring);
+	if (area === 0) return [x0, y0];
+	for (let k = 0; k < ring.length; k++) {
+		const [ax, ay] = [ring[k]![0] - x0, ring[k]![1] - y0];
+		const next = ring[(k + 1) % ring.length]!;
+		const [bx, by] = [next[0] - x0, next[1] - y0];
+		const cross = ax * by - bx * ay;
+		x += (ax + bx) * cross;
+		y += (ay + by) * cross;
+	}
+	return [x0 + x / (3 * area), y0 + y / (3 * area)];
+}
+
 /** The parts of a building, each with its roof, as `docs/formats/world.md` defines them. */
 export function roofParts({ footprint, height, roofs = [] }: Roofed): RoofPart[] {
 	if (roofs.length === 0) {
@@ -69,6 +86,18 @@ export function roofParts({ footprint, height, roofs = [] }: Roofed): RoofPart[]
 		const [middle, length] = extent(along);
 		if (form === "flat" || rise <= 0 || length === 0) {
 			return { ...made, slopes: [{ a: 0, b: 0, c: ridge }], reach: 0 };
+		}
+		if (form === "conical") {
+			const ring = rings[0]!;
+			const top = centroid(ring);
+			const slopes = ring.map((from, k): Slope => {
+				const to = ring[(k + 1) % ring.length]!;
+				const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+				const inward: Position = [(from[1] - to[1]) / long, (to[0] - from[0]) / long];
+				const start = from[0] * inward[0] + from[1] * inward[1];
+				return slope(inward, start, Math.max(1, top[0] * inward[0] + top[1] * inward[1] - start));
+			});
+			return { ...made, slopes, reach: length };
 		}
 		if (form === "mono-pitch") {
 			return { ...made, slopes: [slope(along, middle - length, 2 * length)], reach: length };

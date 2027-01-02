@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cursus_pipeline import identity, registration
-from cursus_pipeline.authored import DIRECTORY, Authored, AuthoredError
+from cursus_pipeline.authored import DIRECTORY, Authored, AuthoredError, load_json
 from cursus_pipeline.config import open_store
 from cursus_pipeline.public_bucket import check
 from cursus_pipeline.publish import publish_release
@@ -228,6 +228,16 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
     )
     proposing.add_argument("--into", type=Path, required=True, metavar="DIRECTORY")
     proposing.set_defaults(command=_propose)
+    singles = actions.add_parser(
+        "buildings",
+        parents=[files, tiles, runner],
+        help="propose shifts for single buildings that their area's leaves out of place",
+        description="Find the buildings that the lidar plainly has somewhere else, once the areas "
+        "in use have shifted them, and write a file of shifts for each tile. Read it before it "
+        "goes among the hand-made inputs, in building-shifts/.",
+    )
+    singles.add_argument("--into", type=Path, required=True, metavar="DIRECTORY")
+    singles.set_defaults(command=_propose_singles)
     accepting = actions.add_parser(
         "accept",
         parents=[files],
@@ -382,6 +392,22 @@ def _propose(options: argparse.Namespace) -> int:
         for line in registration.describe(proposal):
             print(f"  {line}")
         print(f"wrote {target}: review it, then use `accept`")
+    return 0
+
+
+def _propose_singles(options: argparse.Namespace) -> int:
+    world = _world(options)
+    for tile in world.tiles:
+        found = world.propose_singles(tile)
+        target = options.into / f"{tile.os_name}.json"
+        # One that is in use stays as it is, unless it is out again.
+        new = {each["feature"] for each in found}
+        in_use = Authored(options.authored_dir).root / "building-shifts" / target.name
+        kept = load_json(in_use)["buildings"] if in_use.is_file() else []
+        found += [each for each in kept if each["feature"] not in new]
+        found.sort(key=lambda each: str(each["feature"]))
+        registration.write(target, {"buildings": found})
+        print(f"{tile.os_name}: {len(new)} proposed, {len(found)} in all; wrote {target}")
     return 0
 
 

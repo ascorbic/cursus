@@ -128,6 +128,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "wall": str,
     "cover": str,
     "wall_colour": str,
+    # Some of DETAILS, with commas between them.
+    "details": str,
     "wall_mapped": str,
     "cover_mapped": str,
     "use": str,
@@ -188,11 +190,40 @@ PAINTED: Mapping[str, tuple[str, ...]] = {
 # What a stone can be made of.
 MATERIALS = ("sarsen", "bluestone", "sandstone")
 # What the walls and the roof of a building can be made of. `tile` is for tiles of no known colour.
-WALLS = ("brick", "render", "banded", "weatherboard", "metal", "stone")
+# `banded` is flint with courses of brick, `chequer` is squares of flint and stone, `daub` is chalk
+# daub, and `panel` is the cladding of a caravan or a cabin.
+WALLS = (
+    "brick",
+    "render",
+    "banded",
+    "weatherboard",
+    "metal",
+    "stone",
+    "flint",
+    "chequer",
+    "daub",
+    "panel",
+)
 # The colour of those walls, where it is not what goes without saying. The last few are of brick.
 WALL_COLOURS = ("white", "cream", "yellow", "pink", "blue", "green", "red", "brown", "buff")
 COVERS = ("tile", "red_tile", "brown_tile", "grey_tile", "slate", "thatch", "metal", "felt")
 FABRIC: Mapping[str, tuple[str, ...]] = {"wall": WALLS, "cover": COVERS}
+# What somebody saw on the front of a building, which its outline and its roof do not show.
+DETAILS = (
+    "bay_window",
+    "chimney",
+    "dormers",
+    "garage",
+    "half_dormers",
+    "hood",
+    "no_chimney",
+    "plinth",
+    "porch",
+    "quoins",
+    "rooflights",
+    "sash_windows",
+    "solar_panels",
+)
 # What a building can be used for. Without one, a client goes by its size and shape.
 USES = (
     "house",
@@ -219,9 +250,12 @@ USES = (
     "utility",
     "tank",
     "ruin",
+    "caravan",
+    "hut",
 )
-# What a roof can be. A ridge runs along the middle of one that is gabled or hipped.
-ROOFS = ("flat", "gabled", "hipped", "mono-pitch")
+# What a roof can be. A ridge runs along the middle of one that is gabled or hipped. One that is
+# conical rises from its edge to its middle, whatever its outline.
+ROOFS = ("flat", "gabled", "hipped", "mono-pitch", "conical")
 # What a wall or a fence can be made of.
 BARRIER_MATERIALS = (
     "brick",
@@ -458,6 +492,8 @@ class Solid:
     wall_colour: str | None
     cover: str | None
     cover_source: str | None
+    # Of a building, some of DETAILS. Empty if nobody has looked, or there was nothing to see.
+    details: tuple[str, ...]
     class_: str
     name: str | None
     # Of a listed building: its entry on the National Heritage List, and its name and grade there.
@@ -1031,6 +1067,9 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
             raise TableError(f"{where}: {name} cannot be {mark!r}: see tables.PAINTED")
     if (colour := attrs.get("wall_colour")) is not None and colour not in WALL_COLOURS:
         raise TableError(f"{where}: {colour!r} is not a colour: see tables.WALL_COLOURS")
+    for each in str(attrs.get("details") or "").split(","):
+        if each and each not in DETAILS:
+            raise TableError(f"{where}: {each!r} is not a detail: see tables.DETAILS")
     if (use := attrs.get("use")) is not None and use not in USES:
         raise TableError(f"{where}: {use!r} is not a use: see tables.USES")
     if (form := attrs.get("form")) is not None and form not in FENCE_FORMS:

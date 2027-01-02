@@ -1,0 +1,63 @@
+{
+	"overrides": [
+		{
+			"feature": "f_25bb49fe75d00e96",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "flint",
+				"attrs.cover": "slate"
+			},
+			"digest": "642dec698f31fc208871ceabdf66a1153365eefd78a66684dc11acb49db90b2d",
+			"note": "From the National Heritage List, entry 1365539: flint with bands of limestone and some render; slate, with tile on the chancel; west tower."
+		},
+		{
+			"feature": "f_2c09098f0a7e3fd3",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "flint"
+			},
+			"digest": "64ca282ce94a45a59d4f110fc15e8338803044479ce6ce93401d9209c274b9ea",
+			"note": "From the National Heritage List, entry 1130975: mostly flint, with limestone at the corners; central tower of two stages."
+		},
+		{
+			"feature": "f_4c7a8079329ebb4e",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "render",
+				"attrs.cover": "red_tile",
+				"attrs.wall_colour": "cream"
+			},
+			"digest": "b5494ee942e6d4334a88dfea07c7517fc82c8bfa1cab9581f26bc9a20229d7ed",
+			"note": "From the National Heritage List, entry 1033956: flint under render; tile, with lead over the aisles."
+		},
+		{
+			"feature": "f_9547b4d5e31397bd",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "chequer",
+				"attrs.cover": "slate"
+			},
+			"digest": "642dec698f31fc208871ceabdf66a1153365eefd78a66684dc11acb49db90b2d",
+			"note": "From the National Heritage List, entry 1023968: uneven chequer of flint and limestone; Welsh slate; central tower of two stages with a tiled cap."
+		},
+		{
+			"feature": "f_9c9ee87ca1ca6bca",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "flint"
+			},
+			"digest": "64ca282ce94a45a59d4f110fc15e8338803044479ce6ce93401d9209c274b9ea",
+			"note": "Flint, with a low battlemented west tower that has a tiled pyramid roof. Listed at grade II*."
+		},
+		{
+			"feature": "f_f79613e8d7df9add",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "brick",
+				"attrs.wall_colour": "red"
+			},
+			"digest": "1888b5816ad457a58e4f30b921ffaa8d7c0fe1c8f3fc2f10574ada034c19aa83",
+			"note": "From the National Heritage List, entry 1428757: red brick throughout, by W. A. Ross, 1937."
+		}
+	]
+}

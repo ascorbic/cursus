@@ -45,6 +45,7 @@ from cursus_pipeline import (
     vectors,
     water_courses,
     waters,
+    way_widths,
 )
 from cursus_pipeline.authored import Authored, Cover, Plan, TerrainEdit
 from cursus_pipeline.canopy import canopy_key, canopy_task, surface_surveys
@@ -370,6 +371,47 @@ class World:
             self.surveys[tile].year,
             self.authored.shift_areas(),
         )
+
+    def propose_singles(self, tile: Tile) -> list[dict[str, Any]]:
+        """Shifts for the buildings of a tile that are still plainly out of place where they are."""
+        self.features()
+        surface = self._canopies([tile], tile)
+        near = self._features("building", tile, "touches")
+        owned = {each.feature for each in self._features("building", tile, "features")}
+        mapped = {
+            each.obs_id: each
+            for each in self._observations(self.snapshot, self.mapped, "observations")
+        }
+        roads = [
+            each.geometry.buffer(way_widths.width_of(each) / 2, cap_style="flat")
+            for each in self._features("way", tile, "touches")
+            if each.class_ != "way.path" and not each.attrs.get("tunnel")
+        ]
+        found = []
+        paths = {each: self.store.local_path(canopy_key(it)) for each, it in surface.items()}
+        with Mosaic(paths) as canopy:
+            for single in registration.singles(near, owned, roads, canopy):
+                version, east, north, before, after = single
+                row = mapped.get(version.evidence[0].partition(":")[2])
+                if row is None:
+                    continue
+                # From where the source has it, whatever shift it has now.
+                at, was = version.geometry.bounds, row.geometry.bounds
+                found.append(
+                    {
+                        "feature": version.feature,
+                        "layer": LAYER,
+                        "east": round(at[0] - was[0] + east, 2) + 0.0,
+                        "north": round(at[1] - was[1] + north, 2) + 0.0,
+                        "fit": {
+                            "before": round(before, 3),
+                            "after": round(after, 3),
+                            "snapshot": self.snapshot,
+                            "survey": self.surveys[tile].year,
+                        },
+                    }
+                )
+        return found
 
     def _cover_tables(self, names: Collection[str], tile: Tile) -> dict[str, str]:
         """Keys of the `touches` tables of some layers, out of those that the plan admits."""

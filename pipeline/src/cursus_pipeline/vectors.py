@@ -185,6 +185,8 @@ def solid_record(chunk: Chunk, solid: Solid) -> Record:
         record["wall"], record["wallSource"] = solid.wall, solid.wall_source
         record["wallColour"] = solid.wall_colour
         record["cover"], record["coverSource"] = solid.cover, solid.cover_source
+        if solid.details:
+            record["details"] = list(solid.details)
         record["listing"] = solid.list_entry and {
             "entry": solid.list_entry,
             "grade": solid.listed_grade,

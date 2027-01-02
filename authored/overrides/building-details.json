@@ -1,0 +1,2047 @@
+{
+	"overrides": [
+		{
+			"feature": "f_00077529d07fd6e6",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 976230231302346, 1029835266345661 (2025-03-26, 2026-07-04)."
+		},
+		{
+			"feature": "f_0044bf8eca5d5be5",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 335062478028924 (2020-08-11)."
+		},
+		{
+			"feature": "f_022518add921e2a6",
+			"version": "observed",
+			"set": {
+				"attrs.details": "plinth,porch,sash_windows"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 642355068384522 (2025-02-22)."
+		},
+		{
+			"feature": "f_0342b83aafe31252",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 989418898466474, 4099590603455783 (2020-08-11)."
+		},
+		{
+			"feature": "f_04008447ce859de3",
+			"version": "observed",
+			"set": {
+				"attrs.details": "half_dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 302073544805050, 1168031438383749 (2020-09-05, 2025-02-22)."
+		},
+		{
+			"feature": "f_055c8366a3d6438f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 747740131179734, 1152318873005866 (2025-02-22)."
+		},
+		{
+			"feature": "f_05f833c3f2ac7d77",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 958497209702773 (2025-03-26)."
+		},
+		{
+			"feature": "f_06084beab4abb7f7",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1794137324763643, 667181095668839 (2025-03-26)."
+		},
+		{
+			"feature": "f_070e8de37b8d6e47",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1111549277653506, 1001972111430573 (2025-03-26)."
+		},
+		{
+			"feature": "f_082064d5a848e4b6",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1352074299148466 (2025-02-22)."
+		},
+		{
+			"feature": "f_0a0f540e33b87296",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 314191203591045, 821432875166652 (2020-01-25)."
+		},
+		{
+			"feature": "f_0a7a89fc0cb64544",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 487796889219427, 298527025103769 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_0cde34ce4592c515",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1133799807095677 (2020-08-11)."
+		},
+		{
+			"feature": "f_0ce8d38c526a0ebc",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 29885452394387375, 1051796850091853 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_0f49ccca49589ebc",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 3904863559639663, 182276303672657 (2019-09-30)."
+		},
+		{
+			"feature": "f_11b8aaa35a312492",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 989164917507367 (2026-07-04)."
+		},
+		{
+			"feature": "f_1331019e64ccb786",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 690847068325352, 374547640608845 (2020-08-11)."
+		},
+		{
+			"feature": "f_13470ee93b3d3153",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers,solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 747740131179734, 1152318873005866 (2025-02-22)."
+		},
+		{
+			"feature": "f_13db5f748fb19b8a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1791283458113357, 1177179171079253 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_14c66fc64405dc29",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1169965831264198 (2025-03-26)."
+		},
+		{
+			"feature": "f_198efdc22ab8a507",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 477296463540698 (2020-01-25)."
+		},
+		{
+			"feature": "f_19ae2bcb81eb8fc5",
+			"version": "observed",
+			"set": {
+				"attrs.details": "solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2837764979777095 (2019-09-30)."
+		},
+		{
+			"feature": "f_19ba82c74fbc78be",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 675582244888825, 1937991503396377 (2025-02-22)."
+		},
+		{
+			"feature": "f_1a60860b82be7516",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 923904475123437 (2020-01-22)."
+		},
+		{
+			"feature": "f_1c7c989da9aeb1fd",
+			"version": "observed",
+			"set": {
+				"attrs.details": "solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 765946510978668 (2015-09-25)."
+		},
+		{
+			"feature": "f_1d45bfd711913cf1",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 309311247233731 (2020-01-25)."
+		},
+		{
+			"feature": "f_1ecd1d62f844d657",
+			"version": "observed",
+			"set": {
+				"attrs.details": "hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 176955437553485 (2020-08-11)."
+		},
+		{
+			"feature": "f_1eef1452d1d2c513",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1691850628431296 (2025-02-22)."
+		},
+		{
+			"feature": "f_1f4bf3cb233fd040",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 824616135152508 (2020-09-05)."
+		},
+		{
+			"feature": "f_206544712915127a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 294114418867357 (2020-09-01)."
+		},
+		{
+			"feature": "f_2169bc8de3e9f8db",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1736804943917249, 1157254449348895 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_222545d1b46d972c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1199652971673969, 630542823114609 (2025-03-26)."
+		},
+		{
+			"feature": "f_224e0aea270f2841",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 752253418798024 (2020-01-25)."
+		},
+		{
+			"feature": "f_228f9f20333b4697",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 197860775394229 (2020-01-25)."
+		},
+		{
+			"feature": "f_249cc80dd7c8ca43",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 925511121631630, 1720474688159633 (2020-01-25)."
+		},
+		{
+			"feature": "f_265e46a69704f04c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 298964938362442, 1709663122956628 (2020-09-05, 2025-03-26)."
+		},
+		{
+			"feature": "f_27550472ee050092",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 909456148050696 (2025-02-22)."
+		},
+		{
+			"feature": "f_289c6a292ddb8967",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1199652971673969, 1321002655790655 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_29bc9095816d4759",
+			"version": "observed",
+			"set": {
+				"attrs.details": "solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 513361017715661, 3705516359728354 (2024-07-04)."
+		},
+		{
+			"feature": "f_2b316c12b091499a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 327555368719931 (2020-01-25)."
+		},
+		{
+			"feature": "f_2e452b9098712375",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 909456148050696 (2025-02-22)."
+		},
+		{
+			"feature": "f_2f444e75f1cf8a4e",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 690847068325352 (2020-08-11)."
+		},
+		{
+			"feature": "f_306088d59ee44933",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 172790338181214, 301322894899934 (2019-09-30)."
+		},
+		{
+			"feature": "f_3245a57dca7fec07",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1455663794950704, 301090455436719 (2022-04-03)."
+		},
+		{
+			"feature": "f_33da2b11955111c3",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 472838833802209, 1856528344506632 (2020-09-01, 2020-09-05)."
+		},
+		{
+			"feature": "f_33e5c1ba3592b5b0",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 794896591161370, 1446163009403315 (2020-09-01, 2022-04-03)."
+		},
+		{
+			"feature": "f_344f39addf364142",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 197860775394229 (2020-01-25)."
+		},
+		{
+			"feature": "f_34f0d11a05a8e7e4",
+			"version": "observed",
+			"set": {
+				"attrs.details": "hood,porch,quoins"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1377679187596396, 856576803368804 (2025-10-12, 2026-07-04)."
+		},
+		{
+			"feature": "f_38efb9d4a516b7c6",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1163128918373746, 794932006499253 (2025-03-26, 2025-10-12)."
+		},
+		{
+			"feature": "f_3a26eca972113b6d",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1934917517181948, 969175862078740 (2025-10-12, 2026-07-04)."
+		},
+		{
+			"feature": "f_3ab01813dfc55b38",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 3839179822999880, 663423366141403 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_3b28c49eb532a2b2",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 569515312817860, 24030745473181728 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_3f34b7ef8faca1c5",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 803536083610623 (2020-09-01)."
+		},
+		{
+			"feature": "f_3fe74eb5fdc9d4c0",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 831815704088763, 1348125366513890 (2020-09-05, 2025-03-26)."
+		},
+		{
+			"feature": "f_421be23edd006763",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 553408435645646, 1433127887079976 (2020-09-05)."
+		},
+		{
+			"feature": "f_4279c3b2076df16a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1908523316585093, 2144177696021990 (2025-03-26)."
+		},
+		{
+			"feature": "f_428a1a6098535d89",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 684097403969801, 997431362352805 (2025-03-26)."
+		},
+		{
+			"feature": "f_428f71156fe34a5d",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1401776490163547 (2020-01-22)."
+		},
+		{
+			"feature": "f_42b3a1c5f42a064b",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 319037336252558 (2019-09-28)."
+		},
+		{
+			"feature": "f_435a5ab3253d6c53",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 181777667172536, 217995563175087 (2020-01-25)."
+		},
+		{
+			"feature": "f_43960123a5cb9e57",
+			"version": "observed",
+			"set": {
+				"attrs.details": "solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2407771936264474 (2025-03-26)."
+		},
+		{
+			"feature": "f_45fcf678a2a8155e",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 468293307614516, 366359274793572 (2019-03-10)."
+		},
+		{
+			"feature": "f_4644069d3fc01c29",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,dormers,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1129875344198569, 1450016335373658 (2019-09-30, 2020-01-25)."
+		},
+		{
+			"feature": "f_46456845e7c01f71",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 462957621674002, 1330102547495870 (2020-09-05, 2022-04-03)."
+		},
+		{
+			"feature": "f_481e923906e45ab3",
+			"version": "observed",
+			"set": {
+				"attrs.details": "solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 927979306862782, 1207582484309695 (2025-03-26, 2026-09-12)."
+		},
+		{
+			"feature": "f_49aa6780222f1910",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1226199934463423 (2020-01-25)."
+		},
+		{
+			"feature": "f_49dc52b992adc419",
+			"version": "observed",
+			"set": {
+				"attrs.details": "hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 652418024155652, 2461917244166022 (2025-03-26)."
+		},
+		{
+			"feature": "f_49fd037ea5684c87",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 662410102831762, 1377068267268279 (2025-03-26, 2025-10-12)."
+		},
+		{
+			"feature": "f_4a3693999cfc1e8a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 830367714543661, 3944476115673296 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_4c5e92617ccc2acd",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 520637125618829 (2020-01-25)."
+		},
+		{
+			"feature": "f_4cd2cd2505f6ce2f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers,solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 378167760185594, 1287360852527024 (2020-09-05, 2025-02-22)."
+		},
+		{
+			"feature": "f_4cd37028f48abed9",
+			"version": "observed",
+			"set": {
+				"attrs.details": "hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 522097662126887, 830367714543661 (2020-01-25)."
+		},
+		{
+			"feature": "f_4cd636acd0b1a959",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 4097858097207003, 1337580887565778 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_4ed4fb2ca623a69d",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 343708183756537, 2825745317674796 (2019-09-30)."
+		},
+		{
+			"feature": "f_52d463fe8073ddba",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1144523823596684, 529954952943470 (2025-02-22)."
+		},
+		{
+			"feature": "f_52d76c3779c5de55",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 453874905710476, 374547640608845 (2020-08-11)."
+		},
+		{
+			"feature": "f_52e6de2472351cf4",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1150012325476807, 911099526343897 (2020-08-11)."
+		},
+		{
+			"feature": "f_54825c2d9889650d",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 310752547794468, 331683768302073 (2020-09-05, 2022-04-03)."
+		},
+		{
+			"feature": "f_55057cb9404baebc",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 601826565962228, 1910821376513329 (2025-02-22, 2025-10-12)."
+		},
+		{
+			"feature": "f_56413dcd1cb97cc1",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 823210308580957, 2107667872719099 (2020-01-25)."
+		},
+		{
+			"feature": "f_569af31891a4cef1",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 820274182234795, 505179633863738 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_5865a17cec04fb2e",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 507243982068500, 493363687155921 (2025-02-22)."
+		},
+		{
+			"feature": "f_59256a639834f361",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 155242909825112 (2020-01-25)."
+		},
+		{
+			"feature": "f_5ad96f5842b7abcd",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 5458913307516385 (2020-09-01)."
+		},
+		{
+			"feature": "f_5b3c0bb53cd65b14",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 200430331922140 (2020-09-05)."
+		},
+		{
+			"feature": "f_5df13b8766015364",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1911665215965870, 1227498879092077 (2024-07-04, 2025-03-26)."
+		},
+		{
+			"feature": "f_5e372c8eb1b0fa26",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2467017400307322, 1287360852527024 (2025-02-22)."
+		},
+		{
+			"feature": "f_5fb8de31f27fb5b3",
+			"version": "observed",
+			"set": {
+				"attrs.details": "rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 972287648443625 (2025-03-26)."
+		},
+		{
+			"feature": "f_5fcbeb3889b5a283",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 464529078174614, 890356998192263 (2019-09-30)."
+		},
+		{
+			"feature": "f_5fe19bf5c67aa430",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 576942169945586, 1185234249903665 (2020-03-01, 2025-03-26)."
+		},
+		{
+			"feature": "f_61031a5dc435e93f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1314475553179440, 794932006499253 (2025-03-26, 2025-10-12)."
+		},
+		{
+			"feature": "f_62de83da828ff656",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 340987780700264, 299251485020518 (2015-09-25, 2020-01-22)."
+		},
+		{
+			"feature": "f_64a705df44090e7c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 646736191469975 (2025-03-26)."
+		},
+		{
+			"feature": "f_68b126bfd0e5bc96",
+			"version": "observed",
+			"set": {
+				"attrs.details": "hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 330043691834483, 313880676813938 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_68c17de577f28caa",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 3879463245695429, 1011443830893298 (2025-03-26, 2026-07-04)."
+		},
+		{
+			"feature": "f_6d72b0e760d4eee4",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1199652971673969, 1321002655790655 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_71ac05a53bd27047",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1069375351691022, 1327077621945041 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_7206bf41fc5174af",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1169965831264198 (2025-03-26)."
+		},
+		{
+			"feature": "f_7736b66b922bdac7",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 8182268998495887, 645941228366553 (2024-07-04, 2025-03-26)."
+		},
+		{
+			"feature": "f_77b25a9217822607",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 24015257001397496 (2025-03-26)."
+		},
+		{
+			"feature": "f_78ac9da9df9a29ab",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 722667498905037 (2022-04-03)."
+		},
+		{
+			"feature": "f_79be71932bb06e3a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 958497209702773, 650620824231988 (2025-03-26)."
+		},
+		{
+			"feature": "f_7a759ee15c1cf90d",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,half_dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1163128918373746, 879098504301705 (2025-03-26)."
+		},
+		{
+			"feature": "f_7d2107d19c38ec74",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 909456148050696 (2025-02-22)."
+		},
+		{
+			"feature": "f_7f0a4239f7b1b020",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1474862182852774 (2020-09-05)."
+		},
+		{
+			"feature": "f_7f377bfb08c71e95",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1862946807812198, 1866984057438689 (2025-03-26)."
+		},
+		{
+			"feature": "f_803a9fc208eb0f07",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1001249674900666, 1326458681731099 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_8182e32148442797",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 209398357468034, 1401776490163547 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_83cb6bbb7b16709b",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1157617874666394, 315603896621685 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_868d8e8a535d0b2c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 310193787407770, 155242909825112 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_87eefdbc1273f4ca",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 200430331922140 (2020-09-05)."
+		},
+		{
+			"feature": "f_884f917d0a5fd055",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1164763031776871 (2025-03-26)."
+		},
+		{
+			"feature": "f_89b644a1aa3ba5e4",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 614943018014349, 2573170756382742 (2025-02-22, 2025-10-12)."
+		},
+		{
+			"feature": "f_8a47f1f9f83945e1",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 761541637860996, 197860775394229 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_8a91e061f5716b52",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 282123696939359, 4070900739653672 (2020-01-22)."
+		},
+		{
+			"feature": "f_905c3f6ae02c3f6a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 4099590603455783 (2020-08-11)."
+		},
+		{
+			"feature": "f_90785673dd76baaf",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,half_dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 879098504301705 (2025-03-26)."
+		},
+		{
+			"feature": "f_90cbd393f447c98e",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1330102547495870, 1007676193288624 (2022-04-03)."
+		},
+		{
+			"feature": "f_93199f3a01461558",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2345066446026476, 1187251426255195 (2025-03-26, 2026-07-04)."
+		},
+		{
+			"feature": "f_9350618980fc4dbe",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 209398357468034, 1401776490163547 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_938c1c652262e29c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 597663823084937, 1168031438383749 (2025-02-22)."
+		},
+		{
+			"feature": "f_967e0d550fb045c7",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 535620829644752, 3928058027329734 (2025-03-26, 2026-07-04)."
+		},
+		{
+			"feature": "f_9816745899788340",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 309216884187363, 136889411814787 (2020-09-05)."
+		},
+		{
+			"feature": "f_98ed4a6510950370",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,quoins,sash_windows"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2989715024520997, 646838417966193 (2025-03-26)."
+		},
+		{
+			"feature": "f_9942df6e632c6d67",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch,sash_windows"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 9499165303509287 (2025-03-26)."
+		},
+		{
+			"feature": "f_99cc590c62a44800",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 537113890800161, 340987780700264 (2020-01-22)."
+		},
+		{
+			"feature": "f_9a1de530e4501bf1",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 202712685024678, 916007089191063 (2020-08-11)."
+		},
+		{
+			"feature": "f_9c3bbbdeefcdebe3",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 3998532900401431 (2025-03-26)."
+		},
+		{
+			"feature": "f_9c8073d03575e18c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 680858024515937, 1164246798211787 (2025-03-26)."
+		},
+		{
+			"feature": "f_9decc37bfe188e9c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 3281469145290163, 4495420017153812 (2019-03-10, 2020-08-11)."
+		},
+		{
+			"feature": "f_9e3283c94fa41b5e",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 911099526343897, 502171344249023 (2020-08-11)."
+		},
+		{
+			"feature": "f_9e4c742fe1d7dc80",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 3811048842517812 (2024-07-04)."
+		},
+		{
+			"feature": "f_9e88452a6ad4abdf",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch,sash_windows"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1333023571237191, 677917458011804 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_9ec0f83196b601bf",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 330370485095740 (2020-01-18)."
+		},
+		{
+			"feature": "f_9fd2b25febb77e39",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 507243982068500, 682098784384350 (2025-02-22)."
+		},
+		{
+			"feature": "f_a0403529512677ad",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 462957621674002 (2020-09-05)."
+		},
+		{
+			"feature": "f_a079f64666f130da",
+			"version": "observed",
+			"set": {
+				"attrs.details": "solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 523884657406604, 25560855166850691 (2025-02-22, 2025-10-12)."
+		},
+		{
+			"feature": "f_a35402355dd86a58",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 672108758654280 (2025-03-26)."
+		},
+		{
+			"feature": "f_a3fe9ed765ce859c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1345537680066521, 1157254449348895 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_a666734d20d28b5b",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 675749661662610 (2025-03-26)."
+		},
+		{
+			"feature": "f_a77a3d060b8d6828",
+			"version": "observed",
+			"set": {
+				"attrs.details": "hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1321210619146229, 668770999065123 (2025-03-26)."
+		},
+		{
+			"feature": "f_a7cfc30a69916a5f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "hood,solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 652418024155652, 1650127176729498 (2025-03-26, 2026-09-12)."
+		},
+		{
+			"feature": "f_a92d38409f3a7ec2",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1218925025234360 (2020-09-05)."
+		},
+		{
+			"feature": "f_a9b4a7b1d60e1a21",
+			"version": "observed",
+			"set": {
+				"attrs.details": "solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 958497209702773, 1625124599324369 (2025-03-26, 2026-09-12)."
+		},
+		{
+			"feature": "f_a9ef1b4d487aa351",
+			"version": "observed",
+			"set": {
+				"attrs.details": "half_dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 280892820385090, 302073544805050 (2020-09-05)."
+		},
+		{
+			"feature": "f_ab5936439e1b5154",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 543958315390047, 973622217699487 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_ab8a9955e3879f5b",
+			"version": "observed",
+			"set": {
+				"attrs.details": "porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 315200573504425, 1218925025234360 (2020-09-01, 2020-09-05)."
+		},
+		{
+			"feature": "f_ab945264dd3ba7ce",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1728587758063585, 1908523316585093 (2025-03-26)."
+		},
+		{
+			"feature": "f_ad3bccb3c5d601f0",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 294114418867357 (2020-09-01)."
+		},
+		{
+			"feature": "f_afee8578d0b7f98a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1369037091767553, 662410102831762 (2025-03-26, 2026-07-04)."
+		},
+		{
+			"feature": "f_b28572d74679e835",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 299251485020518, 557558861894665 (2015-09-25, 2020-01-22)."
+		},
+		{
+			"feature": "f_b3d7efc47a0427cf",
+			"version": "observed",
+			"set": {
+				"attrs.details": "rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 167706248523269 (2020-01-25)."
+		},
+		{
+			"feature": "f_b413adc92a6287d8",
+			"version": "observed",
+			"set": {
+				"attrs.details": "porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1207582484309695 (2025-03-26)."
+		},
+		{
+			"feature": "f_b42d965f38de2343",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 522392765425175 (2019-03-10)."
+		},
+		{
+			"feature": "f_b51e738c5466ea43",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 310193787407770, 534233944606335 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_b5c4affd43bee083",
+			"version": "observed",
+			"set": {
+				"attrs.details": "solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1328534724865776 (2025-03-26)."
+		},
+		{
+			"feature": "f_b7096214cec25efe",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 487796889219427, 298527025103769 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_bd04aff1e061273b",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2078876369656886, 674304088377804 (2025-03-26, 2026-09-12)."
+		},
+		{
+			"feature": "f_bed26da9b1a5aa6d",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 816802229240320 (2019-09-30)."
+		},
+		{
+			"feature": "f_bedc5bcb362c23af",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1691850628431296, 2074656949716849 (2025-02-22)."
+		},
+		{
+			"feature": "f_beedf6f59adec56f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1964449544083841, 1859436538212303 (2025-03-26)."
+		},
+		{
+			"feature": "f_c07f97d3b4a28d36",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 24030745473181728, 1111549277653506 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_c0a245e90f6588d5",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1177179171079253, 1341254887058743 (2025-02-22)."
+		},
+		{
+			"feature": "f_c26d2e42e72fb0fa",
+			"version": "observed",
+			"set": {
+				"attrs.details": "rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 650620824231988, 958497209702773 (2025-03-26)."
+		},
+		{
+			"feature": "f_c2a4925231d4703f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 8867509976691161, 1227498879092077 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_c2e491b767d861ca",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 679882594379849, 672108758654280 (2025-03-26)."
+		},
+		{
+			"feature": "f_c3f1db30aa0d269b",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 468231467773932, 935238390383170 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_c51df95466e67df3",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 309311247233731, 1955730711246560 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_c585dfcd0083a756",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 302559318108749 (2020-08-11)."
+		},
+		{
+			"feature": "f_c680e186d49232c2",
+			"version": "observed",
+			"set": {
+				"attrs.details": "rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1161015849313673, 24714268551572997 (2025-10-12)."
+		},
+		{
+			"feature": "f_c7e079415c259bfb",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 824616135152508 (2020-09-05)."
+		},
+		{
+			"feature": "f_c862ae6d5288905a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 9324149727621335, 1134573518278786 (2025-02-22, 2025-10-12)."
+		},
+		{
+			"feature": "f_c8ba0d888fb1a334",
+			"version": "observed",
+			"set": {
+				"attrs.details": "porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 546138641838775, 680858024515937 (2025-03-26)."
+		},
+		{
+			"feature": "f_c8e4f795c281449c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 309311247233731 (2020-01-25)."
+		},
+		{
+			"feature": "f_ca1d6508ccea8f2e",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 472083194084262, 505179633863738 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_ccca23d08c7b3b1f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 650362594191280, 791527470319272 (2025-02-22, 2025-10-12)."
+		},
+		{
+			"feature": "f_cd82cc2574918b6f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "sash_windows"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 994522955970966, 554489740454636 (2025-03-26)."
+		},
+		{
+			"feature": "f_d04feef0b96911f3",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 649363997961094 (2025-03-26)."
+		},
+		{
+			"feature": "f_d1c554557abfd509",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 330370485095740 (2020-01-18)."
+		},
+		{
+			"feature": "f_d2358777794fba5f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 5614177368623369, 143839994376307 (2019-03-10)."
+		},
+		{
+			"feature": "f_d5e77516093d313c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 172790338181214, 343708183756537 (2019-09-30)."
+		},
+		{
+			"feature": "f_d6a64d40412a1d56",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 264742405088376, 830367714543661 (2020-01-25)."
+		},
+		{
+			"feature": "f_d6dbbff4c0a5dc98",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 5458913307516385, 1137595176750443 (2020-09-01, 2020-09-05)."
+		},
+		{
+			"feature": "f_d7f11046daa12bb6",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2166756260919730, 1208891334202605 (2025-03-26, 2026-09-12)."
+		},
+		{
+			"feature": "f_d90b756592c72195",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1013208384110313, 966056272305326 (2025-03-26)."
+		},
+		{
+			"feature": "f_da83ea94d6432d5e",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 180119253987743 (2020-01-22)."
+		},
+		{
+			"feature": "f_db51a786f8322552",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 152462076775332, 1133799807095677 (2020-08-11)."
+		},
+		{
+			"feature": "f_dbe2f90d99891357",
+			"version": "observed",
+			"set": {
+				"attrs.details": "porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1609081399759202 (2025-03-26)."
+		},
+		{
+			"feature": "f_dcae6817e96c3f46",
+			"version": "observed",
+			"set": {
+				"attrs.details": "dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 474841746958761, 2951594885059050 (2020-09-01, 2020-09-05)."
+		},
+		{
+			"feature": "f_de9d158197f5c933",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1060999465851579, 1786713002201900 (2025-03-26)."
+		},
+		{
+			"feature": "f_e11d1f03f1aa98ac",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 776709809676565, 949359455816758 (2020-08-11)."
+		},
+		{
+			"feature": "f_e1927d4557c8f65f",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1162287758720981, 2407771936264474 (2025-03-26)."
+		},
+		{
+			"feature": "f_e20463b5f70e42bf",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1608212689376204, 306119151121640 (2019-09-28, 2020-01-25)."
+		},
+		{
+			"feature": "f_e26b52d3917e427b",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 938582290235735, 1157617874666394 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_e3dff783d19bd240",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 169104841710866 (2019-09-30)."
+		},
+		{
+			"feature": "f_e46518826c7a285c",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1369037091767553, 669275548909659 (2025-03-26, 2026-07-04)."
+		},
+		{
+			"feature": "f_e65f1c6bee020e37",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 282123696939359, 4070900739653672 (2020-01-22)."
+		},
+		{
+			"feature": "f_e73cc8ebf63658d9",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 3281469145290163, 4495420017153812 (2019-03-10, 2020-08-11)."
+		},
+		{
+			"feature": "f_e7b670446bb6e7dc",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2775547902632296, 546138641838775 (2025-03-26)."
+		},
+		{
+			"feature": "f_e8f16dc45c6bb942",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2954733804849960 (2020-01-25)."
+		},
+		{
+			"feature": "f_eb6aaa5a93cec0cd",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1322400865551280 (2025-02-22)."
+		},
+		{
+			"feature": "f_ebe88f495da489f5",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2361306877558066, 1377068267268279 (2025-02-22, 2025-10-12)."
+		},
+		{
+			"feature": "f_ec13d601bf324d14",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 509946615518315 (2025-03-26)."
+		},
+		{
+			"feature": "f_ecc321357a7fc671",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1615550930105896, 1036408458547344 (2025-03-26, 2026-09-12)."
+		},
+		{
+			"feature": "f_ed864f00ce9c9e46",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1316577010205748, 1325412538505629 (2025-02-22, 2025-10-12)."
+		},
+		{
+			"feature": "f_ede7d46fbc096b65",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2891460397808516, 483336482872398 (2020-01-22)."
+		},
+		{
+			"feature": "f_edf3dcf6599f435b",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1510676683670297, 1320180612368614 (2025-03-26)."
+		},
+		{
+			"feature": "f_eee8b2a5b2dff20a",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 989418898466474 (2020-08-11)."
+		},
+		{
+			"feature": "f_efc74d0441c39ef8",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1179549443526879, 280892820385090 (2020-09-05, 2025-02-22)."
+		},
+		{
+			"feature": "f_efdb71e0e3cb85df",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 554489740454636, 994522955970966 (2025-03-26)."
+		},
+		{
+			"feature": "f_f21b2f266cad615d",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1175487764078039 (2025-03-26)."
+		},
+		{
+			"feature": "f_f2440a03982298d8",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1199652971673969, 630542823114609 (2025-03-26)."
+		},
+		{
+			"feature": "f_f2a014c2abe762a6",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,hood"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 330370485095740 (2020-01-18)."
+		},
+		{
+			"feature": "f_f2d8679a3505652e",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1798179061229761, 1592838395834609 (2026-09-12)."
+		},
+		{
+			"feature": "f_f5f1282f1819c189",
+			"version": "observed",
+			"set": {
+				"attrs.details": "garage"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 979749527472612 (2025-03-26)."
+		},
+		{
+			"feature": "f_f70e4130b36d5e59",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2284222862337648, 637975832419806 (2025-03-26, 2026-09-12)."
+		},
+		{
+			"feature": "f_f7b46b41568d25cb",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,rooflights"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 3808911399220067 (2020-01-25)."
+		},
+		{
+			"feature": "f_f92dd1e458e6284b",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 481599503266779 (2020-01-25)."
+		},
+		{
+			"feature": "f_faa162d21d18c759",
+			"version": "observed",
+			"set": {
+				"attrs.details": "porch,solar_panels"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 463357748094460, 1133799807095677 (2020-08-11)."
+		},
+		{
+			"feature": "f_fac5a006b79447e0",
+			"version": "observed",
+			"set": {
+				"attrs.details": "porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 2345066446026476, 1187251426255195 (2025-03-26, 2026-07-04)."
+		},
+		{
+			"feature": "f_fb5c91f2c92340fb",
+			"version": "observed",
+			"set": {
+				"attrs.details": "bay_window,dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1175487764078039, 1034804881818161 (2025-02-22, 2025-03-26)."
+		},
+		{
+			"feature": "f_fcc04b7ff4778cfb",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 335062478028924 (2020-08-11)."
+		},
+		{
+			"feature": "f_fcc74b80c3144f37",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1516473976950514, 1154474586384461 (2025-02-22, 2026-09-12)."
+		},
+		{
+			"feature": "f_fdb56f60d733f0c6",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,porch"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 155242909825112, 409341290657091 (2020-01-22, 2020-01-25)."
+		},
+		{
+			"feature": "f_fdf2e269b6e6ba54",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney,half_dormers"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1937991503396377, 2141475083300098 (2025-02-22, 2026-07-04)."
+		},
+		{
+			"feature": "f_feb70f5aafaaf21d",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 800444183911695 (2020-01-25)."
+		},
+		{
+			"feature": "f_feff156a5065c1be",
+			"version": "observed",
+			"set": {
+				"attrs.details": "chimney"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1330102547495870, 1007676193288624 (2022-04-03)."
+		}
+	]
+}

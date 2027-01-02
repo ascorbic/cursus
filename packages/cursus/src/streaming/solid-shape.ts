@@ -1,6 +1,6 @@
 import type { BlockRecord, BuildingRecord, Polygon, Position } from "../data/vectors.ts";
-import { polygonDistance, ringArea } from "./polygon.ts";
-import { clip, heightOn, roofParts, topOf } from "./roof-shape.ts";
+import { polygonDistance } from "./polygon.ts";
+import { centroid, clip, heightOn, roofParts, topOf } from "./roof-shape.ts";
 
 /**
  * What gives a solid its form. A building has no taper, lean or slope, and stands straight up.
@@ -18,23 +18,6 @@ export interface SolidShape {
 	at(point: Position, share: number): Position;
 	/** How far the top is below its highest corner, over a point of the footprint. */
 	drop(point: Position): number;
-}
-
-/** The middle of a ring by area. */
-export function centroid(ring: readonly Position[]): Position {
-	const [x0, y0] = ring[0]!;
-	let [x, y] = [0, 0];
-	const area = ringArea(ring);
-	if (area === 0) return [x0, y0];
-	for (let k = 0; k < ring.length; k++) {
-		const [ax, ay] = [ring[k]![0] - x0, ring[k]![1] - y0];
-		const next = ring[(k + 1) % ring.length]!;
-		const [bx, by] = [next[0] - x0, next[1] - y0];
-		const cross = ax * by - bx * ay;
-		x += (ax + bx) * cross;
-		y += (ay + by) * cross;
-	}
-	return [x0 + x / (3 * area), y0 + y / (3 * area)];
 }
 
 export function solidShape(solid: Solid): SolidShape {

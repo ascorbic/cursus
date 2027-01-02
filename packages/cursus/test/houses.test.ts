@@ -72,6 +72,7 @@ function building(
 		wall: null,
 		wallSource: null,
 		wallColour: null,
+		details: [],
 		cover: null,
 		coverSource: null,
 		...more,

@@ -57,6 +57,7 @@ BUILDINGS: Mapping[str, str] = {
     **dict.fromkeys(("service", "transformer_tower", "substation"), "utility"),
     **dict.fromkeys(("silo", "storage_tank", "water_tower", "digester", "clarifier"), "tank"),
     "ruins": "ruin",
+    **dict.fromkeys(("static_caravan", "caravan"), "caravan"),
 }
 # Of those, what says how it is used and little of what it looks like. What is inside it says more.
 LOOSE = frozenset(

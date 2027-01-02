@@ -33,7 +33,8 @@ interface BaseRecord {
 	bounds: [number, number, number, number];
 }
 
-export type RoofForm = "flat" | "gabled" | "hipped" | "mono-pitch";
+/** One that is `conical` rises from every side of its outline to the middle. */
+export type RoofForm = "flat" | "gabled" | "hipped" | "mono-pitch" | "conical";
 
 /** The roof over a building, or over one of the parts that make it up. */
 export interface RoofRecord {
@@ -104,6 +105,8 @@ export interface BuildingRecord extends BaseRecord {
 	wallSource: "seen" | "mapped" | null;
 	/** Such as `white` or `cream` for render, and `red` or `buff` for brick, if somebody has said. */
 	wallColour: string | null;
+	/** What somebody saw on it, such as `porch`. Empty if nobody has looked, or saw nothing. */
+	details: string[];
 	cover: string | null;
 	coverSource: "seen" | "mapped" | null;
 	/**
@@ -125,6 +128,7 @@ export interface BlockRecord extends Omit<
 	| "wall"
 	| "wallSource"
 	| "wallColour"
+	| "details"
 	| "cover"
 	| "coverSource"
 > {
@@ -441,6 +445,7 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 		building.wall ??= null;
 		building.wallSource ??= null;
 		building.wallColour ??= null;
+		building.details ??= [];
 		building.cover ??= null;
 		building.coverSource ??= null;
 	}

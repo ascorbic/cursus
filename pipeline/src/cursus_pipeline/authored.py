@@ -560,6 +560,46 @@ def check_shift_areas(areas: Iterable[ShiftArea]) -> list[ShiftArea]:
 
 
 @dataclass(frozen=True)
+class BuildingShift:
+    """How far a source has drawn one building out of place, where that is not what its area says."""
+
+    feature: str
+    layer: str
+    # The whole of it, in metres, and not what is left after the area's.
+    east: float
+    north: float
+    source: str
+
+
+def read_building_shifts(path: Path) -> Iterator[BuildingShift]:
+    body = load_json(path)
+    for index, each in enumerate(body.get("buildings", [])):
+        where = f"{path.name} building {index}"
+        fields = Fields(each, where)
+        feature = fields.take("feature", str)
+        east, north = (float(fields.take(name, int, float)) for name in ("east", "north"))
+        if not math.hypot(east, north) <= 2 * FURTHEST:
+            raise AuthoredError(f"{where}: it cannot be moved over {2 * FURTHEST:g} m")
+        fit = Fields(fields.take("fit", dict), f"{where} fit")
+        # How well it and the lidar agree, as a correlation, by its area's shift and by its own.
+        before, after = (float(fit.take(name, int, float)) for name in ("before", "after"))
+        if after <= before:
+            raise AuthoredError(f"{where}: its shift has to fit better than the one it has")
+        fit.take("snapshot", str)
+        fit.take("survey", int)
+        fit.done()
+        yield BuildingShift(
+            feature=feature,
+            layer=fields.choice("layer", LAYERS),
+            east=east,
+            north=north,
+            source=f"authored/building-shifts/{path.name}#{feature}",
+        )
+        fields.take("note", str, default="")
+        fields.done()
+
+
+@dataclass(frozen=True)
 class Authored:
     """The directory that holds all of it."""
 
@@ -601,6 +641,11 @@ class Authored:
 
     def shift_areas(self) -> list[ShiftArea]:
         return check_shift_areas(self._read("registration", ".geojson", read_shift_areas))
+
+    def building_shifts(self) -> list[BuildingShift]:
+        found = self._read("building-shifts", ".json", read_building_shifts)
+        _check_names([each.feature for each in found], "shifts of a building")
+        return found
 
     def edits(self, plan: Plan) -> list[TerrainEdit]:
         """The terrain edits of a reconstruction, in the order that they apply."""

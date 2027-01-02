@@ -24,7 +24,7 @@ import {
 	vec3,
 } from "three/tsl";
 import { DETAIL_SIZE } from "../streaming/detail-textures.ts";
-import { COVER, FASCIA, OPENING, TRIM, WALL } from "../streaming/house-rules.ts";
+import { COVER, FASCIA, OPENING, TRIM, WALL, WALL_COLOURS } from "../streaming/house-rules.ts";
 import { HOUSE_LAYERS } from "../streaming/house-textures.ts";
 
 /** A colour as a constant, in the linear light that lighting works in. */
@@ -56,9 +56,13 @@ const LAYER = Object.fromEntries(HOUSE_LAYERS.map((name, k) => [name, k])) as Re
 /** Mean of the texture's channels that are about a middle value. */
 const MIDDLE = 128 / 255;
 const MORTAR = colour("#aba08f");
-const LIME = colour("#b5ad9b");
-const FLINT = colour("#62676b");
+const LIME = colour("#a29b8b");
+const FLINT = colour("#62645f");
+const ASHLAR = colour("#b3aa93");
 const PLINTH = colour("#98938a");
+const TARRED = colour("#3a3936");
+const CHALK = colour("#c3b9a0");
+const CONCRETE = colour("#96948c");
 const SILL = colour("#cfc6b2");
 const GLASS = colour("#1d242a");
 const SKY = colour("#93a7b6");
@@ -103,14 +107,19 @@ export function createHouseMaterial(
 			.toVar();
 		const isBanded = is(WALL.banded).toVar();
 		const isStone = is(WALL.stone).toVar();
-		const isWall = what.lessThanEqual(int(WALL.metal)).or(isStone).toVar();
+		const isFlint = is(WALL.flint).toVar();
+		const isChequer = is(WALL.chequer).toVar();
+		const isWall = what
+			.lessThanEqual(int(WALL.metal))
+			.or(what.greaterThanEqual(int(WALL.stone)))
+			.toVar();
 
 		// Every sample that depends on how far apart pixels are is taken before any branch.
 		const layer = select(
 			is(WALL.brick).or(isStone),
 			int(LAYER.brick),
 			select(
-				isBanded,
+				isBanded.or(isFlint).or(isChequer),
 				int(LAYER.flint),
 				select(
 					isRoof.and(what.lessThan(int(COVER.slate))),
@@ -149,17 +158,25 @@ export function createHouseMaterial(
 		const boarded = smoothstep(BOARD * 0.8, BOARD * 0.25, fwidth(v)).toVar();
 
 		const light = near.x.sub(MIDDLE).mul(2).toVar();
+		// Narrow from side to side and long down the wall, as what runs down it is.
+		const runs = sample(vec2(u.div(1.3).add(tint), v.div(9)), int(LAYER.plaster))
+			.w.mul(1.5)
+			.clamp()
+			.toVar();
 		const stain = broad.x.sub(MIDDLE).mul(2).toVar();
 		const face = vec3(0).toVar();
 		const bump = float(0).toVar();
 		const slope = vec2(near.yz.sub(MIDDLE).mul(2)).toVar();
 		const brickwork = mix(
-			among(tint, "#98634d", "#8f5846", "#7a4b40", "#977159").mul(
-				brick.x.sub(MIDDLE).mul(2).add(1),
-			),
+			among(tint, ...Object.values(WALL_COLOURS.brick)).mul(brick.x.sub(MIDDLE).mul(2).add(1)),
 			MORTAR,
 			brick.w.mul(0.7),
 		).toVar();
+
+		const flints = mix(LIME, FLINT, near.w.mul(0.8)).mul(light.mul(0.9).add(1)).toVar();
+		const ashlar = ASHLAR.mul(brick.x.sub(MIDDLE).mul(0.5).add(1))
+			.mul(stain.mul(0.25).add(1))
+			.toVar();
 
 		If(is(WALL.brick), () => {
 			face.assign(brickwork);
@@ -167,21 +184,92 @@ export function createHouseMaterial(
 		})
 			.ElseIf(is(WALL.render), () => {
 				face.assign(
-					among(tint, "#c9c5bb", "#c4bdac", "#c2b595", "#bfa26c", "#7089a8").mul(
-						light.mul(0.35).add(1),
-					),
+					among(tint, ...Object.values(WALL_COLOURS.render))
+						.mul(light.mul(0.35).add(1))
+						// Green where the damp stays, and grey where rain runs down.
+						.mul(mix(vec3(1), vec3(0.9, 0.93, 0.84), near.w.mul(stain.add(0.5).clamp())))
+						.mul(
+							smoothstep(0.15, 0.7, runs)
+								.mul(smoothstep(1.2, 0, below))
+								.mul(0.13)
+								.oneMinus(),
+						),
 				);
+				// Some have a plinth painted black.
+				const tarred = smoothstep(blur, blur.negate(), v.sub(0.42)).mul(
+					select(fract(tint.mul(3.7).add(long.mul(0.37))).lessThan(0.3), float(1), float(0)),
+				);
+				face.assign(mix(face, TARRED, tarred));
 				bump.assign(0.25);
 			})
 			.ElseIf(isBanded, () => {
-				// Two or three courses of brick to each band of flint, and brick at the corners.
-				const band = fract(v.div(0.62));
-				const edge = blur.mul(0.7).add(0.02);
-				const inBand = smoothstep(edge.negate(), edge, band.sub(0.72).mul(0.62));
-				const corner = smoothstep(edge, edge.negate(), u.min(long.sub(u)).sub(0.33));
-				const flints = mix(LIME, FLINT, near.w.mul(0.75)).mul(light.mul(0.9).add(1));
+				// Two or three courses of brick, and then a broad band of flint, never quite even.
+				const wander = broad.x.sub(MIDDLE).mul(0.1);
+				const deep = float(0.84).add(shade.mul(0.3));
+				const band = fract(v.add(wander).div(deep));
+				const edge = blur.mul(0.7).add(0.015);
+				const inBand = smoothstep(edge.negate(), edge, band.sub(0.8).mul(deep));
+				const course = fract(v.div(0.308)).greaterThan(0.5);
+				const corner = smoothstep(
+					edge,
+					edge.negate(),
+					u.min(long.sub(u)).sub(select(course, float(0.34), float(0.23))),
+				);
 				face.assign(mix(flints, brickwork, inBand.max(corner)));
-				bump.assign(0.6);
+				bump.assign(0.45);
+			})
+			.ElseIf(isFlint, () => {
+				const course = fract(v.div(0.62)).greaterThan(0.5);
+				const edge = blur.mul(0.7).add(0.012);
+				const corner = smoothstep(
+					edge,
+					edge.negate(),
+					u.min(long.sub(u)).sub(select(course, float(0.52), float(0.3))),
+				);
+				// A piece of stone here and there among the flints.
+				const odd = smoothstep(0.35, 0.6, stain).mul(0.35);
+				face.assign(mix(flints, ashlar, corner.max(odd)));
+				bump.assign(0.45);
+			})
+			.ElseIf(isChequer, () => {
+				const size = 0.3;
+				const [i, j] = [u.div(size * 1.25), v.add(broad.x.mul(0.04)).div(size)];
+				const gap = blur.add(0.012);
+				const near = fract(i)
+					.min(fract(i).oneMinus())
+					.mul(size * 1.25)
+					.min(fract(j).min(fract(j).oneMinus()).mul(size));
+				const odd = fract(i.floor().add(j.floor()).mul(0.5)).greaterThan(0.25);
+				// From far off they run into one grey.
+				const clear = smoothstep(size, size * 0.3, blur);
+				const squares = mix(mix(flints, ashlar, 0.5), select(odd, ashlar, flints), clear);
+				const joint = smoothstep(gap, 0, near).mul(0.35).mul(clear);
+				face.assign(mix(squares, LIME, joint));
+				bump.assign(0.35);
+			})
+			.ElseIf(is(WALL.daub), () => {
+				face.assign(CHALK.mul(light.mul(0.5).add(1)).mul(stain.mul(0.35).add(1)));
+				bump.assign(0.7);
+			})
+			.ElseIf(is(WALL.concrete), () => {
+				const lift = smoothstep(blur.add(0.02), 0, abs(fract(v.div(1.2)).sub(0.5).mul(1.2)));
+				face.assign(
+					CONCRETE.mul(light.mul(0.5).add(1))
+						.mul(stain.mul(0.4).add(1))
+						.mul(lift.mul(0.12).oneMinus())
+						.mul(runs.mul(0.16).oneMinus()),
+				);
+				bump.assign(0.2);
+			})
+			.ElseIf(is(WALL.panel), () => {
+				const seam = smoothstep(0.1, 0, fract(v.div(0.24))).mul(smoothstep(0.24, 0.07, fwidth(v)));
+				const shell = among(tint, ...Object.values(WALL_COLOURS.panel))
+					.mul(light.mul(0.12).add(1))
+					.mul(seam.mul(0.14).oneMinus());
+				// The skirt that hides its wheels.
+				const skirt = smoothstep(blur, blur.negate(), v.sub(0.5));
+				face.assign(mix(shell, PLINTH.mul(0.62), skirt));
+				bump.assign(0.05);
 			})
 			.ElseIf(is(WALL.weatherboard), () => {
 				const line = smoothstep(0.16, 0, board).mul(boarded).mul(0.5);
@@ -224,15 +312,27 @@ export function createHouseMaterial(
 						),
 					),
 				);
-				const old = select(is(COVER.grey_tile), float(0.1), float(0.55));
-				const laid = mix(tiles, LICHEN, near.w.mul(old).mul(stain.mul(1.5).add(0.5).clamp()));
+				const old = select(is(COVER.grey_tile), float(0.12), float(0.6).add(shade.mul(0.3)));
+				// Away from the sun, and along the ridge, more grows on it.
+				const away = normal.z.negate().mul(1.4).clamp().mul(0.55).add(0.45);
+				const ridge = smoothstep(1.1, 0, v.negate()).mul(0.3);
+				const patch = stain.mul(1.7).add(0.35).clamp();
+				const mixed = tiles.mul(
+					mix(vec3(0.86, 0.9, 0.94), vec3(1.12, 1.04, 0.96), broad.w.add(stain.mul(0.5)).clamp()),
+				);
+				const grown = mix(mixed, LICHEN, near.w.mul(old).mul(patch.mul(away).add(ridge)));
+				const laid = mix(grown, MOSS, smoothstep(0.35, 0.9, patch.mul(away)).mul(old).mul(0.45));
 				face.assign(laid.mul(light.add(1)).mul(stain.mul(0.5).add(1)));
 				bump.assign(0.8);
 				If(is(COVER.thatch), () => {
-					const straw = among(tint, "#6a604d", "#5a5347", "#766a50", "#625a4c");
+					// It goes grey in a few years, unevenly.
+					const straw = among(tint, "#756a55", "#6a6254", "#80735a", "#6e6657");
 					face.assign(
-						mix(straw, MOSS, near.w.mul(0.3)).mul(light.add(1)).mul(stain.mul(0.4).add(1)),
+						mix(straw, MOSS, near.w.mul(0.22).mul(away))
+							.mul(light.mul(0.8).add(1))
+							.mul(stain.mul(0.35).add(1)),
 					);
+					bump.assign(0.5);
 				})
 					.ElseIf(is(COVER.metal), () => {
 						face.assign(
@@ -253,7 +353,9 @@ export function createHouseMaterial(
 						bump.assign(0.1);
 					});
 				// A row of half-round tiles along the ridge, or a cap of straw.
-				const deep = select(is(COVER.thatch), float(0.55), float(0.13));
+				// The cap of a thatched one is cut in points along its lower edge.
+				const points = abs(fract(u.div(0.62)).sub(0.5)).mul(0.44);
+				const deep = select(is(COVER.thatch), float(0.62).add(points), float(0.13));
 				const capped = select(is(COVER.felt).or(is(COVER.metal)), float(0), float(1));
 				const cap = smoothstep(blur, blur.negate(), v.negate().sub(deep)).mul(capped);
 				const line = smoothstep(blur.add(0.04), 0, abs(v.negate().sub(deep))).mul(capped);
@@ -305,7 +407,13 @@ export function createHouseMaterial(
 				const random = hash(bay.add(level.mul(17)).add(tint.mul(4096).floor())).toVar();
 				const isModern = isKind(OPENING.modern).toVar();
 				const isChurch = isKind(OPENING.church).toVar();
-				const isHall = isKind(OPENING.hall).or(isChurch).toVar();
+				const isSash = isKind(OPENING.sash).toVar();
+				const isRound = isKind(OPENING.round).toVar();
+				const isCaravan = isKind(OPENING.caravan).toVar();
+				const isBelfry = isKind(OPENING.belfry).toVar();
+				const isSteel = isKind(OPENING.steel).toVar();
+				/** The only one in its wall, which for a church is the great one over the altar. */
+				const isAlone = bays.lessThan(1.5).toVar();
 				// Only the ground floor of a shop has shop windows.
 				const isShop = isKind(OPENING.shop).and(level.equal(0)).toVar();
 				const isPlain = isKind(OPENING.plain).toVar();
@@ -326,7 +434,23 @@ export function createHouseMaterial(
 						select(
 							isShop,
 							wide.mul(0.5).sub(0.16),
-							select(isModern, float(0.66), select(isHall, float(0.42), float(0.5))),
+							select(
+								isModern,
+								select(hash(tint.mul(977).floor()).lessThan(0.4), float(0.86), float(0.62)),
+								select(
+									isChurch,
+									select(isAlone, float(1.05), float(0.52)),
+									select(
+										isCaravan,
+										select(isAlone, float(1.1), float(0.55)),
+										select(
+											isBelfry.or(isSash).or(isRound),
+											float(0.46),
+											select(isKind(OPENING.small), float(0.34), float(0.5)),
+										),
+									),
+								),
+							),
 						),
 					),
 				)
@@ -335,15 +459,43 @@ export function createHouseMaterial(
 				const sill = select(
 					isDoor,
 					float(-1),
-					select(isShop, float(0.5), select(isHall, float(1.25), room.mul(0.36).min(0.95))),
+					select(
+						isShop,
+						float(0.38),
+						select(
+							isChurch,
+							storey.mul(0.36).min(1.9),
+							select(
+								isCaravan,
+								float(1.35),
+								select(
+									isBelfry,
+									float(1.7),
+									select(isSash.or(isRound), room.mul(0.3).min(0.8), room.mul(0.36).min(0.95)),
+								),
+							),
+						),
+					),
 				).toVar();
 				const head = select(
 					isWide,
 					storey.sub(0.35).min(select(isKind(OPENING.shed), float(4.2), float(2.1))),
 					select(
-						isHall.and(isDoor.not()),
-						storey.sub(0.45).min(4.2),
-						room.sub(room.mul(0.13)).min(2.08),
+						isChurch,
+						storey.sub(0.4),
+						select(
+							isShop,
+							float(2.42),
+							select(
+								isBelfry,
+								float(3.5),
+								select(
+									isRound.and(isDoor.not()),
+									room.sub(room.mul(0.13)).min(3.1),
+									room.sub(room.mul(0.13)).min(select(isCaravan, float(2.35), float(2.08))),
+								),
+							),
+						),
 					),
 				).toVar();
 				const there = level
@@ -351,7 +503,9 @@ export function createHouseMaterial(
 					.and(level.lessThan(opening.z.add(0.5).floor()))
 					.and(half.greaterThan(0.15))
 					// Old houses were never so regular.
-					.and(isPlain.and(isDoor.not()).not())
+					.and(isPlain.or(isSteel).and(isDoor.not()).not())
+					// A small window at the end of a house lights the stairs, at the top of them.
+					.and(isKind(OPENING.small).and(opening.z.greaterThan(1.5)).and(level.lessThan(0.5)).not())
 					.and(isKind(OPENING.cottage).and(isDoor.not()).and(random.lessThan(0.13)).not());
 				// A church's come to a point.
 				const point = y
@@ -360,7 +514,21 @@ export function createHouseMaterial(
 					.mul(0.55);
 				const aside = abs(x)
 					.sub(half)
-					.add(select(isChurch.and(isDoor.not()), point, float(0)))
+					.add(select(isChurch.or(isBelfry).and(isDoor.not()), point, float(0)))
+					.add(
+						// The head of a round one is half a circle.
+						select(
+							isRound,
+							half.sub(
+								half
+									.mul(half)
+									.sub(y.sub(head.sub(half)).max(0).pow(2))
+									.max(0)
+									.sqrt(),
+							),
+							float(0),
+						),
+					)
 					.toVar();
 				/** In metres out of the opening. */
 				const out = aside.max(sill.sub(y)).max(y.sub(head)).toVar();
@@ -378,8 +546,21 @@ export function createHouseMaterial(
 					.mul(around);
 				const lintel = strip(head, head.add(0.21), 0.1).mul(around);
 				const isBrick = is(WALL.brick).or(isBanded);
+				const isOld = isSash.or(isKind(OPENING.cottage));
 				const header = select(isBrick, brickwork.mul(0.84), face);
-				face.assign(mix(mix(face, header, lintel), SILL, ledge.mul(0.85)));
+				// Rain that drips from the ends of a sill leaves a stain below it.
+				const drip = smoothstep(0.85, 0, sill.sub(y))
+					.mul(select(y.lessThan(sill), float(1), float(0)))
+					.mul(smoothstep(0.1, 0.02, abs(abs(x).sub(half))))
+					.mul(select(is(WALL.render), float(0.2), float(0.08)))
+					.mul(select(isDoor, float(0), around));
+				face.mulAssign(drip.oneMinus());
+				const bare = isCaravan.or(isBelfry).or(isKind(OPENING.steel));
+				const dressing = select(isFlint.or(isChequer).or(isStone), ashlar, header);
+				const surround = select(isChurch, strip(sill.sub(0.05), head, 0.14).mul(around), lintel);
+				const sillColour = select(isOld.and(isBrick), header, SILL);
+				const dressed = mix(mix(face, dressing, surround), sillColour, ledge.mul(0.85));
+				face.assign(select(bare, face, dressed));
 
 				// Bars are fainter from far off, as a pixel has more than a bar in it.
 				const bar = (off: Node<"float">, thick: number) =>
@@ -389,13 +570,48 @@ export function createHouseMaterial(
 				const tall = head.sub(sill);
 				const up = y.sub(sill).div(tall);
 				const frame = smoothstep(soft.negate(), soft, out.add(0.075)).toVar();
+				// Stone tracery in a church, and two frames that slide in a sash.
+				const mullions = bar(
+					fract(x.div(0.62).add(select(isAlone, float(0), float(0.5))))
+						.sub(0.5)
+						.mul(0.62),
+					0.05,
+				);
+				const grid = bar(
+					fract(x.div(half.mul(2)).mul(3).add(0.5))
+						.sub(0.5)
+						.mul(half.mul(0.667)),
+					0.011,
+				)
+					.max(bar(up.sub(0.5).mul(tall), 0.026))
+					.max(bar(up.sub(0.25).mul(tall), 0.011))
+					.max(bar(up.sub(0.75).mul(tall), 0.011));
+				const casement = bar(x, 0.045).max(
+					bar(up.sub(0.62).mul(tall), 0.013).mul(select(shade.lessThan(0.5), float(1), float(0))),
+				);
 				const panes = select(
-					isShop.or(isModern),
-					bar(x.sub(half.mul(0.12)), 0.04).max(bar(y.sub(head.sub(0.38)), 0.025)),
-					bar(x, 0.04)
-						.max(bar(abs(x).sub(half.mul(0.5)), 0.014))
-						.max(bar(up.sub(0.34).mul(tall), 0.014))
-						.max(bar(up.sub(0.67).mul(tall), 0.012)),
+					isShop,
+					bar(fract(x.div(half)).sub(0.5).mul(half), 0.022).max(bar(y.sub(head.sub(0.42)), 0.022)),
+					select(
+						isModern.or(isCaravan),
+						bar(x.sub(half.mul(0.12)), 0.032).max(bar(y.sub(head.sub(0.34)), 0.022)),
+						select(
+							isChurch,
+							mullions,
+							select(
+								isSash.or(isRound),
+								grid,
+								select(
+									shade.lessThan(0.62),
+									casement,
+									bar(x, 0.04)
+										.max(bar(abs(x).sub(half.mul(0.5)), 0.014))
+										.max(bar(up.sub(0.34).mul(tall), 0.014))
+										.max(bar(up.sub(0.67).mul(tall), 0.012)),
+								),
+							),
+						),
+					),
 				);
 				const view = viewer.sub(positionWorld).normalize();
 				const glance = view.dot(normal).abs().oneMinus().pow(3);
@@ -408,8 +624,21 @@ export function createHouseMaterial(
 				const drawnBack = smoothstep(half.mul(0.72), half.mul(0.8), abs(x)).mul(
 					select(random.greaterThan(0.45), float(0.5), float(0)),
 				);
-				const white = vec3(0.74, 0.73, 0.69);
-				const window = mix(mix(glass, SILL.mul(0.6), drawnBack), white, frame.max(panes));
+				// Most frames are white. Some are stained, and those of a church are of its stone.
+				const white = select(
+					isChurch,
+					ASHLAR.mul(0.9),
+					among(fract(shade.mul(5.3)), "#dcdad2", "#dad7cd", "#d8d5cb", "#d2cdbd", "#5a4331"),
+				);
+				const curtain = select(isChurch.or(isShop).or(isRound), float(0), drawnBack);
+				const slats = smoothstep(0.1, 0.9, fract(y.div(0.17)))
+					.mul(0.35)
+					.add(0.28);
+				const window = mix(
+					mix(mix(glass, SILL.mul(0.6), curtain), white, frame.max(panes)),
+					TARRED.mul(slats.mul(2)),
+					select(isBelfry, float(1), float(0)),
+				);
 				const paint = among(
 					select(isModern, tint.mul(0.45), shade),
 					"#d8d6cf",
@@ -429,18 +658,19 @@ export function createHouseMaterial(
 						.sub(0.24)
 						.max(abs(y.sub(1.62)).sub(0.2)),
 				);
-				const door = select(isWide, shutter, mix(paint, GLASS, light.mul(0.8))).mul(
+				const pane = smoothstep(
+					soft,
+					soft.negate(),
+					abs(x).sub(0.34).max(y.sub(1.95)).max(y.sub(0.3).negate()),
+				);
+				const shopDoor = mix(paint, glass, pane);
+				const plain = select(isSteel, vec3(0.17, 0.21, 0.18), mix(paint, GLASS, light.mul(0.8)));
+				const door = select(isWide, shutter, select(isKind(OPENING.shop), shopDoor, plain)).mul(
 					frame.mul(0.25).oneMinus(),
 				);
 				// It is set back, so the top of it is in shadow.
 				const reveal = smoothstep(0.16, 0, head.sub(y)).mul(0.5).oneMinus();
 				face.assign(mix(face, select(isDoor, door, window).mul(reveal), inside));
-				// The board over the windows of a shop, from end to end.
-				const sign = smoothstep(soft, soft.negate(), abs(v.sub(2.58)).sub(0.24)).mul(
-					smoothstep(soft.negate(), soft, u.min(long.sub(u)).sub(0.2)),
-				);
-				const isBoarded = isKind(OPENING.shop).and(storey.greaterThan(2.7));
-				face.assign(mix(face, fasciaOf(shade), sign.mul(select(isBoarded, float(1), float(0)))));
 				bump.mulAssign(inside.oneMinus());
 			});
 		});

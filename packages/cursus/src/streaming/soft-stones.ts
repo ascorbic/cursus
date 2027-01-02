@@ -9,7 +9,8 @@ import {
 	surfaceOf,
 	triangulate,
 } from "./solid-mesh.ts";
-import { centroid, solidShape } from "./solid-shape.ts";
+import { centroid } from "./roof-shape.ts";
+import { solidShape } from "./solid-shape.ts";
 
 /** How finely stones are made: `fine` is for close by, and `coarse` for further off. */
 export type StoneForm = "fine" | "coarse";

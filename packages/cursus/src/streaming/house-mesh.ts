@@ -8,11 +8,30 @@ import {
 	FASCIA,
 	OPENING,
 	storeysOf,
+	tintOf,
 	TRIM,
 	WALL,
 } from "./house-rules.ts";
 import { postCorners, postsOf } from "./canopy-posts.ts";
-import { polygonDistance } from "./polygon.ts";
+import { polygonDistance, ringArea } from "./polygon.ts";
+import { Builder, frameAt } from "./house-builder.ts";
+import { BLANK, type Openings } from "./house-openings.ts";
+import {
+	addBattlements,
+	addBayWindow,
+	addBench,
+	addBoard,
+	addButtress,
+	addChimneys,
+	addDormers,
+	addDownpipe,
+	addHangingSign,
+	addPorch,
+	addPriceSign,
+	addPumps,
+	addChurchDoor,
+	TIMBER,
+} from "./house-parts.ts";
 import { heightOn, type RoofPart, roofHeight, topOf, underSlope } from "./roof-shape.ts";
 import { fill, wallTop } from "./roof-shell.ts";
 import { belongs, boundingSphere, FOOTING, type SolidMeshData, triangulate } from "./solid-mesh.ts";
@@ -61,10 +80,12 @@ interface Edge {
 
 /** In centimetres: how far roofs stick out at the eaves and at the ends, and how thick they are. */
 const OVERHANG = {
-	thatch: { eaves: 42, end: 26, thick: 32 },
+	thatch: { eaves: 40, end: 24, thick: 38 },
 	felt: { eaves: 8, end: 8, thick: 22 },
 	metal: { eaves: 14, end: 10, thick: 12 },
 	tiles: { eaves: 30, end: 14, thick: 17 },
+	// Bare feet of rafters, and tiles bedded on the wall at the ends, with no boards.
+	old: { eaves: 20, end: 6, thick: 8 },
 } as const;
 
 /** How far a canopy goes past its posts is in its footprint, so this only gives it an edge. */
@@ -76,9 +97,32 @@ interface Overhang {
 	thick: number;
 }
 
-function overhang({ dress, building }: House, part: RoofPart): Overhang {
+/** A roof over pumps has a deep edge, which is the sign of the place. */
+const thicknessOf = ({ building, pumps }: House, part: RoofPart) =>
+	pumps ? Math.max(95, part.eaves - building.minHeight) : part.eaves - building.minHeight;
+
+/** Whether a part of a church is its tower, which is small for how high it stands. */
+function isTower({ building, parts, dress }: House, part: RoofPart): boolean {
+	if (dress.kind !== "church" || parts.length < 2 || building.open) return false;
+	const level = part.form === "flat" || (part.form === "hipped" && part.ridge - part.eaves > 250);
+	const others = parts.filter((other) => other !== part);
+	const around = ringArea(part.rings[0]!) / 1e4;
+	return (
+		level &&
+		around < 90 &&
+		part.eaves > 600 &&
+		others.every(({ eaves, ridge }) => part.eaves > (eaves + ridge) / 2)
+	);
+}
+
+function overhang(house: House, part: RoofPart): Overhang {
+	const { dress, building } = house;
 	const { cover } = dress;
-	if (building.open) return { eaves: LIP, end: LIP, thick: part.eaves - building.minHeight };
+	if (building.open) return { eaves: LIP, end: LIP, thick: thicknessOf(house, part) };
+	if (isTower(house, part)) return { eaves: 4, end: 4, thick: 12 };
+	if (dress.age === "old" && !dress.paleTrim && cover !== "thatch" && cover !== "felt") {
+		return OVERHANG.old;
+	}
 	return cover === "thatch" || cover === "felt" || cover === "metal"
 		? OVERHANG[cover]
 		: OVERHANG.tiles;
@@ -152,49 +196,106 @@ function spread(edges: readonly Edge[]): Position[] {
 	});
 }
 
-interface Openings {
-	kind: number;
-	bays: number;
-	storeys: number;
-	door: number;
-	/** In centimetres. */
-	storey: number;
+/** A stretch of wall: a whole side of a part, or as much of it as one home has. */
+interface Stretch extends Edge {
+	/** Which home it is of, or 0. */
+	home: number;
+	/** Whether it has the front door of something. */
+	front: boolean;
 }
 
-const BLANK: Openings = { kind: OPENING.none, bays: 0, storeys: 0, door: 0, storey: 250 };
+/** In centimetres: how low eaves are for the floor above to need windows of its own in the roof. */
+const LOW_EAVES = 425;
+
+/** Whether the upper windows of a part break its eaves, as there is no room for them beneath. */
+function hasHalfDormers(house: House, part: RoofPart): boolean {
+	return (
+		house.dress.kind === "house" &&
+		part === house.parts[0] &&
+		house.dress.storeys === 2 &&
+		part.eaves < LOW_EAVES
+	);
+}
 
 /** What windows and doors a wall has. */
-function openingsOf(house: House, part: RoofPart, edge: Edge, front: boolean): Openings {
+function openingsOf(house: House, part: RoofPart, edge: Stretch): Openings {
 	const { dress, building } = house;
+	const { front } = edge;
 	const metres = edge.length / 100;
 	if (edge.beside !== "open") return BLANK;
 	const at = (salt: number) =>
-		chance(`${building.id}/${Math.round(edge.out[0] * 2)}/${Math.round(edge.out[1] * 2)}`, salt);
+		chance(
+			`${building.id}/${Math.round(edge.out[0] * 2)}/${Math.round(edge.out[1] * 2)}/${edge.home}`,
+			salt,
+		);
 	const main = part === house.parts[0];
-	const storeys = main ? dress.storeys : storeysOf(building, part.eaves / 100);
+	const storeys = hasHalfDormers(house, part)
+		? 1
+		: main
+			? dress.storeys
+			: storeysOf(building, part.eaves / 100);
 	const storey = Math.min(part.eaves / storeys, 330);
 	const some = (kind: number, bays: number, door = front ? 1 + Math.floor(at(1) * bays) : 0) =>
 		bays > 0 ? { kind, bays: Math.min(bays, 255), storeys, door, storey } : BLANK;
+	const old = dress.age === "old";
+	// Each home has windows of its own, and most old ones have bars.
+	const style = old
+		? building.details.includes("sash_windows") || at(6) < 0.45
+			? OPENING.sash
+			: OPENING.cottage
+		: OPENING.modern;
 	switch (dress.kind) {
-		case "outbuilding":
+		case "garage":
 			if (!front || metres < 2.2) return BLANK;
 			return { ...some(OPENING.garage, Math.max(1, Math.round(metres / 3.4))), storeys: 1 };
+		case "outbuilding":
+			if (!front || metres < 1.6) return BLANK;
+			return { ...some(OPENING.plain, Math.max(1, Math.round(metres / 7))), storeys: 1 };
+		case "bunker":
+			if (!front || metres < 1.6) return BLANK;
+			return { ...some(OPENING.steel, 1), storeys: 1 };
+		case "hut":
+			return front ? { ...some(OPENING.plain, 1), storeys: 1 } : BLANK;
+		case "caravan":
+			return {
+				kind: OPENING.caravan,
+				bays: Math.max(1, Math.round(metres / 2.1)),
+				storeys: 1,
+				door: front ? Math.max(1, Math.round(metres / 4.2)) : 0,
+				storey: 260,
+			};
 		case "barn":
 		case "shed": {
 			if (!front || metres < (dress.kind === "barn" ? 3 : 6)) return BLANK;
 			const bays = Math.max(1, Math.floor(metres / 9));
 			return { kind: OPENING.shed, bays, storeys: 1, door: 1, storey: Math.min(part.eaves, 480) };
 		}
+		case "church": {
+			if (metres < 2.4 || part.eaves < 220 || isTower(house, part)) return BLANK;
+			// One large window in an end, and a few along the sides.
+			const bays = edge.end ? 1 : Math.max(1, Math.round(metres / 4.4));
+			const storey = Math.min(part.eaves + (edge.end ? 90 : 0), 560);
+			return { kind: OPENING.church, bays, storeys: 1, door: 0, storey };
+		}
+		case "chapel": {
+			if (metres < 3) return BLANK;
+			const bays = edge.end ? (metres > 6 ? 3 : 1) : Math.max(1, Math.round(metres / 3.6));
+			const floors = Math.min(2, Math.max(1, Math.round(part.eaves / 340)));
+			const high = Math.min(part.eaves / floors, 400);
+			return {
+				kind: OPENING.round,
+				bays,
+				storeys: floors,
+				door: front ? Math.ceil(bays / 2) : 0,
+				storey: high,
+			};
+		}
 		case "hall":
 			if (metres < 3) return BLANK;
 			return {
-				...some(
-					building.use === "church" || building.use === "chapel" ? OPENING.church : OPENING.hall,
-					Math.round(metres / 3.4),
-				),
+				...some(old ? OPENING.sash : OPENING.modern, Math.max(1, Math.round(metres / 3))),
 				storeys: 1,
-				// Its windows go most of the way up the wall.
-				storey: Math.min(part.eaves, 500),
+				storey: Math.min(part.eaves, 300),
 			};
 		case "utility":
 			if (!front || metres < 1.4) return BLANK;
@@ -204,60 +305,81 @@ function openingsOf(house: House, part: RoofPart, edge: Edge, front: boolean): O
 			return BLANK;
 		case "shop":
 			if (front && metres > 2.5) {
-				const bays = Math.max(metres < 5 ? 1 : 2, Math.round(metres / 3.2));
-				return some(OPENING.shop, bays);
+				const bays = Math.max(metres < 4 ? 1 : 2, Math.round(metres / 2.9));
+				return some(OPENING.shop, bays, at(1) < 0.5 ? 1 : bays);
 			}
-			if (metres < 2.5 || at(2) < 0.4) return BLANK;
+			if (metres < 2.5 || at(2) < (edge.end ? 0.7 : 0.4)) return BLANK;
 			return some(OPENING.modern, Math.max(1, Math.round(metres / 5)), 0);
 		case "block":
+			// A stair or a passage has a window at the end of a block, and no room has one.
+			if (edge.end && !front) return some(OPENING.modern, metres > 5 && at(2) < 0.6 ? 1 : 0);
 			return some(OPENING.modern, metres < 2.5 ? 0 : Math.round(metres / 3));
 		case "house": {
-			const kind = dress.estate ? OPENING.modern : OPENING.cottage;
 			if (metres < 1.7) return BLANK;
 			if (edge.end && !front) {
-				return some(kind, at(2) < 0.5 ? 0 : metres > 7 && at(3) < 0.4 ? 2 : 1);
+				// Most have a chimney behind them, or stairs.
+				const one = some(OPENING.small, at(2) < 0.35 && metres > 4 ? 1 : 0);
+				return one;
 			}
-			return some(kind, Math.max(1, Math.round(metres / (2.5 + 0.7 * at(4)))));
+			if (house.dress.homes > 1 && main) {
+				const bays = Math.max(metres < 3.2 ? 1 : 2, Math.round(metres / 2.9));
+				// Doors of two homes are mostly side by side.
+				return some(style, bays, front ? (edge.home % 2 ? 1 : bays) : 0);
+			}
+			const bays = Math.max(1, Math.round(metres / ((old ? 2.7 : 3.1) + 0.7 * at(4))));
+			// An old house with three or five windows across has its door in the middle.
+			const middle = front && old && bays % 2 === 1 && at(5) < 0.7;
+			return middle ? some(style, bays, (bays + 1) / 2) : some(style, bays);
 		}
 	}
 }
 
-/** Builds the meshes that `createHouseMaterial` draws. */
-class Builder {
-	readonly positions: number[] = [];
-	readonly normals: number[] = [];
-	readonly places: number[] = [];
-	readonly fabrics: number[] = [];
-	readonly openings: number[] = [];
-	readonly index: number[] = [];
-	#fabric: number[] = [];
-	#opening: number[] = [];
+/** Where one home ends and the next starts, along the ridge from the middle of a part. */
+function partiesOf({ dress, parts }: House): { at: number[]; middle: number } {
+	const [main] = parts as [RoofPart];
+	const values = main.rings[0]!.map(([x, y]) => x * main.along[0] + y * main.along[1]);
+	const [low, high] = [Math.min(...values), Math.max(...values)];
+	const middle = (low + high) / 2;
+	const at = [];
+	for (let k = 1; k < dress.homes; k++) at.push(((high - low) * k) / dress.homes - middle + low);
+	return { at, middle };
+}
 
-	/** What the vertices after this are made of. */
-	set(fabric: number, tint: number, pale: boolean, openings: Openings = BLANK): void {
-		this.#fabric = [
-			fabric,
-			Math.floor(tint * 255.99),
-			Math.min(255, Math.round(openings.storey / 2)),
-			pale ? 255 : 0,
-		];
-		this.#opening = [openings.kind, openings.bays, openings.storeys, openings.door];
+/** A side of a building cut into what each home has of it. */
+function stretchesOf(house: House, part: RoofPart, edge: Edge, front: boolean): Stretch[] {
+	const whole = { ...edge, home: 0, front };
+	if (house.dress.homes < 2 || part !== house.parts[0]) return [whole];
+	const { at, middle } = partiesOf(house);
+	const along = ([x, y]: Position) => x * part.along[0] + y * part.along[1] - middle;
+	const [start, end] = [along(edge.from), along(edge.to)];
+	const homeAt = (place: number) => at.filter((each) => each < place).length;
+	if (edge.end || Math.abs(end - start) < 1) {
+		return [{ ...whole, home: homeAt((start + end) / 2) }];
 	}
+	const cuts = at
+		.map((each) => (each - start) / (end - start))
+		.filter((t) => t * edge.length > 60 && (1 - t) * edge.length > 60)
+		.sort((a, b) => a - b);
+	const ends = [0, ...cuts, 1];
+	return ends.slice(1).map((t, k) => ({
+		...whole,
+		from: between(edge.from, edge.to, ends[k]!),
+		to: between(edge.from, edge.to, t),
+		length: edge.length * (t - ends[k]!),
+		home: homeAt(start + ((ends[k]! + t) / 2) * (end - start)),
+	}));
+}
 
-	add(
-		[east, north]: Position,
-		height: number,
-		normal: readonly number[],
-		place: readonly [number, number, number, number],
-	): number {
-		this.positions.push(east / 100, height / 100, -north / 100);
-		for (const value of normal) this.normals.push(Math.round(value * 127));
-		this.normals.push(0);
-		this.places.push(...place);
-		this.fabrics.push(...this.#fabric);
-		this.openings.push(...this.#opening);
-		return this.positions.length / 3 - 1;
-	}
+/** What a home in a row has of its own: some paint their front, and not all of them. */
+function dressOf(house: House, home: number): Dress {
+	const { dress, building } = house;
+	if (dress.homes < 2 || dress.wall !== "render" || building.wallColour) return dress;
+	const at = chance(`${building.id}/${home}`, 14);
+	if (at > 0.45) return dress;
+	return {
+		...dress,
+		wallTint: tintOf("render", at < 0.18 ? "white" : at < 0.33 ? "cream" : "ivory")!,
+	};
 }
 
 function addWalls(
@@ -267,36 +389,131 @@ function addWalls(
 	edges: readonly Edge[],
 	front?: Edge,
 ) {
-	const { building, dress } = house;
-	for (const edge of edges) {
-		if (edge.length < 2) continue;
-		into.set(
-			WALL[dress.wall],
-			dress.wallTint,
-			dress.paleTrim,
-			openingsOf(house, part, edge, edge === front),
-		);
-		const normal = [edge.out[0], 0, -edge.out[1]];
-		const long = edge.length / 100;
-		const tops = wallTop(part, edge.from, edge.to);
-		const heights = tops.map((at) => roofHeight(part, at));
-		const foot = (at: Position, along: number, top: number) =>
-			into.add(at, building.base - FOOTING, normal, [
-				along,
-				-FOOTING / 100,
-				long,
-				(top + FOOTING) / 100,
-			]);
-		const first = foot(edge.from, 0, heights[0]!);
-		const second = foot(edge.to, long, heights.at(-1)!);
-		const upper = tops.map((at, k) => {
-			const along = Math.hypot(at[0] - edge.from[0], at[1] - edge.from[1]) / 100;
-			return into.add(at, building.base + heights[k]!, normal, [along, heights[k]! / 100, long, 0]);
-		});
-		into.index.push(first, second, upper.at(-1)!);
-		for (let n = upper.length - 1; n > 0; n--) into.index.push(first, upper[n]!, upper[n - 1]!);
+	const { building } = house;
+	const tower = isTower(house, part);
+	for (const side of edges) {
+		if (side.length < 2) continue;
+		for (const edge of stretchesOf(house, part, side, side === front)) {
+			const dress = dressOf(house, edge.home);
+			const openings = openingsOf(house, part, edge);
+			into.set(WALL[dress.wall], dress.wallTint, TIMBER.pale, openings);
+			const normal = [edge.out[0], 0, -edge.out[1]];
+			const long = edge.length / 100;
+			// What is over a church's tower's windows is a stretch of its own, to put slats in.
+			const top = tower ? part.eaves - 340 : undefined;
+			const tops = top === undefined ? wallTop(part, edge.from, edge.to) : [edge.from, edge.to];
+			const heights = tops.map((at) => top ?? roofHeight(part, at));
+			const foot = (at: Position, along: number, top: number) =>
+				into.add(at, building.base - FOOTING, normal, [
+					along,
+					-FOOTING / 100,
+					long,
+					(top + FOOTING) / 100,
+				]);
+			const first = foot(edge.from, 0, tower ? 900 : heights[0]!);
+			const second = foot(edge.to, long, tower ? 900 : heights.at(-1)!);
+			const upper = tops.map((at, k) => {
+				const along = Math.hypot(at[0] - edge.from[0], at[1] - edge.from[1]) / 100;
+				return into.add(at, building.base + heights[k]!, normal, [
+					along,
+					heights[k]! / 100,
+					long,
+					tower ? 9 : 0,
+				]);
+			});
+			into.index.push(first, second, upper.at(-1)!);
+			for (let n = upper.length - 1; n > 0; n--) {
+				into.index.push(first, upper[n]!, upper[n - 1]!);
+			}
+			if (top !== undefined) addBelfry(into, house, part, edge, top);
+			if (edge.beside === "open") addToWall(into, house, part, edge, openings);
+		}
 	}
 }
+
+/** The top of a tower, with a window full of slats on each side that is clear of the roofs. */
+function addBelfry(
+	into: Builder,
+	{ building, dress }: House,
+	part: RoofPart,
+	edge: Edge,
+	low: number,
+) {
+	const { from, to, out } = edge;
+	const long = edge.length / 100;
+	const openings: Openings = { kind: OPENING.belfry, bays: 1, storeys: 1, door: 0, storey: 420 };
+	into.set(WALL[dress.wall], dress.wallTint, TIMBER.pale, long > 2 ? openings : BLANK);
+	const normal = [out[0], 0, -out[1]];
+	const corner = (at: Position, along: number, height: number) =>
+		into.add(at, building.base + height, normal, [along, 1 + (height - low) / 100, long, 9]);
+	const [a, b] = [corner(from, 0, low), corner(to, long, low)];
+	const [c, d] = [corner(to, long, part.eaves), corner(from, 0, part.eaves)];
+	into.index.push(a, b, c, a, c, d);
+}
+
+/** What stands out from a stretch of wall. */
+function addToWall(
+	into: Builder,
+	house: House,
+	part: RoofPart,
+	edge: Stretch,
+	{ bays, door }: Openings,
+): void {
+	const { building, parts } = house;
+	const dress = dressOf(house, edge.home);
+	const { base, id } = building;
+	const main = part === parts[0];
+	const frame = (t: number) => frameAt(between(edge.from, edge.to, t), edge.out, base);
+	if (dress.kind === "church") {
+		if (edge.end || isTower(house, part) || part.eaves < 260 || bays < 2) return;
+		for (let k = 0; k <= bays; k++) {
+			const t = Math.min(0.97, Math.max(0.03, k / bays));
+			addButtress(into, frame(t), dress, part.eaves);
+		}
+		return;
+	}
+	if (dress.kind === "shop" && edge.front && bays > 0) {
+		if (part.eaves > 285)
+			addBoard(into, frame(0.5), dress.coverTint, edge.length / 2 - 12, 252, 52);
+		return;
+	}
+	if (dress.kind === "chapel" && edge.front && door) {
+		addPorch(into, frame((door - 0.5) / bays), { ...dress, porch: "hood" }, id);
+		return;
+	}
+	if (dress.kind !== "house") return;
+	if (main && (edge.front || !edge.end) && part.eaves > 220) {
+		// The roof hides the top of it.
+		const inset = 14 / Math.max(edge.length, 1);
+		if (edge.home % 2 === 0 && edge.length > 400)
+			addDownpipe(into, frame(inset), dress, part.eaves);
+	}
+	if (!edge.front || !bays || !door) return;
+	if (part.eaves > 265) addPorch(into, frame((door - 0.5) / bays), dress, id);
+	const wide = edge.length / bays;
+	if (dress.bayWindow && bays > 1 && wide > 185 && part.eaves > 285) {
+		const at = door === bays ? 1 : bays;
+		addBayWindow(into, frame((at - 0.5) / bays), dress, Math.min(wide - 40, 215));
+	}
+	if (building.use === "pub") {
+		// Above the door and the windows, and below those of the floor above it.
+		if (part.eaves > 300)
+			addBoard(into, frame(0.5), dress.coverTint, Math.min(edge.length * 0.3, 260), 236, 42);
+		addHangingSign(
+			into,
+			frame(door > bays / 2 ? 0.06 : 0.94),
+			dress.coverTint,
+			Math.min(part.eaves - 20, 400),
+		);
+		const t = door > bays / 2 ? 0.25 : 0.75;
+		if (edge.length > 700) addBench(into, { ...frame(t), at: step(frame(t), 130) });
+	}
+}
+
+const step = ({ at, out }: { at: Position; out: Position }, far: number): Position => [
+	at[0] + out[0] * far,
+	at[1] + out[1] * far,
+];
 
 function addRoof(into: Builder, house: House, part: RoofPart, edges: readonly Edge[]): void {
 	const { building, dress } = house;
@@ -304,6 +521,8 @@ function addRoof(into: Builder, house: House, part: RoofPart, edges: readonly Ed
 	const outline = spread(edges);
 	const fabric = COVER[dress.cover];
 	const { base } = building;
+	const thatched = dress.cover === "thatch" && !building.open;
+	const trim = dress.paleTrim || building.open ? TIMBER.pale : TIMBER.dark;
 	for (const [k, slope] of part.slopes.entries()) {
 		const face = underSlope(outline, part.slopes, k);
 		if (face.length < 3) continue;
@@ -320,19 +539,20 @@ function addRoof(into: Builder, house: House, part: RoofPart, edges: readonly Ed
 			return [along, up / 100, 0, 0];
 		};
 		const triangles = fill(face);
-		into.set(fabric, dress.coverTint, dress.paleTrim);
+		into.set(fabric, dress.coverTint, trim);
 		const top = face.map((at) => into.add(at, base + heightOn(slope, at), normal, place(at)));
 		for (const corner of triangles) into.index.push(top[corner]!);
 		// What shows from beneath the eaves.
-		into.set(TRIM, dress.coverTint, dress.paleTrim);
+		into.set(thatched ? fabric : TRIM, dress.coverTint, trim);
 		const down = normal.map((value) => -value);
 		const under = face.map((at) =>
 			into.add(at, base + heightOn(slope, at) - thick, down, place(at)),
 		);
 		for (let n = triangles.length - 1; n >= 0; n--) into.index.push(under[triangles[n]!]!);
 	}
+	if (thatched) return addThatchEdge(into, house, part, edges, thick);
 	const edging = building.open ? FASCIA : dress.cover === "thatch" ? fabric : TRIM;
-	into.set(edging, dress.coverTint, dress.paleTrim);
+	into.set(edging, dress.coverTint, trim);
 	for (const [k, edge] of edges.entries()) {
 		if (edge.over === 0) continue;
 		const [from, to] = [outline[k]!, outline[(k + 1) % outline.length]!];
@@ -353,58 +573,90 @@ function addRoof(into: Builder, house: House, part: RoofPart, edges: readonly Ed
 	}
 }
 
-/** In centimetres: a chimney's sides along and across the ridge, and how far it goes above it. */
-const CHIMNEY = { along: 95, across: 58, above: 105, below: 90 } as const;
+/** How far out and down from the top of its edge thatch goes, in centimetres, as it turns under. */
+const ROUNDED = [
+	[0, 0],
+	[9, 7],
+	[13, 19],
+	[7, 33],
+	[-4, 38],
+] as const;
 
-/** Chimneys on the ridge, at one end of a house or at both. */
-function addChimneys(into: Builder, { building, dress }: House, part: RoofPart): void {
-	if (!dress.chimney || (part.form !== "gabled" && part.form !== "hipped")) return;
-	const [x, y] = part.along;
-	const ring = part.rings[0]!;
-	const middle = (a: number, b: number): [number, number] => {
-		const values = ring.map(([east, north]) => east * a + north * b);
-		const [low, high] = [Math.min(...values), Math.max(...values)];
-		return [(low + high) / 2, (high - low) / 2];
-	};
-	const [along, half] = middle(x, y);
-	const [across] = middle(-y, x);
-	const inset = CHIMNEY.along / 2 + 12;
-	// A hip takes the ridge in as far as the roof is deep.
-	const reach = half - (part.form === "hipped" ? part.reach : 0) - inset;
-	if (reach < 0) return;
-	const side = chance(building.id, 7) < 0.5 ? -1 : 1;
-	const ends = half > 480 && chance(building.id, 8) < 0.6 ? [side, -side] : [side];
-	into.set(WALL.brick, chance(building.id, 9), true);
-	for (const end of ends) {
-		const at = along + end * reach;
-		const corner = (a: number, b: number): Position => {
-			const [far, out] = [at + (a * CHIMNEY.along) / 2, across + (b * CHIMNEY.across) / 2];
-			return [far * x - out * y, far * y + out * x];
-		};
-		const corners = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
-		const [foot, top] = [part.ridge - CHIMNEY.below, part.ridge + CHIMNEY.above];
-		for (let k = 0; k < 4; k++) {
-			const [from, to] = [corners[k]!, corners[(k + 1) % 4]!];
-			const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-			const length = Math.hypot(dx, dy);
-			const normal = [dy / length, 0, dx / length];
-			// Well up the wall and below its top, so that it is neither damp nor in shadow.
-			const place = (u: number, height: number) => [u, height / 100, length / 100, 9] as const;
-			const a = into.add(from, building.base + foot, normal, place(0, foot));
-			const b = into.add(to, building.base + foot, normal, place(length / 100, foot));
-			const c = into.add(to, building.base + top, normal, place(length / 100, top));
-			const d = into.add(from, building.base + top, normal, place(0, top));
-			into.index.push(a, b, c, a, c, d);
+/** The edge of a thatched roof, which is cut round and not square. */
+function addThatchEdge(
+	into: Builder,
+	house: House,
+	part: RoofPart,
+	edges: readonly Edge[],
+	thick: number,
+): void {
+	const { building, dress } = house;
+	const rings = ROUNDED.map(([out]) =>
+		spread(edges.map((edge) => (edge.over ? { ...edge, over: edge.over + out } : edge))),
+	);
+	const plain = spread(edges);
+	into.set(COVER.thatch, dress.coverTint, TIMBER.dark);
+	for (const [k, edge] of edges.entries()) {
+		if (edge.over === 0) continue;
+		const next = (k + 1) % edges.length;
+		const turns = wallTop(part, plain[k]!, plain[next]!);
+		const length = Math.hypot(plain[next]![0] - plain[k]![0], plain[next]![1] - plain[k]![1]) || 1;
+		const shares = turns.map(
+			(at) => Math.hypot(at[0] - plain[k]![0], at[1] - plain[k]![1]) / length,
+		);
+		const line = ROUNDED.map(([, down], n) => {
+			const [from, to] = [rings[n]![k]!, rings[n]![next]!];
+			// From facing up to facing down, as it goes round.
+			const lift = 0.75 - (1.5 * n) / (ROUNDED.length - 1);
+			const flat = Math.sqrt(1 - lift * lift);
+			const normal = [edge.out[0] * flat, lift, -edge.out[1] * flat];
+			return turns.map((at, m) =>
+				into.add(
+					between(from, to, shares[m]!),
+					building.base + roofHeight(part, at) - (down * thick) / 38,
+					normal,
+					[(shares[m]! * length) / 100, -3 - down / 60, 0, 0],
+				),
+			);
+		});
+		for (let n = 1; n < line.length; n++) {
+			for (let m = 1; m < turns.length; m++) {
+				const [a, b] = [line[n]![m - 1]!, line[n]![m]!];
+				const [c, d] = [line[n - 1]![m]!, line[n - 1]![m - 1]!];
+				into.index.push(a, b, c, a, c, d);
+			}
 		}
-		const lid = corners.map((each) => into.add(each, building.base + top, [0, 1, 0], [0, 9, 1, 0]));
-		into.index.push(lid[0]!, lid[1]!, lid[2]!, lid[0]!, lid[2]!, lid[3]!);
 	}
+}
+
+/** Pumps on islands between the posts of a canopy, and a sign with prices out by the road. */
+function addForecourt(into: Builder, house: House): void {
+	const { building, road, dress } = house;
+	const { places, along } = postsOf(building);
+	for (const at of places) {
+		// Along the row, as cars stop beside them.
+		addPumps(into, frameAt(at, [-along[1], along[0]], building.base), dress.coverTint);
+	}
+	if (!road) return;
+	const { bounds } = building;
+	const middle: Position = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2];
+	const away = Math.hypot(road[0] - middle[0], road[1] - middle[1]);
+	// Between the canopy and the road, and off to one side of the way in.
+	const out: Position = [(road[0] - middle[0]) / away, (road[1] - middle[1]) / away];
+	if (away < 700) return;
+	const far = away - 420;
+	const at: Position = [
+		middle[0] + out[0] * far - out[1] * 900,
+		middle[1] + out[1] * far + out[0] * 900,
+	];
+	if (house.beside.some(({ footprint }) => polygonDistance(footprint, at[0], at[1]) < 200)) return;
+	addPriceSign(into, frameAt(at, [-out[1], out[0]], building.base), dress.coverTint);
 }
 
 /** Posts under a roof that has no walls. */
 function addPosts(into: Builder, { building }: House): void {
 	const posts = postsOf(building);
-	into.set(TRIM, 0, true);
+	into.set(TRIM, 0, TIMBER.pale);
 	for (const at of posts.places) {
 		const corners = postCorners(at, posts);
 		for (const [k, from] of corners.entries()) {
@@ -425,163 +677,49 @@ function addPosts(into: Builder, { building }: House): void {
 	}
 }
 
-/** A small gabled box in front of a wall or a slope, in centimetres above the building's base. */
-interface Bay {
-	/** The middle of its front. */
-	at: Position;
-	out: Position;
-	width: number;
-	/** How far back it goes, which is to where it is hidden. */
-	depth: number;
-	foot: number;
-	eaves: number;
-	ridge: number;
+/** Windows in the slopes of a roof, where there are rooms under it. */
+function addRoofWindows(
+	into: Builder,
+	house: House,
+	part: RoofPart,
+	edges: readonly Edge[],
+	front?: Edge,
+): void {
+	const { dress } = house;
+	if (part !== house.parts[0] || (dress.kind !== "house" && dress.kind !== "shop")) return;
+	const half = hasHalfDormers(house, part);
+	const has = half || dress.roomsInRoof || dress.dormers;
+	if (!has) return;
+	const clear = edges.filter((each) => !each.end && each.beside === "open" && each.length > 300);
+	// On the front if there is a slope over it, and behind too where they light a whole floor.
+	const ahead = front && clear.includes(front) ? front : clear[0];
+	for (const edge of half ? clear : ahead ? [ahead] : []) {
+		for (const each of stretchesOf(house, part, edge, false))
+			addDormers(into, house, part, each, half);
+	}
 }
 
-function addBay(into: Builder, house: House, bay: Bay, front: Openings, sill: number): void {
-	const { building, dress } = house;
-	const { at, out, width, depth } = bay;
-	// Its left, looking at its front, is to the right of the way that it faces.
-	const side: Position = [-out[1], out[0]];
-	const place = (across: number, back: number): Position => [
-		at[0] + side[0] * across - out[0] * back,
-		at[1] + side[1] * across - out[1] * back,
-	];
-	const half = width / 2;
-	const face = (
-		points: readonly (readonly [Position, number])[],
-		normal: readonly number[],
-		places: readonly (readonly [number, number, number, number])[],
-	) => {
-		const made = points.map(([each, height], k) =>
-			into.add(each, building.base + height, normal, places[k]!),
-		);
-		for (let n = 2; n < made.length; n++) into.index.push(made[0]!, made[n - 1]!, made[n]!);
-	};
-	const long = width / 100;
-	const up = (height: number) => (height - bay.foot) / 100 + sill;
-	into.set(WALL[dress.wall], dress.wallTint, dress.paleTrim, front);
-	face(
-		[
-			[place(-half, 0), bay.foot],
-			[place(half, 0), bay.foot],
-			[place(half, 0), bay.eaves],
-			[place(0, 0), bay.ridge],
-			[place(-half, 0), bay.eaves],
-		],
-		[out[0], 0, -out[1]],
-		[
-			[0, up(bay.foot), long, 9],
-			[long, up(bay.foot), long, 9],
-			[long, up(bay.eaves), long, 9],
-			[long / 2, up(bay.ridge), long, 9],
-			[0, up(bay.eaves), long, 9],
-		],
-	);
-	into.set(WALL[dress.wall], dress.wallTint, dress.paleTrim);
-	const deep = depth / 100;
-	for (const [sign, from, to] of [
-		[1, 0, depth],
-		[-1, depth, 0],
-	] as const) {
-		face(
-			[
-				[place(sign * half, from), bay.foot],
-				[place(sign * half, to), bay.foot],
-				[place(sign * half, to), bay.eaves],
-				[place(sign * half, from), bay.eaves],
-			],
-			[sign * side[0], 0, -sign * side[1]],
-			[
-				[0, up(bay.foot), deep, 9],
-				[deep, up(bay.foot), deep, 9],
-				[deep, up(bay.eaves), deep, 9],
-				[0, up(bay.eaves), deep, 9],
-			],
-		);
-	}
-	// The two slopes go on past its walls, and have an edge to show in front.
-	const past = 14;
-	const rise = (bay.ridge - bay.eaves) / half;
-	const size = Math.hypot(rise, 1);
-	const low = bay.eaves - rise * past + 6;
-	const slant = ((half + past) * size) / 100;
-	for (const sign of [1, -1]) {
-		const normal = [(sign * side[0] * rise) / size, 1 / size, (-sign * side[1] * rise) / size];
-		into.set(COVER[dress.cover], dress.coverTint, dress.paleTrim);
-		const corners: [Position, number][] = [
-			[place(sign * (half + past), -past), low],
-			[place(sign * (half + past), depth), low],
-			[place(0, depth), bay.ridge + 6],
-			[place(0, -past), bay.ridge + 6],
-		];
-		const places: [number, number, number, number][] = [
-			[0, -slant, 0, 0],
-			[deep, -slant, 0, 0],
-			[deep, 0, 0, 0],
-			[0, 0, 0, 0],
-		];
-		if (sign < 0) {
-			corners.reverse();
-			places.reverse();
+/** The porch of a church, over the door in the longest clear wall that faces most nearly south. */
+function addChurchPorch(into: Builder, house: House, rings: readonly (readonly Edge[][])[]): void {
+	const { building, dress, parts } = house;
+	let [best, found, high] = [0, undefined as Edge | undefined, 0];
+	for (const [k, [outer]] of rings.entries()) {
+		if (isTower(house, parts[k]!)) continue;
+		for (const edge of outer!) {
+			if (edge.end || edge.beside !== "open" || edge.length < 500) continue;
+			const score = Math.min(edge.length, 1500) * (1.4 - edge.out[1]);
+			if (score > best) [best, found, high] = [score, edge, parts[k]!.eaves];
 		}
-		face(corners, normal, places);
-		into.set(TRIM, dress.coverTint, dress.paleTrim);
-		const edge: [Position, number][] = [
-			[place(sign * (half + past), -past), low - 12],
-			[place(0, -past), bay.ridge - 6],
-			[place(0, -past), bay.ridge + 6],
-			[place(sign * (half + past), -past), low],
-		];
-		if (sign > 0) edge.reverse();
-		const plain = edge.map((): [number, number, number, number] => [0, 0, 0, 0]);
-		face(edge, [out[0], 0, -out[1]], plain);
 	}
-}
-
-/** In centimetres: the porch of a church or a chapel. */
-const PORCH = { width: 260, depth: 210, eaves: 215, ridge: 365 } as const;
-/** In centimetres: a dormer, and how far apart they are. */
-const DORMER = { width: 170, tall: 125, gable: 65, apart: 560 } as const;
-
-/** A porch in front of the door of a church or a chapel. */
-function addPorch(into: Builder, house: House, part: RoofPart, front: Edge): void {
-	const { use } = house.building;
-	if ((use !== "church" && use !== "chapel") || front.length < 600 || part.eaves < 260) return;
-	const { bays, door } = openingsOf(house, part, front, true);
-	if (!bays || !door) return;
-	const [x, y] = between(front.from, front.to, (door - 0.5) / bays);
-	const at: Position = [x + front.out[0] * PORCH.depth, y + front.out[1] * PORCH.depth];
-	const open: Openings = { kind: OPENING.plain, bays: 1, storeys: 1, door: 1, storey: 250 };
-	const { width, eaves, ridge } = PORCH;
-	const depth = PORCH.depth;
-	addBay(into, house, { at, out: front.out, width, depth, foot: 0, eaves, ridge }, open, 0);
-}
-
-/** Dormers along the slope over the front, where there are rooms in the roof. */
-function addDormers(into: Builder, house: House, part: RoofPart, front: Edge): void {
-	const { roomsInRoof, cover } = house.dress;
-	const steep = part.reach > 0 ? (part.ridge - part.eaves) / part.reach : 0;
-	if (!roomsInRoof || cover === "thatch" || front.end || steep < 0.4) return;
-	if (part.form !== "gabled" && part.form !== "hipped") return;
-	const count = Math.floor(front.length / DORMER.apart);
-	const top = DORMER.tall + DORMER.gable;
-	// As far up as it can be with its ridge below that of the roof.
-	const foot = Math.min(part.eaves + 50, part.ridge - 20 - top);
-	if (foot < part.eaves) return;
-	const window: Openings = { kind: OPENING.modern, bays: 1, storeys: 1, door: 0, storey: 240 };
-	const back = (foot - part.eaves) / steep;
-	for (let k = 0; k < count; k++) {
-		const [x, y] = between(front.from, front.to, (k + 0.5) / count);
-		const at: Position = [x - front.out[0] * back, y - front.out[1] * back];
-		const bay = { at, out: front.out, width: DORMER.width, depth: top / steep };
-		const heights = { foot, eaves: foot + DORMER.tall, ridge: foot + top };
-		addBay(into, house, { ...bay, ...heights }, window, 0.9);
-	}
+	if (!found || high < 230) return;
+	const at = between(found.from, found.to, 0.28);
+	const size = { half: 135, front: 250, back: 0, eaves: Math.min(215, high - 30), ridge: 0 };
+	size.ridge = size.eaves + 155;
+	addChurchDoor(into, frameAt(at, found.out, building.base), { ...dress }, size);
 }
 
 /** What mostly has its doors in an end. */
-const ENDS: ReadonlySet<Dress["kind"]> = new Set(["outbuilding", "barn", "shed"]);
+const ENDS: ReadonlySet<Dress["kind"]> = new Set(["garage", "barn", "shed", "chapel", "bunker"]);
 
 /** The wall with the front door: the one that looks most towards the road, or else the longest. */
 function frontOf({ road, dress }: House, edges: readonly Edge[]): Edge | undefined {
@@ -597,7 +735,9 @@ function frontOf({ road, dress }: House, edges: readonly Edge[]): Edge | undefin
 			score += ((road[0] - x) * edge.out[0] + (road[1] - y) * edge.out[1]) / away;
 		}
 		// Doors of sheds and garages are mostly in the ends.
-		if (edge.end && ENDS.has(dress.kind)) score += 0.5;
+		if (edge.end && ENDS.has(dress.kind)) score += dress.kind === "chapel" ? 0.9 : 0.5;
+		// The door of a house is mostly under the eaves, even with its gable to the road.
+		if (edge.end && dress.kind === "house") score -= 0.45;
 		if (score > best) [best, front] = [score, edge];
 	}
 	return front;
@@ -615,7 +755,7 @@ export function buildHouseMesh(
 	const into = new Builder();
 	let count = 0;
 	for (const house of dressBuildings(buildings, ways)) {
-		const { building, parts } = house;
+		const { building, parts, dress } = house;
 		const shape = triangulate(building.footprint);
 		if (!belongs(shape, chunkSize)) continue;
 		count++;
@@ -624,17 +764,17 @@ export function buildHouseMesh(
 		for (const [k, part] of parts.entries()) {
 			if (!building.open) {
 				for (const edges of rings[k]!) addWalls(into, house, part, edges, front);
-				if (front && rings[k]![0]!.includes(front)) {
-					addPorch(into, house, part, front);
-					addDormers(into, house, part, front);
-				}
+				addRoofWindows(into, house, part, rings[k]![0]!, front);
+				if (isTower(house, part) && part.form === "flat") addBattlements(into, house, part);
 			}
 			// A yard in the middle would be roofed over, so what has one keeps its plain top.
 			if (part.rings.length === 1) addRoof(into, house, part, rings[k]![0]!);
 			else addTop(into, house, shape);
 		}
 		if (building.open) addPosts(into, house);
-		addChimneys(into, house, parts[0]!);
+		if (house.pumps) addForecourt(into, house);
+		if (dress.kind === "church") addChurchPorch(into, house, rings);
+		addChimneys(into, house, parts[0]!, partiesOf(house).at);
 	}
 	if (count === 0) return undefined;
 	const positions = new Float32Array(into.positions);
@@ -652,7 +792,7 @@ export function buildHouseMesh(
 
 function addTop(into: Builder, house: House, shape: ReturnType<typeof triangulate>): void {
 	const { building, dress } = house;
-	into.set(COVER[dress.cover], dress.coverTint, dress.paleTrim);
+	into.set(COVER[dress.cover], dress.coverTint, TIMBER.pale);
 	const corners = shape.points.map((at) =>
 		into.add(at, building.base + building.height, [0, 1, 0], [at[0] / 100, at[1] / 100, 0, 0]),
 	);

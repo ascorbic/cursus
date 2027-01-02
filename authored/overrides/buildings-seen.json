@@ -3441,10 +3441,10 @@
 			"version": "observed",
 			"set": {
 				"attrs.use": "church",
-				"attrs.wall": "stone"
+				"attrs.wall": "chequer"
 			},
 			"digest": "b56381bfcae89d97bfdcaf47acf59a50cec932008e0ed20ccf86a99ee156e318",
-			"note": "Church. Seen in Mapillary 314700753401773 (2020-01-22)."
+			"note": "Church, of flint chequered with stone, with a tower of ashlar: so its entry on the National Heritage List, 1023996. Seen in Mapillary 314700753401773 (2020-01-22)."
 		},
 		{
 			"feature": "f_de9d158197f5c933",

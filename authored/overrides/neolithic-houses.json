@@ -1,0 +1,59 @@
+{
+	"overrides": [
+		{
+			"feature": "f_38eec291e01a2364",
+			"version": "observed",
+			"set": {
+				"attrs.use": "hut",
+				"attrs.wall": "daub",
+				"attrs.cover": "thatch"
+			},
+			"digest": "9f9946c805282ee3f3e81c539d4228627839503316aeab4b8f9c222fc9d3880d",
+			"note": "One of the reconstructed Neolithic houses at the Stonehenge visitor centre: pale chalk daub under rounded thatch. Seen in Mapillary 546799493584250, 152390077537809."
+		},
+		{
+			"feature": "f_72e6da5f5668fe73",
+			"version": "observed",
+			"set": {
+				"attrs.use": "hut",
+				"attrs.wall": "daub",
+				"attrs.cover": "thatch"
+			},
+			"digest": "9f9946c805282ee3f3e81c539d4228627839503316aeab4b8f9c222fc9d3880d",
+			"note": "One of the reconstructed Neolithic houses at the Stonehenge visitor centre: pale chalk daub under rounded thatch. Seen in Mapillary 546799493584250, 152390077537809."
+		},
+		{
+			"feature": "f_be2d08524e49d879",
+			"version": "observed",
+			"set": {
+				"attrs.use": "hut",
+				"attrs.wall": "daub",
+				"attrs.cover": "thatch"
+			},
+			"digest": "9f9946c805282ee3f3e81c539d4228627839503316aeab4b8f9c222fc9d3880d",
+			"note": "One of the reconstructed Neolithic houses at the Stonehenge visitor centre: pale chalk daub under rounded thatch. Seen in Mapillary 546799493584250, 152390077537809."
+		},
+		{
+			"feature": "f_cc1e70ca384c91bf",
+			"version": "observed",
+			"set": {
+				"attrs.use": "hut",
+				"attrs.wall": "daub",
+				"attrs.cover": "thatch"
+			},
+			"digest": "9f9946c805282ee3f3e81c539d4228627839503316aeab4b8f9c222fc9d3880d",
+			"note": "One of the reconstructed Neolithic houses at the Stonehenge visitor centre: pale chalk daub under rounded thatch. Seen in Mapillary 546799493584250, 152390077537809."
+		},
+		{
+			"feature": "f_cec5e6186f9a0f25",
+			"version": "observed",
+			"set": {
+				"attrs.use": "hut",
+				"attrs.wall": "daub",
+				"attrs.cover": "thatch"
+			},
+			"digest": "9f9946c805282ee3f3e81c539d4228627839503316aeab4b8f9c222fc9d3880d",
+			"note": "One of the reconstructed Neolithic houses at the Stonehenge visitor centre: pale chalk daub under rounded thatch. Seen in Mapillary 546799493584250, 152390077537809."
+		}
+	]
+}

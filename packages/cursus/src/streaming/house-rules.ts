@@ -1,5 +1,6 @@
 import type { BuildingRecord, Position, WayRecord } from "../data/vectors.ts";
 import { polygonArea, polygonDistance, segmentDistance } from "./polygon.ts";
+import { longestSide } from "./canopy-posts.ts";
 import { type RoofPart, roofParts, topOf } from "./roof-shape.ts";
 
 // What buildings are made of is invented here, except where a record says. The shares come from
@@ -16,18 +17,39 @@ export const WALL = {
 	weatherboard: 3,
 	metal: 4,
 	stone: 14,
+	/** Flint with stone at the corners, and squares of flint and stone. */
+	flint: 15,
+	chequer: 16,
+	/** Chalk daub, by hand. */
+	daub: 17,
+	/** The cladding of a caravan. */
+	panel: 18,
+	concrete: 19,
 } as const;
 
-/** The colours that walls come in, in the order that the material has them, each as wide as the next. */
+/**
+ * The colours that walls come in, as they are in sunlight. The material mixes its colours from
+ * this, each as wide as the next, so a tint from `tintOf` always lands on the one that it names.
+ */
 export const WALL_COLOURS = {
-	brick: ["red", "russet", "brown", "buff"],
-	render: ["white", "ivory", "cream", "yellow", "blue", "pink", "green"],
-} as const;
+	brick: { red: "#98634d", russet: "#8f5846", brown: "#7a4b40", buff: "#a3865f" },
+	render: {
+		white: "#c9c5bb",
+		ivory: "#c4bdac",
+		cream: "#c5b794",
+		yellow: "#c8b47c",
+		blue: "#a3b3bf",
+		pink: "#c6a698",
+		green: "#a7b49a",
+	},
+	panel: { cream: "#c9c3ad", sage: "#8f9c84", white: "#cbcac4", stone: "#b3a98f" },
+} as const satisfies Record<string, Readonly<Record<string, string>>>;
 
 /** The tint that gives a wall a colour, or nothing if it does not come in that. */
 export function tintOf(wall: string, name: string | null): number | undefined {
-	const colours: readonly string[] =
-		wall === "brick" || wall === "render" ? WALL_COLOURS[wall] : [];
+	const colours = Object.hasOwn(WALL_COLOURS, wall)
+		? Object.keys(WALL_COLOURS[wall as keyof typeof WALL_COLOURS])
+		: [];
 	const at = name === null ? -1 : colours.indexOf(name);
 	return at < 0 ? undefined : (at + 0.5) / colours.length;
 }
@@ -60,6 +82,17 @@ export const OPENING = {
 	shop: 6,
 	plain: 7,
 	church: 8,
+	/** Tall, with bars, in two halves. */
+	sash: 9,
+	/** One small window on the top floor, as an end wall has. */
+	small: 10,
+	caravan: 11,
+	/** With round heads. */
+	round: 12,
+	/** One plain steel door. */
+	steel: 13,
+	/** Slats at the top of a tower. */
+	belfry: 14,
 } as const;
 
 export type HouseKind =
@@ -72,7 +105,16 @@ export type HouseKind =
 	| "shop"
 	| "utility"
 	| "tank"
-	| "canopy";
+	| "canopy"
+	| "garage"
+	| "church"
+	| "chapel"
+	| "bunker"
+	| "caravan"
+	| "hut";
+
+/** How old a building looks. Most of what is invented about a house goes by it. */
+export type Age = "old" | "postwar" | "recent";
 
 /** What the uses that a record can have look like. */
 const USES: Readonly<Record<string, HouseKind>> = {
@@ -80,7 +122,7 @@ const USES: Readonly<Record<string, HouseKind>> = {
 	terrace: "house",
 	bungalow: "house",
 	flats: "block",
-	garage: "outbuilding",
+	garage: "garage",
 	outbuilding: "outbuilding",
 	shelter: "outbuilding",
 	barn: "barn",
@@ -92,8 +134,8 @@ const USES: Readonly<Record<string, HouseKind>> = {
 	fuel_shop: "shop",
 	// An inn looks like a large house.
 	pub: "house",
-	church: "hall",
-	chapel: "hall",
+	church: "church",
+	chapel: "chapel",
 	hall: "hall",
 	school: "block",
 	office: "block",
@@ -101,6 +143,8 @@ const USES: Readonly<Record<string, HouseKind>> = {
 	canopy: "canopy",
 	utility: "utility",
 	tank: "tank",
+	caravan: "caravan",
+	hut: "hut",
 };
 
 /** OpenStreetMap's types of building that say which kind one is. Its shape says for the rest. */
@@ -114,14 +158,15 @@ const TYPES: Readonly<Record<string, HouseKind>> = {
 	bungalow: "house",
 	cottage: "house",
 	farm: "house",
-	garage: "outbuilding",
-	garages: "outbuilding",
-	carport: "outbuilding",
+	garage: "garage",
+	garages: "garage",
+	carport: "garage",
 	shed: "outbuilding",
 	hut: "outbuilding",
 	outbuilding: "outbuilding",
 	greenhouse: "outbuilding",
-	bunker: "outbuilding",
+	bunker: "bunker",
+	static_caravan: "caravan",
 	service: "outbuilding",
 	barn: "barn",
 	stable: "barn",
@@ -131,14 +176,13 @@ const TYPES: Readonly<Record<string, HouseKind>> = {
 	hangar: "shed",
 	warehouse: "shed",
 	industrial: "shed",
-	// Not sheds, but as plain.
-	clarifier: "shed",
-	silo: "shed",
-	storage_tank: "shed",
-	church: "hall",
-	chapel: "hall",
-	cathedral: "hall",
-	place_of_worship: "hall",
+	clarifier: "tank",
+	silo: "tank",
+	storage_tank: "tank",
+	church: "church",
+	chapel: "chapel",
+	cathedral: "church",
+	place_of_worship: "church",
 	apartments: "block",
 	dormitory: "block",
 	barracks: "block",
@@ -152,6 +196,7 @@ export interface Dress {
 	kind: HouseKind;
 	/** One of many alike, so its windows are modern. */
 	estate: boolean;
+	age: Age;
 	wall: Wall;
 	cover: Cover;
 	/** From 0 to 1: which of the colours that the material comes in, and how light it is. */
@@ -161,6 +206,12 @@ export interface Dress {
 	paleTrim: boolean;
 	/** Nearly every old house has one, and no house of this century. */
 	chimney: boolean;
+	/** Homes side by side in it, where the map has one outline for all of them. */
+	homes: number;
+	/** What is on the front of it: what somebody saw, or else a guess. */
+	porch: "none" | "hood" | "gabled" | "enclosed";
+	bayWindow: boolean;
+	dormers: boolean;
 	storeys: number;
 	/** Whether somebody has said that it has rooms in its roof, which need dormers. */
 	roomsInRoof: boolean;
@@ -175,6 +226,8 @@ export interface House {
 	beside: BuildingRecord[];
 	/** The nearest road or path, as a position in the chunk, if there is one. */
 	road: Position | undefined;
+	/** Whether it is a roof over pumps. */
+	pumps: boolean;
 }
 
 /** A number from 0 to 1 that is always the same for a text, and for each `salt` another. */
@@ -260,6 +313,8 @@ function kindOf(building: BuildingRecord, size: Size, amongHouses: boolean): Hou
 	const { area, width, eaves, pitch, measured } = size;
 	const wideAndLow = width > 11 && pitch < 0.45;
 	if (open) return "canopy";
+	// The map calls these outbuildings, which says less than what they are.
+	if (type === "bunker") return "bunker";
 	if (use !== null && Object.hasOwn(USES, use)) {
 		const kind = USES[use]!;
 		if (kind === "barn" && measured && wideAndLow) return "shed";
@@ -280,6 +335,8 @@ function kindOf(building: BuildingRecord, size: Size, amongHouses: boolean): Hou
 		return kind === "barn" && measured && wideAndLow ? "shed" : kind;
 	}
 	if (name && /church|chapel|hall/i.test(name)) return "hall";
+	// By a house, what is the size of a car or two is mostly for them.
+	if (area < 40 && area > 12 && size.length < 8 && width < 6.5) return "garage";
 	if (area < 36 || (area < 60 && eaves < 3.2)) return "outbuilding";
 	// Barns, hangars and stores are wide for how steep they are. No house is.
 	const wide = measured && area > 220 && wideAndLow && eaves > 2.6;
@@ -326,9 +383,14 @@ function choose(
 	const made = (wall: Wall, cover: Cover, paleTrim = true): Dress => ({
 		kind,
 		estate,
+		age: "old",
+		homes: 1,
+		porch: "none",
+		bayWindow: false,
+		dormers: false,
 		wall,
 		cover,
-		wallTint: at(3),
+		wallTint: quietTint(wall, at(3)),
 		coverTint: at(4),
 		paleTrim,
 		chimney: kind === "house",
@@ -340,9 +402,14 @@ function choose(
 		const roof: Cover = level && size.area < 900 ? "felt" : "metal";
 		return made(at(1) < 0.85 ? "metal" : "brick", roof, false);
 	}
-	if (kind === "canopy" || kind === "tank") return made("metal", "metal", true);
+	// Those in a yard are of one make, and all as grey.
+	if (kind === "tank") return { ...made("metal", "metal", false), wallTint: 0.5, coverTint: 0.1 };
+	if (kind === "canopy") return made("metal", "metal", true);
+	if (kind === "bunker") return made("concrete", level ? "felt" : "metal", false);
+	if (kind === "hut") return made("daub", "thatch", false);
+	if (kind === "caravan") return { ...made("panel", "metal", true), coverTint: 0.1 };
 	if (kind === "utility") return made("brick", level ? "felt" : "brown_tile", false);
-	if (kind === "outbuilding") {
+	if (kind === "outbuilding" || kind === "garage") {
 		const wall = pick<Wall>(at(1), [
 			["brick", 0.6],
 			["weatherboard", 0.25],
@@ -373,10 +440,12 @@ function choose(
 		]);
 		return made(wall, level ? "felt" : cover, false);
 	}
-	if (kind === "hall") {
-		// Village halls and chapels are of brick, and parish churches mostly of flint.
-		const banded = lead.use === "hall" || lead.use === "chapel" ? 0.1 : 0.6;
-		return made(at(1) < banded ? "banded" : "brick", at(2) < 0.6 ? "brown_tile" : "slate");
+	if (kind === "church") {
+		// Parish churches here are of flint, or flint and stone. None is striped like a cottage.
+		return made(at(1) < 0.6 ? "flint" : "chequer", at(2) < 0.5 ? "brown_tile" : "slate", false);
+	}
+	if (kind === "hall" || kind === "chapel") {
+		return made(at(1) < 0.1 ? "banded" : "brick", at(2) < 0.6 ? "brown_tile" : "slate", false);
 	}
 	if (kind === "shop" && !level) {
 		return made(at(1) < 0.65 ? "brick" : "render", at(2) < 0.6 ? "brown_tile" : "slate");
@@ -399,10 +468,11 @@ function choose(
 		const dress = made(wall, cover);
 		// Only the new ones come in colours.
 		if (wall === "render") {
-			const colours = recent ? ["ivory", "cream", "yellow", "blue"] : ["white", "ivory"];
+			const colours = recent ? ["ivory", "cream", "white"] : ["white", "ivory"];
 			const colour = colours[Math.floor(at(3) * colours.length)]!;
 			dress.wallTint = tintOf(wall, colour)!;
 		}
+		dress.age = recent ? "recent" : "postwar";
 		dress.chimney = !recent;
 		if (!recent) dress.coverTint = chance(shape, 4);
 		return dress;
@@ -417,7 +487,7 @@ function choose(
 			["brick", 0.3],
 			["banded", 0.25],
 		]);
-		return { ...made(wall, "thatch"), wallTint: tintFrom(wall, at(3)) };
+		return { ...made(wall, "thatch", false), wallTint: tintFrom(wall, at(3)) };
 	}
 	// Rows are mostly rendered, and so are narrow houses. Wide ones that stand alone are of brick.
 	const wall = pick<Wall>(
@@ -447,7 +517,19 @@ function choose(
 		["red_tile", row > 1 ? 0.04 : 0.1],
 		["brown_tile", 1],
 	]);
-	return { ...made(wall, cover, at(6) < 0.8), wallTint: tintFrom(wall, at(3)) };
+	// Steep roofs are old. Of the rest, those that stand alone are mostly of after the war.
+	const old = lead.listing !== null || wall === "banded" || size.pitch > 0.85 || at(6) < 0.35;
+	const dress = made(wall, cover, old ? at(7) < 0.2 : true);
+	dress.age = old ? "old" : at(8) < 0.8 ? "postwar" : "recent";
+	dress.chimney = old || (dress.age === "postwar" && at(9) < 0.75);
+	return { ...dress, wallTint: tintFrom(wall, at(3)) };
+}
+
+/** A tint for a wall that nobody has seen, which is never a bright one. */
+function quietTint(wall: Wall, at: number): number {
+	if (wall === "brick") return tintFrom(wall, at);
+	if (wall !== "render") return at;
+	return tintOf(wall, at < 0.5 ? "white" : at < 0.7 ? "ivory" : "cream")!;
 }
 
 /** The shares of the colours that walls in the villages have, as `WALL_COLOURS` names them. */
@@ -458,12 +540,12 @@ const SHARES: Readonly<Record<"brick" | "render", readonly (readonly [string, nu
 		["brown", 0.1],
 		["buff", 0.18],
 	],
+	// Blue, pink and green are only for walls that somebody saw.
 	render: [
-		["white", 0.56],
-		["ivory", 0.06],
+		["white", 0.57],
+		["ivory", 0.07],
 		["cream", 0.33],
 		["yellow", 0.03],
-		["blue", 0.02],
 	],
 };
 
@@ -483,12 +565,57 @@ function coverOf({ id, cover }: BuildingRecord, choice: Cover): Cover {
 	return cover && Object.hasOwn(COVER, cover) ? (cover as Cover) : choice;
 }
 
+/** Metres of front that a home in a row takes up, and the least for two of them. */
+const FRONT = { row: 5.4, pair: 11.5, least: 9.5 } as const;
+
+/** How many homes there are side by side under one outline. */
+function homesOf(building: BuildingRecord, kind: HouseKind, size: Size, dress: Dress): number {
+	if (kind !== "house" || size.width > 13) return 1;
+	const { use, type } = building;
+	const isRow = use === "terrace" || (use !== "house" && type === "terrace");
+	if (isRow)
+		return size.length < FRONT.least ? 1 : Math.max(2, Math.round(size.length / FRONT.row));
+	if (type === "semidetached_house" || type === "semi") return size.length < FRONT.least ? 1 : 2;
+	// What was seen to be a house is one. So is a manor, and a bungalow.
+	if (building.useSource === "seen" || use === "bungalow" || building.listing) return 1;
+	if (dress.estate && dress.storeys > 1 && size.length >= FRONT.pair) {
+		return size.length < 17 ? 2 : Math.round(size.length / FRONT.row);
+	}
+	return 1;
+}
+
+/**
+ * What is on the front of a house. The shares are near those of 316 houses seen from the road: a
+ * porch or a hood on one in nine, a bay window on one in 25 and dormers on one in 14.
+ */
+function adorn(building: BuildingRecord, kind: HouseKind, dress: Dress): Partial<Dress> {
+	const { id, details = [], useSource, wallSource } = building;
+	const has = (name: string) => details.includes(name);
+	const at = (salt: number) => chance(id, salt);
+	const some: Partial<Dress> = {};
+	if (has("no_chimney")) some.chimney = false;
+	else if (has("chimney")) some.chimney = true;
+	if (has("porch")) some.porch = at(20) < 0.6 ? "gabled" : "enclosed";
+	else if (has("hood")) some.porch = "hood";
+	some.bayWindow = has("bay_window");
+	some.dormers = has("dormers") || has("half_dormers");
+	if (kind !== "house" || useSource === "seen" || wallSource === "seen") return some;
+	// Nobody has looked, so anything that is likely may be there.
+	const old = dress.age === "old";
+	if (at(21) < (old ? 0.24 : 0.2)) {
+		some.porch = at(22) < (old ? 0.45 : 0.6) ? "hood" : at(22) < 0.8 ? "gabled" : "enclosed";
+	}
+	if (at(23) < (dress.age === "recent" ? 0.1 : 0.06)) some.bayWindow = true;
+	if (old && at(24) < 0.1) some.dormers = true;
+	return some;
+}
+
 /** Says how each building of a chunk is to look, in the same order. */
 export function dressBuildings(
 	buildings: readonly BuildingRecord[],
 	ways: readonly WayRecord[] = [],
 ): House[] {
-	const parts = buildings.map(roofParts);
+	const parts = buildings.map((building) => roofParts(crowned(building)));
 	const sizes = buildings.map((building, k) => sizeOf(building, parts[k]!));
 	const beside = buildings.map((): number[] => []);
 	const row = buildings.map((_, k) => k);
@@ -595,7 +722,7 @@ export function dressBuildings(
 			const under = storeysOf(building, own.eaves);
 			// The eaves of a guess are only as far down as most are.
 			const low = kind === "house" && !own.measured && own.ridge >= TWO_STOREYS;
-			dresses[k] = {
+			const whole: Dress = {
 				...dress,
 				cover: coverOf(building, cover),
 				wall,
@@ -603,15 +730,36 @@ export function dressBuildings(
 				storeys: low && building.storeys === null ? Math.max(2, under) : under,
 				roomsInRoof: (building.storeys ?? 0) % 10 >= 5,
 			};
+			Object.assign(whole, adorn(building, kind, whole));
+			whole.homes = homesOf(building, kind, own, whole);
+			dresses[k] = whole;
 		}
 	}
+	const shops = buildings.filter(({ use }) => use === "fuel_shop");
+	const isBy = (building: BuildingRecord) =>
+		shops.some(({ bounds }) => {
+			const [x, y] = [0, 1].map((n) => (building.bounds[n]! + building.bounds[n + 2]!) / 2);
+			return Math.hypot(x! - (bounds[0] + bounds[2]) / 2, y! - (bounds[1] + bounds[3]) / 2) < 3500;
+		});
 	return buildings.map((building, k) => ({
+		pumps: building.open && isBy(building),
 		building,
 		parts: parts[k]!,
 		dress: dresses[k]!,
 		beside: beside[k]!.map((other) => buildings[other]!),
 		road: nearestRoad(building, ways),
 	}));
+}
+
+/** A caravan with the shallow roof that they have, which is too slight for the lidar to show. */
+function crowned(building: BuildingRecord): BuildingRecord {
+	if (building.use !== "caravan" || building.open) return building;
+	const [x, y] = longestSide(building.footprint.outer);
+	const direction = Math.round(((Math.atan2(x, y) * 1800) / Math.PI + 3600) % 1800);
+	const top = Math.min(330, Math.max(260, topOf(building)));
+	const roof = { form: "gabled" as const, direction, hips: [false, false] as [boolean, boolean] };
+	const heights = { eaves: top - 38, ridge: top, source: "inferred" as const, outline: null };
+	return { ...building, roofs: [{ ...roof, ...heights }] };
 }
 
 /** Metres to the furthest road that a house is taken to face. */

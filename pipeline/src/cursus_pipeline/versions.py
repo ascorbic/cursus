@@ -22,12 +22,14 @@ from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import (
     Authored,
     AuthoredVersion,
+    BuildingShift,
     DateRule,
     Override,
     Plan,
     ShiftArea,
     check_shift_areas,
     holds_on,
+    read_building_shifts,
     read_overrides,
     read_shift_areas,
     read_versions,
@@ -311,15 +313,18 @@ def shift_buildings(
     areas: Sequence[ShiftArea],
     drawn: Collection[tuple[str, str]],
     report: Report,
+    singles: Sequence[BuildingShift] = (),
 ) -> VersionTable:
-    """Move the buildings of a source by the shift of the area that they are in.
+    """Move the buildings of a source by the shift of the area that they are in, or by their own.
 
     Only observed versions move, and not those in `drawn`, whose geometry was set by hand. Buildings
     that touch move together, so that an edge between two areas never pulls them apart or pushes
-    one into another: they go by the largest of them. What is in no area stays where it is.
+    one into another: they go by the largest of them. What is in no area stays where it is. One of
+    `singles` takes the place of the area's shift, for its building and all that touch it.
     """
     moved = dict(table)
-    for layer in sorted({each.layer for each in areas}):
+    layers = {each.layer for each in areas} | {each.layer for each in singles}
+    for layer in sorted(layers):
         rows = [
             each
             for key, each in sorted(table.items())
@@ -329,28 +334,35 @@ def shift_buildings(
             and key not in drawn
         ]
         here = [each for each in areas if each.layer == layer]
-        for group in _touching([each.geometry for each in rows]):
+        alone = {each.feature: each for each in singles if each.layer == layer}
+        for group in touching([each.geometry for each in rows]):
             largest = max(
                 group, key=lambda index: (round(rows[index].geometry.area, 6), rows[index].feature)
             )
             point = shapely.Point(tables.middle(rows[largest].geometry))
             # Areas are in order of their names, and a point on a shared edge is in the first.
             area = next((each for each in here if each.geometry.intersects(point)), None)
-            if area is None:
+            own = [alone[rows[index].feature] for index in group if rows[index].feature in alone]
+            if own:
+                shift: ShiftArea | BuildingShift = min(own, key=lambda each: each.feature)
+                name = "single buildings"
+            elif area is not None:
+                shift, name = area, area.name
+            else:
                 continue
             for each in (rows[index] for index in group):
                 moved[each.feature, each.version] = _finish(
                     replace(
                         each,
-                        geometry=translate(each.geometry, area.east, area.north),
-                        evidence=(*each.evidence, area.source),
+                        geometry=translate(each.geometry, shift.east, shift.north),
+                        evidence=(*each.evidence, shift.source),
                     )
                 )
-            report.shifted[area.name] = report.shifted.get(area.name, 0) + len(group)
+            report.shifted[name] = report.shifted.get(name, 0) + len(group)
     return moved
 
 
-def _touching(shapes: Sequence[BaseGeometry]) -> Iterable[list[int]]:
+def touching(shapes: Sequence[BaseGeometry]) -> Iterable[list[int]]:
     """Shapes in groups, by position, where each touches another of its group."""
     near: list[list[int]] = [[] for _ in shapes]
     found = np.array(shapes, dtype=object)
@@ -394,6 +406,7 @@ def choose(
     ledger: Ledger,
     mapped: Collection[str],
     areas: Sequence[ShiftArea] = (),
+    singles: Sequence[BuildingShift] = (),
 ) -> tuple[list[Version], Report]:
     """The features of a reconstruction, out of the observations that it admits and the authored
     versions. `mapped` are the source tiles that the observations are from, and `areas` shift the
@@ -415,7 +428,7 @@ def choose(
     patched = apply_overrides(table, patches, report, absent)
     # Overrides are written against the geometry as the source gave it, so they come first.
     drawn = {(each.feature, each.version) for each in patches if "geometry" in (each.change or {})}
-    patched = shift_buildings(patched, areas, drawn, report)
+    patched = shift_buildings(patched, areas, drawn, report, singles)
     selected = select(patched, plan.target, plan.dates)
     left = {each.feature for each in select(table, plan.target, plan.dates)}
     report.removed = sorted(left - {each.feature for each in selected})
@@ -467,6 +480,7 @@ def features_task(
     ledger = {"ledger": files.ledger} if observations and files.ledger.is_file() else {}
     # Shifts are fitted to modern lidar, and only move what was observed.
     shifts = files.files("registration", ".geojson") if observations else {}
+    singles = files.files("building-shifts", ".json") if observations else {}
 
     def run(context: TaskContext) -> dict[str, Json]:
         selected, report = choose(
@@ -479,6 +493,7 @@ def features_task(
             check_shift_areas(
                 each for name in shifts for each in read_shift_areas(context.input(name))
             ),
+            [each for name in singles for each in read_building_shifts(context.input(name))],
         )
         names = {tile.ea_name for tile in tiles}
         report.unowned = [each.feature for each in selected if each.owner_tile not in names]
@@ -512,7 +527,7 @@ def features_task(
         version="2",
         scope={"reconstruction": plan.name},
         params={"target": plan.target, "dates": plan.dates},
-        inputs={**observations, **versions, **overrides, **ledger, **shifts},
+        inputs={**observations, **versions, **overrides, **ledger, **shifts, **singles},
         outputs=[
             report_key(plan.name),
             *(

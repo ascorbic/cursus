@@ -1,5 +1,6 @@
 """Buildings and blocks of stone: a footprint, where it stands, how high it is and its roof."""
 
+import re
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -49,6 +50,9 @@ class Heights:
     overhang: float = 1.6
     ridge: float = 1.25
     highest: float = 12.0
+    # A larger one is taken to be under a tree if it is also this far over the median. Less than
+    # that is a wing that is higher than the rest.
+    canopy: float = 8.0
     # Kinds of building that may be high for their size.
     towers: tuple[str, ...] = (
         "amenity=place_of_worship",
@@ -141,11 +145,12 @@ def measure(version: Version, area: float, above: NDArray[Any], options: Heights
     if kind == "man_made=clarifier":
         return None
     height = float(np.percentile(above, options.percentile))
-    if version.kind == "building" and area < options.small and kind not in options.towers:
-        middle = float(np.median(above))
+    middle = float(np.median(above))
+    hidden = area < options.small or height > middle + options.canopy
+    if version.kind == "building" and hidden and kind not in options.towers:
         if middle >= options.lowest["building"] and height > options.overhang * middle:
             height = options.ridge * middle
-        if height > options.highest:
+        if area < options.small and height > options.highest:
             return None
     return height if height >= options.lowest[version.class_] else None
 
@@ -164,12 +169,20 @@ def fabric(attrs: Attributes, name: str) -> tuple[str | None, str | None]:
     return None, None
 
 
+def details_of(attrs: Attributes) -> tuple[str, ...]:
+    """What somebody saw on a building, in an order of its own."""
+    return tuple(sorted({each for each in str(attrs.get("details") or "").split(",") if each}))
+
+
 def use_of(attrs: Attributes, flat: bool) -> tuple[str | None, str | None]:
     """What a building is used for, and how that is known. What was seen goes first."""
     if (seen := attrs.get("use")) is not None:
         return str(seen), "seen"
     if (mapped := attrs.get("use_mapped")) is not None:
         return uses.settle(str(mapped), flat), str(attrs["use_from"])
+    # The map can have a church as only a building, when the list of historic ones has its name.
+    if re.match(r"(Parish )?Church of ", str(attrs.get("listed_name") or "")):
+        return "church", "mapped"
     return None, None
 
 
@@ -220,7 +233,18 @@ def solid_of(
     block = version.kind == "site"
     roofs: tuple[Roof, ...] = ()
     if canopy and not block and source == "measured" and low == 0:
-        roofs = roofs_of(polygon, ground, canopy, base, float(height or 0), fitting)
+        known, _ = use_of(attrs, flat=False)
+        levels = attrs.get("levels")
+        roofs = roofs_of(
+            polygon,
+            ground,
+            canopy,
+            base,
+            float(height or 0),
+            fitting,
+            use=known,
+            storeys=None if levels is None else float(levels),
+        )
     name, material = attrs.get("name"), attrs.get("material")
     wall, wall_source = (None, None) if block else fabric(attrs, "wall")
     cover, cover_source = (None, None) if block else fabric(attrs, "cover")
@@ -255,6 +279,7 @@ def solid_of(
         wall_colour=None if block or (colour := attrs.get("wall_colour")) is None else str(colour),
         cover=cover,
         cover_source=cover_source,
+        details=() if block else details_of(attrs),
         class_=version.class_,
         name=None if name is None else str(name),
         list_entry=_text(attrs.get("list_entry")) if not block else None,
@@ -344,7 +369,7 @@ def solids_task(
 
     return Task(
         name="reconstruct-solids",
-        version="5",
+        version="6",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params={**asdict(options), "roofs": asdict(fitting)},
         inputs={

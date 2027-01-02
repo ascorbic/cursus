@@ -7,7 +7,7 @@ one between them. Nothing here changes an authored file: a proposal is for a per
 
 import json
 from collections import defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
@@ -31,7 +31,8 @@ from cursus_pipeline.authored import (
     read_shift_areas,
 )
 from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.tables import Observation
+from cursus_pipeline.tables import Observation, Version
+from cursus_pipeline.versions import touching
 
 type Floats = NDArray[np.float64]
 
@@ -596,3 +597,122 @@ def accept(proposal: Path, files: Authored, *, overwrite: bool = False) -> tuple
         raise AuthoredError(f"{target} is in use, and this would change it:\n{listed}")
     write(target, body)
     return target, changes
+
+
+# Single buildings.
+
+
+@dataclass(frozen=True)
+class Single:
+    """When a building is given a shift of its own. Distances are in metres. All provisional."""
+
+    # Shifts are tried up to `reach` each way from where it is, in steps of `step`.
+    reach: float = 4.0
+    step: float = 0.5
+    # What is compared: samples this far around it, with heights cut off at `top`.
+    around: float = 3.0
+    top: float = 3.0
+    # Nothing nearer than this is worth a shift of its own.
+    least: float = 1.0
+    # The correlation that it has to come to, and by how much that has to be better.
+    correlation: float = 0.72
+    better: float = 0.08
+    # No other place, this far from the best, may do as well as this share of it.
+    apart: float = 2.0
+    rival: float = 0.93
+    # This share of it has to be on something that stands.
+    raised: float = 1.5
+    standing: float = 0.85
+    # It may not come to be over this much more of a road or of another building, in square metres.
+    onto: float = 0.5
+
+
+SINGLE = Single()
+
+
+def fit_single(
+    shape: Any,  # noqa: ANN401
+    beside: Any,  # noqa: ANN401
+    roads: Any,  # noqa: ANN401
+    canopy: Mosaic,
+    options: Single = SINGLE,
+) -> tuple[float, float, float, float] | None:
+    """How far a building, or a row of them, is from where the lidar plainly has it: the shift, and
+    the correlation before and after. None if it is where it should be, or that is not plain.
+
+    `beside` is the other buildings around it, which are left out of what is compared, and `roads`
+    are the roads, as areas.
+    """
+    box = Box.around(shape.bounds, options.reach + options.around + 1)
+    samples = canopy.read(box)
+    if not np.isfinite(samples).all():
+        return None
+    eastings, northings = (each.ravel() for each in np.meshgrid(*box.positions()))
+    heights = samples.ravel().astype(np.float64)
+    if beside is not None and not beside.is_empty:
+        free = ~shapely.contains_xy(beside.buffer(0.7), eastings, northings)
+        eastings, northings, heights = eastings[free], northings[free], heights[free]
+    low = np.clip(heights, 0, options.top)
+    wide = shape.buffer(options.around)
+    shapely.prepare(shape)
+    shapely.prepare(wide)
+    far = round(options.reach / options.step)
+    steps = [k * options.step for k in range(-far, far + 1)]
+    found = []
+    for east in steps:
+        for north in steps:
+            x, y = eastings - east, northings - north
+            near = shapely.contains_xy(wide, x, y)
+            inside = shapely.contains_xy(shape, x[near], y[near])
+            if inside.sum() < 9:
+                return None
+            a, b = inside - inside.mean(), low[near] - low[near].mean()
+            spread = float(np.sqrt((a**2).sum() * (b**2).sum()))
+            score = round(float((a * b).sum()) / spread, 4) if spread > 0 else 0.0
+            share = float((heights[near][inside] > options.raised).mean())
+            found.append((score, -round(float(np.hypot(east, north)), 3), east, north, share))
+    score, away, east, north, share = max(found)
+    before = next(each[0] for each in found if each[2] == each[3] == 0)
+    rivals = [e[0] for e in found if np.hypot(e[2] - east, e[3] - north) > options.apart]
+    if (
+        -away < options.least
+        or max(abs(east), abs(north)) >= options.reach
+        or score < options.correlation
+        or score - before < options.better
+        or max(rivals) > options.rival * score
+        or share < options.standing
+    ):
+        return None
+    moved = translate(shape, east, north)
+    for other in (beside, roads):
+        if other is None or other.is_empty:
+            continue
+        if moved.intersection(other).area > shape.intersection(other).area + options.onto:
+            return None
+    return east, north, before, score
+
+
+def singles(
+    near: Sequence[Version],
+    owned: Collection[str],
+    roads: Sequence[Any],
+    canopy: Mosaic,
+    options: Single = SINGLE,
+) -> Iterator[tuple[Version, float, float, float, float]]:
+    """The buildings that need a shift of their own, with that and how well it fits. Those that
+    touch are fitted as one, and are given by the largest of them, if that is `owned`."""
+    shapes = np.array([each.geometry for each in near], dtype=object)
+    tree, ways = shapely.STRtree(shapes), shapely.STRtree(roads)
+    for group in touching(list(shapes)):
+        first = max(group, key=lambda k: (round(shapes[k].area, 6), near[k].feature))
+        if near[first].feature not in owned or near[first].basis != "observed":
+            continue
+        row = shapely.union_all(shapes[sorted(group)])
+        area = shapely.box(*row.bounds).buffer(options.reach + options.around)
+        others = sorted(set(tree.query(area).tolist()) - set(group))
+        under = [roads[k] for k in sorted(ways.query(area).tolist())]
+        fit = fit_single(
+            row, shapely.union_all(shapes[others]), shapely.union_all(under), canopy, options
+        )
+        if fit:
+            yield near[first], *fit

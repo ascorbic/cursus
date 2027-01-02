@@ -49,19 +49,27 @@ function brick(size: number): Sheet {
 	});
 }
 
-/** Flints broken across to show a dark face, set in lime. The second colour is the flint. */
+/**
+ * Flints the size of a fist, broken across to show a dark face and set close, in rough courses.
+ * The second colour is the flint.
+ */
 function flint(size: number): Sheet {
 	return paint(size, (u, v) => {
-		const bend = waves(u, v, 26, 2, 430) * 0.01;
-		const { first, second, id } = nearest(u + bend, v - bend, 21, 435);
-		const fine = waves(u, v, 80, 2, 440);
-		const face = ramp(0.06, 0.2, second - first);
-		// Most have a pale rind.
-		const rind = id > 0.35 ? ramp(0.5, 0.2, second - first) * 0.7 : 0;
+		const bend = waves(u, v, 26, 2, 430) * 0.008;
+		// Wider than they are high, as they are laid on their sides.
+		const row = Math.floor(v * 30);
+		const shift = scatter(row, 7, 431);
+		const { first, second, id } = nearest(u + bend + shift, v - bend, 30, 435);
+		const fine = waves(u, v, 90, 2, 440);
+		const broad = waves(u, v, 5, 3, 443);
+		const face = ramp(0.02, 0.13, second - first);
+		// A third have a rind of chalk left on them, and a few are brown.
+		const rind = id > 0.66 ? ramp(0.1, 0.5, first) * 0.5 + 0.18 : 0;
+		const level = scatter(Math.floor(id * 997), 3, 441);
 		return [
-			face * ((id - 0.5) * 0.9 + rind) + fine * 0.25,
-			face * 0.008 + fine * 0.001,
-			face * (1 - rind),
+			face * ((level - 0.5) * 0.75 + rind) + fine * 0.22 + broad * 0.2,
+			face * 0.006 + fine * 0.0008,
+			face * (1 - rind * 0.7),
 		];
 	});
 }
@@ -109,16 +117,18 @@ function slate(size: number): Sheet {
 	});
 }
 
-/** Straw or reed, combed down the slope. The second colour is moss. */
+/** The cut ends of straw or reed, dressed smooth, in short strokes. The second colour is moss. */
 function thatch(size: number): Sheet {
 	return paint(size, (u, v) => {
-		const bend = wave(u, v, 8, 500, 4) * 0.006;
-		const strand = wave(u + bend, v, 180, 504, 9);
-		const lock = wave(u + bend, v, 48, 506, 7);
+		const bend = waves(u, v, 9, 2, 500) * 0.007;
+		// Each layer of straw is a hand's breadth further down, and starts anywhere.
+		const strand = wave(u + bend, v, 150, 504, 26);
+		const other = wave(u - bend, v, 96, 506, 40);
+		const tuft = waves(u, v, 22, 3, 508);
 		const broad = waves(u, v, 3, 4, 510);
 		return [
-			strand * 0.45 + lock * 0.3 + broad * 0.35,
-			strand * 0.003 + lock * 0.006 + broad * 0.02,
+			strand * 0.24 + other * 0.2 + tuft * 0.3 + broad * 0.35,
+			strand * 0.0015 + tuft * 0.006 + broad * 0.014,
 			ramp(0.1, 0.5, broad),
 		];
 	});
@@ -129,11 +139,11 @@ const SHEETS = { brick, flint, plaster, tile, slate, thatch };
 /** How much lighter or darker the lightest and darkest parts are drawn; 127 steps to 1. */
 const CONTRAST: Readonly<Record<(typeof HOUSE_LAYERS)[number], number>> = {
 	brick: 0.42,
-	flint: 0.5,
+	flint: 0.36,
 	plaster: 0.3,
 	tile: 0.45,
 	slate: 0.4,
-	thatch: 0.5,
+	thatch: 0.34,
 };
 
 /**
