@@ -6,6 +6,7 @@ import {
 	InstancedBufferGeometry,
 	Mesh,
 	type MeshLambertNodeMaterial,
+	type Node,
 	Sphere,
 	Vector2,
 	Vector3,
@@ -14,8 +15,8 @@ import { uniform } from "three/tsl";
 import { type BarrierInstances, barriersWithin } from "../streaming/barrier-mesh.ts";
 import type { CoverPatch, CoverStreamer } from "../streaming/cover-streamer.ts";
 import { FrameBudget } from "../streaming/frame-budget.ts";
-import { createHedgeLeafMaterials, createPieceMaterial, keptRank } from "./barrier-materials.ts";
-import { box, quad } from "./barrier-renderer.ts";
+import { createHedgeLeafMaterials, createStemMaterial, keptRank } from "./barrier-materials.ts";
+import { quad, stem } from "./barrier-renderer.ts";
 import { inSunlight } from "./daylight.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { DRAW_ORDER } from "./draw-order.ts";
@@ -55,10 +56,10 @@ export class ShrubRenderer {
 	readonly #surfaces: DetailSurfaces;
 	readonly #origin = uniform(new Vector2());
 	readonly #reach = uniform(0);
-	readonly #stems: MeshLambertNodeMaterial;
+	#stems: MeshLambertNodeMaterial | undefined;
 	#leaves: TwoSteps | undefined;
 	readonly #quad = quad();
-	readonly #box = box();
+	readonly #stem = stem();
 	readonly #patches = new Map<CoverPatch, Part[]>();
 	readonly #uploads = new FrameBudget(256 * 2 ** 10);
 	readonly #fresh: Mesh[] = [];
@@ -76,7 +77,6 @@ export class ShrubRenderer {
 		this.#terrain = terrain;
 		this.#surfaces = surfaces;
 		this.#reach.value = cover.reach;
-		this.#stems = createPieceMaterial(this.#uniforms);
 		this.object.name = "shrubs";
 	}
 
@@ -91,14 +91,17 @@ export class ShrubRenderer {
 	/** Gives them the pictures of leaves that trees have. Until then there are no bushes. */
 	setLeaves(leaves: DataArrayTexture | undefined): void {
 		if (leaves && !this.#leaves) {
-			this.#leaves = createHedgeLeafMaterials(leaves, this.#uniforms, (material, at) =>
-				this.#surfaces.lightUnder(material, at, { spread: SPREAD }),
-			);
+			const light = (material: MeshLambertNodeMaterial, at: Node<"vec3">) =>
+				this.#surfaces.lightUnder(material, at, { spread: SPREAD });
+			this.#leaves = createHedgeLeafMaterials(leaves, this.#uniforms, light);
+			this.#stems = createStemMaterial(leaves, this.#uniforms, light);
 		} else if (!leaves && this.#leaves) {
 			for (const patch of this.#patches.keys()) this.#drop(patch);
 			this.#leaves.depths.dispose();
 			this.#leaves.lit.dispose();
 			this.#leaves = undefined;
+			this.#stems?.dispose();
+			this.#stems = undefined;
 		}
 	}
 
@@ -134,9 +137,8 @@ export class ShrubRenderer {
 	dispose(): void {
 		this.setLeaves(undefined);
 		for (const patch of this.#patches.keys()) this.#drop(patch);
-		this.#stems.dispose();
 		this.#quad.dispose();
-		this.#box.dispose();
+		this.#stem.dispose();
 	}
 
 	#create(patch: CoverPatch): Part[] {
@@ -145,13 +147,13 @@ export class ShrubRenderer {
 			if (shrubs) this.#stats.waiting++;
 			return [];
 		}
-		if (!this.#uploads.take(bytesOf(shrubs.leaves) + bytesOf(shrubs.pieces))) {
+		if (!this.#uploads.take(bytesOf(shrubs.leaves) + bytesOf(shrubs.stems))) {
 			this.#stats.waiting++;
 			return [];
 		}
 		const parts = [
 			...(shrubs.leaves ? [this.#part("sprays", shrubs.leaves, this.#leaves, shrubs.open)] : []),
-			...(shrubs.pieces ? [this.#part("stems", shrubs.pieces, this.#stems)] : []),
+			...(shrubs.stems ? [this.#part("stems", shrubs.stems, this.#stems!)] : []),
 		];
 		this.#patches.set(patch, parts);
 		// The streamer has no more use for it.
@@ -165,10 +167,9 @@ export class ShrubRenderer {
 		material: MeshLambertNodeMaterial | TwoSteps,
 		casts = false,
 	): Part {
-		const shared = kind === "sprays" ? this.#quad : this.#box;
+		const shared = kind === "sprays" ? this.#quad : this.#stem;
 		const geometry = new InstancedBufferGeometry();
 		geometry.setAttribute("position", shared.getAttribute("position"));
-		if (kind === "stems") geometry.setAttribute("normal", shared.getAttribute("normal"));
 		geometry.setIndex(shared.index);
 		const { first, second, look } = data.columns;
 		geometry.setAttribute("barrierFirst", new InstancedBufferAttribute(first, 4));
@@ -202,7 +203,6 @@ export class ShrubRenderer {
 			this.#stats.gpuBytes -= bytes;
 			// Disposing a geometry destroys its buffers, so detach those that are shared.
 			mesh.geometry.deleteAttribute("position");
-			mesh.geometry.deleteAttribute("normal");
 			mesh.geometry.setIndex(null);
 			mesh.geometry.dispose();
 		}

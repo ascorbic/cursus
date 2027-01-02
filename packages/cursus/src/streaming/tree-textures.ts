@@ -8,12 +8,13 @@ import {
 	IVY_LAYER,
 	IVY_SPRAY_LAYER,
 	LEAF_PICTURES,
+	THICKET_LAYER,
 	type LeafPicture,
 	type TreeModel,
 } from "./tree-models.ts";
 
 /** Layers of the leaf texture. */
-export const LEAF_LAYERS = IVY_LAYER + 1;
+export const LEAF_LAYERS = THICKET_LAYER + 1;
 /** Angles above the horizon that the cards have pictures from, in degrees, bottom row first. */
 export const CARD_ANGLES = [0, 25, 50, 80] as const;
 /** Half the width of a card, and how far it goes above the top, in crown radii, and below the foot in heights. */
@@ -403,6 +404,55 @@ function drawIvy(size: number, pixels: Uint8Array): void {
 	}
 }
 
+/**
+ * What is seen in a hedge between its outer leaves: dark at the back, then crossing twigs, then leaf
+ * over leaf, each layer with more light. It repeats both ways. Red is light, and blue is where there is wood.
+ */
+function drawThicket(size: number, pixels: Uint8Array): void {
+	// Drawn on a larger sheet, of which the edges are then laid over the opposite sides.
+	const wide = Math.round(size * 1.25);
+	const sheet = new Uint8Array(wide * wide * 4);
+	const picture = new Picture(wide, sheet);
+	for (let k = 0; k < pixels.length; k += 4) pixels.set([38, 0, 90, 255], k);
+	const lay = () => {
+		const from = Math.round(size * 0.125);
+		for (let y = 0; y < wide; y++) {
+			for (let x = 0; x < wide; x++) {
+				const at = (y * wide + x) * 4;
+				if (sheet[at + 3] === 0) continue;
+				const to = (((y - from + size) % size) * size + ((x - from + size) % size)) * 4;
+				pixels[to] = sheet[at]!;
+				pixels[to + 2] = sheet[at + 2]!;
+			}
+		}
+		sheet.fill(0);
+	};
+	sheet.fill(0);
+	const layers = 5;
+	for (let layer = 0; layer < layers; layer++) {
+		const depth = layer / (layers - 1);
+		for (let n = 0; n < 34; n++) {
+			const r = (salt: number) => scatter(n, layer, 530 + salt);
+			// Mostly up, and every way.
+			const turn = Math.PI / 2 + (r(2) - 0.5) * 2.5;
+			const length = 0.08 + 0.1 * r(3);
+			const at = [0.1 + 0.8 * r(0), 0.1 + 0.8 * r(1)] as const;
+			picture.leaf(...at, turn, length, 0.004 + 0.007 * r(4) ** 2, 0.2 + 0.3 * depth, "wood");
+		}
+		lay();
+		const side = 13 + layer;
+		for (let n = 0; n < side * side; n++) {
+			const r = (salt: number) => scatter(n, layer, 540 + salt);
+			if (r(5) < 0.12 + 0.22 * depth) continue;
+			const x = 0.1 + (0.8 * ((n % side) + r(0))) / side;
+			const y = 0.1 + (0.8 * (Math.floor(n / side) + r(1))) / side;
+			const light = 0.17 + 0.25 * depth + (r(3) - 0.5) * 0.14;
+			picture.leaf(x, y, r(2) * 2 * Math.PI, 0.03 + 0.018 * r(4), 0.026, light);
+		}
+		lay();
+	}
+}
+
 /** All the layers, one after another. Meant to run in a worker. */
 export function buildLeafTextures(size: number): Uint8Array<ArrayBuffer> {
 	const bytes = size * size * 4;
@@ -415,6 +465,7 @@ export function buildLeafTextures(size: number): Uint8Array<ArrayBuffer> {
 	for (const [n, pattern] of BARK_PATTERNS.entries())
 		drawBark(pattern, size, layer(BARK_LAYER + n));
 	drawIvy(size, layer(IVY_LAYER));
+	drawThicket(size, layer(THICKET_LAYER));
 	return pixels;
 }
 

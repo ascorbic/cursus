@@ -28,6 +28,7 @@ import {
 	createBarrierMaterial,
 	createHedgeLeafMaterials,
 	createPieceMaterial,
+	createStemMaterial,
 	keptRank,
 } from "./barrier-materials.ts";
 import { inSunlight } from "./daylight.ts";
@@ -44,6 +45,8 @@ export interface BarrierStats {
 	patches: number;
 	sprays: number;
 	pieces: number;
+	/** And of stems and twigs. */
+	stems: number;
 	/** Triangles of those. */
 	triangles: number;
 	gpuBytes: number;
@@ -66,7 +69,7 @@ interface Gardens {
 interface Part {
 	mesh: Mesh<InstancedBufferGeometry, MeshLambertNodeMaterial>;
 	counts: Uint32Array;
-	kind: "sprays" | "pieces";
+	kind: "sprays" | "pieces" | "stems";
 	bytes: number;
 }
 
@@ -97,15 +100,17 @@ export class BarrierRenderer {
 	#jobs: JobRunner | undefined;
 	readonly #origin = uniform(new Vector2());
 	readonly #reach = uniform(0);
-	readonly #hullMaterial: MeshLambertNodeMaterial;
+	readonly #hullMaterial: ReturnType<typeof createBarrierMaterial>;
 	readonly #pieceMaterial: MeshLambertNodeMaterial;
 	#leafMaterials: TwoSteps | undefined;
+	#stemMaterial: MeshLambertNodeMaterial | undefined;
 	readonly #hulls = new Map<LayerChunk<VectorChunkData>, Hull | undefined>();
 	readonly #gardens = new Map<LayerChunk<VectorChunkData>, Gardens>();
 	readonly #patches = new Map<string, Patch>();
 	readonly #uploads = new FrameBudget(256 * 2 ** 10);
 	readonly #quad = quad();
 	readonly #box = box();
+	readonly #stem = stem();
 	#tier: DetailTier["barriers"] | undefined;
 	#running = 0;
 	#disposed = false;
@@ -117,6 +122,7 @@ export class BarrierRenderer {
 		patches: 0,
 		sprays: 0,
 		pieces: 0,
+		stems: 0,
 		triangles: 0,
 		gpuBytes: 0,
 		waiting: 0,
@@ -153,16 +159,17 @@ export class BarrierRenderer {
 	/** Gives hedges their leaves. Until then they have none. */
 	setLeaves(leaves: DataArrayTexture | undefined): void {
 		if (leaves && !this.#leafMaterials) {
-			this.#leafMaterials = createHedgeLeafMaterials(leaves, {
-				origin: this.#origin,
-				reach: this.#reach,
-				viewer: this.#terrain.viewer,
-			});
+			const uniforms = { origin: this.#origin, reach: this.#reach, viewer: this.#terrain.viewer };
+			this.#leafMaterials = createHedgeLeafMaterials(leaves, uniforms);
+			this.#stemMaterial = createStemMaterial(leaves, uniforms);
+			this.#hullMaterial.thicket.value = leaves;
 		} else if (!leaves && this.#leafMaterials) {
 			for (const key of this.#patches.keys()) this.#dropPatch(key);
 			this.#leafMaterials.depths.dispose();
 			this.#leafMaterials.lit.dispose();
 			this.#leafMaterials = undefined;
+			this.#stemMaterial?.dispose();
+			this.#stemMaterial = undefined;
 		}
 	}
 
@@ -171,7 +178,8 @@ export class BarrierRenderer {
 		for (const mesh of this.#fresh) mesh.frustumCulled = true;
 		this.#fresh.length = 0;
 		const stats = this.#stats;
-		stats.waiting = stats.hullTriangles = stats.sprays = stats.pieces = stats.triangles = 0;
+		stats.waiting = stats.hullTriangles = stats.sprays = stats.pieces = 0;
+		stats.stems = stats.triangles = 0;
 		const { originEast, originNorth } = this.#terrain;
 		this.#origin.value.set(originEast, originNorth);
 		this.#uploads.beginFrame();
@@ -191,6 +199,8 @@ export class BarrierRenderer {
 		this.#hulls.clear();
 		this.#quad.dispose();
 		this.#box.dispose();
+		this.#stem.dispose();
+		this.#stemMaterial?.dispose();
 		this.#hullMaterial.dispose();
 		this.#pieceMaterial.dispose();
 		this.#leafMaterials?.depths.dispose();
@@ -364,6 +374,9 @@ export class BarrierRenderer {
 					if (detail?.pieces) {
 						patch.parts.push(this.#createPart("pieces", detail.pieces, this.#pieceMaterial));
 					}
+					if (detail?.stems && this.#stemMaterial) {
+						patch.parts.push(this.#createPart("stems", detail.stems, this.#stemMaterial));
+					}
 				},
 				(error: unknown) => {
 					patch.failed = true;
@@ -379,7 +392,7 @@ export class BarrierRenderer {
 		material: MeshLambertNodeMaterial | TwoSteps,
 	): Part {
 		const isLeaves = "lit" in material;
-		const shared = kind === "sprays" ? this.#quad : this.#box;
+		const shared = { sprays: this.#quad, pieces: this.#box, stems: this.#stem }[kind];
 		const geometry = new InstancedBufferGeometry();
 		geometry.setAttribute("position", shared.getAttribute("position"));
 		if (kind === "pieces") geometry.setAttribute("normal", shared.getAttribute("normal"));
@@ -482,6 +495,26 @@ export function quad(): BufferGeometry {
 	const corners = new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]);
 	geometry.setAttribute("position", new BufferAttribute(corners, 3));
 	geometry.setIndex([0, 1, 2, 2, 1, 3]);
+	return geometry;
+}
+
+/** Sides of a stem. */
+const SIDES = 6;
+
+/** A tube of radius 1 from y of 0 to 1, without ends, which are always inside something or too thin to see. */
+export function stem(): BufferGeometry {
+	const positions: number[] = [];
+	const index: number[] = [];
+	for (let k = 0; k <= SIDES; k++) {
+		const turn = (k / SIDES) * 2 * Math.PI;
+		for (const y of [0, 1]) positions.push(Math.cos(turn), y, Math.sin(turn));
+		if (k === 0) continue;
+		const at = k * 2;
+		index.push(at - 2, at - 1, at, at, at - 1, at + 1);
+	}
+	const geometry = new BufferGeometry();
+	geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+	geometry.setIndex(index);
 	return geometry;
 }
 

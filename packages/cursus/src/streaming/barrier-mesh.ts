@@ -265,7 +265,7 @@ function lumpy(
 }
 
 /** Old stems at the foot of a hedge, in linear light. */
-const STEM: Colour = [0.07, 0.058, 0.044];
+const STEM: Colour = [0.13, 0.108, 0.082];
 
 function addHedge(mesh: Mesh, hedge: BarrierRecord, style: HedgeStyle): void {
 	const sections = sectionsOf(hedge, STEP);
@@ -277,6 +277,9 @@ function addHedge(mesh: Mesh, hedge: BarrierRecord, style: HedgeStyle): void {
 		const leaf = own.leaf.map(
 			(each, n) => each + (IVY[n]! - each) * style.ivy,
 		) as unknown as Colour;
+		/** Out of its end, where it has one here. */
+		const way = n === 0 ? -1 : n === sections.length - 1 ? 1 : 0;
+		const ahead = [section.right[1] * way, -section.right[0] * way] as const;
 		// Rounded off at its ends.
 		const end = n === 0 || n === sections.length - 1 ? 0.55 : 1;
 		for (const [k, [out, up]] of style.section.entries()) {
@@ -289,7 +292,11 @@ function addHedge(mesh: Mesh, hedge: BarrierRecord, style: HedgeStyle): void {
 					: high * (0.4 + end * 0.6) * INSIDE,
 			);
 			// Out from a point in the middle of it, which makes the whole round.
-			const normal = [section.right[0] * out, (up - 0.35) * 1.1, section.right[1] * out] as const;
+			const normal = [
+				section.right[0] * out + ahead[0] * 1.4,
+				(up - 0.35) * 1.1,
+				section.right[1] * out + ahead[1] * 1.4,
+			] as const;
 			// Little light gets to the foot.
 			const shade = 0.5 + 0.5 * Math.min(1, up * 1.3);
 			const colour = (up < style.bare ? STEM : leaf).map(
@@ -511,6 +518,8 @@ export const BARRIER_PATCH = 64;
 /** Sprays of leaves for each square metre of hedge, close to, and half the width of one in metres. */
 const SPRAYS = 26;
 const SPRAY = 0.25;
+/** Share as many again that there are only close to the viewer, and their size as a share of the rest's. */
+const CLOSE = { more: 0.7, size: 0.8 } as const;
 /** Ivy in linear light, as the trees have it but in the sun. */
 const IVY: Colour = [0.036, 0.062, 0.02];
 /** Places in the trees' pictures of leaves, which each spray says with the whole part of a number. */
@@ -599,7 +608,18 @@ export interface BarrierDetail {
 	 * its thickness, and in `second` the rank. `look` is square roots of its colour.
 	 */
 	pieces: BarrierInstances | undefined;
+	/**
+	 * Stems and twigs, which are round: as `pieces`, and the last value of `look` is the share of
+	 * its thickness that one loses from `first` to `second`.
+	 */
+	stems?: BarrierInstances | undefined;
 }
+
+/**
+ * The ranks of what is there from the usual distance go up to this. What has a higher one is only
+ * there right beside the viewer, where a hedge or a bush has to hold up to a close look.
+ */
+export const ORDINARY = 0.36;
 
 export interface BarrierDetailInput {
 	barriers: BarrierRecord[];
@@ -670,6 +690,7 @@ export function buildBarrierDetail({
 }: BarrierDetailInput): BarrierDetail | undefined {
 	const leaves: Instance[] = [];
 	const pieces: Instance[] = [];
+	const stems: Instance[] = [];
 	const inside = (x: number, z: number) =>
 		x >= east && x < east + BARRIER_PATCH && -z >= north && -z < north + BARRIER_PATCH;
 	for (const { from, to } of gates) {
@@ -681,7 +702,7 @@ export function buildBarrierDetail({
 		if (right < east * 100 || west > east * 100 + size) continue;
 		if (top < north * 100 || south > north * 100 + size) continue;
 		const style = HEDGE_STYLES[hedges[k] ?? "trimmed"];
-		if (barrier.class === "barrier.hedge") spray(barrier, style, inside, leaves, pieces);
+		if (barrier.class === "barrier.hedge") spray(barrier, style, inside, leaves, stems);
 		else if (barrier.class === "barrier.gate") {
 			const [a, b] = [barrier.line[0]!, barrier.line.at(-1)!];
 			if (!inside((a[0] + b[0]) / 200, -(a[1] + b[1]) / 200)) continue;
@@ -695,8 +716,8 @@ export function buildBarrierDetail({
 			fence(barrier, inside, pieces);
 		}
 	}
-	if (leaves.length + pieces.length === 0) return undefined;
-	return { leaves: laidOut(leaves, 1), pieces: laidOut(pieces, 3) };
+	if (leaves.length + pieces.length + stems.length === 0) return undefined;
+	return { leaves: laidOut(leaves, 1), pieces: laidOut(pieces, 3), stems: laidOut(stems, 1) };
 }
 
 /** Metres around the outline of a hedge 1 m high and with half a width of 1 m, up to each corner. */
@@ -743,7 +764,7 @@ function sprayEnd(
 		const length = Math.hypot(...normal);
 		const light = (0.55 + 0.5 * Math.min(1, up * 1.25)) * (0.85 + 0.3 * random(k, 6));
 		to.push({
-			rank: random(k, 7),
+			rank: random(k, 7) * ORDINARY,
 			first: [
 				at[0] + ahead[0] * out,
 				at[1],
@@ -777,9 +798,14 @@ function spray(
 		const seed = [Math.round(from.x * 100), Math.round(from.z * 100)] as const;
 		const random = (k: number, salt: number) => scatter(seed[0] + k * 7919, seed[1], 330 + salt);
 		const { leaf, blossom } = hedgeLook(style, from.x, from.z);
-		if (style.bare > 0) addStem(from, style, random, stems);
+		addStems(from, style, random, stems);
 		const many = Math.floor(count + random(0, 9));
-		for (let k = 0; k < many; k++) {
+		// Beside the viewer there are more, further in and smaller, so that nothing is seen through them.
+		const more = Math.floor(count * CLOSE.more);
+		for (let n = 0; n < many + more; n++) {
+			const isMore = n >= many;
+			// Numbers of its own, whichever it is.
+			const k = isMore ? n - many + 4001 : n;
 			// Spread evenly, as by chance there would be holes.
 			const t = (random(0, 1) + k * 0.7548777) % 1;
 			const between = (a: number, b: number) => a + (b - a) * t;
@@ -789,7 +815,7 @@ function spray(
 				ground: between(from.ground, next.ground),
 				z: between(from.z, next.z),
 			};
-			const place = (k + random(k, 0)) / many;
+			const place = isMore ? (n - many + random(k, 0)) / more : (k + random(k, 0)) / many;
 			const [out, up] = lumpy(style, section, evenly(around, place));
 			if (up < style.bare && random(k, 12) > 0.15 + 0.4 * (up / style.bare)) continue;
 			const ivy = random(k, 13) < style.ivy * (1.35 - 0.7 * Math.min(1, up));
@@ -799,7 +825,7 @@ function spray(
 			const top = Math.min(1, Math.max(0, (up - 0.75) * 5));
 			// Long shoots stand up out of the top here and there.
 			const [often, long] = style.shoots;
-			const shoot = top > 0.5 && random(k, 10) < often ? long * random(k, 11) : 0;
+			const shoot = !isMore && top > 0.5 && random(k, 10) < often ? long * random(k, 11) : 0;
 			const normal = [
 				from.right[0] * out * (1 - top * 0.6) + (random(k, 3) - 0.5) * 0.7,
 				shoot > 0 ? 0.1 : 0.25 + 0.75 * top + (random(k, 4) - 0.5) * 0.5,
@@ -807,24 +833,30 @@ function spray(
 			];
 			const length = Math.hypot(...normal);
 			// Most are at the surface. Others are further in, and are seen through the gaps.
-			const deep = random(k, 18) < 0.3 && shoot === 0 ? random(k, 2) : 0;
+			const deep = isMore
+				? 0.25 + 0.55 * random(k, 2)
+				: random(k, 18) < 0.3 && shoot === 0
+					? random(k, 2)
+					: 0;
 			const swell = deep > 0 ? -DEPTH * deep : random(k, 2) * 0.16 - 0.03;
 			const light =
 				(0.55 + 0.5 * Math.min(1, up * 1.25)) * (0.85 + 0.3 * random(k, 6)) * (1 - 0.5 * deep);
+			const half = SPRAY * (0.75 + 0.5 * random(k, 8));
 			to.push({
-				rank: random(k, 7),
+				rank: isMore ? ORDINARY + (1 - ORDINARY) * random(k, 7) : random(k, 7) * ORDINARY,
 				first: [
 					...at.map(
 						(each, axis) => each + (normal[axis]! / length) * swell + (axis === 1 ? shoot : 0),
 					),
-					SPRAY * (0.75 + 0.5 * random(k, 8)),
+					// Below 0 for what is only there close to.
+					isMore ? -half * CLOSE.size : half,
 				],
 				second: [
 					...normal.map((each) => each / length),
 					HEDGE_PICTURES.indexOf(ivy ? "ivy" : style.picture) + 0.001 + 0.998 * random(k, 9),
 				],
 				look: look(
-					(ivy ? IVY : leaf).map((each) => each * light) as unknown as Colour,
+					(ivy ? IVY : aged(leaf, random(k, 28))).map((each) => each * light) as unknown as Colour,
 					ivy ? 0 : blossom,
 				),
 			});
@@ -832,24 +864,70 @@ function spray(
 	}
 }
 
-/** One bare stem at the foot of a hedge, which leans and goes up among the leaves. */
-function addStem(
+/** Leaves that are newer than the rest of a hedge's, which are bronze or yellower, by chance. */
+function aged(leaf: Colour, chance: number): Colour {
+	const much = chance ** 2;
+	return [leaf[0] * (1 + 0.62 * much), leaf[1] * (1 + 0.1 * much), leaf[2] * (1 - 0.15 * much)];
+}
+
+/** Stems from the ground to the top of half a metre of hedge, and twigs off them, all a little crooked. */
+function addStems(
 	section: Section,
 	{ bare }: HedgeStyle,
 	random: (k: number, salt: number) => number,
 	to: Instance[],
 ): void {
-	const out = (random(0, 14) - 0.5) * 1.1;
-	const [x, y, z] = onOutline(section, out, 0);
-	const [x1, y1, z1] = onOutline(section, out * 1.5, bare * 1.5);
-	const along = (random(0, 15) - 0.5) * 0.5;
-	const shade = 0.8 + 0.5 * random(0, 16);
-	to.push({
-		rank: 0.3,
-		first: [x, y - 0.1, z, 0.018 + 0.022 * random(0, 17)],
-		second: [x1 - section.right[1] * along, y1, z1 + section.right[0] * along, 0.3],
-		look: look(STEM.map((each) => each * shade) as unknown as Colour),
-	});
+	const { right, height } = section;
+	const shade = (k: number) =>
+		STEM.map((each) => each * (0.65 + 0.6 * random(k, 16))) as unknown as Colour;
+	const piece = (
+		from: readonly number[],
+		end: readonly number[],
+		half: number,
+		taper: number,
+		rank: number,
+		of: Colour,
+	) => to.push({ rank, first: [...from, half], second: [...end, rank], look: look(of, taper) });
+	/** Moved across the hedge and along it. */
+	const moved = (at: readonly number[], across: number, up: number, along: number) => [
+		at[0]! + right[0] * across - right[1] * along,
+		at[1]! + up,
+		at[2]! + right[1] * across + right[0] * along,
+	];
+	const many = bare > 0 ? 3 : 2;
+	for (let k = 0; k < many; k++) {
+		const out = (random(k, 14) - 0.5) * (bare > 0 ? 1.1 : 1.5);
+		const colour = shade(k);
+		const thick = 0.011 + 0.02 * random(k, 17) ** 2;
+		// Those of a hedge with bare feet are seen from further off.
+		const rank = bare > 0 ? 0.3 * ORDINARY : ORDINARY;
+		let at = moved(onOutline(section, out, 0), 0, -0.1, (random(k, 15) - 0.5) * 0.5);
+		const lengths = 3;
+		for (let n = 0; n < lengths; n++) {
+			const bend = (salt: number) => random(k * 10 + n, salt) - 0.5;
+			const next = moved(
+				at,
+				out * section.half * 0.18 + bend(21) * 0.22,
+				(height * 0.82) / lengths,
+				bend(22) * 0.34,
+			);
+			const half = thick * (1 - 0.27 * n);
+			piece(at, next, half, 0.27 / (1 - 0.27 * n), rank, colour);
+			if (n > 0 || bare === 0) {
+				const side = random(k * 10 + n, 23) < 0.5 ? -1 : 1;
+				for (const way of [side, -side * 0.6]) {
+					const end = moved(
+						at,
+						way * section.half * (0.45 + 0.4 * random(k * 10 + n, 24)),
+						height * (0.08 + 0.2 * random(k * 10 + n, 25)),
+						bend(26) * 0.7,
+					);
+					piece(at, end, half * 0.5, 0.75, ORDINARY + 0.3 * random(k * 10 + n, 27), shade(k + 20));
+				}
+			}
+			at = next;
+		}
+	}
 }
 
 /** A five-barred field gate, of tube or of timber, shut and hung between two posts of wood. */
@@ -948,7 +1026,10 @@ function fence(
 		thick: number,
 		of: Colour,
 		rank: number,
-	) => to.push({ rank, first: [...from, thick], second: [...end, rank], look: look(of) });
+	) => {
+		const own = rank * ORDINARY;
+		to.push({ rank: own, first: [...from, thick], second: [...end, own], look: look(of) });
+	};
 	for (const [n, post] of sections.entries()) {
 		if (!inside(post.x, post.z)) continue;
 		const random = (salt: number) =>

@@ -1,11 +1,13 @@
 import {
 	Color,
 	CustomBlending,
-	type DataArrayTexture,
+	DataArrayTexture,
 	DoubleSide,
 	MeshLambertNodeMaterial,
 	type Node,
 	OneFactor,
+	RepeatWrapping,
+	type Texture,
 	ZeroFactor,
 } from "three/webgpu";
 import {
@@ -13,6 +15,8 @@ import {
 	attribute,
 	cos,
 	cross,
+	dFdx,
+	dFdy,
 	dot,
 	float,
 	floor,
@@ -35,8 +39,15 @@ import {
 	vec3,
 	vec4,
 } from "three/tsl";
-import { BARRIER_SURFACE, HEDGE_PICTURES } from "../streaming/barrier-mesh.ts";
-import { IVY_SPRAY_LAYER, LEAF_PICTURES } from "../streaming/tree-models.ts";
+import { BARRIER_SURFACE, HEDGE_PICTURES, ORDINARY } from "../streaming/barrier-mesh.ts";
+import { BARK_PATTERNS } from "../streaming/tree-barks.ts";
+import {
+	BARK_LAYER,
+	IVY_SPRAY_LAYER,
+	LEAF_PICTURES,
+	THICKET_LAYER,
+} from "../streaming/tree-models.ts";
+import { LEAF_LAYERS } from "../streaming/tree-textures.ts";
 import { FoliageMaterial } from "./foliage-light.ts";
 import { leafColour } from "./tree-materials.ts";
 import { inTwoSteps, type TwoSteps } from "./two-steps.ts";
@@ -70,18 +81,20 @@ const HEDGES_TO = BARRIER_SURFACE.banded / 2;
 const BUILT = 0.62;
 
 /**
- * Near the viewer the body of a hedge is only what is seen between its sprays of leaves: a thicket
- * of twigs, this many metres further in, with a little green among them.
+ * Near the viewer the body of a hedge is only what is seen between its sprays of leaves: more leaves
+ * and twigs, this many metres further in, as a picture that is so many metres across.
  */
-const INSIDE = { in: 0.24, twig: colour("#3a3228"), leaf: 0.3 } as const;
+const INSIDE = { in: 0.27, across: 1.05, twig: colour("#6b5c48"), leaf: 0.95 } as const;
 
-/** Metres to which a patch has all of its instances, as a share of the reach. */
+/** Metres to which a patch has all of its `ORDINARY` instances, as a share of the reach. */
 const FULL = 0.14;
+/** Metres from the viewer at which what is only there close to starts to come, and is all there. */
+const CLOSE = { from: 13, to: 8 } as const;
 
 /** The highest rank that shows at a distance. The materials do the same. */
 export function keptRank(distance: number, reach: number): number {
 	if (distance >= reach) return 0;
-	return Math.min(1, (FULL * reach) / Math.max(distance, 0.01)) * fade(distance / reach);
+	return Math.min(1, (FULL * ORDINARY * reach) / Math.max(distance, 0.01)) * fade(distance / reach);
 }
 
 /** 1 until near the end of the reach, and 0 there. */
@@ -91,7 +104,10 @@ function fade(share: number): number {
 
 /** The same as `keptRank`, for a shader. */
 function kept(distance: Node<"float">, reach: Node<"float">): Node<"float"> {
-	const near = reach.mul(FULL).div(distance.max(0.01)).min(1);
+	const near = reach
+		.mul(FULL * ORDINARY)
+		.div(distance.max(0.01))
+		.min(1);
 	return near.mul(distance.div(reach.max(0.01)).oneMinus().div(0.25).clamp());
 }
 
@@ -105,13 +121,17 @@ export function createBarrierMaterial({
 	origin,
 	reach,
 	viewer,
-}: BarrierUniforms): MeshLambertNodeMaterial {
+}: BarrierUniforms): MeshLambertNodeMaterial & { thicket: { value: Texture } } {
 	const surface = attribute<"vec4">("barrierSurface", "vec4");
 	const look = varying(attribute<"vec4">("barrierLook", "vec4"));
 	const normal = varying(surface.xyz);
 	const kind = varying(surface.w).mul(127);
 	const material = new MeshLambertNodeMaterial({ side: DoubleSide });
 	material.normalNode = transformNormalToView(normal).normalize();
+	// The trees' pictures take its place once they are made.
+	const none = new DataArrayTexture(new Uint8Array(4 * LEAF_LAYERS).fill(60), 1, 1, LEAF_LAYERS);
+	none.wrapS = none.wrapT = RepeatWrapping;
+	none.needsUpdate = true;
 
 	// Whole metres only, so that it does not swim as the origin moves.
 	const at = vec3(
@@ -137,16 +157,18 @@ export function createBarrierMaterial({
 		smoothstep(reach.mul(0.35), reach.mul(0.9), distance),
 		float(1),
 	);
-	// Twigs are drawn out upwards, and cross each other as they lean.
-	const lean = at.y.mul(1.7);
-	const twigs = mx_noise_float(vec3(at.x.mul(26).add(lean), at.y.mul(3.1), at.z.mul(26).sub(lean)))
-		.add(mx_noise_float(vec3(at.x.mul(17).sub(lean), at.y.mul(4.3), at.z.mul(17).add(lean))))
-		.toVar();
-	const thicket = mix(
-		tint.mul(INSIDE.leaf).mul(coarse.add(0.4)),
-		INSIDE.twig.mul(fine.mul(0.8).add(0.35)),
-		smoothstep(-0.12, 0.3, twigs),
-	).mul(smoothstep(-0.75, 0.05, twigs).mul(0.8).add(0.2));
+	// It is laid on from the side, or from above.
+	const flat = abs(normal.y).greaterThan(0.75);
+	const side = abs(normal.x).greaterThan(abs(normal.z));
+	const laid = (of: Node<"vec3">) =>
+		select(flat, of.xz, vec2(select(side, of.z, of.x), of.y)).div(INSIDE.across);
+	const thicketNode = texture(none, laid(at)) as unknown as TextureNode;
+	const inner = thicketNode
+		.depth(int(THICKET_LAYER))
+		.grad(laid(dFdx(at)), laid(dFdy(at))) as unknown as Node<"vec4">;
+	const thicket = mix(tint.mul(INSIDE.leaf), INSIDE.twig, inner.z.mul(0.9))
+		.mul(inner.x.mul(2))
+		.mul(coarse.mul(0.5).add(0.75));
 	const white = look.w.mul(mix(float(0.55), smoothstep(0.5, 0.62, coarse.add(fine).div(2)), close));
 	const leaves = mix(
 		thicket,
@@ -203,7 +225,14 @@ export function createBarrierMaterial({
 	material.receivedShadowPositionNode = positionWorld.add(
 		normal.mul(select(hedge, float(0.3), float(0.06))),
 	);
-	return material;
+	return Object.assign(material, { thicket: thicketNode });
+}
+
+/** A texture node, and the chained calls of one that its type leaves out. */
+interface TextureNode {
+	value: Texture;
+	depth(layer: Node<"int">): TextureNode;
+	grad(right: Node<"vec2">, up: Node<"vec2">): TextureNode;
 }
 
 const first = attribute<"vec4">("barrierFirst", "vec4");
@@ -233,12 +262,13 @@ function createHedgeLeafMaterial(
 	const random = fract(second.w);
 	const near = reach.mul(FULL).div(distance.max(0.01)).min(1);
 	const ending = distance.div(reach.max(0.01)).oneMinus().div(0.25).clamp();
-	const size = first.w
+	const size = abs(first.w)
+		.mul(select(first.w.lessThan(0), smoothstep(CLOSE.from, CLOSE.to, distance), float(1)))
 		.mul(near.pow(-0.42))
 		.mul(smoothstep(0, 0.35, ending))
 		// Leaves in the viewer's face would hide everything.
 		.mul(smoothstep(0.12, 0.55, distance))
-		.mul(smoothstep(0, 0.05, share));
+		.mul(smoothstep(0, 0.05 * ORDINARY, share));
 
 	// It lies roughly along the surface, turned a way of its own, and tilted.
 	const out = second.xyz;
@@ -302,6 +332,44 @@ function createHedgeLeafMaterial(
 	return material;
 }
 
+/**
+ * Material for stems and twigs: each is round, goes from one place to another, and gets thinner by the
+ * share that the last of its `look` says. `leaves` has the trees' bark. `light` is as for leaves.
+ */
+export function createStemMaterial(
+	leaves: DataArrayTexture,
+	{ reach, viewer }: Pick<BarrierUniforms, "reach" | "viewer">,
+	light?: (material: MeshLambertNodeMaterial, at: Node<"vec3">) => void,
+): MeshLambertNodeMaterial {
+	const corner = positionGeometry;
+	const way = second.xyz.sub(first.xyz);
+	const length = way.length().max(0.001);
+	const along = way.div(length);
+	const side = cross(along, vec3(0.31, 0.17, 0.93)).normalize();
+	const up = cross(side, along);
+	const middle = mix(first.xyz, second.xyz, corner.y);
+	const root = modelWorldMatrix.mul(vec4(middle, 1)).xyz;
+	const distance = root.distance(viewer);
+	const thick = first.w.mul(own.w.mul(corner.y).oneMinus()).max(distance.mul(0.00035));
+	const shown = select(second.w.lessThan(kept(distance, reach)), float(1), float(0));
+	const round = side.mul(corner.x).add(up.mul(corner.z));
+	const material = new MeshLambertNodeMaterial({ side: DoubleSide });
+	material.positionNode = mix(first.xyz, middle.add(round.mul(thick)), shown);
+	material.normalNode = transformNormalToView(varying(round)).normalize();
+	// Metres around it and along it, over the size of the pattern.
+	const at = varying(
+		vec2(corner.x.atan(corner.z).mul(first.w), corner.y.mul(length)).div(STEM_BARK).add(second.xz),
+	);
+	const bark = texture(leaves, at).depth(int(BARK_LAYER + BARK_PATTERNS.indexOf("smooth")))
+		.x as unknown as Node<"float">;
+	material.colorNode = varying(own.xyz.mul(own.xyz)).mul(bark.mul(2.4).sub(0.2).clamp(0.3, 1.8));
+	light?.(material, root);
+	return material;
+}
+
+/** Metres across the picture of bark on a stem. */
+const STEM_BARK = 0.34;
+
 /** Material for the posts, rails and wires of fences: each a box from one place to another. */
 export function createPieceMaterial({ reach, viewer }: BarrierUniforms): MeshLambertNodeMaterial {
 	const corner = positionGeometry;
@@ -318,7 +386,11 @@ export function createPieceMaterial({ reach, viewer }: BarrierUniforms): MeshLam
 	// Never so thin that it breaks up into dots, but then paler.
 	const least = distance.mul(0.00045);
 	const thick = first.w.max(least);
-	const shown = select(second.w.lessThan(kept(distance, reach).max(0.02)), float(1), float(0));
+	const shown = select(
+		second.w.lessThan(kept(distance, reach).max(0.02 * ORDINARY)),
+		float(1),
+		float(0),
+	);
 	const material = new MeshLambertNodeMaterial({ side: DoubleSide });
 	material.positionNode = middle
 		.add(side.mul(corner.x).add(up.mul(corner.z)).mul(thick))

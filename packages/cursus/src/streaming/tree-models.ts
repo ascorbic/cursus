@@ -10,6 +10,8 @@ export const IVY_SPRAY_LAYER = LEAF_PICTURES.length;
 /** The first of them. In a model all wood has this one, and a tree's own bark is counted from it. */
 export const BARK_LAYER = IVY_SPRAY_LAYER + 1;
 export const IVY_LAYER = BARK_LAYER + BARK_PATTERNS.length;
+/** The inside of a hedge: leaves behind leaves, and twigs among them, with no gaps. */
+export const THICKET_LAYER = IVY_LAYER + 1;
 const PICTURE: Readonly<Record<TreeForm, LeafPicture>> = {
 	broad: "broad",
 	tall: "tall",

@@ -224,7 +224,7 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		case "shrubs":
 		case "barrier-detail": {
 			const output = job.name === "shrubs" ? buildShrubs(job.input) : buildBarrierDetail(job.input);
-			const transfer = [output?.leaves, output?.pieces].flatMap((part) =>
+			const transfer = [output?.leaves, output?.pieces, output?.stems].flatMap((part) =>
 				part ? [part.columns.first, part.columns.second, part.columns.look] : [],
 			);
 			return { output, transfer: transfer.map(({ buffer }) => buffer) };

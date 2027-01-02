@@ -4,6 +4,7 @@ import {
 	type Instance,
 	laidOut,
 	look,
+	ORDINARY,
 } from "./barrier-mesh.ts";
 import { scatter } from "./scatter.ts";
 
@@ -32,7 +33,7 @@ interface ShrubStyle {
 	bark: Colour;
 }
 
-const plain = { blossom: 0, bark: [0.07, 0.058, 0.044] } as const;
+const plain = { blossom: 0, bark: [0.115, 0.095, 0.072] } as const;
 
 /** What grows wild on the Plain and beneath its woods, as it is in May. */
 export const SHRUBS = {
@@ -46,8 +47,8 @@ export const SHRUBS = {
 		sprays: 11,
 		spray: 0.17,
 		leaves: [
-			[0.045, 0.088, 0.024],
-			[0.085, 0.135, 0.035],
+			[0.068, 0.125, 0.032],
+			[0.115, 0.17, 0.044],
 		],
 		stems: 5,
 		thick: 0.007,
@@ -62,8 +63,8 @@ export const SHRUBS = {
 		sprays: 20,
 		spray: 0.15,
 		leaves: [
-			[0.05, 0.082, 0.027],
-			[0.075, 0.112, 0.035],
+			[0.066, 0.105, 0.032],
+			[0.095, 0.14, 0.042],
 		],
 		flowers: { share: 0.3, colour: [0.52, 0.37, 0.025] },
 		stems: 3,
@@ -104,7 +105,7 @@ export const SHRUBS = {
 		stems: 9,
 		thick: 0.02,
 		lean: 0.3,
-		bark: [0.11, 0.09, 0.066],
+		bark: [0.17, 0.14, 0.1],
 	},
 	elder: {
 		...plain,
@@ -240,7 +241,7 @@ export function growShrubs(placed: readonly PlacedShrub[]): ShrubDetail | undefi
 	}
 	if (leaves.length + stems.length === 0) return undefined;
 	const open = placed.every(({ shaded }) => !shaded);
-	return { leaves: laidOut(leaves, 1), pieces: laidOut(stems, 1), open };
+	return { leaves: laidOut(leaves, 1), pieces: undefined, stems: laidOut(stems, 1), open };
 }
 
 /** How much lighter leaves are that grow in the shade, which are thin and let more light through. */
@@ -301,16 +302,16 @@ function addLeaves(at: PlacedShrub, style: ShrubStyle, to: Instance[]): void {
 		];
 		const length = Math.hypot(...normal);
 		const light =
-			(0.42 + 0.6 * up) *
+			(at.shaded ? 0.42 + 0.6 * up : 0.62 + 0.42 * up) *
 			(0.8 + 0.4 * random(k, 8)) *
-			(deep < 0.85 ? 0.62 : 1) *
+			(deep < 0.85 ? 0.72 : 1) *
 			(at.shaded ? IN_SHADE : 1);
 		const inFlower =
 			style.flowers !== undefined && up > 0.3 && random(k, 9) < style.flowers.share * 1.4;
 		const colour = inFlower ? tinted(style.flowers!.colour, 0.75 + 0.4 * up) : tinted(own, light);
 		const size = style.spray * (0.75 + 0.5 * random(k, 10)) * (inFlower ? 0.75 : 1);
 		to.push({
-			rank: random(k, 11),
+			rank: random(k, 11) * ORDINARY,
 			first: [
 				at.x + x,
 				at.y + Math.max(size * 0.35, y) + slope[0] * x + slope[1] * z,
@@ -333,23 +334,55 @@ function addStems(at: PlacedShrub, style: ShrubStyle, to: Instance[]): void {
 		const turn = ((k + random(k, 0)) / style.stems) * 2 * Math.PI;
 		const lean = height * style.lean * (0.45 + 0.75 * random(k, 1));
 		const [east, south] = [Math.cos(turn), Math.sin(turn)];
-		const place = (out: number, up: number) => {
-			const [x, z] = [east * out, south * out];
-			return [at.x + x, at.y + up + slope[0] * x + slope[1] * z, at.z + z];
-		};
-		const top = height * (0.62 + 0.25 * random(k, 2));
-		const thick = style.thick * (0.35 + 0.4 * random(k, 3)) * Math.min(1.5, height / 2 + 0.4);
+		const top = height * (0.72 + 0.24 * random(k, 2));
+		const thick = style.thick * (0.4 + 0.5 * random(k, 3)) * Math.min(1.5, height / 2 + 0.4);
 		const shade = 0.75 + 0.5 * random(k, 4);
-		const colour = look(tinted(style.bark, shade));
-		const rank = 0.25 + 0.6 * random(k, 5);
-		// Two lengths, as a stem goes out and then turns up to the light.
-		const bend = place(0.06 + lean * 0.62, top * 0.5);
-		to.push({ rank, first: [...place(0.05, -0.08), thick], second: [...bend, rank], look: colour });
-		to.push({
-			rank: rank + 0.05,
-			first: [...bend, thick * 0.7],
-			second: [...place(0.06 + lean, top), rank + 0.05],
-			look: colour,
-		});
+		const rank = (0.25 + 0.6 * random(k, 5)) * ORDINARY;
+		// A stem goes out and then turns up to the light, and is never quite straight.
+		const place = (t: number): readonly [number, number, number] => {
+			const bend = (salt: number) =>
+				(random(k * 9 + Math.round(t * STEM_LENGTHS), salt) - 0.5) *
+				height *
+				0.07 *
+				Math.min(1, t * 4);
+			const out = 0.05 + lean * t ** 0.75;
+			const [x, z] = [east * out + bend(11), south * out + bend(12)];
+			return [at.x + x, at.y - 0.08 + (top + 0.08) * t + slope[0] * x + slope[1] * z, at.z + z];
+		};
+		const half = (t: number) => thick * (1 - 0.85 * t);
+		const add = (
+			from: readonly number[],
+			end: readonly number[],
+			half: number,
+			last: number,
+			rank: number,
+		) =>
+			to.push({
+				rank,
+				first: [...from, half],
+				second: [...end, rank],
+				look: look(tinted(style.bark, shade), 1 - last / half),
+			});
+		for (let n = 0; n < STEM_LENGTHS; n++) {
+			const [t, u] = [n / STEM_LENGTHS, (n + 1) / STEM_LENGTHS];
+			add(place(t), place(u), half(t), half(u), rank);
+			if (n === 0 || t * height < height * style.bare) continue;
+			// Twigs, which are too thin to see from far off.
+			for (const side of [0, 1]) {
+				const own = (salt: number) => random(k * 20 + n * 2 + side, salt);
+				const way = turn + (side === 0 ? 1 : -1) * (0.5 + 1.1 * own(13));
+				const long = height * (0.12 + 0.16 * own(14)) * (1.1 - t);
+				const from = place(t);
+				const end = [
+					from[0] + Math.cos(way) * long,
+					from[1] + long * (0.25 + 0.7 * own(15)),
+					from[2] + Math.sin(way) * long,
+				];
+				add(from, end, half(t) * 0.5, half(t) * 0.1, ORDINARY + 0.3 * own(16));
+			}
+		}
 	}
 }
+
+/** Straight lengths that a stem of a bush is made of. */
+const STEM_LENGTHS = 4;
