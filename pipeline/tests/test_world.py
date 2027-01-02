@@ -353,7 +353,7 @@ def test_a_road_is_whole_over_a_lane_across_the_edge_of_the_tiles(built: Layered
     assert beyond.any() and np.abs(now - measured)[beyond].max() <= 0.3 + 1e-4
 
 
-def test_a_world_without_decks_or_barriers_has_no_word_of_them(built: LayeredStore) -> None:
+def test_a_world_without_decks_barriers_or_water_has_no_word_of_them(built: LayeredStore) -> None:
     """So its files are what they were before there were any."""
     for name, decked, bounded in (("present", {"29,6"}, {"29,6", "29,7"}), ("past", set(), set())):
         world = Reader(built, name)
@@ -363,6 +363,8 @@ def test_a_world_without_decks_or_barriers_has_no_word_of_them(built: LayeredSto
                 *vectors.RECORDS,
                 *(("decks",) if key in decked else ()),
                 *(("barriers",) if key in bounded else ()),
+                # The brook is in the chunk of the deck.
+                *(("waters",) if key in decked else ()),
             }
 
 
