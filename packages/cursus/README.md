@@ -158,7 +158,7 @@ scene.add(detail.object);
 detail.update({ easting, northing, height }, seconds, camera);
 ```
 
-Two things keep the work down without a difference that shows. The ground of a tile is drawn in blocks of 16 by 16 cells: those out of view are left out, and others leave out samples while that moves the ground by less than half a pixel, though its light is still worked out from all of them (`rendering/terrain-blocks.ts`). And trees near the viewer are drawn twice, first only their depths and then their light, because leaves lie many deep and only those in front need any. Leaves go before the ground, which takes the most work of all: what is drawn after what is in `rendering/draw-order.ts`.
+Two things keep the work down without a difference that shows. The ground of a tile is drawn in blocks of 16 by 16 cells: those out of view are left out, and others leave out samples while that moves the ground by less than half a pixel, though its light is still worked out from all of them (`rendering/terrain-blocks.ts`). And trees near the viewer are drawn twice, first only their depths and then their light, because leaves lie many deep and only those in front need any, and so are bushes and the leaves of hedges (`rendering/two-steps.ts`). Leaves go before the ground, which takes the most work of all: what is drawn after what is in `rendering/draw-order.ts`.
 
 Near the viewer, `CloseDetail` takes the edges of sealed roads from the ways themselves, and not from the 1 m classes. Ways that go on from each other are joined into roads, their corners are rounded by no more than 0.4 m, and the corners where roads meet are rounded too. Nothing grows on a road, and little in the first half metre beside it. The rules are in `streaming/road-field.ts` and `streaming/road-lines.ts`, and `test/fixtures/road-checks.json` has what street-level photographs show on 34 stretches of road, which a test compares them with:
 
@@ -309,7 +309,7 @@ The viewer uses the built package, so run `pnpm build` again after changing it. 
 CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
 ```
 
-To see what a change costs, time six views of the live world with it, and with the build from before it:
+To see what a change costs, time seven views of the live world with it, and with the build from before it:
 
 ```sh
 pnpm build && cp -R demos/viewer/.cloudflare/output/v1/workers/default/assets /tmp/before

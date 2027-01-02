@@ -39,6 +39,7 @@ import { BARRIER_SURFACE, HEDGE_PICTURES } from "../streaming/barrier-mesh.ts";
 import { IVY_SPRAY_LAYER, LEAF_PICTURES } from "../streaming/tree-models.ts";
 import { FoliageMaterial } from "./foliage-light.ts";
 import { leafColour } from "./tree-materials.ts";
+import { inTwoSteps, type TwoSteps } from "./two-steps.ts";
 import { gustAt } from "./wind.ts";
 
 export interface BarrierUniforms {
@@ -192,7 +193,13 @@ const own = attribute<"vec4">("barrierLook", "vec4");
  * trees'. They go one by one with distance, and those that are left grow. `light` lights
  * it for where it is, for leaves beneath trees.
  */
-export function createHedgeLeafMaterial(
+export function createHedgeLeafMaterials(
+	...options: Parameters<typeof createHedgeLeafMaterial>
+): TwoSteps {
+	return inTwoSteps(() => createHedgeLeafMaterial(...options));
+}
+
+function createHedgeLeafMaterial(
 	leaves: DataArrayTexture,
 	{ origin, reach, viewer }: BarrierUniforms,
 	light?: (material: MeshLambertNodeMaterial, at: Node<"vec3">) => void,

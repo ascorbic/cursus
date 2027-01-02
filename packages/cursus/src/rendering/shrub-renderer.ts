@@ -14,10 +14,12 @@ import { uniform } from "three/tsl";
 import { type BarrierInstances, barriersWithin } from "../streaming/barrier-mesh.ts";
 import type { CoverPatch, CoverStreamer } from "../streaming/cover-streamer.ts";
 import { FrameBudget } from "../streaming/frame-budget.ts";
-import { createHedgeLeafMaterial, createPieceMaterial, keptRank } from "./barrier-materials.ts";
+import { createHedgeLeafMaterials, createPieceMaterial, keptRank } from "./barrier-materials.ts";
 import { box, quad } from "./barrier-renderer.ts";
 import { inSunlight } from "./daylight.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
+import { DRAW_ORDER } from "./draw-order.ts";
+import { lightAfter, type TwoSteps } from "./two-steps.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 
 export interface ShrubStats {
@@ -54,7 +56,7 @@ export class ShrubRenderer {
 	readonly #origin = uniform(new Vector2());
 	readonly #reach = uniform(0);
 	readonly #stems: MeshLambertNodeMaterial;
-	#leaves: MeshLambertNodeMaterial | undefined;
+	#leaves: TwoSteps | undefined;
 	readonly #quad = quad();
 	readonly #box = box();
 	readonly #patches = new Map<CoverPatch, Part[]>();
@@ -89,12 +91,13 @@ export class ShrubRenderer {
 	/** Gives them the pictures of leaves that trees have. Until then there are no bushes. */
 	setLeaves(leaves: DataArrayTexture | undefined): void {
 		if (leaves && !this.#leaves) {
-			this.#leaves = createHedgeLeafMaterial(leaves, this.#uniforms, (material, at) =>
+			this.#leaves = createHedgeLeafMaterials(leaves, this.#uniforms, (material, at) =>
 				this.#surfaces.lightUnder(material, at, { spread: SPREAD }),
 			);
 		} else if (!leaves && this.#leaves) {
 			for (const patch of this.#patches.keys()) this.#drop(patch);
-			this.#leaves.dispose();
+			this.#leaves.depths.dispose();
+			this.#leaves.lit.dispose();
 			this.#leaves = undefined;
 		}
 	}
@@ -159,7 +162,7 @@ export class ShrubRenderer {
 	#part(
 		kind: Part["kind"],
 		data: BarrierInstances,
-		material: MeshLambertNodeMaterial,
+		material: MeshLambertNodeMaterial | TwoSteps,
 		casts = false,
 	): Part {
 		const shared = kind === "sprays" ? this.#quad : this.#box;
@@ -174,12 +177,16 @@ export class ShrubRenderer {
 		geometry.instanceCount = data.count;
 		const [x, y, z, radius] = data.sphere;
 		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
-		const mesh = new Mesh(geometry as BufferGeometry, material) as Part["mesh"];
+		const mesh = new Mesh(
+			geometry as BufferGeometry,
+			"lit" in material ? material.depths : material,
+		) as Part["mesh"];
+		if ("lit" in material) lightAfter(mesh, material.lit);
 		if (casts) inSunlight(mesh, "near");
 		else mesh.receiveShadow = true;
 		// Sent to the GPU now, in view or not.
 		mesh.frustumCulled = false;
-		mesh.renderOrder = 1e6 + 1;
+		mesh.renderOrder = "lit" in material ? DRAW_ORDER.bushes : DRAW_ORDER.solids;
 		this.#fresh.push(mesh);
 		this.object.add(mesh);
 		const bytes = bytesOf(data);

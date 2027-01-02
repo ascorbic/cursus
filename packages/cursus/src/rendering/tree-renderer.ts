@@ -33,6 +33,7 @@ import { type Daylight, onlyCasts } from "./daylight.ts";
 import type { DetailTier } from "./detail-tiers.ts";
 import { DRAW_ORDER } from "./draw-order.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
+import { lightAfter } from "./two-steps.ts";
 import {
 	createTreeCardCaster,
 	createTreeCardMaterial,
@@ -372,14 +373,8 @@ export class TreeRenderer {
 				drawn.renderOrder = DRAW_ORDER.nearTrees + level;
 				drawn.name = "near trees";
 				this.object.add(drawn);
-				const lit = after && (new Mesh(drawn.geometry, after) as unknown as BatchMesh["mesh"]);
-				if (lit) {
-					lit.frustumCulled = lit.visible = false;
-					lit.renderOrder = drawn.renderOrder + MESH_SHARES.length;
-					lit.name = drawn.name;
-					lit.receiveShadow = true;
-					this.object.add(lit);
-				}
+				const lit = after && lightAfter(drawn, after);
+				if (lit) lit.frustumCulled = false;
 				const batch = selection.batches[n * MESH_SHARES.length + level]!;
 				return { mesh: drawn, lit, batch, start, triangles: count / 3, room: 0 };
 			};
@@ -470,11 +465,8 @@ export class TreeRenderer {
 	/** Gives a mesh the trees that were chosen for it. Returns the bytes that it takes up. */
 	#show(drawn: BatchMesh, offset: Vector3): number {
 		const { mesh, batch } = drawn;
-		for (const each of [mesh, drawn.lit]) {
-			if (!each) continue;
-			each.visible = batch.count > 0;
-			each.position.set(offset.x, 0, offset.z);
-		}
+		mesh.visible = batch.count > 0;
+		mesh.position.set(offset.x, 0, offset.z);
 		if (drawn.room < batch.feet.length / 4) this.#makeRoom(drawn);
 		if (batch.count > 0) {
 			mesh.geometry.instanceCount = batch.count;

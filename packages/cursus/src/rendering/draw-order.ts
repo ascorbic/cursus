@@ -8,9 +8,12 @@
  * The ground goes by its distance in metres, from 0 up.
  */
 export const DRAW_ORDER = {
-	/** And up to 99 more, as they have less detail, and then again to light them. */
+	/** Bushes and hedges are mostly nearer than trees. These are depths alone; see `inTwoSteps`. */
+	bushes: -300,
+	/** And up to 99 more, as they have less detail. */
 	nearTrees: -200,
-	hedgeLeaves: -100,
+	/** The light of all of those. */
+	litLeaves: -100,
 	plants: -50,
 	/** Buildings, stones and so on. */
 	solids: 1e6,

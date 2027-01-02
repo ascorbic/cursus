@@ -1,4 +1,4 @@
-// Times six views of the live site's world, as drawn by the last build of the viewer, so that what
+// Times seven views of the live site's world, as drawn by the last build of the viewer, so that what
 // is added next can be measured against a known baseline. From the root of the repository:
 //
 //   pnpm build && pnpm --filter @demo/viewer time-views
@@ -37,6 +37,7 @@ const VIEWS: Readonly<Record<string, string>> = {
 	down: "413330,142250,1.65,75,0",
 	avenue: "401350,149935,1.65,90,0",
 	wood: "413500,142300,1.65,200,0",
+	inwood: "402020,142732,1.65,90,0",
 	street: "403523,147734,1.65,0,0",
 	above50: "403523,147650,50,0,-15",
 	pines: "412500,146700,1.65,0,3",
@@ -51,6 +52,7 @@ const PARTS: Readonly<Record<string, readonly [hide: string, show: string]>> = {
 	"far trees": ["hide(m => m.name === 'far trees')", "show()"],
 	"grass and flowers": ["hide(m => m.parent === plants[0])", "show()"],
 	"taller plants": ["hide(m => m.parent === plants[1])", "show()"],
+	bushes: ["hide(m => within(m, 'shrubs'))", "show()"],
 	barriers: ["hide(m => within(m, 'barriers'))", "show()"],
 	buildings: ["hide(m => within(m, 'houses'))", "show()"],
 	land: ["cursus.terrain.object.visible = false", "cursus.terrain.object.visible = true"],

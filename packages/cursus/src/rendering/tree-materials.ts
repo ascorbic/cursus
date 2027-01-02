@@ -1,7 +1,6 @@
 import {
 	Color,
 	CustomBlending,
-	EqualDepth,
 	OneFactor,
 	ZeroFactor,
 	type DataArrayTexture,
@@ -56,7 +55,7 @@ import { BARK_NAMES, BARK_PATTERNS, BARKS } from "../streaming/tree-barks.ts";
 import { BARK_LAYER, IVY_LAYER, IVY_SPRAY_LAYER } from "../streaming/tree-models.ts";
 import { CARD, CARD_ANGLES } from "../streaming/tree-textures.ts";
 import { FoliageMaterial } from "./foliage-light.ts";
-import { quickShadows } from "./shadow-filters.ts";
+import { inTwoSteps, type TwoSteps } from "./two-steps.ts";
 import { gustAt } from "./wind.ts";
 
 /**
@@ -347,35 +346,15 @@ function treeShape({ origin, full, most, viewer }: TreeUniforms) {
 	return { position, facing, place, centre, isWood, isIvy, distance, scale, up, outward };
 }
 
-/**
- * Materials for the trees near the viewer, for what `buildTreeModel` makes. Leaves lie many
- * deep, and most of a card of them is gaps, so a GPU cannot tell what is hidden before it has worked
- * it out. It is much less work to find out first which are in front, with `depths`, and
- * then light only those, with `lit`.
- */
+/** Materials for the trees near the viewer, for what `buildTreeModel` makes. */
 export function createTreeMeshMaterials(
 	leaves: DataArrayTexture,
 	uniforms: TreeUniforms,
-): Record<"depths" | "lit", MeshLambertNodeMaterial> {
-	const depths = createTreeMeshMaterial(leaves, uniforms);
-	const lit = createTreeMeshMaterial(leaves, uniforms);
-	// Both have to come to the very same depths.
-	depths.contextNode = lit.contextNode = quickShadows({ invariant: true });
-	depths.lights = false;
-	depths.fog = false;
-	depths.colorWrite = false;
-	depths.normalNode = depths.receivedShadowPositionNode = null;
-	depths.colorNode = Fn(() => {
-		Discard(pixelNoise.greaterThanEqual(varying(shareOf(uniforms)).mul(uniforms.shown)));
-		return vec3(0);
-	})();
-	// Every sample of a pixel that is a leaf's already is one that the leaf covers.
-	lit.depthFunc = EqualDepth;
-	lit.depthWrite = false;
-	lit.alphaToCoverage = false;
-	lit.alphaTestNode = null;
-	lit.opacityNode = null;
-	return { depths, lit };
+): TwoSteps {
+	return inTwoSteps(
+		() => createTreeMeshMaterial(leaves, uniforms),
+		() => pixelNoise.greaterThanEqual(varying(shareOf(uniforms)).mul(uniforms.shown)),
+	);
 }
 
 function createTreeMeshMaterial(

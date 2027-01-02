@@ -26,13 +26,14 @@ import type { JobRunner } from "../streaming/job-runner.ts";
 import type { VectorChunkData } from "../streaming/jobs.ts";
 import {
 	createBarrierMaterial,
-	createHedgeLeafMaterial,
+	createHedgeLeafMaterials,
 	createPieceMaterial,
 	keptRank,
 } from "./barrier-materials.ts";
 import { inSunlight } from "./daylight.ts";
 import { DRAW_ORDER } from "./draw-order.ts";
 import type { DetailTier } from "./detail-tiers.ts";
+import { lightAfter, type TwoSteps } from "./two-steps.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 
 export interface BarrierStats {
@@ -93,7 +94,7 @@ export class BarrierRenderer {
 	readonly #reach = uniform(0);
 	readonly #hullMaterial: MeshLambertNodeMaterial;
 	readonly #pieceMaterial: MeshLambertNodeMaterial;
-	#leafMaterial: MeshLambertNodeMaterial | undefined;
+	#leafMaterials: TwoSteps | undefined;
 	readonly #hulls = new Map<LayerChunk<VectorChunkData>, Hull | undefined>();
 	readonly #patches = new Map<string, Patch>();
 	readonly #uploads = new FrameBudget(256 * 2 ** 10);
@@ -143,16 +144,17 @@ export class BarrierRenderer {
 
 	/** Gives hedges their leaves. Until then they have none. */
 	setLeaves(leaves: DataArrayTexture | undefined): void {
-		if (leaves && !this.#leafMaterial) {
-			this.#leafMaterial = createHedgeLeafMaterial(leaves, {
+		if (leaves && !this.#leafMaterials) {
+			this.#leafMaterials = createHedgeLeafMaterials(leaves, {
 				origin: this.#origin,
 				reach: this.#reach,
 				viewer: this.#terrain.viewer,
 			});
-		} else if (!leaves && this.#leafMaterial) {
+		} else if (!leaves && this.#leafMaterials) {
 			for (const key of this.#patches.keys()) this.#dropPatch(key);
-			this.#leafMaterial.dispose();
-			this.#leafMaterial = undefined;
+			this.#leafMaterials.depths.dispose();
+			this.#leafMaterials.lit.dispose();
+			this.#leafMaterials = undefined;
 		}
 	}
 
@@ -167,7 +169,7 @@ export class BarrierRenderer {
 		this.#uploads.beginFrame();
 		this.#drawHulls();
 		const reach = this.#tier && this.#jobs ? this.#tier.reach : 0;
-		this.#reach.value = this.#leafMaterial ? reach : 0;
+		this.#reach.value = this.#leafMaterials ? reach : 0;
 		if (eye && reach > 0) this.#drawPatches(eye, reach);
 		stats.patches = this.#patches.size;
 	}
@@ -181,7 +183,8 @@ export class BarrierRenderer {
 		this.#box.dispose();
 		this.#hullMaterial.dispose();
 		this.#pieceMaterial.dispose();
-		this.#leafMaterial?.dispose();
+		this.#leafMaterials?.depths.dispose();
+		this.#leafMaterials?.lit.dispose();
 	}
 
 	#drawHulls(): void {
@@ -254,7 +257,7 @@ export class BarrierRenderer {
 		}
 		wanted.sort((a, b) => a.distance - b.distance);
 		// There is no hurry for the leaves, but a patch is made with them or without.
-		const ready = this.#leafMaterial !== undefined;
+		const ready = this.#leafMaterials !== undefined;
 		for (const { patch, key } of ready ? wanted : []) {
 			if (this.#running >= AT_ONCE) break;
 			this.#start(patch, key);
@@ -299,10 +302,10 @@ export class BarrierRenderer {
 		})
 			.then(
 				(detail) => {
-					if (this.#disposed || this.#patches.get(key) !== patch || !this.#leafMaterial) return;
+					if (this.#disposed || this.#patches.get(key) !== patch || !this.#leafMaterials) return;
 					patch.parts = [];
 					if (detail?.leaves) {
-						patch.parts.push(this.#createPart("sprays", detail.leaves, this.#leafMaterial));
+						patch.parts.push(this.#createPart("sprays", detail.leaves, this.#leafMaterials));
 					}
 					if (detail?.pieces) {
 						patch.parts.push(this.#createPart("pieces", detail.pieces, this.#pieceMaterial));
@@ -316,7 +319,12 @@ export class BarrierRenderer {
 			.finally(() => this.#running--);
 	}
 
-	#createPart(kind: Part["kind"], data: BarrierInstances, material: MeshLambertNodeMaterial): Part {
+	#createPart(
+		kind: Part["kind"],
+		data: BarrierInstances,
+		material: MeshLambertNodeMaterial | TwoSteps,
+	): Part {
+		const isLeaves = "lit" in material;
 		const shared = kind === "sprays" ? this.#quad : this.#box;
 		const geometry = new InstancedBufferGeometry();
 		geometry.setAttribute("position", shared.getAttribute("position"));
@@ -329,10 +337,14 @@ export class BarrierRenderer {
 		geometry.instanceCount = data.count;
 		const [x, y, z, radius] = data.sphere;
 		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
-		const mesh = new Mesh(geometry as BufferGeometry, material) as unknown as Part["mesh"];
+		const mesh = new Mesh(
+			geometry as BufferGeometry,
+			isLeaves ? material.depths : material,
+		) as unknown as Part["mesh"];
+		if (isLeaves) lightAfter(mesh, material.lit);
 		// Too fine for the maps that reach far, where the hedge behind the leaves casts alone.
 		inSunlight(mesh, "near");
-		this.#show(mesh, kind === "sprays" ? DRAW_ORDER.hedgeLeaves : DRAW_ORDER.solids);
+		this.#show(mesh, isLeaves ? DRAW_ORDER.bushes : DRAW_ORDER.solids);
 		const bytes = first.byteLength + second.byteLength + look.byteLength;
 		this.#stats.gpuBytes += bytes;
 		return { mesh, counts: data.counts, kind, bytes };
