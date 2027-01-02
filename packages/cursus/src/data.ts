@@ -35,7 +35,7 @@ export {
 	type WorldManifestV0,
 	type WorldManifestV1,
 } from "./data/manifest.ts";
-export { loadPlaces, type Place } from "./data/places.ts";
+export { loadGazetteer, loadPlaces, type Place, type PlaceArea } from "./data/places.ts";
 export {
 	decodeSamples,
 	type DecodedSamples,

@@ -46,6 +46,10 @@ export const STONE = "#5d5a54";
 export const THING = "#5b4a35";
 /** Lines on pylons: in pixels, and the widest scale that they are drawn at, in metres to a pixel. */
 export const PYLONS = { colour: "#77708a", width: 0.9, tick: 3, until: 12 } as const;
+export const WARNING = "#c23a2b";
+/** The edge of a danger area, and a band along the inside of it. */
+export const DANGER = "rgb(194 58 43 / 62%)";
+export const DANGER_BAND = "rgb(194 58 43 / 11%)";
 export const EARTHWORK = "#9a6a3c";
 /** Over what is beyond the world's edge. */
 export const BEYOND = "rgb(239 237 220 / 46%)";

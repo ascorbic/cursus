@@ -937,7 +937,13 @@ class World:
             f"cut the names of places out of the OpenStreetMap extract of {self.snapshot}",
             place_names.names_task(self.snapshot, backdrop.LAND_BOUNDS),
         )
-        task = place_names.bake_task(self.build, self.tiles, self.snapshot)
+        self.observe_osm()
+        mapped = {
+            tile: table_key(LAYER, self.snapshot, tile, "touches")
+            for tile in self.tiles
+            if tile in self.mapped
+        }
+        task = place_names.bake_task(self.build, self.tiles, self.snapshot, mapped)
         return self._bake({"bake the names of places": task})
 
     def bake_redirects(self) -> dict[str, str]:

@@ -4,10 +4,14 @@ Roads, buildings and sites carry their own names in the vector chunks. What is h
 the world, or none that it is known by. Beyond the world's edge there are names too, as Amesbury is
 on the map of anyone who stands by it: all of them near by, and those of villages and towns as far
 as the land of the backdrop goes.
+
+The outlines of the danger areas of the ranges go with them, as they are for a map too, and far too
+large to be in any one chunk.
 """
 
 import json
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
+from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 
@@ -15,9 +19,10 @@ import brotli
 import osmium
 import shapely
 
-from cursus_pipeline import backdrop, geofabrik, heights, osgb
+from cursus_pipeline import backdrop, geofabrik, heights, osgb, tables
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.backdrop import Frame
+from cursus_pipeline.tables import Observation
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Build
 from cursus_pipeline.tiles import Tile
@@ -227,32 +232,70 @@ def chosen(places: Collection[Place], frame: Frame) -> list[Place]:
     ]  # fmt: skip
 
 
-def bake_task(build: Build, tiles: Collection[Tile], snapshot: str) -> Task:
-    """Given the source tiles that the build has."""
+def outlines(rows: Iterable[Observation]) -> list[dict[str, Json]]:
+    """The danger areas among what the map has, each once, by their rings in whole metres."""
+    areas = {
+        each.obs_id: each
+        for each in rows
+        if each.role == "landuse" and each.tags.get("military") == "danger_area"
+    }
+
+    def ring(line: shapely.LinearRing) -> list[list[int]]:
+        """Clockwise from its most westerly point, as where a ring starts and which way it goes can
+        differ from one geometry library to another."""
+        points = [[round(x), round(y)] for x, y, *_ in line.coords]
+        points = [each for before, each in pairwise(points) if each != before]
+        twice = sum(a[0] * b[1] - b[0] * a[1] for a, b in pairwise([*points, points[0]]))
+        if twice > 0:
+            points.reverse()
+        first = points.index(min(points))
+        return [*points[first:], *points[:first], points[first]]
+
+    return [
+        {
+            "kind": "danger_area",
+            "name": area.attrs.get("name"),
+            "rings": sorted(
+                ring(line)
+                for part in tables.polygons(area.geometry)
+                for line in (part.exterior, *part.interiors)
+            ),
+        }
+        for _, area in sorted(areas.items())
+    ]
+
+
+def bake_task(
+    build: Build, tiles: Collection[Tile], snapshot: str, mapped: Mapping[Tile, str]
+) -> Task:
+    """Given the source tiles that the build has, and for each the table of what touches it."""
     key, frame = places_key(build), Frame.around(tiles)
+    tables_of = {f"osm_{tile.ea_name.lower()}": each for tile, each in sorted(mapped.items())}
 
     def run(context: TaskContext) -> dict[str, Json]:
         places = chosen(read(context.input("places")), frame)
+        areas = outlines(tables.read_all((context.input(each) for each in tables_of), Observation))
         content = heights.canonical_json(
             {
                 "places": [
                     {"kind": each.kind, "name": each.name, "point": [each.easting, each.northing]}
                     for each in places
-                ]
+                ],
+                **({"areas": areas} if areas else {}),
             }
         )
         context.output(key).write_bytes(brotli.compress(content, **heights.BROTLI))
-        return {"places": len(places)}
+        return {"places": len(places), "areas": len(areas)}
 
     return Task(
         name="bake-places",
-        version="1",
+        version="2",
         scope=build.scope,
         params={"frame": [frame.west, frame.south, frame.width, frame.height]},
-        inputs={"places": names_key(snapshot)},
+        inputs={"places": names_key(snapshot), **tables_of},
         outputs=[key],
         run=run,
-        modules=[backdrop, heights, tile_grid],
+        modules=[backdrop, heights, tables, tile_grid],
     )
 
 

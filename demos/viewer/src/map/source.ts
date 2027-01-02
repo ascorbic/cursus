@@ -4,13 +4,13 @@ import {
 	LandBeyond,
 	loadClassTile,
 	loadLandBeyond,
-	loadPlaces,
+	loadGazetteer,
 	loadTile,
 	loadVectorChunk,
 	type Place,
 	type World,
 } from "@ascorbic/cursus/data";
-import { type Box, type Digest, digest } from "./digest.ts";
+import { type Box, type Digest, digest, type Line } from "./digest.ts";
 
 /** Ground tiles to keep, of heights and of classes, each of up to 134 KB. */
 const MOST_TILES = 60;
@@ -73,6 +73,8 @@ export class MapSource {
 	readonly edge: Box;
 	readonly chunkGrid: ChunkGrid | undefined;
 	places: Place[] = [];
+	/** Rings around each danger area, as a `Digest` has lines. */
+	dangers: Line[][] = [];
 	beyond: LandBeyond | undefined;
 	/** Called when names have come, or the land beyond the edge. */
 	onChange: () => void = () => {};
@@ -94,8 +96,16 @@ export class MapSource {
 			this.beyond = found;
 			this.onChange();
 		});
-		void this.#retry(() => loadPlaces(world, options)).then((found) => {
-			this.places = found ?? [];
+		void this.#retry(() => loadGazetteer(world, options)).then((found) => {
+			this.places = found?.places ?? [];
+			const { grid } = world;
+			this.dangers = (found?.areas ?? [])
+				.filter(({ kind }) => kind === "danger_area")
+				.map(({ rings }) =>
+					rings.map((ring) =>
+						Float32Array.from(ring.flatMap(([e, n]) => [e - grid.originE, n - grid.originN])),
+					),
+				);
 			this.onChange();
 		});
 		this.ready = beyond;

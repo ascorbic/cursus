@@ -4,6 +4,7 @@ import {
 	type Fetch,
 	LandBeyond,
 	loadLandBeyond,
+	loadGazetteer,
 	loadPlaces,
 	ManifestError,
 	parseManifest,
@@ -56,6 +57,27 @@ describe("the names of places", () => {
 			await expect(loadPlaces(world, { fetch })).rejects.toThrow(/places?/);
 		},
 	);
+
+	it("can have the outlines of areas with them", async () => {
+		const ring = [
+			[401_000, 149_000],
+			[401_000, 150_000],
+			[402_000, 149_500],
+			[401_000, 149_000],
+		];
+		const text = (areas: unknown) => JSON.stringify({ places: [], areas });
+		const [world, fetch] = await named(text([{ kind: "danger_area", name: null, rings: [ring] }]));
+		expect(await loadGazetteer(world, { fetch })).toEqual({
+			places: [],
+			areas: [{ kind: "danger_area", name: null, rings: [ring] }],
+		});
+		const [without, get] = await named('{"places":[]}');
+		expect(await loadGazetteer(without, { fetch: get })).toEqual({ places: [], areas: [] });
+		for (const wrong of [{}, [{ kind: "danger_area" }], [{ kind: "x", rings: [[[1, 2], [3]]] }]]) {
+			const [bad, serve] = await named(text(wrong));
+			await expect(loadGazetteer(bad, { fetch: serve })).rejects.toThrow(/areas?/i);
+		}
+	});
 
 	it("need a hash in the manifest", async () => {
 		const { manifest } = await fixtureWorld();

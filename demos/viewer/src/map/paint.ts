@@ -120,6 +120,7 @@ export function paintTile(
 
 	if (chunks) {
 		paintLandBeyond(brush, square, source);
+		paintDangers(brush, square, source.dangers);
 		paintChunks(brush, square, chunks);
 	}
 	return canvas;
@@ -167,7 +168,7 @@ function strokePairs(
 	brush.stroke();
 }
 
-function trace(brush: Brush, line: Line, close = false): void {
+function trace(brush: Brush | Path2D, line: Line, close = false): void {
 	brush.moveTo(line[0]!, line[1]!);
 	for (let k = 2; k < line.length; k += 2) brush.lineTo(line[k]!, line[k + 1]!);
 	if (close) brush.closePath();
@@ -274,6 +275,30 @@ function paintLandBeyond(brush: Brush, square: Square, source: MapSource): void 
 	brush.strokeStyle = style.EDGE;
 	brush.lineWidth = scale;
 	brush.stroke(edge);
+}
+
+/** The edges of danger areas, each with a pale band inside it that says which side it is on. */
+function paintDangers(brush: Brush, square: Square, areas: readonly Line[][]): void {
+	const scale = square.metresPerPixel;
+	const near = around(square, 12);
+	for (const rings of areas) {
+		if (!rings.some((ring) => touches(ring, near))) continue;
+		const outline = new Path2D();
+		for (const ring of rings) trace(outline, ring, true);
+		brush.save();
+		brush.clip(outline, "evenodd");
+		brush.strokeStyle = style.DANGER_BAND;
+		brush.lineWidth = 14 * scale;
+		brush.stroke(outline);
+		brush.restore();
+		brush.save();
+		brush.strokeStyle = style.DANGER;
+		brush.lineWidth = 1.1 * scale;
+		brush.lineCap = "butt";
+		brush.setLineDash([7 * scale, 2.5 * scale, 1.5 * scale, 2.5 * scale]);
+		brush.stroke(outline);
+		brush.restore();
+	}
 }
 
 function paintChunks(brush: Brush, square: Square, chunks: readonly Digest[]): void {

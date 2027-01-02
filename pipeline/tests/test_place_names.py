@@ -1,18 +1,22 @@
 """The names of places, from a tiny extract to what a world is published with."""
 
 import json
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 
 import brotli
+import shapely
 import synthetic
 from extracts import Element, area, extract, line, place
 
 from cursus_pipeline import geofabrik, place_names
 from cursus_pipeline.authored import Authored
 from cursus_pipeline.backdrop import Frame
+from cursus_pipeline.observe_osm import observations
 from cursus_pipeline.place_names import Place
 from cursus_pipeline.store import LayeredStore, LocalStore
+from cursus_pipeline.tables import Notes, Observation
 from cursus_pipeline.world import World
 
 BOUNDS = (375_000, 125_000, 455_000, 185_000)
@@ -78,6 +82,36 @@ def test_only_villages_and_towns_are_named_far_from_the_world() -> None:
     beyond = Place("hamlet", "Beyond", 418_100, 142_000)
     town = Place("town", "Town", 430_000, 160_000)
     assert place_names.chosen([inside, beside, beyond, town], FRAME) == [inside, beside, town]
+
+
+def danger(number: int, geometry: shapely.Geometry, **tags: str) -> Observation:
+    element = {
+        "type": "node", "id": number, "version": 1, "lat": 51.2, "lon": -1.9,
+        "tags": {"historic": "monument", **tags},
+    }  # fmt: skip
+    (row,) = [
+        each
+        for each in observations({f"node/{number}": element}, "2026-12-01", Notes())
+        if each.role == "site"
+    ]
+    return replace(row, role="landuse", geometry=geometry)
+
+
+def test_danger_areas_have_their_outlines() -> None:
+    hole = [(3.2, 3), (3.2, 6), (6, 6), (6, 3)]
+    area = shapely.Polygon([(0.4, 0), (9, 0), (9, 9.3), (0.4, 9.3), (0.4, 9.4)], [hole])
+    range_ = danger(2, area, military="danger_area", name="Invented Range")
+    other = danger(1, shapely.box(20, 0, 30, 10), military="danger_area")
+    camp = danger(3, shapely.box(40, 0, 50, 10), military="barracks")
+    found = place_names.outlines([range_, camp, range_, other])
+    assert [each["name"] for each in found] == [None, "Invented Range"]
+    assert found[1]["rings"] == [
+        [[0, 0], [0, 9], [9, 9], [9, 0], [0, 0]],
+        [[3, 3], [3, 6], [6, 6], [6, 3], [3, 3]],
+    ]
+    # Where a ring starts, and which way it goes, are the geometry library's own affair.
+    turned = shapely.Polygon([(9, 9.3), (9, 0), (0.4, 0), (0.4, 9.4)], [hole[::-1]])
+    assert place_names.outlines([replace(range_, geometry=turned)])[0] == found[1]
 
 
 def test_a_world_is_published_with_them_if_it_admits_the_map(tmp_path: Path) -> None:
