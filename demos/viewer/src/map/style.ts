@@ -23,6 +23,9 @@ export const GROUND: Readonly<Record<string, Colour>> = {
 	woodland: [184, 208, 160],
 	bare_ground: [236, 229, 214],
 	built_up: [229, 220, 209],
+	garden: [225, 224, 203],
+	flower_bed: [225, 224, 203],
+	churchyard: [214, 226, 188],
 	water: [165, 201, 218],
 };
 /** For a class that is not known. */

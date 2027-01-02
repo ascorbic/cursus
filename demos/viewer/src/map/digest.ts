@@ -172,7 +172,8 @@ export function digest(chunk: VectorChunk, grid: ChunkGrid, x: number, y: number
 		sites: chunk.sites.map((site) => digestSite(site, box(site.bounds), rings)),
 		stones: chunk.blocks.map(({ footprint }) => line(footprint.outer)),
 		hedges: chunk.barriers
-			.filter((barrier) => barrier.class === "barrier.hedge")
+			// Those around gardens are made up, and too many.
+			.filter(({ class: kind, kind: around }) => kind === "barrier.hedge" && around !== "garden")
 			.map((barrier) => line(barrier.line)),
 		waters: chunk.waters.map((water) => digestWater(water, west, south)),
 	};

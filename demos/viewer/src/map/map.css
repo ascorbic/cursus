@@ -463,6 +463,8 @@
 	.touch.with-map #help {
 		position: absolute;
 		top: calc(var(--map-size) + 60px);
+		bottom: auto;
+		left: 0;
 	}
 }
 

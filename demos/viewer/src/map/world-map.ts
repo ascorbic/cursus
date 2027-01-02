@@ -61,7 +61,7 @@ const PAST = 2500;
 /** Pixels that an arrow key moves the large map in a second. */
 const KEY_SPEED = 620;
 /** Longest scale bars, in pixels. */
-const BAR = { small: 64, large: 120 };
+const BAR = { small: 84, large: 120 };
 /** Metres in a second beyond which the viewer has been put somewhere else. */
 const JUMPED = 400;
 
@@ -592,7 +592,7 @@ class LargeMap {
 		const foot = make("div", "map-foot", sheet);
 		this.#reference = make("span", "map-reference", foot);
 		this.#bar = make("span", "map-bar", foot, { "aria-hidden": "true" });
-		make("span", "map-credit", foot).textContent = "© OpenStreetMap contributors";
+		make("span", "map-credit", foot).textContent = "© OpenStreetMap";
 		this.#bind(canvas);
 	}
 
@@ -656,7 +656,7 @@ class LargeMap {
 		const steps = ZOOM_KEYS[code];
 		if (steps !== undefined) this.#zoomBy(steps);
 		else if (code === "Tab") this.#keepFocus(event);
-		else if ((code === "Enter" || code === "Space") && !onButton && !event.repeat) {
+		else if ((event.key === "Enter" || code === "Space") && !onButton && !event.repeat) {
 			event.preventDefault();
 			const { width, height } = this.#view;
 			this.#cross.hidden = false;
