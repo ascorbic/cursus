@@ -16,7 +16,8 @@
 // Firefox has no WebGPU without a window, so a small one opens behind the others. Starting an
 // application can apply an update that is waiting, so name a copy of Firefox that is kept for this, and
 // that nobody browses with, in CURSUS_FIREFOX. Without that it takes one from among the applications.
-// It never starts one that is running. The Chromium is one that Playwright has installed, or the one
+// It never starts one that is running, unless CURSUS_FIREFOX_SHARED=1 says that whoever browses
+// with it has agreed: then it is a second instance with a profile of its own. The Chromium is one that Playwright has installed, or the one
 // that CURSUS_CHROMIUM names. Each has a new profile, which is deleted afterwards.
 import { execFileSync, spawn } from "node:child_process";
 import {

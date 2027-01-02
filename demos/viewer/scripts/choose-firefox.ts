@@ -4,7 +4,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const KEEP_ONE =
-	"Keep a copy of Firefox for this, which nobody browses with, and name the program inside it with CURSUS_FIREFOX.";
+	"Keep a copy of Firefox for this, which nobody browses with, and name the program inside it with " +
+	"CURSUS_FIREFOX; or, if whoever is browsing with it agrees, set CURSUS_FIREFOX_SHARED=1 to start " +
+	"it as a second instance with a profile of its own.";
 
 /** The application that a program is part of, or the program itself if it is in none. */
 const applicationOf = (program: string) => /^.*?\.app\//.exec(program)?.[0] ?? program;
@@ -49,5 +51,8 @@ export function findFirefox(): string {
 		encoding: "utf8",
 		maxBuffer: 16 * 1024 * 1024,
 	});
+	// Where whoever browses with it has agreed, a running Firefox is started as a second instance
+	// with a profile of its own. It is started with updates left alone, but that is the only guard.
+	if (process.env.CURSUS_FIREFOX_SHARED === "1") return chooseFirefox(installed, []);
 	return chooseFirefox(installed, running.split("\n"));
 }
