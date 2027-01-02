@@ -201,6 +201,32 @@ cursus check terrain
 
 `cursus check terrain` lists the prefix and compares sizes, recorded hashes and headers, without downloading files. It always uses the local bake, and exits with status 1 if anything is missing or wrong, or if the ground has a hole in it: a gap with ground all around. Files that are not part of the release are listed as extra, which is not a failure: they may belong to an earlier release or another build. It cannot notice an object whose bytes do not match its recorded hash, unless the size differs.
 
+### Surveys
+
+`cursus survey signs` finds road signs along public roads in [Mapillary's](../docs/sources.md) photographs, and places them. It is a survey and not part of a build: nothing in a build reads what it writes.
+
+```sh
+uv run --group survey cursus survey signs --work /tmp/signs --tile SU0045 \
+  --from 403624 147327 --to 401500 149600 --batch --out signs.geojson
+uv run cursus survey signs clean --work /tmp/signs
+```
+
+Without `--from` and `--to` it takes every public road of the tiles, which have to be built as far as `centrelines`. Each stage leaves files in `--work`, and can be run again by name:
+
+| Stage        | What it does                                                                                                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `candidates` | Asks Mapillary for the photographs along the roads, and for the boxes where its detector saw something like a sign |
+| `group`      | Works out which boxes are one thing, and chooses the best few photographs of each                                |
+| `crops`      | Cuts a small square around each. Whole photographs are only ever in memory                                       |
+| `read`       | A small model says what is in each crop, what it says, and where in the crop it is                               |
+| `escalate`   | A larger model reads again the candidates whose readings are unsure or disagree                                  |
+| `place`      | Groups the readings, crosses their bearings, moves signs out of the carriageway, and writes GeoJSON              |
+
+- **Mapillary's detections are only an index** of where to look, as its terms do not let them be published. No kind and no position in the output comes from one. Neither they nor any part of a photograph may be kept: remove the working directory with `clean`. It cannot be inside the repository or the data directory.
+- **The model is sent a crop and a general instruction**, with nothing about where it is or what it is for. Every reading is counted, in `spending.jsonl`, and a stage stops when it has spent `--limit` dollars. That is not watched within a batch.
+- **Credentials** are `MAPILLARY_ACCESS_TOKEN`, and for the Claude API whatever the `anthropic` package finds: `ANTHROPIC_API_KEY`, or the profile that `ant auth login` makes.
+- **The output needs a person's eye.** A sign's `error` is an estimate. Those with no geometry were read in one photograph only, so they are real but have no place.
+
 ## Coordinates
 
 `cursus_pipeline.osgb` converts between longitude and latitude and British National Grid, always with the Ordnance Survey's OSTN15 grid. The grid is a 3 MB file in `src/cursus_pipeline/grids/`, checked against a fixed hash, so conversion works offline. If the grid is missing or a point is outside it, conversion fails.
@@ -218,6 +244,7 @@ Do not convert coordinates any other way. GDAL and PROJ fall back to an approxim
 | `CURSUS_R2_ACCESS_KEY_ID`     | S3 access key id, instead of a token.                                     |
 | `CURSUS_R2_SECRET_ACCESS_KEY` | S3 secret access key, instead of a token.                                 |
 | `CURSUS_R2_ENDPOINT`          | S3 endpoint. Defaults to `https://<account id>.r2.cloudflarestorage.com`. |
+| `MAPILLARY_ACCESS_TOKEN`      | Mapillary's client token, for [surveys](#surveys) only.                   |
 
 The remote store needs the bucket and one set of credentials: either the API token and account id, or the S3 key pair with an endpoint or account id. The S3 key pair wins if both are set. A bucket with an EU or FedRAMP jurisdiction has a different endpoint, so set `CURSUS_R2_ENDPOINT` for it.
 

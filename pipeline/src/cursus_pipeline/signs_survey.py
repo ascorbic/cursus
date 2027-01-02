@@ -35,6 +35,8 @@ from typing import Any
 import httpx
 import numpy as np
 import shapely
+from shapely.geometry import shape
+from shapely.ops import substring
 
 from cursus_pipeline import osgb, signs, tables
 from cursus_pipeline.errors import CursusError
@@ -56,7 +58,8 @@ BESIDE = 30.0
 # How far apart two places of one sign can be, when drives disagree.
 SAME = 18.0
 # Requests to the model at the same time.
-AT_ONCE = 12
+AT_ONCE = 16
+IN_BATCH = 500
 # Candidates closer than this are looked at as one. Their readings can still show two signs.
 MERGED = 2.5
 # The least part of the photographs that should show a candidate that do.
@@ -259,7 +262,7 @@ def stretch(
             continue
         for each in (line, shapely.reverse(line)):
             if main.distance(shapely.Point(each.coords[0])) < 0.5:
-                found.append(shapely.ops.substring(each, 0, sides))
+                found.append(substring(each, 0, sides))
     return found
 
 
@@ -323,7 +326,7 @@ def box_of(geometry: str) -> signs.Box:
     points = [
         point
         for each in layer["features"]
-        for point in shapely.get_coordinates(shapely.geometry.shape(each["geometry"]))
+        for point in shapely.get_coordinates(shape(each["geometry"]))
     ]
     across, up = [p[0] / extent for p in points], [p[1] / extent for p in points]
     return min(across), 1 - max(up), max(across), 1 - min(up)
@@ -722,55 +725,61 @@ def read_crops(
 
     # A batch that was sent and not collected, because the command was stopped, is picked up.
     waiting = work.root / f"{store}-batch.txt"
-    if batch and (todo or waiting.is_file()):
-        if waiting.is_file():
-            number = waiting.read_text()
+    try:
+        if batch and (todo or waiting.is_file()):
+            if not waiting.is_file():
+                # In parts, as a request with thousands of pictures takes too long to send.
+                for some in chunks(todo, IN_BATCH):
+                    sent = client.messages.batches.create(
+                        requests=[{"custom_id": name, "params": request(name)} for name in some]  # type: ignore[typeddict-item, unused-ignore]
+                    )
+                    with waiting.open("a") as out:
+                        out.write(sent.id + "\n")
+            for number in waiting.read_text().split():
+                print(f"waiting for batch {number}", flush=True)
+                while client.messages.batches.retrieve(number).processing_status != "ended":
+                    time.sleep(15)
+                for result in client.messages.batches.results(number):
+                    if result.result.type == "succeeded":
+                        keep(result.custom_id, result.result.message)
+                    else:
+                        failed[result.result.type] += 1
+            waiting.unlink()
         else:
-            sent = client.messages.batches.create(
-                requests=[{"custom_id": name, "params": request(name)} for name in todo]  # type: ignore[typeddict-item, unused-ignore]
-            )
-            number = sent.id
-            waiting.write_text(number)
-        print(f"waiting for batch {number}", flush=True)
-        while client.messages.batches.retrieve(number).processing_status != "ended":
-            time.sleep(15)
-        for result in client.messages.batches.results(number):
-            if result.result.type == "succeeded":
-                keep(result.custom_id, result.result.message)
-            else:
-                failed[result.result.type] += 1
-        waiting.unlink()
-    else:
-        # The first alone, to fill the cache for the others, and then in small lots, so that the
-        # limit is looked at between them.
-        for some in (todo[:1], *chunks(todo[1:], 96)):
-            if dollars(usage, model, False) > limit:
+            # The first alone, to fill the cache for the others, and then in small lots, so that the
+            # limit is looked at between them.
+            for some in (todo[:1], *chunks(todo[1:], 96)):
+                if dollars(usage, model, False) > limit:
+                    raise SurveyError(f"stopped at the limit of ${limit:.2f}")
+                with ThreadPoolExecutor(AT_ONCE) as pool:
+                    messages = pool.map(
+                        lambda name: client.messages.create(**request(name)),
+                        some,
+                    )
+                    for name, message in zip(some, messages, strict=True):
+                        keep(name, message)
                 work.write(store, stored)
-                raise SurveyError(f"stopped at the limit of ${limit:.2f}")
-            with ThreadPoolExecutor(AT_ONCE) as pool:
-                messages = pool.map(
-                    lambda name: client.messages.create(**request(name)),
-                    some,
-                )
-                for name, message in zip(some, messages, strict=True):
-                    keep(name, message)
-    work.write(store, stored)
-    spent = dollars(usage, model, batch)
-    if todo:
-        ledger = work.root / "spending.jsonl"
-        row = {
-            "store": store,
-            "model": model,
-            "effort": effort,
-            "batch": batch,
-            "dollars": spent,
-            "seconds": time.monotonic() - began,
-            **usage,
-            "failed": dict(failed),
-        }
-        with ledger.open("a") as out:
-            out.write(json.dumps(row) + "\n")
-    print(f"{model}: {usage['requests']} crops, ${spent:.4f}, failed {dict(failed)}", flush=True)
+    finally:
+        # What was paid for is kept and counted, however this ends.
+        work.write(store, stored)
+        spent = dollars(usage, model, batch)
+        if usage:
+            ledger = work.root / "spending.jsonl"
+            row = {
+                "store": store,
+                "model": model,
+                "effort": effort,
+                "batch": batch,
+                "dollars": spent,
+                "seconds": time.monotonic() - began,
+                **usage,
+                "failed": dict(failed),
+            }
+            with ledger.open("a") as out:
+                out.write(json.dumps(row) + "\n")
+        print(
+            f"{model}: {usage['requests']} crops, ${spent:.4f}, failed {dict(failed)}", flush=True
+        )
 
 
 def by_candidate(readings: Mapping[str, Any], crops: Mapping[str, Any]) -> dict[str, list[str]]:
@@ -942,7 +951,9 @@ def place_signs(
     """Everything that was read, put in its place, as GeoJSON."""
     stored, crops = work.read(store), work.read("crops")
     cameras = {each["id"]: camera_from(each) for each in work.read("photographs")["cameras"]}
-    sizes, bearings, readings = {}, {}, {}
+    sizes: dict[str, float] = {}
+    bearings: dict[str, tuple[Camera, float]] = {}
+    readings: dict[str, Reading] = {}
     seen: list[Sighting] = []
     by_photo: dict[str, list[str]] = defaultdict(list)
     order = {"high": 0, "medium": 1, "low": 2}

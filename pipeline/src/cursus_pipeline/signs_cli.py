@@ -51,7 +51,7 @@ def add_commands(commands: "Commands") -> None:
         "pieces of photographs: remove it with `clean` when the survey is done",
     )
     signs.add_argument(
-        "--tile", nargs="+", type=_tile, required=True, help="the tiles whose roads to use"
+        "--tile", nargs="+", type=_tile, default=[], help="the tiles whose roads to use"
     )
     signs.add_argument("--from", dest="start", nargs=2, type=float, metavar=("EASTING", "NORTHING"))
     signs.add_argument(
@@ -112,6 +112,8 @@ def run(options: argparse.Namespace) -> int:
         return _clean(root)
     if unknown := set(stages) - set(STAGES):
         raise CursusError(f"no such stage: {', '.join(sorted(unknown))}")
+    if not options.tile:
+        raise CursusError("name the tiles with --tile")
     if (options.start is None) != (options.end is None):
         raise CursusError("--from and --to go together")
     if "place" in stages and not options.out:
