@@ -17,11 +17,9 @@ from numpy.typing import NDArray
 from cursus_pipeline import authored, rasters
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import TerrainEdit
-from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.errors import TaskError
 from cursus_pipeline.rasters import Box, Mosaic, write_raster
 from cursus_pipeline.tasks import Json, Task, TaskContext
-from cursus_pipeline.terrain import measured_key
 from cursus_pipeline.tiles import Tile
 
 type Metres = NDArray[np.float64]
@@ -140,11 +138,12 @@ def shape_task(
     reconstruction: str,
     tile: Tile,
     edits: Sequence[TerrainEdit],
-    surveys: Mapping[Tile, Survey],
+    terrain: Mapping[Tile, str],
 ) -> Task:
-    """Apply the restorations and landforms of a reconstruction to one tile."""
+    """Apply the restorations and landforms of a reconstruction to one tile. `terrain` is the key
+    of the raster that they are made to, for every tile that has one."""
     chosen = edits_for(tile, edits)
-    sources = {tile} | near(surveys.keys(), [each.reach for each in chosen], 2)
+    sources = {tile} | near(terrain.keys(), [each.reach for each in chosen], 2)
     names = {each: each.ea_name.lower() for each in sorted(sources)}
 
     def run(context: TaskContext) -> dict[str, Json]:
@@ -170,7 +169,7 @@ def shape_task(
                 for each in chosen
             ]
         },
-        inputs={name: measured_key(surveys[each]) for each, name in names.items()},
+        inputs={name: terrain[each] for each, name in names.items()},
         outputs=[shaped_key(reconstruction, tile)],
         run=run,
         modules=[authored, rasters, tile_grid],

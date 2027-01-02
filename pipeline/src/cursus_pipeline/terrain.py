@@ -22,7 +22,7 @@ import numpy as np
 import rasterio
 import rasterio.shutil
 
-from cursus_pipeline import heights, rasters
+from cursus_pipeline import heights, mending, rasters
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.ea_lidar import DESTINATION, PRODUCTS, Survey, mirrored
 from cursus_pipeline.errors import CursusError, TaskError
@@ -109,13 +109,13 @@ def measured_key(survey: Survey) -> str:
 def observe_task(survey: Survey) -> Task:
     return Task(
         name="observe-terrain",
-        version="1",
+        version="2",
         scope={"tile": survey.tile.ea_name},
         params={"year": survey.year},
         inputs={"dtm": mirrored_key(survey)},
         outputs=[measured_key(survey)],
         run=lambda context: _observe(context, survey),
-        modules=[rasters, tile_grid],
+        modules=[mending, rasters, tile_grid],
     )
 
 
@@ -123,19 +123,19 @@ def _observe(context: TaskContext, survey: Survey) -> dict[str, Json]:
     # The COG driver can only copy, so the raster is first written out plainly.
     plain = context.workspace / "plain.tif"
     profile = raster_profile(survey.tile, "float32", np.nan)
-    missing, low, high = 0, np.inf, -np.inf
+    # In the raster's own order, from the north.
+    metres = np.empty((TILE_SIZE, TILE_SIZE), dtype=np.float32)
     with zipped_raster(context.input("dtm")) as source:
+        for window in strips():
+            metres[window.row_off : window.row_off + window.height] = read_metres(source, window)
+        missing = int(np.isnan(metres).sum())
+        filled = mending.fill_gaps(metres) if missing else []
         with rasterio.open(
             plain, "w", driver="GTiff", tiled=True, blockxsize=STRIP, blockysize=STRIP, **profile
         ) as target:
             for window in strips():
-                strip = read_metres(source, window)
-                valid = np.isfinite(strip)
-                target.write(strip, 1, window=window)
-                missing += int(strip.size - valid.sum())
-                if valid.any():
-                    low = min(low, float(strip[valid].min()))
-                    high = max(high, float(strip[valid].max()))
+                rows = slice(window.row_off, window.row_off + window.height)
+                target.write(metres[rows], 1, window=window)
         rasterio.shutil.copy(
             plain,
             context.output(measured_key(survey)),
@@ -148,8 +148,18 @@ def _observe(context: TaskContext, survey: Survey) -> dict[str, Json]:
     plain.unlink()
     return {
         "nodata_share": missing / TILE_SIZE**2,
-        "min": float(low) if np.isfinite(low) else None,
-        "max": float(high) if np.isfinite(high) else None,
+        "min": None if missing == metres.size else float(np.nanmin(metres)),
+        "max": None if missing == metres.size else float(np.nanmax(metres)),
+        "gaps": [
+            {
+                "at": [
+                    survey.tile.easting + column + 0.5,
+                    survey.tile.northing + TILE_SIZE - row - 0.5,
+                ],
+                "samples": count,
+            }
+            for row, column, count in filled
+        ],
     }
 
 
@@ -412,6 +422,10 @@ class Stages:
         }
         return {tile_of(key): digest for key, digest in digests.items()}
 
+    def holes(self, build: Build) -> list[str]:
+        """Where the finished ground of a build has no height, though there is ground around it."""
+        return holes_in(self._store, build, reconstructed_tiles(self._store, build.reconstruction))
+
     def _require_blocks(self, plan: Plan) -> list[Result]:
         return [
             result
@@ -426,6 +440,22 @@ class Stages:
         if any(result is None for result in results):
             raise TerrainError(advice)
         return [result for result in results if result]
+
+
+def holes_in(store: LayeredStore, build: Build, tiles: Collection[Tile]) -> list[str]:
+    """Every gap in the ground of some tiles that has ground all around it, for a person to read.
+
+    There should be none: small ones are filled as the terrain is observed.
+    """
+    found = []
+    for tile in sorted(tiles):
+        valid = rasters.valid_samples(store.local_path(ground_key(build.reconstruction, tile)))
+        found += [
+            f"{tile.os_name}: {count} samples from {tile.easting + column + 0.5}, "
+            f"{tile.northing + row + 0.5}"
+            for row, column, count in mending.holes(valid)
+        ]
+    return found
 
 
 def tile_of(key: str) -> TileId:

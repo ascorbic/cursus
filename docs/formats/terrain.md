@@ -95,6 +95,8 @@ Everything else is the same, including the manifest's `version`. A client must r
 
 Source lidar is supplied in `5` km tiles, which are `5000` samples across and do not align with runtime tiles (`256` intervals). A level `0` runtime tile can therefore draw on up to four source tiles, and tiles at coarser levels on more: the single level `8` tile spans all of them. Samples whose source tile has not been mirrored are encoded as no data (`65535`).
 
+The survey itself lacks a sample here and there. A gap of up to `2,500` samples is filled as the terrain is observed, each with the mean of the ground up to `2` m from the gap, weighted by inverse square distance, and the task's record lists them in `gaps`. A larger one stays as no data, because its ground would be made up. So inside the area no published tile should have a missing sample, and `cursus check terrain` and `cursus check world` list any gap that has ground all around it, and fail.
+
 ## Storage and published layout
 
 In the pipeline's data store, baked height tiles are written at:

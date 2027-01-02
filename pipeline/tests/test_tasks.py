@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fakes import FakeS3Client
 
-from cursus_pipeline import heights, publish, rasters, tasks, terrain, tiles
+from cursus_pipeline import heights, mending, publish, rasters, tasks, terrain, tiles
 from cursus_pipeline.config import PIPELINE_ROOT
 from cursus_pipeline.ea_lidar import PRODUCTS, Survey
 from cursus_pipeline.errors import DamagedObjectError, IngestError, ObjectError, TaskError
@@ -161,7 +161,7 @@ def test_modules_in_the_keys_of_terrain_tasks(edit: Callable[[ModuleType], None]
     plan = terrain.plan_bake(terrain.Build(present, "viewer", "plain"), covered)
     assert plan.coarse
     expected: list[tuple[Task, set[ModuleType]]] = [
-        (terrain.observe_task(survey), {terrain, rasters, tiles}),
+        (terrain.observe_task(survey), {terrain, mending, rasters, tiles}),
         (terrain.reconstruct_task(survey, present), {terrain, heights, rasters, tiles}),
         (next(iter(plan.blocks.values())), {terrain, heights, rasters, tiles}),
         (plan.coarse, {terrain, heights}),

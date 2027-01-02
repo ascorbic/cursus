@@ -39,12 +39,12 @@ WEST, EAST, SOUTH, NORTH = 29_850, 30_250, 9_900, 10_150
 
 
 def surface(i: NDArray[np.int64], j: NDArray[np.int64]) -> NDArray[np.float32]:
-    """Rough terrain that differs in every direction, with a hole in it."""
+    """Rough terrain that differs in every direction, with a bay in its edge."""
     metres = 60 + 0.01 * (i - WEST) + 0.023 * (j - SOUTH) + 3 * np.sin(i / 17) * np.cos(j / 29)
     metres += (i * 7919 + j * 104_729) % 13 * 0.004
     inside = (i >= WEST) & (i < EAST) & (j >= SOUTH) & (j < NORTH)
-    hole = (i >= 29_900) & (i < 29_912) & (j >= 9_980) & (j < 9_990)
-    heights_: NDArray[np.float32] = np.where(inside & ~hole, metres, np.nan).astype(np.float32)
+    bay = (i >= 29_900) & (i < 29_912) & (j < 9_990)
+    heights_: NDArray[np.float32] = np.where(inside & ~bay, metres, np.nan).astype(np.float32)
     return heights_
 
 
@@ -177,6 +177,29 @@ def test_measured_terrain_is_a_lossless_cog(built: LayeredStore) -> None:
         measured = raster.read(1)[::-1]
     columns, rows = np.meshgrid(25_000 + np.arange(TILE_SIZE), 5_000 + np.arange(TILE_SIZE))
     assert np.array_equal(measured, surface(columns, rows), equal_nan=True)
+
+
+def test_a_missing_sample_is_filled_and_a_large_gap_is_reported(store: LayeredStore) -> None:
+    """The survey had one sample missing at 406000.5, 146946.5, and the sky showed through."""
+    metres = np.full((TILE_SIZE, TILE_SIZE), np.nan, dtype=np.float32)
+    metres[1000:1300, 1000:1300] = 100 + 0.1 * np.arange(300, dtype=np.float32)
+    metres[1100, 1100] = np.nan
+    metres[1150:1210, 1150:1210] = np.nan
+    mirror(store, SW, raster_zip(SW, metres))
+    log = Log()
+    stages = Stages(store, log)
+    stages.observe()
+    stages.reconstruct(PRESENT)
+    with rasterio.open(store.local_path(terrain.ground_key(PRESENT, SW))) as raster:
+        ground = raster.read(1)[::-1]
+    assert ground[1100, 1100] == pytest.approx(110)
+    assert log.results["observe SU14SW"].record["details"]["gaps"] == [
+        {"at": [411_100.5, 141_100.5], "samples": 1}
+    ]
+    # No ground is made up over the large one, but `cursus check terrain` fails for it.
+    assert np.isnan(ground[1150:1210, 1150:1210]).all()
+    (hole,) = stages.holes(BUILD)
+    assert hole == "SU14SW: 3600 samples from 411150.5, 141150.5"
 
 
 def test_reconstruction_without_edits_is_what_was_measured(built: LayeredStore) -> None:

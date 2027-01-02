@@ -2,6 +2,7 @@
 
 import argparse
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -345,9 +346,18 @@ def _check(options: argparse.Namespace) -> int:
     # With the remote store, looking up a bake can upload the work that it was made from.
     store = LayeredStore(opened.local)
     build = _build(options)
-    tiles = Stages(store, report).baked(build)
-    release = plan_release(build, tiles, _baked_backdrop(build, store))
-    return print_findings(check(release, store, bucket, workers=options.workers), bucket)
+    stages = Stages(store, report)
+    release = plan_release(build, stages.baked(build), _baked_backdrop(build, store))
+    found = print_findings(check(release, store, bucket, workers=options.workers), bucket)
+    return max(found, print_holes(stages.holes(build)))
+
+
+def print_holes(holes: Sequence[str]) -> int:
+    """Say where the ground has gaps in it. Gives the exit status."""
+    print(f"  {'holes':<10}{len(holes)} in the ground")
+    for each in holes[:SHOWN]:
+        print(f"    {each}")
+    return 1 if holes else 0
 
 
 def print_findings(findings: Findings, bucket: PublicBucket) -> int:

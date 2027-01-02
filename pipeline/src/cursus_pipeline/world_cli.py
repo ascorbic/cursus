@@ -12,11 +12,13 @@ from cursus_pipeline.config import open_store
 from cursus_pipeline.public_bucket import check
 from cursus_pipeline.publish import publish_release
 from cursus_pipeline.store import LayeredStore
+from cursus_pipeline.terrain import holes_in
 from cursus_pipeline.terrain_cli import (
     build_options,
     destination_options,
     open_destination,
     print_findings,
+    print_holes,
     print_published,
     public_bucket,
     report,
@@ -284,8 +286,10 @@ def _check(options: argparse.Namespace) -> int:
     bucket = public_bucket(opened.remote, options)
     # With the remote store, looking up a bake can upload the work that it was made from.
     store = LayeredStore(opened.local)
-    release, _ = _world(options, store, make=False).release()
-    return print_findings(check(release, store, bucket, workers=options.workers), bucket)
+    world = _world(options, store, make=False)
+    release, _ = world.release()
+    found = print_findings(check(release, store, bucket, workers=options.workers), bucket)
+    return max(found, print_holes(holes_in(store, world.build, world.tiles)))
 
 
 def _review(options: argparse.Namespace) -> int:

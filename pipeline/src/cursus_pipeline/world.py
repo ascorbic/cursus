@@ -45,6 +45,7 @@ from cursus_pipeline.ea_lidar import Survey
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.heights import TileId
 from cursus_pipeline.identity import IdentityError, Known, Ledger, read_ledger
+from cursus_pipeline.mending import mend_task, mended_key
 from cursus_pipeline.observe_cover import COVER_LAYERS, mirrored_pages
 from cursus_pipeline.observe_cover import observe_task as cover_task
 from cursus_pipeline.observe_heritage import MONUMENTS
@@ -402,11 +403,50 @@ class World:
 
     def shaped(self, tile: Tile) -> None:
         """Terrain after restorations and landforms."""
-        task = shape_task(self.plan.name, tile, self._edits, self.surveys)
+        task = shape_task(self.plan.name, tile, self._edits, self._terrain)
         for source in self.surveys:
             if source.ea_name.lower() in task.inputs:
-                self.observe_terrain(source)
+                self.mended(source)
         self._run(f"shaped {tile.os_name}", task)
+
+    @cached_property
+    def _mends(self) -> bool:
+        """Whether the reconstruction admits what shows the feet of trees in the terrain."""
+        return self.plan.producers["vegetation"] == "detected" and LAYER in self.plan.observations
+
+    @cached_property
+    def _terrain(self) -> dict[Tile, str]:
+        """The key of the terrain that the reconstruction starts from, for each tile."""
+        return {
+            tile: mended_key(self.plan.name, tile)
+            if self._mends and tile in self.surfaces and tile in self.mapped
+            else measured_key(survey)
+            for tile, survey in self.surveys.items()
+        }
+
+    def mended(self, tile: Tile) -> None:
+        """The measured terrain without the feet of trees, if the reconstruction can tell them."""
+        self.observe_terrain(tile)
+        if self._terrain[tile] == measured_key(self.surveys[tile]):
+            return
+        around = sorted(trees.near(tile, self.surveys))
+        for each in around:
+            self.observe_terrain(each)
+        canopies = [each for each in around if each in self.surfaces]
+        for each in canopies:
+            self.observe_canopy(each)
+        self.observe_osm()
+        rows = {"osm": table_key(LAYER, self.snapshot, tile, "touches")}
+        if scheduled := self._scheduled().get(tile):
+            rows["monuments"] = scheduled
+        task = mend_task(
+            self.plan.name,
+            tile,
+            {each: measured_key(self.surveys[each]) for each in around},
+            {each: canopy_key(self.surveys[each]) for each in canopies},
+            rows,
+        )
+        self._run(f"mended {tile.os_name}", task)
 
     def decks(self, tile: Tile) -> None:
         """Gaps under the ways of a tile, and what closes them."""
@@ -790,6 +830,8 @@ def notices(details: Mapping[str, Any]) -> list[str]:
         if details.get(name):
             found.append(f"{details[name]} {text}")
     for name, text in (
+        ("gaps", "gaps in the survey are filled"),
+        ("trunks", "feet of trees are levelled in the terrain"),
         ("spanned", "gaps under ways are left open under a deck"),
         ("filled", "gaps under ways are filled"),
         ("refused", "gaps under ways look like decks but are left, as the record explains"),
