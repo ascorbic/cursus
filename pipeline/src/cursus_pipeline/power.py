@@ -593,10 +593,12 @@ def raised(
     canopy: Mosaic,
     options: Options = OPTIONS,
 ) -> tuple[list[Hung], dict[str, Support]]:
-    """Hang some lines, with supports of no known height as high as their wires need to be clear.
+    """Hang some lines, with supports as high as their wires need to be clear, unless the map says
+    how high they are.
 
     A longer pole is what is put up where a line crosses a dip or a tree, so the height that nobody
-    knows is the lowest usual one that will do, up to the highest that they come.
+    knows is the lowest usual one that will do, up to the highest that they come. What lidar shows
+    is no more than a height that a pylon has at least.
     """
     supports = dict(supports)
     astray = {line.id: line.astray for line in lines}
@@ -619,9 +621,9 @@ def raised(
             for end in (each.span.start, each.span.end):
                 support = supports[end.support]
                 height = round(support.height + layout.step, 2)
-                if support.height_source == "inferred" and height <= layout.highest:
+                if support.height_source != "mapped" and height <= layout.highest:
                     higher[end.support] = max(height, higher.get(end.support, 0))
         if not higher:
             return found, carried
         for name, height in higher.items():
-            supports[name] = replace(supports[name], height=height)
+            supports[name] = replace(supports[name], height=height, height_source="inferred")

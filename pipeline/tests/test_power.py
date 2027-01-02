@@ -302,9 +302,20 @@ def test_a_pole_of_known_height_stays_as_it_is() -> None:
     canopy[28:33, 55:58] = 20
     supports = {
         "a": pole("a", 10, height_source="mapped"),
-        "b": pole("b", 100, height_source="measured"),
+        "b": pole("b", 100, height_source="mapped"),
     }
     found, carried = raised([line(["a", "b"])], supports, raster(flat(100)), raster(canopy))
     assert carried["a"].height == 9.2
     assert found[0].notes == ("through something",)
     assert math.isfinite(found[0].clearance.above)
+
+
+def test_what_lidar_shows_of_a_height_is_the_least_that_it_is() -> None:
+    canopy = flat()
+    canopy[28:33, 55:58] = 9.5
+    supports = {
+        each: pole(each, east, height_source="measured") for each, east in (("a", 10), ("b", 100))
+    }
+    _, carried = raised([line(["a", "b"])], supports, raster(flat(100)), raster(canopy))
+    assert carried["a"].height > 9.2
+    assert carried["a"].height_source == "inferred"
