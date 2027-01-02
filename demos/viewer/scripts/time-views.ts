@@ -314,7 +314,8 @@ globalThis.timeFor = async (seconds) => {
 	renderer.render = own;
 	const times = (await Promise.race([Promise.all(timers), ease(1000)]) ?? []).filter(Boolean);
 	// The GPU starts on a frame while it is still at work on the last one, which is not this one's.
-	const gpu = times.map(({ start, end, delta }, n) => start === null ? delta : end - Math.max(start, times[n - 1]?.end ?? 0));
+	const gpu = times.map(({ start, end, delta }, n) => start === null ? delta : end - Math.max(start, times[n - 1]?.end ?? 0))
+		.filter((time) => time > 0);
 	const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1] ?? NaN;
 	// Shadow maps and clouds are drawn in turns, which take four frames to come round. Of those rounds the
 	// fastest quarter are the ones that nothing else on the machine got in the way of.
