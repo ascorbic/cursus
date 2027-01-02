@@ -498,7 +498,7 @@ def barriers_task(
 
     return Task(
         name="reconstruct-barriers",
-        version="3",
+        version="4",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params={**asdict(options), "class_widths": dict(widths)},
         inputs={
