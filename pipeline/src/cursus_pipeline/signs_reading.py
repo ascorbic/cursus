@@ -520,9 +520,9 @@ def one_text(said: Sequence[tuple[View, str]], known: Collection[str]) -> tuple[
 
     def score(item: tuple[View, str]) -> float:
         view, text = item
-        return view.weight * sum(1.0 if backing(w, view.name) else -0.3 for w in words(text)) + (
-            0.01 * view.size
-        )
+        return view.weight * sum(
+            1.0 if w in names or backing(w, view.name) else -0.3 for w in words(text)
+        ) + (0.01 * view.size)
 
     view, text = max(texts, key=score)
     lines, kept, lost = [], 0, 0

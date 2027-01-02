@@ -245,7 +245,7 @@ def _clean(root: Path) -> int:
     """Remove a run's directory, if that is what it is."""
     if not root.is_dir():
         raise CursusError(f"{root} is not there")
-    if not (root / "photographs.json").is_file():
+    if not any((root / name).exists() for name in ("photographs.json", "sheets")):
         raise CursusError(f"{root} does not look like a survey's directory")
     shutil.rmtree(root)
     print(f"removed {root}")
