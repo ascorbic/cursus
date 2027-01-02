@@ -14,6 +14,13 @@ export interface DetailTier {
 		/** Share of them to have, 0 to 1. */
 		density: number;
 	};
+	/** Bushes, and what grows beneath trees. */
+	shrubs: {
+		/** Metres to the furthest. They thin out from a seventh of that. */
+		reach: number;
+		/** Share of them to have, 0 to 1. */
+		density: number;
+	};
 	/** Pixels along a side of each layer of the close-up texture. */
 	textureSize: number;
 	/** The most samples that the GPU takes of it where the ground is seen at a slant. */
@@ -58,8 +65,9 @@ export type DetailLevel = "off" | "low" | "high";
 export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTier>> = {
 	low: {
 		reach: 20,
-		density: 0.36,
-		clumps: { reach: 90, density: 0.3 },
+		density: 0.27,
+		clumps: { reach: 90, density: 0.26 },
+		shrubs: { reach: 45, density: 0.4 },
 		textureSize: 256,
 		anisotropy: 2,
 		surfaceRange: 40,
@@ -74,6 +82,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		reach: 45,
 		density: 1,
 		clumps: { reach: 200, density: 1 },
+		shrubs: { reach: 95, density: 0.9 },
 		textureSize: 512,
 		anisotropy: 8,
 		surfaceRange: 80,

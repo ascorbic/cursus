@@ -131,8 +131,8 @@ export const CANOPY = {
 	litterTo: 0.95,
 	litterMost: 0.85,
 } as const;
-/** Last year's beech leaves, in linear light. */
-export const LITTER: readonly [number, number, number] = [0.2, 0.128, 0.068];
+/** Dead leaves that have mostly turned to mould, in linear light. */
+export const LITTER: readonly [number, number, number] = [0.112, 0.089, 0.059];
 
 /**
  * Changes a colour in linear light to what the ground has beneath a canopy, and as far inside

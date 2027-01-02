@@ -361,7 +361,7 @@ const SPRAY = 0.25;
 /** Ivy in linear light, as the trees have it but in the sun. */
 const IVY: Colour = [0.036, 0.062, 0.02];
 /** Places in the trees' pictures of leaves, which each spray says with the whole part of a number. */
-export const HEDGE_PICTURES = ["thorn", "broad", "ivy"] as const;
+export const HEDGE_PICTURES = ["thorn", "broad", "ivy", "pine"] as const;
 /** Metres between posts, by how a fence is made, and its rails or wires by their share of its height. */
 const FENCES: Readonly<
 	Record<
@@ -452,14 +452,14 @@ export function barriersWithin(counts: Uint32Array, rank: number): number {
 	return rank <= 0 ? 0 : counts[Math.min(RANKS, Math.ceil(rank * RANKS)) - 1]!;
 }
 
-interface Instance {
+export interface Instance {
 	rank: number;
 	first: number[];
 	second: number[];
 	look: number[];
 }
 
-function laidOut(instances: Instance[], reach: number): BarrierInstances | undefined {
+export function laidOut(instances: Instance[], reach: number): BarrierInstances | undefined {
 	const count = instances.length;
 	if (count === 0) return undefined;
 	instances.sort((a, b) => a.rank - b.rank);
@@ -485,7 +485,7 @@ function laidOut(instances: Instance[], reach: number): BarrierInstances | undef
 	return { count, counts, columns: { first, second, look }, sphere: [x, y, z, radius] };
 }
 
-const look = (colour: Colour, last = 0) => [
+export const look = (colour: Colour, last = 0) => [
 	...colour.map((each) => Math.round(Math.sqrt(Math.min(1, each)) * 255)),
 	Math.round(last * 255),
 ];

@@ -409,7 +409,8 @@ function bytesOf({ positions, surfaces, looks, near, far }: BarrierMeshData): nu
 	return [positions, surfaces, looks, near, far].reduce((sum, each) => sum + each.byteLength, 0);
 }
 
-function quad(): BufferGeometry {
+/** A square card, which each spray of leaves is. */
+export function quad(): BufferGeometry {
 	const geometry = new BufferGeometry();
 	const corners = new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]);
 	geometry.setAttribute("position", new BufferAttribute(corners, 3));
@@ -418,7 +419,7 @@ function quad(): BufferGeometry {
 }
 
 /** A box from y of 0 to 1, and from -1 to 1 across. */
-function box(): BufferGeometry {
+export function box(): BufferGeometry {
 	const positions: number[] = [];
 	const normals: number[] = [];
 	const index: number[] = [];

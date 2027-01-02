@@ -74,6 +74,9 @@ export function smoothPicture(picture: Texture): void {
 	picture.anisotropy = 8;
 }
 
+/** How much paler steep ground is, with close-up detail and without. */
+const PALE_BANKS = { close: 0.15, plain: 0.7 } as const;
+
 /** Two sizes of broad noise about 0, as `broadlyMottled` and the patches of gold are. */
 export interface GroundNoise {
 	broad: Node<"float">;
@@ -95,7 +98,12 @@ export function groundShade(
 	patchy: boolean | GroundNoise,
 ): Node<"vec3"> {
 	const steep = up.oneMinus().mul(5).clamp();
-	const colour = mix(ground, vec3(0.22, 0.21, 0.115), steep.mul(varies).mul(0.7));
+	// Where plants are drawn, those that grow on banks say what colour they are.
+	const colour = mix(
+		ground,
+		vec3(0.22, 0.21, 0.115),
+		steep.mul(varies).mul(patchy ? PALE_BANKS.close : PALE_BANKS.plain),
+	);
 	const much = varies.mul(0.75).add(0.25);
 	if (!patchy) return colour.mul(mottled(place).mul(much).add(1));
 	// Close up, texture and plants do what the fine mottling is for.
@@ -107,7 +115,9 @@ export function groundShade(
 		.mul(reach)
 		.add(broad.mul(0.6))
 		.mul(varies);
-	return colour.mul(broad.mul(0.18).mul(much).add(1)).mul(vec3(0.11, 0.05, -0.08).mul(gold).add(1));
+	return colour
+		.mul(broad.mul(0.18).mul(much).add(1))
+		.mul(vec3(0.08, 0.045, -0.03).mul(gold).add(1));
 }
 
 /**

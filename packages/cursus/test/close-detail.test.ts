@@ -91,8 +91,8 @@ describe("CloseDetail", () => {
 					expect(stats).toBeUndefined();
 					continue;
 				}
-				const { trees, barriers, ...numbers } = stats!;
-				const every = { ...barriers, ...numbers, ...trees };
+				const { trees, barriers, shrubs, ...numbers } = stats!;
+				const every = { ...barriers, ...shrubs, ...numbers, ...trees };
 				for (const [name, value] of Object.entries(every)) {
 					expect(Number.isFinite(value), `${name} on ${level}`).toBe(true);
 				}

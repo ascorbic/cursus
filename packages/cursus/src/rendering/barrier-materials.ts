@@ -189,11 +189,13 @@ const own = attribute<"vec4">("barrierLook", "vec4");
 
 /**
  * Material for the sprays of leaves on hedges, with the same pictures as the
- * trees'. They go one by one with distance, and those that are left grow.
+ * trees'. They go one by one with distance, and those that are left grow. `sky` gives
+ * the share of the sky's light that reaches a place, for leaves beneath trees.
  */
 export function createHedgeLeafMaterial(
 	leaves: DataArrayTexture,
 	{ origin, reach, viewer }: BarrierUniforms,
+	sky?: (at: Node<"vec3">) => Node<"float">,
 ): MeshLambertNodeMaterial {
 	const root = modelWorldMatrix.mul(vec4(first.xyz, 1)).xyz;
 	const distance = root.distance(viewer);
@@ -264,6 +266,7 @@ export function createHedgeLeafMaterial(
 	const shown = mix(tint, petals, seen.y.mul(flowers)).mul(seen.x.mul(2));
 	material.colorNode = mix(shown, colour("#3f372e").mul(seen.x.mul(2)), seen.z.mul(0.8));
 	material.receivedShadowPositionNode = positionWorld.add(varying(out).mul(0.3));
+	if (sky) material.aoNode = varying(sky(root));
 	material.maskShadowNode = seen.w.greaterThan(0.4);
 	material.opacityNode = seen.w;
 	material.alphaTestNode = mix(float(0.4), float(0.2), varying(distance).div(70).clamp());

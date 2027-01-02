@@ -9,6 +9,7 @@ export const DETAIL_LAYERS = [
 	"sarsen",
 	"bluestone",
 	"wornTarmac",
+	"litter",
 ] as const;
 
 /**
@@ -107,21 +108,27 @@ function lumps(u: number, v: number, cells: number, share: number, salt: number)
 	return { top: there ? Math.sqrt(Math.max(0, 1 - (first / radius) ** 2)) : 0, id: id / share };
 }
 
-/** Blades of grass lying every way over thatch, as turf looks from above. */
-function turf(size: number): Sheet {
-	const sheet = paint(size, (u, v) => {
-		const broad = waves(u, v, 5, 3, 1);
-		return [-0.5 + broad * 0.35, broad * 0.012, ramp(0.15, 0.6, waves(u, v, 7, 3, 9))];
-	});
-	const strokes = 15_000;
-	for (let n = 0; n < strokes; n++) {
-		const length = (0.025 + 0.06 * scatter(n, 1, 20)) / DETAIL_SIZE;
-		const turn = scatter(n, 2, 20) * Math.PI * 2;
-		const shade = (n / strokes) * 0.7 + scatter(n, 3, 20) * 0.5 - 0.35;
+/** How a stroke of a brush goes: what `strokes` draws one by one. */
+interface Stroke {
+	/** In repeats of the sheet, and its turn and bend in radians. */
+	u: number;
+	v: number;
+	length: number;
+	turn: number;
+	bend: number;
+}
+
+/** Draws strokes over a sheet, and calls `at` for each pixel with how far along its stroke it is. */
+function strokes(
+	size: number,
+	count: number,
+	strokeOf: (n: number) => Stroke,
+	at: (k: number, n: number, along: number) => void,
+): void {
+	for (let n = 0; n < count; n++) {
+		let { u, v } = strokeOf(n);
+		const { length, turn, bend } = strokeOf(n);
 		const steps = Math.ceil(length * size * 1.3);
-		const bend = (scatter(n, 4, 20) - 0.5) * 1.4;
-		let u = scatter(n, 5, 20);
-		let v = scatter(n, 6, 20);
 		for (let step = 0; step < steps; step++) {
 			const along = step / steps;
 			const angle = turn + bend * along;
@@ -129,11 +136,101 @@ function turf(size: number): Sheet {
 			v += (Math.sin(angle) * length) / steps;
 			const x = ((Math.floor(u * size) % size) + size) % size;
 			const y = ((Math.floor(v * size) % size) + size) % size;
-			const k = y * size + x;
-			sheet.light[k] = shade + along * 0.3;
-			sheet.height[k] = 0.004 + 0.012 * (n / strokes) + 0.006 * along;
+			at(y * size + x, n, along);
 		}
 	}
+}
+
+/**
+ * Turf from above: short fine blades that stand out from many small tufts, pale at
+ * their tips, over moss and dead grass that is dark between them.
+ */
+function turf(size: number): Sheet {
+	const sheet = paint(size, (u, v) => {
+		const broad = waves(u, v, 9, 3, 1);
+		const moss = waves(u, v, 64, 3, 5);
+		return [
+			-0.5 + broad * 0.2 + moss * 0.5,
+			broad * 0.008 + moss * 0.003,
+			ramp(0.1, 0.6, waves(u, v, 13, 3, 9)),
+		];
+	});
+	// Each tuft is a few blades from one place.
+	const [tufts, blades] = [10_000, 8];
+	strokes(
+		size,
+		tufts * blades,
+		(n) => {
+			const tuft = Math.floor(n / blades);
+			const way = scatter(n, 2, 20) * Math.PI * 2;
+			const out = (0.004 * scatter(n, 5, 20)) / DETAIL_SIZE;
+			return {
+				u: scatter(tuft, 5, 21) + Math.cos(way) * out,
+				v: scatter(tuft, 6, 21) + Math.sin(way) * out,
+				length: (0.012 + 0.026 * scatter(n, 1, 20)) / DETAIL_SIZE,
+				turn: way,
+				bend: (scatter(n, 4, 20) - 0.5) * 0.9,
+			};
+		},
+		(k, n, along) => {
+			const tuft = Math.floor(n / blades);
+			const own = (scatter(tuft, 3, 21) - 0.5) * 0.35 + (scatter(n, 3, 20) - 0.5) * 0.3;
+			sheet.light[k] = own - 0.3 + along * 0.55;
+			sheet.height[k] = 0.003 + 0.012 * along + 0.006 * scatter(tuft, 7, 21);
+		},
+	);
+	return sheet;
+}
+
+/** Dead leaves lying on each other, most of them gone dark, with twigs among them. */
+function litter(size: number): Sheet {
+	const sheet = paint(size, (u, v) => {
+		const broad = waves(u, v, 7, 4, 400);
+		return [-0.55 + broad * 0.3, broad * 0.01, 0];
+	});
+	const count = 2600;
+	for (let n = 0; n < count; n++) {
+		const length = ((0.03 + 0.045 * scatter(n, 1, 410)) / DETAIL_SIZE) * size;
+		const width = length * (0.24 + 0.16 * scatter(n, 2, 410));
+		const turn = scatter(n, 3, 410) * Math.PI * 2;
+		const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+		const [x0, y0] = [scatter(n, 4, 410) * size, scatter(n, 5, 410) * size];
+		const shade = (scatter(n, 6, 410) - 0.5) * 0.7;
+		const fresh = scatter(n, 7, 410) ** 3;
+		const reach = Math.ceil(length / 2);
+		for (let b = -reach; b <= reach; b++) {
+			for (let a = -reach; a <= reach; a++) {
+				const along = (a * cos + b * sin) / (length / 2);
+				const across = (b * cos - a * sin) / (width / 2);
+				const edge = along * along + Math.abs(across) ** 1.6;
+				if (edge > 1) continue;
+				const x = (((Math.round(x0) + a) % size) + size) % size;
+				const y = (((Math.round(y0) + b) % size) + size) % size;
+				const k = y * size + x;
+				// Curled, with a rib down the middle, and dark where one lies over the next.
+				const rib = Math.abs(across) < 0.2 ? 0.12 : 0;
+				sheet.light[k] = shade + rib + across * 0.16 - ramp(0.7, 1, edge) * 0.3;
+				sheet.height[k] = 0.006 + 0.006 * edge + 0.004 * scatter(n, 8, 410);
+				sheet.mark[k] = fresh;
+			}
+		}
+	}
+	strokes(
+		size,
+		90,
+		(n) => ({
+			u: scatter(n, 1, 420),
+			v: scatter(n, 2, 420),
+			length: (0.08 + 0.22 * scatter(n, 3, 420)) / DETAIL_SIZE,
+			turn: scatter(n, 4, 420) * Math.PI * 2,
+			bend: (scatter(n, 5, 420) - 0.5) * 0.8,
+		}),
+		(k, n) => {
+			sheet.light[k] = -0.1 + 0.4 * scatter(n, 6, 420);
+			sheet.height[k] = 0.014;
+			sheet.mark[k] = 0.3;
+		},
+	);
 	return sheet;
 }
 
@@ -200,23 +297,31 @@ function wornTarmac(size: number): Sheet {
 	});
 }
 
+/** Tilled ground that rain has settled: crumbs and a few flat clods, and broken flints. */
 function soil(size: number): Sheet {
 	return paint(size, (u, v) => {
 		const broad = waves(u, v, 6, 5, 80);
-		let height = broad * 0.03;
-		let light = broad * 0.5;
+		const crumb = waves(u, v, 70, 3, 86);
+		// Bent, so that clods have angles and bays and not round backs.
+		const bend = waves(u, v, 34, 2, 88) * 0.016;
+		let height = broad * 0.014 + crumb * 0.005;
+		let light = broad * 0.35 + crumb * 0.6;
 		for (const [cells, share, size] of [
-			[16, 0.6, 0.03],
-			[36, 0.6, 0.014],
-			[80, 0.6, 0.006],
+			[44, 0.16, 0.012],
+			[96, 0.3, 0.006],
 		] as const) {
-			const { top, id } = lumps(u, v, cells, share, 90 + cells);
-			height += top * size;
-			light += top * (0.15 + id * 0.25);
+			const clod = nearest(u + bend, v - bend, cells, 90 + cells);
+			if (clod.id > share) continue;
+			const top = ramp(0.04, 0.3, clod.second - clod.first);
+			height += top * size * (0.6 + 0.8 * crumb);
+			light += top * (0.05 + 0.25 * (clod.id / share));
 		}
-		const bit = lumps(u, v, 30, 0.12, 180);
-		const mark = ramp(0, 0.4, bit.top);
-		return [light, height + bit.top * 0.01, mark];
+		const warp = wave(u, v, 60, 190) * 0.006;
+		const flint = lumps(u + warp, v - warp, 46, 0.045, 180);
+		const chip = lumps(u - warp, v + warp, 100, 0.055, 184);
+		const mark = Math.max(ramp(0, 0.35, flint.top), ramp(0, 0.35, chip.top));
+		if (mark > 0.5) light = (flint.top > 0 ? flint.id : chip.id) - 0.5 + crumb * 0.2;
+		return [light, height + flint.top * 0.007 + chip.top * 0.003, mark];
 	});
 }
 
@@ -254,7 +359,7 @@ function bluestone(size: number): Sheet {
 	});
 }
 
-const SHEETS = { turf, chalk, tarmac, soil, sarsen, bluestone, wornTarmac };
+const SHEETS = { turf, chalk, tarmac, soil, sarsen, bluestone, wornTarmac, litter };
 
 /** How much lighter or darker the lightest and darkest parts are drawn; 127 steps to 1. */
 const CONTRAST: Readonly<Record<(typeof DETAIL_LAYERS)[number], number>> = {
@@ -265,6 +370,7 @@ const CONTRAST: Readonly<Record<(typeof DETAIL_LAYERS)[number], number>> = {
 	sarsen: 0.42,
 	bluestone: 0.36,
 	wornTarmac: 0.5,
+	litter: 0.5,
 };
 
 /** Cells across, and octaves, for each channel of `NOISE_LAYER`. */

@@ -62,6 +62,12 @@ interface PatchMesh extends Mesh<InstancedBufferGeometry, MeshLambertNodeMateria
 	userData: { grown: number; counts: Uint32Array; bytes: number; plants: number };
 }
 
+/**
+ * Shares of the reach between which each plant goes from all of its kites to the first
+ * half of them, which grow wider for it. Patches all beyond that are drawn with those alone.
+ */
+const HALVES = { from: 0.2, to: 0.34, wider: 0.8 } as const;
+
 /** Seconds in which plants come up that were built too late to have faded in with distance. */
 const GROW = 0.6;
 const NAMES = ["coverFoot", "coverGround", "coverKind", "coverSlope"] as const;
@@ -132,7 +138,7 @@ export class CoverRenderer {
 		}
 		const stats = this.#stats;
 		stats.waiting = this.#cover.waiting;
-		stats.shown = stats.submitted = 0;
+		stats.shown = stats.submitted = stats.triangles = 0;
 		this.#uploads.beginFrame();
 		for (const patch of wanted) {
 			let mesh = this.#meshes.get(patch);
@@ -158,10 +164,12 @@ export class CoverRenderer {
 			const { spacing } = this.#terrain;
 			position.set(patch.i * spacing - originEast, 0, originNorth - patch.j * spacing);
 			if (!mesh.visible) continue;
+			const kites = away >= HALVES.to ? KITES / 2 : KITES;
+			geometry.setDrawRange(0, kites * 6);
 			stats.shown++;
 			stats.submitted += geometry.instanceCount;
+			stats.triangles += geometry.instanceCount * kites * 2;
 		}
-		stats.triangles = stats.submitted * KITES * 2;
 	}
 
 	dispose(): void {
@@ -269,9 +277,15 @@ function createCoverMaterial(
 	const width = select(
 		solid,
 		float(1),
-		select(tint.w.greaterThan(0.5), distance.mul(0.07).add(1), distance.mul(0.02).add(1)),
+		select(tint.w.greaterThan(0.5), distance.mul(0.07).add(1), distance.mul(0.035).add(1)),
 	);
-	const shape = turned(spine.xyz.add(side.xyz.mul(width))).mul(size);
+	const gone = smoothstep(HALVES.from, HALVES.to, far);
+	const halved = select(
+		positionGeometry.x.lessThan((KITES / 2) * 4 - 0.5),
+		gone.mul(HALVES.wider).add(1),
+		gone.oneMinus(),
+	);
+	const shape = turned(spine.xyz.add(side.xyz.mul(width).mul(halved))).mul(size);
 	const place = vec2(root.x.add(origin.x), origin.y.sub(root.z));
 	const gust = gustAt(root, origin, slope.w.mul(1.5));
 	const front = gustFront(root, origin);
@@ -308,15 +322,18 @@ function createCoverMaterial(
 		surfaces.groundNoise(place),
 	);
 	// Dark at the foot, where little light reaches, and light at the tip.
-	const standing = mix(float(0.45), float(1.6), spine.w.clamp());
-	const mound = mix(float(0.55), float(0.9), spine.w.clamp());
+	const standing = mix(float(0.36), float(1.6), spine.w.clamp());
+	const mound = mix(float(0.84), float(1), spine.w.clamp());
 	const shade = mix(select(solid, mound, standing), float(1), away);
 	const dry = kind.w.mul(slope.z).mul(spine.w).mul(away.oneMinus());
-	const fresh = mix(vec3(0.9, 1.06, 0.8), vec3(1.5, 1.22, 0.85), dry.mul(1.4).clamp());
+	const fresh = mix(vec3(0.9, 1.04, 0.84), vec3(1.32, 1.17, 0.96), dry.mul(1.4).clamp());
 	// Bent over, leaves show their pale backs to the sky.
 	const turnedOver = gives.mul(spine.w.clamp()).mul(0.4).add(1);
 	const leaf = earth
 		.mul(shade)
+		.mul(mix(tint.xyz, vec3(1), away))
+		// Much of a mound is moss and bare earth.
+		.mul(select(solid, vec3(1.16, 1, 1.12), vec3(1)))
 		.mul(mix(fresh, vec3(1), away))
 		.mul(turnedOver);
 	// Their colours are as things look in sunlight, which is brighter than what they give back of it.

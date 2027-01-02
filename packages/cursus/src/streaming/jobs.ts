@@ -1,3 +1,4 @@
+import type { ShrubDetail } from "./shrubs.ts";
 import { type BackdropLayout, decodeBackdrop } from "../data/backdrop.ts";
 import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/tile.ts";
 import type { TreeKinds } from "../data/manifest.ts";
@@ -18,7 +19,7 @@ import {
 	buildBarrierMesh,
 } from "./barrier-mesh.ts";
 import { buildDetailTextures } from "./detail-textures.ts";
-import { buildGroundCover, type CoverData, type CoverInput } from "./ground-cover.ts";
+import { buildGroundCover, buildShrubs, type CoverData, type CoverInput } from "./ground-cover.ts";
 import {
 	buildGroundSurfaces,
 	type GroundSurfaceInput,
@@ -69,6 +70,7 @@ export interface TerrainJobs {
 		output: BackdropMeshData;
 	};
 	cover: { input: CoverInput; output: CoverData | undefined };
+	shrubs: { input: CoverInput; output: ShrubDetail | undefined };
 	surfaces: { input: GroundSurfaceInput; output: GroundSurfaces };
 	stones: {
 		input: { blocks: BlockRecord[]; chunkSize: number };
@@ -172,8 +174,9 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 			const output = buildHouseTextures(job.input.size);
 			return { output, transfer: [output.buffer] };
 		}
+		case "shrubs":
 		case "barrier-detail": {
-			const output = buildBarrierDetail(job.input);
+			const output = job.name === "shrubs" ? buildShrubs(job.input) : buildBarrierDetail(job.input);
 			const transfer = [output?.leaves, output?.pieces].flatMap((part) =>
 				part ? [part.columns.first, part.columns.second, part.columns.look] : [],
 			);

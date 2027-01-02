@@ -368,7 +368,7 @@ describe("buildSurfaces", () => {
 		const made = surfaceTable(table);
 		const bare = Object.keys(table).filter(
 			(code) =>
-				made.subarray(Number(code) * 8, Number(code) * 8 + 4).reduce((a, b) => a + b) < 0.99,
+				made.subarray(Number(code) * 9, Number(code) * 9 + 4).reduce((a, b) => a + b) < 0.99,
 		);
 		expect(bare.map((code) => table[code]!.name).sort()).toEqual(["building", "water"]);
 	});

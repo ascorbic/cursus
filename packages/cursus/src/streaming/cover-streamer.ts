@@ -1,22 +1,25 @@
+import type { ShrubDetail } from "./shrubs.ts";
 import { fullManifest } from "../data/chunks.ts";
 import { tileLayout } from "../data/tile.ts";
 import { type Crowns, readCrowns } from "./canopy.ts";
 import type { ChunkLayer } from "./chunk-layer.ts";
 import { type CoverTable, coverTable } from "./cover-rules.ts";
 import {
-	buildGroundCover,
 	CLUMP_PATCH,
 	type CoverData,
+	type CoverInput,
 	type CoverLayer,
 	PATCH,
 	PATCH_MARGIN,
 	type Setting,
+	SHRUB_PATCH,
 } from "./ground-cover.ts";
 import type { GroundPalette } from "./ground-colours.ts";
 import { readGroundWindow } from "./ground-window.ts";
 import type { JobRunner } from "./job-runner.ts";
 import { cutOpenRange, type OpenRange } from "./open-range.ts";
 import type { TreeChunkData } from "./jobs.ts";
+import { readRelief, RELIEF_LEVEL, RELIEF_REACH, type ReliefWindow } from "./relief.ts";
 import type { Monuments } from "./sward.ts";
 import type { StoneFoot } from "./stone-contact.ts";
 import type { TileStreamer } from "./tile-streamer.ts";
@@ -29,6 +32,8 @@ export interface CoverPatch {
 	readonly j: number;
 	/** Undefined while it is being built, or if nothing grows there. */
 	data: CoverData | undefined;
+	/** The same for a layer of shrubs, which has no `data`. */
+	shrubs: ShrubDetail | undefined;
 	state: "waiting" | "building" | "ready";
 	/** Metres across the ground from the viewer, when last worked out. */
 	distance: number;
@@ -88,7 +93,8 @@ export class CoverStreamer {
 	constructor(options: CoverStreamerOptions) {
 		this.#options = options;
 		this.reach = options.reach;
-		this.patch = options.layer === "clumps" ? CLUMP_PATCH : PATCH;
+		const { layer = "grass" } = options;
+		this.patch = { grass: PATCH, clumps: CLUMP_PATCH, shrubs: SHRUB_PATCH }[layer];
 		this.#table = coverTable(fullManifest(options.streamer.world)?.classes.table ?? {});
 	}
 
@@ -135,6 +141,7 @@ export class CoverStreamer {
 						i: x * this.patch,
 						j: y * this.patch,
 						data: undefined,
+						shrubs: undefined,
 						state: "waiting",
 						distance: 0,
 					};
@@ -152,6 +159,7 @@ export class CoverStreamer {
 			const size = this.patch + 1 + 2 * PATCH_MARGIN;
 			const from = [patch.i - PATCH_MARGIN, patch.j - PATCH_MARGIN] as const;
 			const window = readGroundWindow(streamer, ...from, size, patch.distance / 256);
+			const relief = this.#relief(patch);
 			const corner = [grid.toEasting(patch.i), grid.toNorthing(patch.j)] as const;
 			const {
 				stonesAround = () => [],
@@ -166,6 +174,7 @@ export class CoverStreamer {
 			const crowns = window && stones && this.#crowns(patch);
 			if (
 				!window ||
+				!relief ||
 				!stones ||
 				!monuments ||
 				!crowns ||
@@ -176,7 +185,15 @@ export class CoverStreamer {
 				continue;
 			}
 			this.#waiting.splice(k, 1);
-			void this.#build(patch, window, stones, crowns, setting ?? undefined, range, monuments);
+			void this.#build(patch, {
+				window,
+				relief,
+				stones,
+				crowns,
+				monuments,
+				setting: setting ?? undefined,
+				range: range && cutOpenRange(range, window.i, window.j, window.size),
+			});
 		}
 	}
 
@@ -184,6 +201,20 @@ export class CoverStreamer {
 		this.#disposed = true;
 		this.#patches.clear();
 		this.#waiting.length = 0;
+	}
+
+	/** Heights over a patch and around it, or `undefined` until they have loaded. */
+	#relief({ i, j, distance }: CoverPatch): ReliefWindow | undefined {
+		const { streamer } = this.#options;
+		const step = streamer.grid.step(RELIEF_LEVEL);
+		const around = Math.ceil(PATCH_MARGIN / step) + RELIEF_REACH + 1;
+		return readRelief(
+			streamer,
+			Math.floor(i / step) - around,
+			Math.floor(j / step) - around,
+			Math.ceil(this.patch / step) + 2 * around + 1,
+			distance / 256,
+		);
 	}
 
 	/** Crowns over a patch, or `undefined` until it is known what trees there are. */
@@ -203,33 +234,31 @@ export class CoverStreamer {
 
 	async #build(
 		patch: CoverPatch,
-		window: Parameters<typeof buildGroundCover>[0]["window"],
-		stones: StoneFoot[],
-		crowns: Crowns,
-		setting: Setting | undefined,
-		range: OpenRange | undefined,
-		monuments: Monuments,
+		around: Pick<
+			CoverInput,
+			"window" | "relief" | "stones" | "crowns" | "setting" | "range" | "monuments"
+		>,
 	): Promise<void> {
 		const { streamer, jobs, palette, density, layer = "grass" } = this.#options;
-		const { spacing } = streamer.grid;
 		patch.state = "building";
 		this.#building++;
 		try {
-			const data = await jobs.run("cover", {
-				window,
+			const input: CoverInput = {
+				...around,
 				layer,
-				monuments,
-				range: range && cutOpenRange(range, window.i, window.j, window.size),
 				layout: tileLayout(streamer.grid),
-				spacing,
+				spacing: streamer.grid.spacing,
 				table: this.#table,
 				palette,
 				density,
-				stones,
-				crowns,
-				setting,
-			});
-			if (!this.#disposed) patch.data = data;
+			};
+			if (layer === "shrubs") {
+				const shrubs = await jobs.run("shrubs", input);
+				if (!this.#disposed) patch.shrubs = shrubs;
+			} else {
+				const data = await jobs.run("cover", input);
+				if (!this.#disposed) patch.data = data;
+			}
 		} catch (error) {
 			// It is left bare, which is how it looked before.
 			this.#lastError = error;

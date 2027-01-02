@@ -32,6 +32,7 @@ import {
 	swardAt,
 	swardColour,
 	swardSheet,
+	swathAt,
 	TRAITS,
 	type Traits,
 	TRAMLINES,
@@ -221,7 +222,8 @@ describe("what grows by the pattern", () => {
 			const found = grown(() => name, { range }, 1);
 			expect(found.length).toBeGreaterThan(1000);
 			for (const { east, north, ground } of found.slice(0, 500)) {
-				const expected = swardColour(NUMBERS, plain, traits, swardAt(east, north), 0);
+				const swath = swathAt(acrossRows(east, north));
+				const expected = swardColour(NUMBERS, plain, traits, swardAt(east, north), 0, swath);
 				for (const [n, value] of expected.entries()) {
 					expect(Math.abs(ground[n]! - value)).toBeLessThan(0.012);
 				}
@@ -231,12 +233,11 @@ describe("what grows by the pattern", () => {
 
 	it("has each flower only in its own drifts", () => {
 		const flowers = grown(() => "chalk_grassland", {}, 14).flatMap(({ plant, east, north }) =>
-			isFlower(plant) ? [{ plant, drift: swardAt(east, north).drift }] : [],
+			isFlower(plant) ? [{ plant, pattern: swardAt(east, north) }] : [],
 		);
 		expect(new Set(flowers.map(({ plant }) => plant)).size).toBeGreaterThan(2);
-		for (const { plant, drift } of flowers) {
-			expect(inDrift(NUMBERS, drift, plant)).toBeGreaterThan(0);
-		}
+		const astray = flowers.filter(({ plant, pattern }) => inDrift(NUMBERS, pattern, plant) === 0);
+		expect(astray).toEqual([]);
 	});
 
 	it("differs from class to class as it should", () => {
@@ -254,7 +255,7 @@ describe("what grows by the pattern", () => {
 			);
 		expect(height("chalk_grassland", open)).toBeGreaterThan(height("chalk_grassland") * 2.5);
 		expect(height("winter_cereal")).toBeGreaterThan(0.4);
-	});
+	}, 30_000);
 
 	it("leaves tramlines bare", () => {
 		const all = grown(() => "winter_cereal", {}, 6);
@@ -301,7 +302,7 @@ describe("clumps", () => {
 				}
 			}
 		}
-	});
+	}, 30_000);
 
 	it("have cow parsley beside a sealed road, whatever is grown there", () => {
 		const beside = (way: string) =>

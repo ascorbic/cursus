@@ -6,6 +6,7 @@ import { traitTable, type TraitTable } from "../streaming/ground-traits.ts";
 import { type OpenRange, cutOpenRange, readOpenRange } from "../streaming/open-range.ts";
 import { type Setting, surfaceTable } from "../streaming/ground-cover.ts";
 import { SORT } from "../streaming/ground-surfaces.ts";
+import { reliefWindow } from "../streaming/relief.ts";
 import { RoadWays } from "../streaming/road-ways.ts";
 import { monumentsAround, stonesAround } from "../streaming/stone-contact.ts";
 import { type Monuments, MOWN } from "../streaming/sward.ts";
@@ -19,6 +20,7 @@ import { CONTACT, DetailSurfaces, TRAIT_PICTURE, WINDOW } from "./detail-surface
 import type { Daylight } from "./daylight.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
 import { HouseRenderer } from "./house-renderer.ts";
+import { ShrubRenderer, type ShrubStats } from "./shrub-renderer.ts";
 import { StoneRenderer } from "./stone-renderer.ts";
 import { groundPalette } from "./palette.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
@@ -43,6 +45,8 @@ export interface CloseDetailStats extends CoverStats {
 	houseTriangles: number;
 	/** Hedges, fences and walls. Undefined in a world without features. */
 	barriers: Readonly<BarrierStats> | undefined;
+	/** Bushes and what grows beneath trees, whose bytes are in `gpuBytes`. Undefined in a world without features. */
+	shrubs: Readonly<ShrubStats> | undefined;
 	/** Undefined in a world without trees. */
 	trees: Readonly<TreeStats> | undefined;
 }
@@ -65,6 +69,8 @@ interface Plants {
 interface Made {
 	/** Grass and flowers, and then what stands out of them. */
 	layers: readonly Plants[];
+	/** Bushes, whose leaves are the trees'. Undefined in a world without features. */
+	shrubs: { cover: CoverStreamer; plants: ShrubRenderer } | undefined;
 	traits: { table: TraitTable; at: { i: number; j: number } | undefined; busy: boolean };
 	surfaces: DetailSurfaces;
 	/** Where the square of ground with close-up texture is, and which chunks its roads are from. */
@@ -121,11 +127,13 @@ export class CloseDetail {
 		}
 		return {
 			...cover,
-			gpuBytes: cover.gpuBytes + stones.bytes + houses.bytes,
+			gpuBytes:
+				cover.gpuBytes + stones.bytes + houses.bytes + (made.shrubs?.plants.stats.gpuBytes ?? 0),
 			textureBytes: made.surfaces.bytes + houses.textureBytes,
 			stoneTriangles: stones.triangles,
 			houseTriangles: houses.triangles,
 			barriers: this.#options.features?.barriers.stats,
+			shrubs: made.shrubs?.plants.stats,
 			trees: this.#trees?.stats,
 		};
 	}
@@ -141,6 +149,7 @@ export class CloseDetail {
 			(made.houses?.busy ?? false) ||
 			made.traits.busy ||
 			made.layers.some(({ plants }) => plants.stats.waiting > 0) ||
+			(made.shrubs?.plants.stats.waiting ?? 0) > 0 ||
 			(this.#trees?.waiting ?? 0) > 0 ||
 			(this.#options.features?.barriers.stats.waiting ?? 0) > 0
 		);
@@ -149,6 +158,7 @@ export class CloseDetail {
 	get lastError(): unknown {
 		return (
 			this.#made?.layers.map(({ cover }) => cover.lastError).find((error) => error !== undefined) ??
+			this.#made?.shrubs?.cover.lastError ??
 			this.#made?.stones?.lastError ??
 			this.#made?.houses?.lastError ??
 			this.#trees?.lastError ??
@@ -187,6 +197,8 @@ export class CloseDetail {
 			cover.update(eye.easting, eye.northing, above);
 			plants.update(eye, seconds);
 		}
+		made.shrubs?.cover.update(eye.easting, eye.northing, above);
+		made.shrubs?.plants.update(eye);
 		made.stones?.update(eye);
 		made.houses?.update(eye);
 		if (above < TRAITS_HIGH) this.#describe(made, eye);
@@ -195,6 +207,7 @@ export class CloseDetail {
 		made.surfaces.update(terrain.originEast, terrain.originNorth, seconds);
 		this.#trees?.update(eye, seconds, camera);
 		this.#options.features?.barriers.setLeaves(this.#trees?.leaves);
+		made.shrubs?.plants.setLeaves(this.#trees?.leaves);
 		// Plain ones until then would all turn into others at once, so there are none.
 		if (this.#trees) this.#options.features?.showTrees(this.#trees.failed);
 	}
@@ -264,12 +277,20 @@ export class CloseDetail {
 			plants: new CoverRenderer(cover, terrain, surfaces),
 		}));
 		for (const { plants } of layers) this.object.add(plants.object);
+		const bushes =
+			features && new CoverStreamer({ ...common, ...tier.shrubs, layer: "shrubs", concurrency: 1 });
+		const shrubs = bushes && {
+			cover: bushes,
+			plants: new ShrubRenderer(bushes, terrain, surfaces),
+		};
+		if (shrubs) this.object.add(shrubs.plants.object);
 		const stones = features && new StoneRenderer({ features, terrain, jobs, surfaces, ranges });
 		if (stones) this.object.add(stones.object);
 		const houses = features && new HouseRenderer({ features, terrain, jobs, tier: tier.houses });
 		if (houses) this.object.add(houses.object);
 		const made: Made = {
 			layers,
+			shrubs,
 			traits: {
 				table: traitTable(fullManifest(streamer.world)!.classes.table),
 				at: undefined,
@@ -333,6 +354,7 @@ export class CloseDetail {
 				step,
 				table: traits.table,
 				codes: window.codes,
+				relief: reliefWindow(streamer, window),
 				spacing: grid.spacing,
 				monuments,
 				range: cutOpenRange(range, at.i * step, at.j * step, size * step),
@@ -448,6 +470,11 @@ export class CloseDetail {
 			this.object.remove(plants.object);
 			plants.dispose();
 			cover.dispose();
+		}
+		if (made.shrubs) {
+			this.object.remove(made.shrubs.plants.object);
+			made.shrubs.plants.dispose();
+			made.shrubs.cover.dispose();
 		}
 		if (made.stones) this.object.remove(made.stones.object);
 		if (made.houses) this.object.remove(made.houses.object);

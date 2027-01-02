@@ -1,6 +1,7 @@
 import type { GroundClass } from "../data/manifest.ts";
 import { type TraitTable, traitTable } from "./ground-traits.ts";
-import type { DRIFTS } from "./sward.ts";
+import type { ShrubRule } from "./shrubs.ts";
+import { DRILL, type DRIFTS } from "./sward.ts";
 
 /** Shapes of plant. The renderer has a model for each, in this order. */
 export const PLANTS = [
@@ -20,8 +21,14 @@ export const PLANTS = [
 	"umbel",
 	"oxeye",
 	"herb",
-	"bush",
 	"anthill",
+	"bluebell",
+	"ivy",
+	"fern",
+	"nettle",
+	"thistle",
+	"dock",
+	"branch",
 ] as const;
 
 export type Plant = (typeof PLANTS)[number];
@@ -42,8 +49,6 @@ export interface ClumpRule {
 	height: readonly [low: number, high: number];
 	/** Whether they are only where grass is tall, or where it is short. Otherwise they are anywhere. */
 	where?: "tall" | "short";
-	/** More plants around each, within its height of it, which make one bush. */
-	cluster?: number;
 }
 
 interface Growth {
@@ -67,10 +72,12 @@ export interface CoverRule extends Growth {
 	tramlines?: boolean;
 	flowers: readonly FlowerRule[];
 	clumps: readonly ClumpRule[];
+	/** Bushes and saplings, which are made of leaves as hedges are. */
+	shrubs?: readonly ShrubRule[];
 }
 
 /** Density that candidates are laid out at. A rule with less leaves some out. */
-export const MOST_PLANTS = 49;
+export const MOST_PLANTS = 64;
 /** The same for clumps, for all the sorts that a rule has together. */
 export const MOST_CLUMPS = 1.5625;
 
@@ -79,9 +86,9 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 	// Turf that is grazed or mown: short, fine and pale, and where the small flowers are.
 	chalk_grassland: {
 		plants: ["turf", "turfOpen"],
-		density: 44,
+		density: 42,
 		height: [0.05, 0.1],
-		tall: { plants: ["tuft", "tuftOpen"], density: 36, height: [0.12, 0.24] },
+		tall: { plants: ["tuft", "tuftOpen"], density: 38, height: [0.12, 0.24] },
 		dry: 0.45,
 		flowers: [
 			{ plant: "cowslip", density: 5, height: [0.12, 0.2] },
@@ -91,25 +98,30 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 		],
 		clumps: [
 			{ plant: "tussock", density: 0.12, height: [0.14, 0.24], where: "tall" },
-			{ plant: "anthill", density: 0.008, height: [0.1, 0.22], where: "short" },
+			{ plant: "anthill", density: 0.014, height: [0.07, 0.16], where: "short" },
+			{ plant: "thistle", density: 0.006, height: [0.15, 0.3] },
 		],
 	},
 	// Fed pasture: even and green, but for the rank tufts that cattle leave.
 	grassland: {
 		plants: ["tuft", "turf"],
-		density: 36,
+		density: 50,
 		height: [0.1, 0.18],
-		tall: { plants: ["tuft"], density: 34, height: [0.18, 0.28] },
+		tall: { plants: ["tuft"], density: 46, height: [0.18, 0.28] },
 		dry: 0.08,
 		flowers: [
 			{ plant: "buttercup", density: 4, height: [0.16, 0.28] },
 			{ plant: "daisy", density: 4, height: [0.06, 0.1] },
 		],
-		clumps: [{ plant: "tussock", density: 0.1, height: [0.2, 0.32], where: "tall" }],
+		clumps: [
+			{ plant: "tussock", density: 0.3, height: [0.16, 0.3], where: "tall" },
+			{ plant: "dock", density: 0.02, height: [0.25, 0.45] },
+			{ plant: "thistle", density: 0.03, height: [0.2, 0.45] },
+		],
 	},
 	temporary_grass: {
 		plants: ["tuft"],
-		density: 40,
+		density: 54,
 		height: [0.15, 0.21],
 		dry: 0,
 		flowers: [],
@@ -117,9 +129,9 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 	},
 	rough_grassland: {
 		plants: ["tuft", "tuftOpen"],
-		density: 28,
+		density: 38,
 		height: [0.18, 0.34],
-		tall: { plants: ["sward", "sward", "tuftOpen", "seeding"], density: 28, height: [0.5, 0.8] },
+		tall: { plants: ["sward", "sward", "tuftOpen", "seeding"], density: 36, height: [0.5, 0.8] },
 		dry: 0.65,
 		flowers: [
 			{ plant: "buttercup", density: 2.5, height: [0.25, 0.45] },
@@ -129,12 +141,16 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 			{ plant: "seeding", density: 0.5, height: [0.6, 0.95], where: "tall" },
 			{ plant: "tussock", density: 0.3, height: [0.4, 0.65], where: "tall" },
 			{ plant: "umbel", density: 0.05, height: [0.6, 1], where: "tall" },
-			{ plant: "bush", density: 0.003, height: [0.5, 1.2], cluster: 13 },
+			{ plant: "dock", density: 0.02, height: [0.4, 0.7] },
+		],
+		shrubs: [
+			{ shrub: "bramble", density: 0.0016, height: [0.5, 1.1] },
+			{ shrub: "thorn", density: 0.0012, height: [0.7, 1.8] },
 		],
 	},
 	winter_cereal: {
 		plants: ["cereal"],
-		density: 42,
+		density: 54,
 		height: [0.42, 0.54],
 		dry: 0,
 		rows: 0.25,
@@ -144,10 +160,10 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 	},
 	spring_cereal: {
 		plants: ["cereal"],
-		density: 28,
-		height: [0.13, 0.21],
-		dry: 0.05,
-		rows: 0.25,
+		density: 40,
+		height: [0.07, 0.13],
+		dry: 0,
+		rows: DRILL,
 		tramlines: true,
 		flowers: [],
 		clumps: [],
@@ -155,22 +171,22 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 	// Under crops, but which is not known.
 	arable: {
 		plants: ["cereal"],
-		density: 24,
-		height: [0.1, 0.18],
-		dry: 0.1,
-		rows: 0.25,
+		density: 40,
+		height: [0.07, 0.14],
+		dry: 0,
+		rows: DRILL,
 		tramlines: true,
 		flowers: [],
 		clumps: [],
 	},
 	oilseed_rape: {
 		plants: ["rape"],
-		density: 22,
-		height: [0.95, 1.25],
+		density: 34,
+		height: [1.16, 1.3],
 		dry: 0,
 		tramlines: true,
 		flowers: [],
-		clumps: [{ plant: "rape", density: 0.5, height: [1.15, 1.4] }],
+		clumps: [{ plant: "rape", density: 0.6, height: [1.16, 1.3] }],
 	},
 	scrub: {
 		plants: ["tuftOpen", "tuft"],
@@ -180,19 +196,36 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 		dry: 0.5,
 		flowers: [{ plant: "oxeye", density: 1, height: [0.3, 0.5] }],
 		clumps: [
-			{ plant: "bush", density: 0.03, height: [0.6, 1.6], cluster: 13 },
 			{ plant: "seeding", density: 0.3, height: [0.55, 0.9], where: "tall" },
 			{ plant: "tussock", density: 0.2, height: [0.4, 0.65] },
 		],
+		shrubs: [
+			{ shrub: "bramble", density: 0.03, height: [0.5, 1.3] },
+			{ shrub: "thorn", density: 0.02, height: [0.8, 2.4] },
+			{ shrub: "gorse", density: 0.008, height: [0.6, 1.5] },
+		],
 	},
-	// Little but dead leaves, with dog's mercury and a few thin grasses through them.
+	// Dog's mercury and ivy through dead leaves, and nettles and grass where more light comes in.
 	woodland: {
-		plants: ["herb", "herb", "tuftOpen"],
-		density: 9,
+		plants: ["herb", "ivy", "ivy", "herb", "fern"],
+		density: 15,
 		height: [0.1, 0.24],
-		dry: 0.2,
-		flowers: [],
-		clumps: [{ plant: "bush", density: 0.01, height: [0.3, 0.8], cluster: 8 }],
+		tall: {
+			plants: ["nettle", "tuftOpen", "nettle", "tuft", "sward"],
+			density: 24,
+			height: [0.3, 0.7],
+		},
+		dry: 0.1,
+		flowers: [{ plant: "bluebell", density: 9, height: [0.2, 0.34] }],
+		clumps: [{ plant: "branch", density: 0.05, height: [0.1, 0.24] }],
+		shrubs: [
+			{ shrub: "bramble", density: 0.03, edge: 0.13, height: [0.5, 1.1] },
+			{ shrub: "hazel", density: 0.022, edge: 0.05, height: [1.8, 3.8] },
+			{ shrub: "elder", density: 0.004, edge: 0.05, height: [1.5, 3.2] },
+			{ shrub: "sapling", density: 0.02, edge: 0.03, height: [0.9, 2.8] },
+			{ shrub: "holly", density: 0.007, edge: 0.006, height: [0.8, 2.6] },
+			{ shrub: "thorn", density: 0, edge: 0.045, height: [1, 2.8] },
+		],
 	},
 	built_up: {
 		plants: ["turf"],
@@ -207,9 +240,9 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 /** Chalk grassland on open range: tussocks and upright brome in seed, hardly grazed. */
 export const OPEN_RANGE: CoverRule = {
 	plants: ["tuftOpen", "turfOpen", "tuft"],
-	density: 32,
+	density: 44,
 	height: [0.12, 0.26],
-	tall: { plants: ["sward", "sward", "tussock", "seeding"], density: 29, height: [0.42, 0.7] },
+	tall: { plants: ["sward", "sward", "tussock", "seeding"], density: 38, height: [0.42, 0.7] },
 	dry: 0.75,
 	flowers: [
 		{ plant: "cowslip", density: 5, height: [0.16, 0.28] },
@@ -221,17 +254,22 @@ export const OPEN_RANGE: CoverRule = {
 	clumps: [
 		{ plant: "seeding", density: 0.5, height: [0.5, 0.85], where: "tall" },
 		{ plant: "tussock", density: 0.35, height: [0.34, 0.6], where: "tall" },
-		{ plant: "anthill", density: 0.02, height: [0.16, 0.34], where: "short" },
-		{ plant: "bush", density: 0.0012, height: [0.5, 1.3], cluster: 13 },
+		{ plant: "anthill", density: 0.024, height: [0.1, 0.24], where: "short" },
+		{ plant: "thistle", density: 0.006, height: [0.2, 0.4] },
+	],
+	shrubs: [
+		{ shrub: "thorn", density: 0.0006, height: [0.7, 2] },
+		{ shrub: "bramble", density: 0.0004, height: [0.4, 0.9] },
+		{ shrub: "gorse", density: 0.0004, height: [0.5, 1.3] },
 	],
 };
 
 /** Grass near a road or track, which is neither grazed nor trodden. */
 export const VERGE: CoverRule = {
 	plants: ["tuft", "tuftOpen"],
-	density: 32,
+	density: 42,
 	height: [0.22, 0.4],
-	tall: { plants: ["sward", "sward", "tuft", "seeding"], density: 32, height: [0.5, 0.8] },
+	tall: { plants: ["sward", "sward", "tuft", "seeding"], density: 42, height: [0.5, 0.8] },
 	dry: 0.2,
 	flowers: [
 		{ plant: "buttercup", density: 3, height: [0.28, 0.45] },
@@ -242,6 +280,20 @@ export const VERGE: CoverRule = {
 		{ plant: "umbel", density: 0.75, height: [0.65, 1.05] },
 		{ plant: "seeding", density: 0.4, height: [0.6, 0.95] },
 		{ plant: "herb", density: 0.25, height: [0.25, 0.42] },
+	],
+};
+
+/** Grass in the ditch of an old earthwork, where it is damp and nothing cuts it. */
+export const DITCH: CoverRule = {
+	plants: ["tuft", "tuftOpen"],
+	density: 44,
+	height: [0.2, 0.36],
+	tall: { plants: ["sward", "tuft", "tuft"], density: 44, height: [0.34, 0.56] },
+	dry: 0.05,
+	flowers: [{ plant: "buttercup", density: 2, height: [0.28, 0.42] }],
+	clumps: [
+		{ plant: "tussock", density: 0.5, height: [0.3, 0.5] },
+		{ plant: "nettle", density: 0.08, height: [0.4, 0.7] },
 	],
 };
 
@@ -263,10 +315,13 @@ export interface CoverTable {
 	openRange: CoverRule;
 	traits: TraitTable;
 	verge: CoverRule;
+	ditch: CoverRule;
 	hasVerge: readonly boolean[];
 	way: readonly boolean[];
 	/** Classes that are sealed ways. */
 	sealed: readonly boolean[];
+	/** Classes that are woods, where what grows goes by how much light there is. */
+	woodland: readonly boolean[];
 	/** Classes that are sown, and so do not grow beneath a tree. */
 	sown: readonly boolean[];
 }
@@ -279,9 +334,11 @@ export function coverTable(table: Readonly<Record<string, GroundClass>>): CoverT
 		openRange: OPEN_RANGE,
 		traits: traitTable(table),
 		verge: VERGE,
+		ditch: DITCH,
 		hasVerge: names.map((name) => HAS_VERGES.has(name)),
 		way: names.map((name) => WAYS.has(name)),
 		sealed: names.map((name) => name === "tarmac"),
+		woodland: names.map((name) => name === "woodland"),
 		sown: names.map((name) => SOWN.has(name)),
 	};
 }

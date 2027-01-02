@@ -1,8 +1,12 @@
 import { Color, DataTexture, FloatType, NearestFilter, RGBAFormat } from "three/webgpu";
 import { type Plant, PLANTS } from "../streaming/cover-rules.ts";
+import { ANTHILL_WIDE } from "../streaming/ground-cover.ts";
 import { scatter } from "../streaming/scatter.ts";
 
-/** Every plant is this many kites, so that one draw can hold any mixture of plants. */
+/**
+ * Every plant is this many kites, so that one draw can hold any mixture of plants.
+ * Further off only the first half of them are drawn, and have to look like the whole.
+ */
 export const KITES = 12;
 /** Pixels for each corner in the texture: see `createPlantModels`. */
 export const CORNER_PIXELS = 3;
@@ -20,6 +24,8 @@ interface Kite {
 	side: Vector;
 	/** Colour in CSS, or undefined for the colour of the grass. */
 	colour?: string;
+	/** What the colour of the grass is multiplied by. */
+	shift?: Vector;
 	/** Part of something solid, which has the grass's colour but is no blade of it. */
 	solid?: boolean;
 }
@@ -30,20 +36,33 @@ const SEEDS = ["#cfc096", "#c2b083", "#d9cda6"] as const;
 const SEED_STEM = "#a5a266";
 /** Flowers of cow parsley. */
 const WHITE = ["#f1f0e4", "#e6e8d6"] as const;
+/** Last year's blades, which are left standing among the new ones. */
+const DEAD: Vector = [1.7, 1.45, 1.35];
+/** How much lighter and darker the two halves of a blade are, which is folded along its middle. */
+const FOLD = 0.24;
 /** Leaves that are not grass. */
-const HERB = ["#4e7532", "#5b8439", "#456a2e"] as const;
-/** Bramble and young hawthorn. */
-const BUSH = ["#465f2b", "#567335", "#3b5226", "#64803c"] as const;
+const HERB = ["#557d38", "#638d40", "#4b7233"] as const;
+const IVY = ["#456237", "#527142", "#3b5630"] as const;
+const FERN = ["#55793a", "#618743", "#4b6d33"] as const;
+const NETTLE = ["#3f5f2c", "#4a6c33", "#365526"] as const;
+const THISTLE = ["#6d8266", "#5f7659", "#788c70"] as const;
+const DOCK = ["#4c6b2f", "#5a7a38", "#6b6a35"] as const;
+const RAPE = {
+	leaf: ["#4a6434", "#435c30", "#54703b"],
+	flower: ["#e2ca20", "#d8bf1c", "#e8d22c", "#d2bd22"],
+} as const;
+const DEADWOOD = ["#5d5346", "#6a6052", "#4d453a"] as const;
 
 /** Plants are one unit high. */
 function grass(
 	seed: number,
-	shape: { spread: number; lean: number; width: number; droop: number },
+	shape: { spread: number; lean: number; width: number; droop: number; dead?: number },
 	count = KITES,
 ): Kite[] {
 	return Array.from({ length: count }, (_, k) => {
 		const random = (n: number) => scatter(k, n, seed);
-		const turn = ((k + random(0) * 0.8) / count) * 2 * Math.PI;
+		// Not one after the other, so that the first half of them go all the way round too.
+		const turn = ((((k * 5) % count) + random(0) * 0.8) / count) * 2 * Math.PI;
 		const [east, south] = [Math.cos(turn), Math.sin(turn)];
 		const out = shape.spread * Math.sqrt(random(1));
 		const tall = 0.55 + 0.45 * random(2);
@@ -56,9 +75,11 @@ function grass(
 		const face = turn + Math.PI / 2 + (random(4) - 0.5) * 1.6;
 		return {
 			base: point(0, 0),
-			middle: point(0.35, 0.55),
+			// Widest low down, and then it narrows all the way to its tip.
+			middle: point(0.2, 0.36),
 			tip: point(1, 1 - shape.droop * random(5)),
 			side: [Math.cos(face) * shape.width, 0, Math.sin(face) * shape.width],
+			...(random(6) < (shape.dead ?? 0) && { shift: DEAD }),
 		};
 	});
 }
@@ -197,25 +218,190 @@ function herb(): Kite[] {
 	});
 }
 
-/** Sprays of leaves over a low dome. Several of these make a bush. */
-function bush(): Kite[] {
+/** A mat of small pointed leaves, close to the ground. */
+function ivy(): Kite[] {
 	return Array.from({ length: KITES }, (_, k) => {
-		const random = (n: number) => scatter(k, n, 16);
+		const random = (n: number) => scatter(k, n, 18);
 		const turn = k * 2.4 + random(0);
-		const up = 0.12 + 0.8 * ((k + 0.5) / KITES);
-		const out = 0.55 * Math.sqrt(1 - (up - 0.1) ** 2);
-		const at = (share: number, rise: number): Vector => [
-			Math.cos(turn) * out * share,
-			up + rise,
-			Math.sin(turn) * out * share,
+		const out = 1.3 * Math.sqrt((k + 0.5) / KITES);
+		const [east, south] = [Math.cos(turn) * out, Math.sin(turn) * out];
+		const way = random(1) * 2 * Math.PI;
+		const up = 0.25 + 0.6 * random(2);
+		const at = (share: number, y: number): Vector => [
+			east + Math.cos(way) * share,
+			y,
+			south + Math.sin(way) * share,
 		];
-		const face = turn + Math.PI / 2 + (random(1) - 0.5);
 		return {
-			base: at(0.35, -0.14),
-			middle: at(0.85, 0.02),
-			tip: at(1.2, 0.08 + random(2) * 0.08),
-			side: [Math.cos(face) * 0.12, 0.08 * (random(3) - 0.5), Math.sin(face) * 0.12],
-			colour: BUSH[k % BUSH.length]!,
+			base: at(0, up * 0.8),
+			middle: at(0.12, up),
+			tip: at(0.34, up * 0.75),
+			side: [-Math.sin(way) * 0.14, 0, Math.cos(way) * 0.14],
+			colour: IVY[k % IVY.length]!,
+		};
+	});
+}
+
+/** Fronds that rise from one place and arch over. */
+function fern(): Kite[] {
+	const fronds = KITES / 2;
+	return Array.from({ length: fronds }, (_, k): Kite[] => {
+		const turn = ((k + 0.6 * scatter(k, 1, 19)) / fronds) * 2 * Math.PI;
+		const long = 0.85 + 0.35 * scatter(k, 2, 19);
+		const at = (out: number, y: number): Vector => [
+			Math.cos(turn) * out * long,
+			y,
+			Math.sin(turn) * out * long,
+		];
+		const side = (width: number): Vector => [-Math.sin(turn) * width, 0, Math.cos(turn) * width];
+		const colour = FERN[k % FERN.length]!;
+		return [
+			{ base: at(0.06, 0), middle: at(0.34, 0.66), tip: at(0.66, 0.96), side: side(0.085), colour },
+			{
+				base: at(0.34, 0.66),
+				middle: at(0.66, 0.95),
+				tip: at(1.15, 0.72),
+				side: side(0.15),
+				colour,
+			},
+		];
+	}).flat();
+}
+
+/** Upright stems with pairs of leaves all the way up, each pair across the last. */
+function nettle(): Kite[] {
+	const stems = [
+		[0, 0, 1],
+		[0.16, 0.1, 0.82],
+		[-0.1, 0.17, 0.9],
+	] as const;
+	return stems.flatMap(([x, z, tall], n) => {
+		const leaves = Array.from({ length: 3 }, (_, k): Kite => {
+			const up = tall * (0.45 + 0.24 * k);
+			const turn = n + k * 1.9;
+			const out = 0.11 - k * 0.02;
+			const at = (share: number, y: number): Vector => [
+				x + Math.cos(turn) * out * share,
+				y,
+				z + Math.sin(turn) * out * share,
+			];
+			return {
+				// Right across the stem, so that it is two leaves.
+				base: at(-1, up - 0.05),
+				middle: at(0, up + 0.02),
+				tip: at(1, up - 0.05),
+				side: [-Math.sin(turn) * 0.03, 0, Math.cos(turn) * 0.03],
+				colour: NETTLE[(n + k) % NETTLE.length]!,
+			};
+		});
+		return [stalk([x * 0.5, 0, z * 0.5], [x, tall, z], 0.009, NETTLE[2]), ...leaves];
+	});
+}
+
+/** A spiny stem above a rosette, which is not in flower yet. */
+function thistle(): Kite[] {
+	return [
+		stalk([0, 0, 0], [0.03, 0.95, 0.02], 0.022, THISTLE[1]),
+		...petals([0, 0.03, 0], 6, 0.5, 0.06, 0.22, THISTLE),
+		...petals([0.02, 0.45, 0], 3, 0.24, 0.035, 0.9, THISTLE),
+		...petals([0.03, 0.85, 0.02], 2, 0.1, 0.05, 1.2, ["#7d8f6c", "#8a6f86"]),
+	];
+}
+
+/** Broad blunt leaves from the ground, and a stem that is about to flower. */
+function dock(): Kite[] {
+	return [
+		...petals([0, 0.02, 0], 7, 0.62, 0.12, 0.75, DOCK),
+		...petals([0, 0.1, 0], 3, 0.36, 0.08, 1.7, DOCK),
+		stalk([0, 0, 0], [0.04, 1, 0.02], 0.014, "#6f7a3e"),
+		stalk([0.02, 0.5, 0], [0.1, 0.86, 0.04], 0.018, "#7a6f42"),
+	];
+}
+
+/** A bough that has come down and lies with its twigs in the air. It is several times as long as it is high. */
+function branch(): Kite[] {
+	const bough: Kite[] = [0.16, -0.16].map((lift, k) => ({
+		base: [-5, 0.12, 0.3],
+		middle: [-1, 0.34 + lift * 0.5, 0],
+		tip: [4.6, 0.42, -0.9],
+		side: k === 0 ? [0, 0.24, 0] : [0, 0.02, 0.22],
+		colour: DEADWOOD[k]!,
+	}));
+	const twigs = Array.from({ length: KITES - 2 }, (_, k): Kite => {
+		const along = -3.4 + k * 0.8;
+		const way = k % 2 === 0 ? 1 : -1;
+		const long = 0.9 + 1.1 * scatter(k, 1, 23);
+		return stalk(
+			[along, 0.32, -0.08 * along],
+			[along + long, 0.25 + 0.75 * scatter(k, 2, 23), way * long * 0.8 - 0.08 * along],
+			0.035,
+			DEADWOOD[k % DEADWOOD.length]!,
+		);
+	});
+	return [...bough, ...twigs];
+}
+
+/** A nodding spike of bells, blue with a little violet, over a few long leaves. */
+function bluebell(): Kite[] {
+	return [
+		stalk([0, 0, 0], [0.05, 0.86, 0], 0.012, "#5d7a45"),
+		...spike(
+			8,
+			25,
+			(k, random) => {
+				const up = 0.6 + k * 0.045;
+				const lean = 0.05 + Math.max(0, k - 4) * 0.035;
+				const turn = k * 2.2;
+				return {
+					from: [lean, up, 0],
+					to: [
+						lean + Math.cos(turn) * 0.05 + 0.03,
+						up - 0.085 - random(1) * 0.02,
+						Math.sin(turn) * 0.05,
+					],
+				};
+			},
+			0.026,
+			["#5a5fc0", "#6a68cc", "#4e52ae"],
+		),
+		...grass(24, { spread: 0.1, lean: 0.5, width: 0.03, droop: 0.5 }, 3).map((leaf) => ({
+			...lower(leaf),
+			colour: "#48692f",
+		})),
+	];
+}
+
+/** A few leafy stems, and above them many small heads of flowers that all end at one height. */
+function rape(): Kite[] {
+	const stems = 3;
+	return Array.from({ length: KITES }, (_, k): Kite => {
+		const random = (n: number) => scatter(k, n, 6);
+		const turn = k * 2.4 + random(0);
+		const [east, south] = [Math.cos(turn), Math.sin(turn)];
+		if (k < stems) {
+			const at = (out: number, y: number): Vector => [east * out, y, south * out];
+			return {
+				base: at(0.01, 0.05),
+				middle: at(0.07, 0.5),
+				tip: at(0.1, 0.86),
+				side: [-south * 0.045, 0, east * 0.045],
+				colour: RAPE.leaf[k]!,
+			};
+		}
+		const out = 0.19 * Math.sqrt((k - stems + 0.5) / (KITES - stems));
+		const top = 0.9 + 0.1 * random(1);
+		const way = random(2) * 2 * Math.PI;
+		const at = (along: number, y: number): Vector => [
+			east * out + Math.cos(way) * along,
+			y,
+			south * out + Math.sin(way) * along,
+		];
+		return {
+			base: at(-0.008, top - 0.09),
+			middle: at(0, top - 0.03),
+			tip: at(0.01, top),
+			side: [-Math.sin(way) * 0.016, 0.005, Math.cos(way) * 0.016],
+			colour: RAPE.flower[k % RAPE.flower.length]!,
 		};
 	});
 }
@@ -223,46 +409,27 @@ function bush(): Kite[] {
 /** A mound of yellow meadow ants, grown over with the turf around it. */
 function anthill(): Kite[] {
 	return Array.from({ length: KITES }, (_, k) => {
-		const turn = (k / KITES) * 2 * Math.PI;
+		const turn = (((k * 5) % KITES) / KITES) * 2 * Math.PI;
 		const rough = 0.92 + 0.16 * scatter(k, 1, 17);
 		const at = (out: number, y: number): Vector => [Math.cos(turn) * out, y, Math.sin(turn) * out];
 		return {
 			// Well into the ground, where each is still narrow.
-			base: at(1.5 * rough, -1.1),
-			middle: at(0.9 * rough, 0.55),
-			tip: at(-0.25, 1),
-			side: [-Math.sin(turn) * 0.42, 0, Math.cos(turn) * 0.42],
+			base: at(1.45 * ANTHILL_WIDE * rough, -0.9),
+			middle: at(0.66 * ANTHILL_WIDE * rough, 0.5 + 0.18 * scatter(k, 2, 17)),
+			tip: at(-0.3, 1),
+			side: [-Math.sin(turn) * 0.33 * ANTHILL_WIDE, 0, Math.cos(turn) * 0.33 * ANTHILL_WIDE],
 			solid: true,
 		};
 	});
 }
 
 const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
-	turf: () => grass(1, { spread: 1.7, lean: 0.7, width: 0.038, droop: 0.3 }),
-	turfOpen: () => grass(2, { spread: 2, lean: 1, width: 0.034, droop: 0.5 }),
-	tuft: () => grass(3, { spread: 0.45, lean: 0.4, width: 0.02, droop: 0.2 }),
-	tuftOpen: () => grass(4, { spread: 0.3, lean: 0.75, width: 0.015, droop: 0.45 }),
+	turf: () => grass(1, { spread: 1.7, lean: 0.7, width: 0.046, droop: 0.3, dead: 0.16 }),
+	turfOpen: () => grass(2, { spread: 2, lean: 1, width: 0.04, droop: 0.5, dead: 0.25 }),
+	tuft: () => grass(3, { spread: 0.45, lean: 0.4, width: 0.02, droop: 0.2, dead: 0.06 }),
+	tuftOpen: () => grass(4, { spread: 0.3, lean: 0.75, width: 0.015, droop: 0.45, dead: 0.2 }),
 	cereal: () => grass(5, { spread: 0.12, lean: 0.17, width: 0.015, droop: 0.25 }),
-	rape: () => [
-		stalk([0, 0, 0], [0.02, 0.95, 0.02], 0.007),
-		stalk([0, 0.45, 0], [0.12, 0.88, 0.07], 0.005),
-		...rosette(2, 0.17, 0.05).map((leaf) => lift(leaf, 0.35)),
-		...spike(
-			8,
-			6,
-			(k, random) => {
-				const top: Vector = k < 5 ? [0.02, 0.84 + k * 0.035, 0.02] : [0.12, 0.72 + k * 0.025, 0.07];
-				const turn = k * 2.4;
-				const out = 0.045 + random(1) * 0.02;
-				return {
-					from: top,
-					to: [top[0] + Math.cos(turn) * out, top[1] + 0.03, top[2] + Math.sin(turn) * out],
-				};
-			},
-			0.026,
-			["#f0dc2c", "#e5cd1f", "#f6e64a"],
-		),
-	],
+	rape,
 	daisy: () => [
 		stalk([0, 0, 0], [0.05, 0.96, 0], 0.018),
 		...petals([0.05, 0.96, 0], 8, 0.19, 0.06, 0.12, ["#f7f5ef", "#efeaea"]),
@@ -277,7 +444,6 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 	],
 	cowslip: () => [
 		stalk([0, 0, 0], [0.02, 0.9, 0], 0.014, "#9db36d"),
-		...rosette(3, 0.42, 0.1),
 		...spike(
 			8,
 			8,
@@ -297,10 +463,10 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 			0.034,
 			["#cfd48a", "#f0cf3a", "#f4d84c"],
 		),
+		...rosette(3, 0.42, 0.1),
 	],
 	orchid: () => [
 		stalk([0, 0, 0], [0, 0.95, 0], 0.014, "#6d5a5e"),
-		...rosette(2, 0.4, 0.07),
 		...spike(
 			9,
 			9,
@@ -316,12 +482,13 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 			0.05,
 			["#8f3f8c", "#a552a0", "#7a3480"],
 		),
+		...rosette(2, 0.4, 0.07),
 	],
-	sward: () => grass(11, { spread: 0.3, lean: 0.42, width: 0.0095, droop: 0.28 }),
-	tussock: () => grass(12, { spread: 0.16, lean: 1, width: 0.012, droop: 0.62 }),
+	sward: () => grass(11, { spread: 0.3, lean: 0.42, width: 0.0095, droop: 0.28, dead: 0.22 }),
+	tussock: () => grass(12, { spread: 0.16, lean: 1, width: 0.012, droop: 0.62, dead: 0.3 }),
 	seeding: () => [
-		...grass(13, { spread: 0.18, lean: 0.5, width: 0.01, droop: 0.45 }, 4).map(lower),
 		...seedHeads(4, 14, 0.24),
+		...grass(13, { spread: 0.18, lean: 0.5, width: 0.01, droop: 0.45 }, 4).map(lower),
 	],
 	umbel: umbels,
 	oxeye: () => [
@@ -331,9 +498,20 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 		...rosette(1, 0.18, 0.04),
 	],
 	herb,
-	bush,
 	anthill,
+	bluebell,
+	ivy,
+	fern,
+	nettle,
+	thistle,
+	dock,
+	branch,
 };
+
+/** What the colour of the grass is multiplied by at one corner of a kite, from the side that it is on. */
+function folded({ shift = [1, 1, 1], solid }: Kite, way: number): number[] {
+	return shift.map((each) => each * (solid ? 1 : 1 + way * FOLD));
+}
 
 /** Leaves that are only half as high as the stems among them. */
 function lower(kite: Kite): Kite {
@@ -341,16 +519,11 @@ function lower(kite: Kite): Kite {
 	return { ...kite, base: down(kite.base), middle: down(kite.middle), tip: down(kite.tip) };
 }
 
-function lift(kite: Kite, by: number): Kite {
-	const up = ([x, y, z]: Vector): Vector => [x, y + by, z];
-	return { ...kite, base: up(kite.base), middle: up(kite.middle), tip: up(kite.tip) };
-}
-
 /**
  * All the plants as a texture, a row for each of `PLANTS`. Each corner of each
  * kite, in the order of base, two sides and tip, has three pixels: the place on
  * the kite's spine and how far up the plant it is; the way out to its side; and
- * its colour in linear light, with 1 after it if it is to be the grass's, or
+ * its colour in linear light, with 1 after it if it is to multiply the grass's, or
  * `SOLID` if it is to be that but is not a blade.
  */
 export function createPlantModels(): DataTexture {
@@ -371,7 +544,7 @@ export function createPlantModels(): DataTexture {
 				);
 				pixels.set(
 					kite.colour === undefined
-						? [1, 1, 1, kite.solid ? SOLID : 1]
+						? [...folded(kite, way), kite.solid ? SOLID : 1]
 						: [colour.r, colour.g, colour.b, 0],
 					at + 8,
 				);

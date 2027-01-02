@@ -1,5 +1,6 @@
 import type { GroundClass } from "../data/manifest.ts";
 import { type OpenRange, openRangeAt } from "./open-range.ts";
+import { type Relief, reliefAt, type ReliefWindow } from "./relief.ts";
 import {
 	classTraits,
 	type Monuments,
@@ -22,7 +23,25 @@ export interface TraitTable {
 	/** 1 for classes with a verge beside a sealed road. */
 	verged: Uint8Array<ArrayBuffer>;
 	sealed: Uint8Array<ArrayBuffer>;
+	/** `SHAPED.grass` for grassland whose growth goes by the shape of the ground (see `Relief`), and `SHAPED.sown` for what stops only at a bank. */
+	shaped: Uint8Array<ArrayBuffer>;
 }
+
+export const SHAPED = { grass: 1, sown: 2 } as const;
+const SHAPED_CLASSES: Readonly<Record<string, number>> = {
+	chalk_grassland: SHAPED.grass,
+	grassland: SHAPED.grass,
+	rough_grassland: SHAPED.grass,
+	scrub: SHAPED.grass,
+	arable: SHAPED.sown,
+	winter_cereal: SHAPED.sown,
+	spring_cereal: SHAPED.sown,
+	oilseed_rape: SHAPED.sown,
+	temporary_grass: SHAPED.sown,
+	built_up: SHAPED.sown,
+};
+/** What grows on a bank in the middle of a field. */
+const BANK_TRAITS: Traits<number> = { rough: 0.95, chalky: 0.5, flowers: 0.3, crop: 0 };
 
 export function traitTable(table: Readonly<Record<string, GroundClass>>): TraitTable {
 	const made: TraitTable = {
@@ -30,6 +49,7 @@ export function traitTable(table: Readonly<Record<string, GroundClass>>): TraitT
 		down: new Uint8Array(256),
 		verged: new Uint8Array(256),
 		sealed: new Uint8Array(256),
+		shaped: new Uint8Array(256),
 	};
 	for (const [key, entry] of Object.entries(table)) {
 		const code = Number(key);
@@ -41,13 +61,14 @@ export function traitTable(table: Readonly<Record<string, GroundClass>>): TraitT
 		made.down[code] = Number(entry.name === "chalk_grassland");
 		made.verged[code] = Number(VERGED.has(entry.name));
 		made.sealed[code] = Number(entry.name === "tarmac");
+		made.shaped[code] = SHAPED_CLASSES[entry.name] ?? 0;
 	}
 	return made;
 }
 
 /**
  * Traits of the ground of one class, given how far it is open range, whether a
- * sealed road is near, and how far it is mown around a monument.
+ * sealed road is near, how far it is mown around a monument, and its shape.
  */
 export function traitsAt(
 	table: TraitTable,
@@ -55,7 +76,22 @@ export function traitsAt(
 	open: number,
 	byRoad: boolean,
 	mown: number,
+	relief?: Relief,
 ): Traits<number> {
+	if (relief && table.shaped[code] && !(byRoad && table.verged[code] && mown === 0)) {
+		const flat = traitsAt(table, code, open, byRoad, mown);
+		if (table.shaped[code] === SHAPED.sown) {
+			const mix = (name: keyof Traits<number>) =>
+				NUMBERS.mix(flat[name], BANK_TRAITS[name], relief.bank);
+			return {
+				rough: mix("rough"),
+				chalky: mix("chalky"),
+				flowers: mix("flowers"),
+				crop: mix("crop"),
+			};
+		}
+		return shaped(flat, relief, 1 - (1 - MOWN_RELIEF) * mown);
+	}
 	if (mown > 0) {
 		const { crop, ...kept } = traitsAt(table, code, 0, false, 0);
 		const around = traitsAt(table, code, open, byRoad, 0);
@@ -81,6 +117,63 @@ export function traitsAt(
 	return { rough: more("rough"), chalky: more("chalky"), flowers: more("flowers"), crop };
 }
 
+/** How much of what the shape of the ground does is left where the turf is mown. */
+const MOWN_RELIEF = 0.4;
+
+/** Long grass on thin soil where the ground is a mound or a bank, and lush where it is a ditch. */
+function shaped(flat: Traits<number>, relief: Relief, much: number): Traits<number> {
+	const [mound, ditch] = [relief.mound * much, relief.ditch * much];
+	if (mound === 0 && ditch === 0) return flat;
+	const thin = Math.max(flat.chalky, NUMBERS.mix(flat.chalky, 0.5, mound));
+	return {
+		...flat,
+		rough: Math.max(flat.rough, NUMBERS.mix(flat.rough, 0.95, Math.max(mound, ditch))),
+		chalky: thin * (1 - ditch),
+	};
+}
+
+/** Metres between the places that `meeting` looks at, each way and twice. */
+const MEETS = 2;
+const OFFSETS = [-2, -1, 0, 1, 2] as const;
+
+/**
+ * Traits at a place where two sorts of grassland meet: the mean of those around it,
+ * as one turns into the other over some metres, where the map has a ruled line.
+ * Other ground is left out, as a field's edge or a road's is a real one. `undefined`
+ * where there is nothing to blend. `own` gives the traits of a place that many
+ * samples away, and `codeAt` its class, or 0 if that is not known.
+ */
+export function meeting(
+	table: TraitTable,
+	metres: number,
+	codeAt: (a: number, b: number) => number,
+	own: (a: number, b: number) => Traits<number>,
+): Traits<number> | undefined {
+	const code = codeAt(0, 0);
+	if (table.shaped[code] !== SHAPED.grass) return undefined;
+	const step = Math.max(1, Math.round(MEETS / metres));
+	let meets = false;
+	for (const b of OFFSETS) {
+		for (const a of OFFSETS) {
+			const other = codeAt(a * step, b * step);
+			meets ||= other !== code && table.shaped[other] === SHAPED.grass;
+		}
+	}
+	if (!meets) return undefined;
+	const sum = { rough: 0, chalky: 0, flowers: 0, crop: 0 };
+	let count = 0;
+	for (const b of OFFSETS) {
+		for (const a of OFFSETS) {
+			if (table.shaped[codeAt(a * step, b * step)] !== SHAPED.grass) continue;
+			const traits = own(a * step, b * step);
+			count++;
+			for (const name of TRAITS) sum[name] += traits[name];
+		}
+	}
+	for (const name of TRAITS) sum[name] /= count;
+	return sum;
+}
+
 export interface TraitPictureInput {
 	table: TraitTable;
 	/** Class codes of a square, south row first, and their lattice position, in its own level's samples. */
@@ -93,11 +186,13 @@ export interface TraitPictureInput {
 	spacing: number;
 	range: OpenRange | undefined;
 	monuments: Monuments;
+	/** Heights of the same square, which has to be of `RELIEF_LEVEL`. Without them it is all level. */
+	relief?: ReliefWindow | undefined;
 }
 
 /** A picture of `TRAITS` for a square of ground, blended a little at the edges. Meant to run in a worker. */
 export function buildTraitPicture(input: TraitPictureInput): Uint8Array<ArrayBuffer> {
-	const { table, codes, i, j, size, step, spacing, range, monuments } = input;
+	const { table, codes, i, j, size, step, spacing, range, monuments, relief } = input;
 	const look = Math.round(VERGE_REACH / (step * spacing));
 	const near = new Uint8Array(size * size);
 	for (let k = 0; k < codes.length; k++) {
@@ -110,12 +205,22 @@ export function buildTraitPicture(input: TraitPictureInput): Uint8Array<ArrayBuf
 		}
 	}
 	const picture = new Uint8Array(size * size * TRAITS.length);
+	const plain = (a: number, b: number): Traits<number> => {
+		const k = b * size + a;
+		const code = codes[k]!;
+		const open = table.down[code] ? openRangeAt(range, (i + a) * step, (j + b) * step) : 0;
+		const mown = mownAt(monuments, (i + a) * step * spacing, (j + b) * step * spacing);
+		const shape = relief && table.shaped[code] ? reliefAt(relief, a, b) : undefined;
+		return traitsAt(table, code, open, near[k] === 1, mown, shape);
+	};
 	for (let b = 0, k = 0; b < size; b++) {
 		for (let a = 0; a < size; a++, k++) {
-			const code = codes[k]!;
-			const open = table.down[code] ? openRangeAt(range, (i + a) * step, (j + b) * step) : 0;
-			const mown = mownAt(monuments, (i + a) * step * spacing, (j + b) * step * spacing);
-			const traits = traitsAt(table, code, open, near[k] === 1, mown);
+			const codeAt = (x: number, y: number) =>
+				a + x < 0 || b + y < 0 || a + x >= size || b + y >= size
+					? 0
+					: codes[(b + y) * size + a + x]!;
+			const traits =
+				meeting(table, step * spacing, codeAt, (x, y) => plain(a + x, b + y)) ?? plain(a, b);
 			for (const [n, name] of TRAITS.entries()) {
 				picture[k * TRAITS.length + n] = Math.round(traits[name] * 255);
 			}
