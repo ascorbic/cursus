@@ -85,19 +85,20 @@ async function start(): Promise<void> {
 	// Only a version 1 world has anything besides bare ground.
 	const features = hasFeatures(world) ? new FeatureStreamer({ world, jobs }) : undefined;
 	const standing = features && new FeatureRenderer({ features, terrain });
+	const firstLevel =
+		settings.detail ??
+		startingDetail({
+			webGPU: isWebGPU,
+			touch: matchMedia("(pointer: coarse)").matches,
+			memory: (navigator as { deviceMemory?: number }).deviceMemory,
+		});
 	const detail = new CloseDetail({
 		streamer,
 		jobs,
 		terrain,
 		...(standing && { features: standing }),
 		light: daylight,
-		level:
-			settings.detail ??
-			startingDetail({
-				webGPU: isWebGPU,
-				touch: matchMedia("(pointer: coarse)").matches,
-				memory: (navigator as { deviceMemory?: number }).deviceMemory,
-			}),
+		level: firstLevel,
 	});
 	const runSpeed = 5.5 * settings.speed;
 	const walker = await Walker.create(
@@ -399,7 +400,8 @@ async function start(): Promise<void> {
 		guard.run(() => detail.update(eye, seconds, camera));
 		guard.run(() => backdrop?.update());
 		streamer.endFrame();
-		sky.setLevel(detail.level);
+		// A world of bare ground has no close-up detail, whatever the device could draw.
+		sky.setLevel(features ? detail.level : firstLevel);
 		sky.blow(seconds);
 	}
 

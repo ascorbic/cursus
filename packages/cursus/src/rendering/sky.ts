@@ -44,15 +44,15 @@ import { buildSkyTable, SKY_TABLE } from "./sky-colours.ts";
 
 /** Clouds with volume for each level. With detail off there is a flat layer of them. */
 export const CLOUD_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, CloudTier>> = {
-	low: { pixels: 768, strips: 32, steps: 48 },
-	high: { pixels: 1408, strips: 44, steps: 88 },
+	low: { pixels: 768, strips: 32, steps: 64 },
+	high: { pixels: 1408, strips: 44, steps: 128 },
 };
 
 /** Sine of the elevation below which the sky has one colour, which haze has too, so that no line shows. */
 const HORIZON = 0.015;
 
 /** How the light of the thinnest haze differs from that of the thickest. */
-const THIN = vec3(-0.34, -0.12, 0.1);
+const THIN = vec3(-0.22, -0.08, 0.05);
 
 const shares = (light: readonly number[], by: number) =>
 	light.map((each) => each * by) as unknown as readonly [number, number, number];
@@ -203,10 +203,12 @@ export class Sky {
 		const sun = this.#light.towardsSun;
 		const facing = direction.dot(sun).max(0);
 		// Glare, which whitens the sky more and more towards the sun, and the sun itself.
-		const glare = facing.pow(90).mul(0.55).add(facing.pow(900).mul(2.2));
+		// Its wide part has less red, as that would make the blue around it look mauve.
+		const wide = vec3(0.42, 0.56, 0.5).mul(facing.pow(90));
+		const glare = vec3(2.2, 2.08, 1.8).mul(facing.pow(900)).add(wide);
 		const disc = smoothstep(0.99993, 0.99997, facing).mul(40);
 		const above = smoothstep(-0.01, 0.03, direction.y);
-		const clear = this.#clear(direction, up).add(vec3(1, 0.93, 0.8).mul(glare).mul(above));
+		const clear = this.#clear(direction, up).add(glare.mul(above));
 		const clouds = flat ? this.#flat(direction) : this.#picture.towards(direction);
 		const left = clouds.a.oneMinus();
 		// Cloud that lets some light through still hides the shape of the sun.

@@ -69,15 +69,37 @@ const terrain = new TerrainRenderer({ streamer, jobs, light });
 light.update(camera, terrain);
 ```
 
-`DAYLIGHT` has all the numbers: the sun of about 4.30 pm on 1 May, and open shade about a seventh as bright as sunlight on a road, and bluer. `light.setSun(bearing, elevation)` moves the sun, and `light.towardsSun` is the one place that everything reads it from. Shadows depend on the level of `CloseDetail`:
+`DAYLIGHT` has all the numbers: the sun of about 4.30 pm on 1 May, and open shade between a sixth and an eighth as bright as sunlight on a road, and bluer. `light.setSun(bearing, elevation)` moves the sun, and `light.towardsSun` is the one place that everything reads it from. Shadows depend on the level of `CloseDetail`:
 
 | Level  | Shadows                                                                                   | What trees cast                                                              |
 | ------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `high` | Two maps of 2048 pixels: to 42 m, with pixels of 6 cm, and to 220 m, with pixels of 28 cm | Leaves and boughs in the first, and pictures that face the sun in the second |
+| `high` | Two maps of 2048 pixels: to 42 m, with pixels of 6 cm, and to 220 m, with pixels of 30 cm | Leaves and boughs in the first, and pictures that face the sun in the second |
 | `low`  | One map of 1536 pixels, to 80 m, with pixels of 14 cm                                     | Pictures. Fences cast none                                                   |
 | `off`  | None. The light and the exposure are the same                                             |                                                                              |
 
-Beyond the shadows, ground beneath trees is darkened instead. Grass and flowers take shadows and cast none. Ground casts them only where a tile is somewhere steeper than the sun's rays. A material of your own in the same scene must measure distances from `terrain.viewer`, and not from three.js's `cameraPosition`, which is the sun's while shadows are drawn. Have a mesh of your own cast shadows with `inSunlight(mesh)`.
+Beyond the shadows, ground beneath trees is darkened instead. Grass and flowers take shadows and cast none. Ground casts them only where a tile is somewhere steeper than the sun's rays. A material of your own in the same scene must measure distances from `terrain.viewer`, and not from three.js's `cameraPosition`, which is the sun's while shadows are drawn. Have a mesh of your own cast shadows with `inSunlight(mesh)`. Where there are two maps, each is drawn in every other frame.
+
+`Sky` is the sky, its clouds and the haze, for wherever `Daylight` has the sun:
+
+```ts
+import { Sky } from "@ascorbic/cursus/rendering";
+
+// `cover` is "clear", "fair" (the default) or "cloudy".
+const sky = new Sky({ light, cover: "fair" });
+scene.add(sky.object);
+scene.fogNode = sky.haze;
+// The land beyond the edge fades into it: new BackdropRenderer({ world, data, terrain, sky })
+
+// In every frame, after the terrain's update. `update` draws, so call it just before you render.
+sky.setLevel(detail.level);
+sky.blow(seconds);
+sky.update(renderer, camera, terrain);
+```
+
+- **The sky's colour** is worked out from how air, haze and ozone scatter sunlight, into a small table that is made again when the sun moves.
+- **Clouds** are fair-weather cumulus with flat bases at 1,200 m, which go the way that grass and trees bend. They are the same for everyone at the same `sky.seconds`. With `low` and `high` they have volume. They are not drawn afresh for each view, but into a picture of the whole sky, a strip in each frame, which takes about three quarters of a second. With `off` they are a flat layer. They cannot be flown through: they fade as the viewer comes within 150 m of their bases.
+- **Their shadows** are in the sun's light, as `light.clouds`, so every material that is lit has them, at any distance and at every level. It is one look at a texture for each pixel.
+- **Haze** begins 100 m from the viewer, thins with height, and takes more blue than red, so far land turns blue and then pale. It fades into the colour that the sky has at the horizon in the same direction, which is brighter and warmer towards the sun. `haze` sets its density per metre near the ground: the default, `HAZE.density`, is 0.0001, in which one sees about 40 km.
 
 `CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges, uneven faces and a slight spread at the foot, within about a decimetre of their recorded shapes (and the Heel Stone within three), with bluestones worn rounder than sarsens, fallen stones hollowed on top, and a stone that comes nearly to a point, which only the Heel Stone does, drawn as an unworked boulder, and dims the light of the sky at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and dims the light of the sky beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
 
@@ -234,7 +256,7 @@ CURSUS_WORLD_DIR=data/public pnpm --filter @demo/viewer preview
 
 The page's query string chooses the world with `game`, `style` and `reconstruction`; the default is `viewer`, `plain` and `present`, which is bare terrain. `?game=patch` has every layer, and a short list of places to visit. Progress is kept in the browser's storage, for each game and reconstruction, by feature ID. If a feature on the list has since been retired, the list says what became of it.
 
-The query string can also set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a height to start at (`h`, in metres above datum: only needed to start on the ground under a bridge, as the default is on top), a whole `world` URL instead of those names, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `detail` (`off`, `low` or `high` close-up detail; by default it suits the device, steps down if frames stay slow while nothing is loading, and steps up again after half a minute of good ones, at most twice for each level), `fog` (density per metre near the ground, or 0; it thins with height) `pixelratio` (the highest allowed; the default is 1.5) and `gpu=1` to time the GPU from the start, which the T key also turns on and off. That time is in the full readout, and is how long each frame keeps the GPU busy, which the time between frames hides while it is less than the display's. It works on WebGPU where the device can time its passes, and on WebGL 2 where the browser allows it.
+The query string can also set the start (`e`, `n`, `bearing`; the default is near Stonehenge if the world covers it, otherwise the middle), a height to start at (`h`, in metres above datum: only needed to start on the ground under a bridge, as the default is on top), a whole `world` URL instead of those names, `renderer=webgl` to force WebGL 2, `autowalk=1` to run forwards from the start, `speed` to multiply walking speeds, `detail` (`off`, `low` or `high` close-up detail; by default it suits the device, steps down if frames stay slow while nothing is loading, and steps up again after half a minute of good ones, at most twice for each level), `clouds` (`clear`, `fair` or `cloudy`; the default is `fair`), `fog` (density of haze per metre near the ground, or 0; the default is 0.0001, and it thins with height), `pixelratio` (the highest allowed; the default is 1.5) and `gpu=1` to time the GPU from the start, which the T key also turns on and off. That time is in the full readout, and is how long each frame keeps the GPU busy, which the time between frames hides while it is less than the display's. It works on WebGPU where the device can time its passes, and on WebGL 2 where the browser allows it.
 
 On a touchscreen, the left thumb moves a stick that appears where it lands in the lower left: push to walk, and past the outer ring to run, or to fly four times faster. Dragging anywhere else turns the view. Buttons in the lower right jump, fly and walk on by itself, and set the speed of the last two. On small screens the readout is one line, with the position and the median, 95th percentile and worst frame times since the last reset; tap it for the rest.
 

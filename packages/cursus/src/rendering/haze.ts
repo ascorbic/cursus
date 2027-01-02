@@ -9,7 +9,7 @@ export const HAZE = {
 	level: 100,
 	thins: 700,
 	/** How much more it does to blue light than to red, which is why far land is blue. */
-	tint: [0.62, 1, 1.65],
+	tint: [0.68, 1, 1.45],
 	/** Density by default, per metre: a clear day in spring, when one sees some 40 km. */
 	density: 0.0001,
 } as const;

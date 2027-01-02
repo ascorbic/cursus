@@ -221,7 +221,9 @@ export class CloudPicture {
 			const was = direction.mul(this.#over).add(moved.mul(direction.y));
 			return this.#shown[n]!.sample(pictured(was)).level(float(0));
 		});
-		return mix(before!, after!, this.#blend).mul(this.#beneath);
+		// The picture ends at the horizon.
+		const above = smoothstep(0.002, 0.025, direction.y);
+		return mix(before!, after!, this.#blend).mul(this.#beneath).mul(above);
 	}
 
 	#drawStrips(renderer: WebGPURenderer, now: SkyViewer & { seconds: number }, count: number): void {
@@ -273,7 +275,7 @@ export class CloudPicture {
 			const far = float(base + depth)
 				.sub(this.#height)
 				.div(up)
-				.min(near.add(14_000));
+				.min(near.add(10_000));
 			const stride = far.sub(near).div(steps).toVar();
 			const light = vec3(0).toVar();
 			const left = float(1).toVar();
@@ -281,7 +283,7 @@ export class CloudPicture {
 			const seenAt = float(0).toVar();
 			// Rays start at slightly different places, which hides the steps.
 			const start = interleavedGradientNoise(screenCoordinate.xy.add(this.#turn.mul(5.588238)))
-				.mul(0.4)
+				.mul(0.2)
 				.toVar();
 			const facing = direction.dot(towardsSun);
 			// Brighter around the sun, where light comes through the edges.
