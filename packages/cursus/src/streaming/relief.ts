@@ -27,7 +27,7 @@ export const RELIEF_REACH = 5;
 /** Metres that a place is above or below those around it, where it starts to count and where it is all there is. */
 const STANDS = { mound: [0.1, 0.5], ditch: [0.12, 0.6] } as const;
 /** The same for a heap, against a ring of fewer samples. No barrow is as sharp: 2.5 m of one over 12 m is 0.3 m here. */
-const HEAP = { reach: 2, stands: [0.4, 0.75] } as const;
+const HEAP = { reach: 2, stands: [0.7, 1.05] } as const;
 /** Metres across the breaks in the lush grass of a ditch, which has silted up unevenly, and how much is left in one. */
 const BREAKS = { across: 7, left: 0.15 } as const;
 /** Rise over run of a bank that is too steep to cut. Little natural ground here is as steep. */

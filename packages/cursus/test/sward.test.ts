@@ -340,7 +340,7 @@ describe("clumps", () => {
 		const wet = (level: number, name: string) => {
 			const samples = Array.from({ length: 9 * 17 }, (_, k) => [k % 9, Math.floor(k / 9), level]);
 			const waters = new Float32Array(samples.flat());
-			return grown(() => name, { waters }, 4).filter(({ east }) => (east - 3200) % PATCH < 8);
+			return grown(() => name, { waters }, 2).filter(({ east }) => (east - 3200) % PATCH < 8);
 		};
 		const ground = surfaceOf(buildGroundCover(input(() => "grassland")))!;
 		const reeds = (found: ReturnType<typeof wet>) =>
