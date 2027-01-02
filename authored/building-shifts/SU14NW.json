@@ -49,6 +49,19 @@
 			}
 		},
 		{
+			"feature": "f_25bb49fe75d00e96",
+			"layer": "osm",
+			"east": -0.56,
+			"north": 0.52,
+			"fit": {
+				"before": 0.674,
+				"after": 0.797,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			},
+			"note": "A church among trees. Fitted with the trees left out, and checked by eye against the heights."
+		},
+		{
 			"feature": "f_286e556f6f523c46",
 			"layer": "osm",
 			"east": 1.44,

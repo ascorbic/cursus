@@ -169,6 +169,19 @@
 			}
 		},
 		{
+			"feature": "f_2c09098f0a7e3fd3",
+			"layer": "osm",
+			"east": 0.09,
+			"north": -2.33,
+			"fit": {
+				"before": 0.362,
+				"after": 0.691,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			},
+			"note": "A church among trees. Fitted with the trees left out, and checked by eye against the heights."
+		},
+		{
 			"feature": "f_31c0879ef6bdc180",
 			"layer": "osm",
 			"east": 1.0,
@@ -647,6 +660,19 @@
 				"snapshot": "geofabrik-england-2026-12-31",
 				"survey": 2021
 			}
+		},
+		{
+			"feature": "f_dd7e84625faa1b09",
+			"layer": "osm",
+			"east": -0.34,
+			"north": 3.03,
+			"fit": {
+				"before": 0.348,
+				"after": 0.78,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			},
+			"note": "A church among trees. Fitted with the trees left out, and checked by eye against the heights."
 		},
 		{
 			"feature": "f_e10b9670ba468f63",
