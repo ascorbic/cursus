@@ -38,6 +38,7 @@ ROLES = (
     "listing",
     "trace",
     "place",
+    "structure",
 )
 # The roles that have persistent identity. Each is a kind of feature.
 KINDS = ("barrier", "building", "site", "way", "wood")
@@ -53,6 +54,8 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
     "water": ("water.area", "water.line"),
     "landuse": ("landuse",),
     "listing": ("listing.building", "listing.structure"),
+    # Tall thin things, which are easily taken for trees.
+    "structure": ("structure.mast", "structure.pole", "structure.pylon", "structure.tower"),
     "trace": (
         "trace.bank",
         "trace.ditch",

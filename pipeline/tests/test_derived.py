@@ -1,5 +1,6 @@
 """Ground classes, trees and chunks: the rules that have to hold at every edge."""
 
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 
@@ -45,7 +46,15 @@ from cursus_pipeline.tables import (
     Version,
 )  # fmt: skip
 from cursus_pipeline.tiles import TILE_SIZE, parse_tile
-from cursus_pipeline.trees import DETECTION, detect, maxima, scatter, types_at
+from cursus_pipeline.trees import (
+    DETECTION,
+    detect,
+    maxima,
+    not_trees,
+    scatter,
+    stand_aside,
+    types_at,
+)
 from cursus_pipeline.vectors import Chunk, chunk_at, chunks_of, cut, pack_trees, unpack_trees
 from cursus_pipeline.way_profiles import PROFILES
 
@@ -493,8 +502,44 @@ def found_in(
     if blocked is None:
         blocked = np.zeros(canopy.shape, dtype=np.uint8)
     with Mosaic({TILE: path}) as mosaic:
-        (x, y, tall), radii = detect(TILE, mosaic, blocked, DETECTION)
+        (x, y, tall), radii, _ = detect(TILE, mosaic, blocked, DETECTION)
     return list(zip((x - X).tolist(), (y - Y).tolist(), tall.tolist(), radii.tolist(), strict=True))
+
+
+def structure(class_: str, x: float, y: float) -> Observation:
+    row = observation(class_, shapely.Point(X + x, Y + y))
+    return replace(row, obs_id=f"osm:node/{x:.0f}", role="structure")
+
+
+def test_a_pylon_is_not_a_tree() -> None:
+    """By the map, if it is thin, and by its shape alone if it is tall and in the open."""
+    eastings = X + np.array([10.5, 30.5, 50.5, 70.5, 90.5, 110.5])
+    points = eastings, np.full(6, Y + 10.5), np.array([12.0, 12.0, 25.0, 25.0, 25.0, 9.0])
+    radii = np.array([1.7, 4.5, 1.9, 1.9, 4.0, 1.5])
+    closed = np.array([0.5, 0.5, 0.0, 0.2, 0.0, 0.0])
+    mapped = [
+        structure("structure.pylon", 17, 10),
+        # The tree is too wide to be it, and the last is too far from what the map has.
+        structure("structure.mast", 31, 11),
+        structure("structure.pole", 114, 10),
+    ]
+    found = not_trees(points, radii, closed, mapped, DETECTION)
+    assert list(found) == [0, 2]
+    assert [each.mapped for each in found.values()] == [mapped[0].obs_id, None]
+    assert found[2].height == 25
+
+
+def test_a_tree_over_water_stands_on_the_bank() -> None:
+    free = np.ones((40, 40), dtype=np.bool_)
+    free[:, 10:30] = False
+    rows, columns = np.array([5, 20, 20, 30, 39]), np.array([5, 11, 11, 20, 29])
+    radii = np.array([2.0, 2.0, 2.0, 3.0, 1.0])
+    at_rows, at_columns, stands = stand_aside(rows, columns, radii, free, DETECTION)
+    # Two that lean the same way do not stand in one place, and one in midstream stands nowhere.
+    assert stands.tolist() == [True, True, True, False, True]
+    assert list(zip(at_rows.tolist(), at_columns.tolist(), strict=True)) == [
+        (5, 5), (20, 9), (19, 9), (30, 20), (39, 30),
+    ]  # fmt: skip
 
 
 def cone(samples: NDArray[np.float32], x: int, y: int, height: float, radius: float) -> None:

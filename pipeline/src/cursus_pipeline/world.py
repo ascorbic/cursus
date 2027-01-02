@@ -568,12 +568,15 @@ class World:
 
     def trees(self, tile: Tile) -> None:
         self.ground(tile)
-        canopies, cover, woods, leaves = {}, self._cover, None, None
+        canopies, cover, woods, leaves, mapped = {}, self._cover, None, None, None
         if self.plan.producers["vegetation"] == "detected":
             canopies, cover = self._canopies(trees.near(tile, self.surveys), tile), []
             woods = self._cover_tables(("woods_nfi",), tile).get("woods_nfi")
             leaves = self.observe_leaves(tile)
-        task = trees.trees_task(self.plan, tile, canopies, cover, woods, leaves)
+            self.classes(tile)
+            if LAYER in self.plan.observations:
+                mapped = table_key(LAYER, self.snapshot, tile, "touches")
+        task = trees.trees_task(self.plan, tile, canopies, cover, woods, leaves, mapped)
         self._run(f"trees {tile.os_name}", task)
 
     def _canopies(self, tiles: Iterable[Tile], needed: Tile) -> dict[Tile, Survey]:
@@ -832,6 +835,7 @@ def notices(details: Mapping[str, Any]) -> list[str]:
     for name, text in (
         ("gaps", "gaps in the survey are filled"),
         ("trunks", "feet of trees are levelled in the terrain"),
+        ("structures", "detected trees are left out, as they are masts, poles or pylons"),
         ("spanned", "gaps under ways are left open under a deck"),
         ("filled", "gaps under ways are filled"),
         ("refused", "gaps under ways look like decks but are left, as the record explains"),

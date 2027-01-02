@@ -13,8 +13,18 @@ import shapely
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
+from cursus_pipeline import (
+    classes,
+    genera,
+    osgb,
+    pixels,
+    rasters,
+    solids,
+    species_map,
+    tables,
+    way_widths,
+)
 from cursus_pipeline import decks as decking
-from cursus_pipeline import genera, osgb, pixels, rasters, solids, species_map, tables, way_widths
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.canopy import canopy_key
@@ -62,13 +72,38 @@ class Detection:
     beside: float = 0.5
     # No tree stands this near a building or a standing stone.
     clearance: float = 2.0
+    # A pylon, a mast or a pole gives a tall thin "tree". The map has it to within so many metres,
+    # by its class. Only what is no wider than this, as the radius of its crown, is taken for it,
+    # so the trees around a mast in a wood stay.
+    structures: tuple[tuple[str, float], ...] = (
+        ("structure.mast", 5.0),
+        ("structure.pole", 2.5),
+        ("structure.pylon", 8.0),
+        ("structure.tower", 5.0),
+    )
+    thin: float = 2.5
+    # One that the map does not have is at least this high, and at least so many times as high as
+    # the radius of its crown, in the open: no more than this share of what is from 4 to 12 m away
+    # is over the lowest height of a tree. No tree found here is like that.
+    spike: float = 20.0
+    spike_shape: float = 9.0
+    spike_open: float = 0.03
+    # The top of a tree that leans out over water or a track is there, but its stem is at the side.
+    # It is moved to the nearest ground within so many times the radius of its crown, and a tree
+    # that is further out than that is left out.
+    lean: float = 1.5
 
     @property
     def margin(self) -> int:
         """How far from a tree the detector looks, in samples. One more is for the smoothing."""
         widest = max(distance for _, distance in self.spacing)
-        return max(int(widest), self.crown_reach) + 1
+        return max(int(widest), self.crown_reach, OPEN[1]) + 1
 
+
+# How far from a spike it has to be open, from and to, in samples.
+OPEN = (4, 12)
+# Ground that no tree grows out of.
+BARE = ("chalk_track", "path", "tarmac", "water", "worn_tarmac")
 
 DETECTION = Detection()
 
@@ -145,14 +180,16 @@ def crowns(
 
 def detect(
     tile: Tile, canopy: Mosaic, blocked: NDArray[np.uint8], options: Detection
-) -> tuple[Points, NDArray[np.float64]]:
-    """Where a canopy height model shows trees, with their heights, and the radii of their crowns.
+) -> tuple[Points, NDArray[np.float64], NDArray[np.float64]]:
+    """Where a canopy height model shows trees, with their heights, the radii of their crowns, and
+    how much of what is around each is as high as a tree.
 
     The top of a tree is found in a smoothed canopy, and its height is the highest sample by it.
     What is `blocked` is left out at the end, so that a building hides the small bumps beside it.
     """
     found: list[Points] = []
     radii: list[NDArray[np.float64]] = []
+    closed: list[NDArray[np.float64]] = []
     whole, margin = tile_box(tile), options.margin
     for box in strip_boxes(tile):
         wider = Box(
@@ -184,7 +221,99 @@ def detect(
         eastings, northings = box.positions()
         found.append((eastings[columns], northings[rows], heights.astype(np.float64)))
         radii.append(crowns(samples, rows + margin, columns + margin, options))
-    return _join(found), np.concatenate(radii or [np.empty(0)])
+        closed.append(_closed_in(raw >= options.lowest, rows + margin, columns + margin))
+    nothing = [np.empty(0)]
+    return _join(found), np.concatenate(radii or nothing), np.concatenate(closed or nothing)
+
+
+def _closed_in(
+    tall: NDArray[np.bool_], rows: NDArray[np.intp], columns: NDArray[np.intp]
+) -> NDArray[np.float64]:
+    """The share of the samples in a ring around each place that are tall."""
+    nearest, furthest = OPEN
+    ring = [
+        (dy, dx)
+        for dy in range(-furthest, furthest + 1)
+        for dx in range(-furthest, furthest + 1)
+        if nearest**2 <= dy * dy + dx * dx <= furthest**2
+    ]
+    count = np.zeros(len(rows), dtype=np.int64)
+    for dy, dx in ring:
+        count += tall[rows + dy, columns + dx]
+    return count / len(ring)
+
+
+@dataclass(frozen=True)
+class NotTree:
+    """Something tall and thin that was found as a tree. `mapped` is the observation of it, or None
+    if only its shape says so."""
+
+    easting: float
+    northing: float
+    height: float
+    mapped: str | None
+
+
+def not_trees(
+    points: Points,
+    radii: NDArray[np.float64],
+    closed: NDArray[np.float64],
+    mapped: Sequence[Observation],
+    options: Detection,
+) -> dict[int, NotTree]:
+    """Which of the trees found are pylons, masts and poles, by position."""
+    eastings, northings, heights = points
+    reach = dict(options.structures)
+    thin = np.flatnonzero(radii <= options.thin)
+    places = shapely.points(eastings[thin], northings[thin])
+    why: dict[int, str | None] = {
+        int(each): None
+        for each in np.flatnonzero(
+            (heights >= options.spike)
+            & (heights >= options.spike_shape * radii)
+            & (closed <= options.spike_open)
+        )
+    }
+    for row in sorted(mapped, key=lambda each: each.obs_id):
+        if row.role == "structure":
+            near = shapely.dwithin(places, row.geometry, reach[row.class_])
+            why |= {int(each): row.obs_id for each in thin[near]}
+    return {
+        each: NotTree(
+            float(eastings[each]), float(northings[each]), round(float(heights[each]), 1), why[each]
+        )
+        for each in sorted(why)
+    }
+
+
+def stand_aside(
+    rows: NDArray[np.int64],
+    columns: NDArray[np.int64],
+    radii: NDArray[np.float64],
+    free: NDArray[np.bool_],
+    options: Detection,
+) -> tuple[NDArray[np.int64], NDArray[np.int64], NDArray[np.bool_]]:
+    """Where trees stand, given where their tops are and which samples of a tile have ground that
+    they can grow in. Also gives which of them have any: the others are too far from it."""
+    rows, columns = rows.copy(), columns.copy()
+    stands = free[rows, columns]
+    taken = set(zip(rows[stands].tolist(), columns[stands].tolist(), strict=True))
+    for each in np.flatnonzero(~stands):
+        row, column = int(rows[each]), int(columns[each])
+        reach = options.lean * float(radii[each])
+        most = int(reach)
+        south, west = max(0, row - most), max(0, column - most)
+        y, x = np.nonzero(free[south : row + most + 1, west : column + most + 1])
+        for _, to_row, to_column in sorted(
+            (dy * dy + dx * dx, row + dy, column + dx)
+            for dy, dx in zip((y + south - row).tolist(), (x + west - column).tolist(), strict=True)
+            if dy * dy + dx * dx <= reach * reach
+        ):
+            if (to_row, to_column) not in taken:
+                taken.add((to_row, to_column))
+                rows[each], columns[each], stands[each] = to_row, to_column, True
+                break
+    return rows, columns, stands
 
 
 def _join(parts: Sequence[Points]) -> Points:
@@ -334,6 +463,7 @@ def trees_task(
     cover: Sequence[Cover],
     woods: str | None = None,
     leaves: Leaves | None = None,
+    mapped: str | None = None,
     options: Detection = DETECTION,
     widths: Widths = PROFILES.widths,
     rule: Rule = RULE,
@@ -342,8 +472,9 @@ def trees_task(
 
     `canopies` are the surveys of the tile and its neighbours that have a canopy height model, for
     a reconstruction that detects trees, and `woods` is the key of the `touches` table of the
-    forest inventory, which gives their types. `leaves` tells more of those in woods. `cover` is for
-    one that generates trees.
+    forest inventory, which gives their types. `leaves` tells more of those in woods. `mapped` is
+    the key of the `touches` table of OpenStreetMap, which has pylons. `cover` is for one
+    that generates trees.
     """
     producer = plan.producers["vegetation"]
     names = {each: f"canopy_{each.ea_name.lower()}" for each in sorted(canopies)}
@@ -360,10 +491,24 @@ def trees_task(
         )
         decks = tables.read(context.input("decks"), Deck)
         typed: list[Observation] = []
+        details: dict[str, Json] = {}
         blocked = burn(tile, blocked_by(buildings, ways, sites, widths, options.clearance, decks))
         if producer == "detected":
             with Mosaic({each: context.input(name) for each, name in names.items()}) as canopy:
-                points, radii = detect(tile, canopy, blocked, options)
+                points, radii, closed = detect(tile, canopy, blocked, options)
+            standing = tables.read(context.input("mapped"), Observation) if mapped else []
+            others = not_trees(points, radii, closed, standing, options)
+            keep = np.ones(len(radii), dtype=np.bool_)
+            keep[list(others)] = False
+            points, radii = (points[0][keep], points[1][keep], points[2][keep]), radii[keep]
+            details["structures"] = [
+                {
+                    "at": [each.easting, each.northing],
+                    "height": each.height,
+                    "mapped": each.mapped,
+                }
+                for each in others.values()
+            ]
             typed = tables.read(context.input("woods"), Observation) if woods else []
             kinds = types_at(points, typed)
         else:
@@ -382,16 +527,30 @@ def trees_task(
         rows = (northings - tile.northing).astype(np.int64)
         columns = (eastings - tile.easting).astype(np.int64)
         with rasterio.open(context.input("ground")) as raster:
-            ground = raster.read(1)[::-1][rows, columns].astype(np.float64)
-        kept = np.isfinite(ground) & (blocked[rows, columns] == 0)
+            ground = raster.read(1)[::-1].astype(np.float64)
+        kept = np.isfinite(ground[rows, columns]) & (blocked[rows, columns] == 0)
         in_hedge = 0
         if producer == "detected":
             barriers = tables.read(context.input("barrier"), Version)
             hedged = in_hedges(points, barriers, options)
             in_hedge = int((hedged & kept).sum())
             kept &= ~hedged
+            # A hedge is there whatever it hangs over, but a tree has to stand somewhere.
+            with rasterio.open(context.input("classes")) as raster:
+                codes = raster.read(1)[::-1]
+            bare = np.isin(codes, [classes.code_of(name) for name in BARE])
+            free = np.isfinite(ground) & (blocked == 0) & ~bare
+            indices = np.flatnonzero(kept)
+            to_rows, to_columns, stands = stand_aside(
+                rows[indices], columns[indices], radii[indices], free, options
+            )
+            moved = (to_rows != rows[indices]) | (to_columns != columns[indices])
+            details["moved"] = int((moved & stands).sum())
+            details["nowhere_to_stand"] = int((~stands).sum())
+            rows[indices], columns[indices] = to_rows, to_columns
+            kept[indices[~stands]] = False
+        # What kind a tree is goes by where its crown is, which is what satellites see.
         points, kinds = (eastings[kept], northings[kept], tall[kept]), kinds[kept]
-        details: dict[str, Json] = {}
         known = genera.nothing(len(kinds))
         if told:
             known, evidence = kinds_at(
@@ -403,10 +562,12 @@ def trees_task(
                 rule,
             )
             details["kinds"] = genera.summary(known, evidence)
+        # The middle of the sample that it stands on, or for one that is scattered, where it is.
+        placed = producer == "detected"
         found: TreeColumns = {
-            "easting": eastings[kept],
-            "northing": northings[kept],
-            "ground": ground[kept],
+            "easting": tile.easting + columns[kept] + 0.5 if placed else eastings[kept],
+            "northing": tile.northing + rows[kept] + 0.5 if placed else northings[kept],
+            "ground": ground[rows, columns][kept],
             "height": tall[kept],
             "crown": radii[kept],
             "type": kinds,
@@ -426,7 +587,7 @@ def trees_task(
     edited = Reconstruction(plan.name, edited=True)
     return Task(
         name="reconstruct-trees",
-        version="3",
+        version="4",
         scope={"reconstruction": plan.name, "tile": tile.ea_name},
         params={
             "producer": producer,
@@ -456,11 +617,18 @@ def trees_task(
             },
             **{name: canopy_key(canopies[each]) for each, name in names.items()},
             **({"woods": woods} if woods else {}),
+            **({"mapped": mapped} if mapped else {}),
+            **(
+                {"classes": classes.class_keys(plan.name, tile)["classes"]}
+                if producer == "detected"
+                else {}
+            ),
             **told,
         },
         outputs=[trees_key(plan.name, tile)],
         run=run,
         modules=[
+            classes,
             decking,
             rasters,
             solids,

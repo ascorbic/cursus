@@ -101,6 +101,36 @@ def path(*points: tuple[float, float]) -> list[dict[str, float]]:
     return [{"lat": 51.17 + y / 1000, "lon": -1.8 + x / 1000} for x, y in points]
 
 
+def test_pylons_and_poles_are_observed_as_points() -> None:
+    def at(number: int, tags: dict[str, str]) -> dict[str, Any]:
+        place = {"lat": 51.17, "lon": -1.8 + number / 1000}
+        return {"type": "node", "id": number, "version": 1, "tags": tags, **place}
+
+    found = list(
+        observations(
+            {
+                "node/1": at(1, {"power": "tower"}),
+                "node/2": at(2, {"man_made": "mast", "height": "65"}),
+                "node/3": at(3, {"power": "pole", "highway": "street_lamp"}),
+                # Neither is tall and thin.
+                "node/4": at(4, {"power": "transformer"}),
+                "node/5": at(5, {"man_made": "silo"}),
+            },
+            "2026-12-01",
+            Notes(),
+        )
+    )
+    # Some of them are places too, which say what a building is used for.
+    rows = [row for row in found if row.role == "structure"]
+    assert [(row.role, row.class_, row.attrs.get("height")) for row in rows] == [
+        ("structure", "structure.pylon", None),
+        ("structure", "structure.mast", 65),
+        ("structure", "structure.pole", None),
+    ]
+    assert rows[1].attrs["value"] == "man_made=mast"
+    assert {row.geometry.geom_type for row in rows} == {"Point"}
+
+
 def test_relations_become_polygons_with_holes() -> None:
     outer = path((0, 0), (4, 0), (4, 4)), path((4, 4), (0, 4), (0, 0))
     hole = path((1, 1), (2, 1), (2, 2), (1, 2), (1, 1))

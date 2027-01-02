@@ -66,6 +66,22 @@ FENCE_FORMS = {
 # And its words for what walls are made of, other than those that are the same here.
 WALL_MATERIALS = {"dry_stone": "stone", "flint_wall": "flint", "sandstone": "stone"}
 BARROWS = frozenset({"tumulus", "barrow", "round_barrow", "long_barrow"})
+# Its words for what stands tall and thin, by key.
+STRUCTURES = {
+    ("highway", "street_lamp"): "structure.pole",
+    ("man_made", "antenna"): "structure.mast",
+    ("man_made", "chimney"): "structure.tower",
+    ("man_made", "communications_tower"): "structure.tower",
+    ("man_made", "flagpole"): "structure.pole",
+    ("man_made", "mast"): "structure.mast",
+    ("man_made", "tower"): "structure.tower",
+    ("man_made", "utility_pole"): "structure.pole",
+    ("man_made", "water_tower"): "structure.tower",
+    ("power", "catenary_mast"): "structure.mast",
+    ("power", "pole"): "structure.pole",
+    ("power", "portal"): "structure.pylon",
+    ("power", "tower"): "structure.pylon",
+}
 # Single things, which say nothing about the land around them.
 NOT_LAND = frozenset({"wood", "water", "stone", "tree", "tree_row", "cliff", "peak", "spring"})
 
@@ -143,7 +159,7 @@ def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task
 
     return Task(
         name="observe-osm",
-        version="3",
+        version="4",
         scope={"tile": tile.ea_name, "snapshot": snapshot},
         inputs=inputs,
         outputs=[owned, touching],
@@ -226,6 +242,8 @@ def roles(tags: Mapping[str, str]) -> Iterator[tuple[str, str]]:
     # Not a building itself, whose own tags say it.
     if tags.get("building", "no") == "no" and uses.place_use(tags):
         yield "place", "place"
+    if structure := _structure(tags):
+        yield "structure", STRUCTURES[structure]
 
 
 def _land(tags: Mapping[str, str]) -> str | None:
@@ -235,6 +253,11 @@ def _land(tags: Mapping[str, str]) -> str | None:
         if value and value != "forest" and not (key == "natural" and value in NOT_LAND):
             return f"{key}={value}"
     return None
+
+
+def _structure(tags: Mapping[str, str]) -> tuple[str, str] | None:
+    """What an element says that it is, if that is tall and thin."""
+    return next((each for each in tags.items() if each in STRUCTURES), None)
 
 
 def _building(tags: Mapping[str, str]) -> str:
@@ -339,6 +362,8 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
         }
     elif role == "landuse":
         found["value"] = _land(tags)
+    elif role == "structure" and (structure := _structure(tags)):
+        found |= {"value": "=".join(structure), "height": _number(tags.get("height"))}
     return {name: value for name, value in found.items() if value is not None}
 
 
@@ -468,7 +493,7 @@ def _shape_for(role: str, class_: str, geometry: BaseGeometry) -> BaseGeometry |
     if role in ("way", "barrier") or class_ == "water.line":
         return geometry if kind == "LineString" and geometry.length > 0 else None
     if kind == "Point":
-        return geometry if role in ("site", "place") else None
+        return geometry if role in ("site", "place", "structure") else None
     if kind == "LineString":
         if not geometry.is_closed or len(geometry.coords) < 4:
             return None

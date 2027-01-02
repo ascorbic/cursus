@@ -390,7 +390,7 @@ def test_nothing_on_a_deck_is_a_tree_or_part_of_a_building() -> None:
 
     def trees(*closed: Deck) -> int:
         shapes = blocked_by([], ways, [], WIDTHS, DETECTION.clearance, closed)
-        (eastings, _, _), _ = detect(TILE, canopy, burn(TILE, shapes), DETECTION)
+        (eastings, _, _), _, _ = detect(TILE, canopy, burn(TILE, shapes), DETECTION)
         return len(eastings)
 
     assert trees() > 0 and trees(*decks) == 0

@@ -479,8 +479,9 @@ def test_bareness_only_reaches_the_ground_classes(copied: LayeredStore, tmp_path
     plan.write_text(json.dumps(body))
     with_it = class_codes(copied)
     _, _, ran = publish(copied, "present", files)
-    assert {label.split(" ")[0] for label in ran} <= {"features", "classes", "bake"}
-    # A deck takes the classes beside the road, so its chunk is looked at again.
+    assert {label.split(" ")[0] for label in ran} <= {"features", "classes", "trees", "bake"}
+    # A deck takes the classes beside the road, so its chunk is looked at again. Trees keep off
+    # water and tracks, so they are too, but none of them has moved.
     assert not any(label.startswith(("bake block", "bake trees")) for label in ran)
     assert {label for label in ran if label.startswith("bake vectors")} <= {"bake vectors 29,6"}
     without = class_codes(copied)
@@ -587,7 +588,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
     }
     shared = {"rasters", "tiles"}
     assert found == {
-        "observe-terrain": {"terrain", *shared},
+        "observe-terrain": {"terrain", "mending", *shared},
         "observe-canopy": {"canopy", *shared},
         "observe-cover": {"observe_cover", "tables", "tiles"},
         "observe-osm": {"observe_osm", "osgb", "tables", "tiles", "uses"},
@@ -615,6 +616,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "uses",
         },
         "reconstruct-graph": {"waygraph", "tables", "way_widths"},
+        "reconstruct-mended": {"mending", "tables", *shared},
         "reconstruct-shaped": {"terrain_edits", "authored", *shared},
         "reconstruct-decks": {"decks", "tables", "way_widths", *shared},
         "reconstruct-centrelines": {"way_profiles", "decks", "tables", *shared},
@@ -646,6 +648,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "reconstruct-trees": {
             "way_widths",
             "trees",
+            "classes",
             "decks",
             "genera",
             "osgb",
