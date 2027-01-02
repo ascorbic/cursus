@@ -754,14 +754,14 @@ describe("buildLines", () => {
 	);
 
 	/** A road that divides into a way for each direction, which draw apart slowly. */
-	const divided = [
+	const divided = (width: number) => [
 		way(
 			"f_1",
 			[
 				[0, 100],
 				[80, 100],
 			],
-			{ nodes: ["a", "x"], highway: "trunk", lanes: 4, width: 14.6 },
+			{ nodes: ["a", "x"], highway: "trunk", lanes: 2, width },
 		),
 		way(
 			"f_2",
@@ -774,7 +774,7 @@ describe("buildLines", () => {
 				highway: "trunk",
 				lanes: 2,
 				width: 7.3,
-				oneWay: "forward",
+				oneWay: "backward",
 			},
 		),
 		way(
@@ -788,29 +788,46 @@ describe("buildLines", () => {
 				highway: "trunk",
 				lanes: 2,
 				width: 7.3,
-				oneWay: "forward",
+				oneWay: "backward",
 			},
 		),
 	];
 
 	it("paints nothing for lanes where the halves of a road that divides still overlap", () => {
-		const painted = lines(divided).filter(isPaint);
+		const painted = lines(divided(7.8)).filter(isPaint);
 		for (const { from, to, often } of painted) {
 			if (often === 0) continue;
 			const x = (from[0] + to[0]) / 2;
-			// They are 7.3 m apart, and so side by side, from about 36 m along.
-			expect(x < 80.01 || x > 114, `${x}`).toBe(true);
+			// Their middles are 7.3 m apart, and so they are side by side, from about 36 m along.
+			expect(x < 80.01 || x > 113, `${x}`).toBe(true);
 		}
 		expect(painted.some(({ from, often }) => often > 0 && from[0] > 120)).toBe(true);
-		// The lines along the outer edges go on.
-		const outer = painted.filter(({ from, often }) => often === 0 && Math.abs(from[1] - 100) > 2);
-		expect(
-			outer.some(({ from, to }) => Math.min(from[0], to[0]) < 100 && to[0] + from[0] > 170),
-		).toBe(true);
+	});
+
+	it("puts the halves of a wide road side by side as soon as it divides, with no step at its sides", () => {
+		const roads = joinRoads(divided(14.6));
+		const { edge } = field(divided(14.6));
+		// The sides of the road are where they were until the halves are further apart than that.
+		for (let x = 40; x < 110; x++) {
+			for (const y of [94, 106]) expect(edge[y * SIZE + x], `${x}, ${y}`).toBeLessThan(-0.9);
+			for (const y of [91, 109]) expect(edge[y * SIZE + x], `${x}, ${y}`).toBeGreaterThan(0);
+		}
+		// The line between the lanes of each is down its own middle from the start, and not across.
+		const lanes = lines(divided(14.6))
+			.filter((each) => isPaint(each) && each.often > 0)
+			.flatMap(({ from, to }) => [from, to])
+			.filter(([x]) => x > 79 && x < 112 && x !== 80);
+		expect(lanes).toHaveLength(2);
+		for (const [, y] of lanes) expect(Math.abs(Math.abs(y - 100) - 3.65)).toBeLessThan(0.1);
+		// They still meet what they met.
+		const ends = roads.flatMap(({ nodes, length }) =>
+			nodes.filter(({ at }) => at > 0.01 && at < length - 0.01),
+		);
+		expect(ends).toEqual([]);
 	});
 
 	it("never paints a stroke that has no length, which would fill the cells it is in", () => {
-		for (const ways of [divided, junction(), roundabout(3, 0)]) {
+		for (const ways of [divided(14.6), divided(7.8), junction(), roundabout(3, 0)]) {
 			for (const { from, to, often } of lines(ways)) {
 				expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(0.01);
 				expect(Number.isFinite(often)).toBe(true);

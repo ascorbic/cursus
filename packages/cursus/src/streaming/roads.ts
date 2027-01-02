@@ -215,7 +215,7 @@ export function joinRoads(ways: readonly RoadWay[]): Road[] {
 		const road = lay(chain);
 		if (road) roads.push(isRing(road) ? openRing(road) : road);
 	}
-	return roads;
+	return partHalves(roads);
 }
 
 /** Whether a road goes all the way round a roundabout, and so has no ends. */
@@ -255,6 +255,108 @@ function openRing(road: Road): Road {
 		ways: order.map((k) => road.ways[k]!),
 		nodes: [...nodes.values()],
 	};
+}
+
+/** Metres between the places where half of a road that divides is moved over, and how far that can go on. */
+const PARTING = { step: 3, most: 90 } as const;
+
+/** An end of a road, by its first or last node. */
+export interface RoadEnd {
+	road: Road;
+	/** Which way along it is away from the end. */
+	away: 1 | -1;
+}
+
+/**
+ * The two halves of a road that divides at a node into a way for each direction,
+ * as it does where a dual carriageway starts or before an island, and what it is
+ * until then. `undefined` if no road divides there.
+ */
+export function dividedAt(
+	ends: readonly RoadEnd[],
+): { whole: RoadEnd; halves: RoadEnd[] } | undefined {
+	const wayOf = ({ road, away }: RoadEnd) => (away === 1 ? road.ways[0]! : road.ways.at(-1)!);
+	/** 1 if traffic goes away from the node, -1 if it comes to it, and 0 for both. */
+	const flow = (end: RoadEnd) => {
+		const { way, reversed } = wayOf(end);
+		if (way.oneWay === "no") return 0;
+		return ((way.oneWay === "forward") !== reversed) === (end.away === 1) ? 1 : -1;
+	};
+	const streets = ends.filter((end) => end.road.rank >= STREET && !wayOf(end).way.roundabout);
+	const wholes = streets.filter((end) => flow(end) === 0);
+	const halves = streets.filter((end) => flow(end) !== 0);
+	if (wholes.length !== 1 || halves.length !== 2 || halves[0]!.road === halves[1]!.road)
+		return undefined;
+	return flow(halves[0]!) + flow(halves[1]!) === 0 ? { whole: wholes[0]!, halves } : undefined;
+}
+
+/**
+ * Moves the halves of each road that divides to their own sides of it. The map has
+ * both start in its middle, where they would be on top of each other, and the road
+ * only half as wide as just before. Their outer edges go on from those of the whole.
+ */
+function partHalves(roads: Road[]): Road[] {
+	const ends = new Map<string, RoadEnd[]>();
+	for (const road of roads) {
+		for (const [node, away] of [
+			[road.nodes[0], 1],
+			[road.nodes.at(-1), -1],
+		] as const) {
+			if (!node || (away === 1 ? node.at > 0.01 : node.at < road.length - 0.01)) continue;
+			ends.set(node.id, [...(ends.get(node.id) ?? []), { road, away }]);
+		}
+	}
+	const moved = new Map<Road, Road>();
+	const now = (road: Road) => moved.get(road) ?? road;
+	for (const here of ends.values()) {
+		const found = dividedAt(here);
+		if (!found) continue;
+		const [a, b] = found.halves.map(({ road, away }) => ({ road: now(road), away })) as [
+			RoadEnd,
+			RoadEnd,
+		];
+		const { half } = found.whole.road;
+		moved.set(found.halves[0]!.road, moveOver(a, b, half));
+		moved.set(found.halves[1]!.road, moveOver(b, a, half));
+	}
+	return roads.map(now);
+}
+
+/** One half of a road that divides, moved away from the other for as far as it has to be. */
+function moveOver({ road, away }: RoadEnd, other: RoadEnd, half: number): Road {
+	const wanted = Math.max(0, half - road.half);
+	const most = Math.min(PARTING.most, road.length);
+	const from = away === 1 ? 0 : road.length;
+	// Which side the other is on does not change, and is plainest where they are furthest apart.
+	const far = placeAt(road, from + away * most);
+	const beside = placeAt(other.road, nearestOn(other.road, far.point).at).point;
+	const across =
+		far.direction[0] * (beside[1] - far.point[1]) - far.direction[1] * (beside[0] - far.point[0]);
+	const side = across > 0 ? -1 : 1;
+	const places = new Set<number>(road.along);
+	for (let gone = PARTING.step; gone < most; gone += PARTING.step) places.add(from + away * gone);
+	const ats = [...places].sort((a, b) => a - b);
+	const line: Point[] = [];
+	const along: number[] = [];
+	const ways: Road["ways"] = [];
+	for (const at of ats) {
+		const { point, direction, piece } = placeAt(road, at);
+		const gone = Math.abs(at - from);
+		const apart = gone < most ? nearestOn(other.road, point).away / 2 : Infinity;
+		const by = side * Math.max(0, wanted - apart);
+		const to: Point = [point[0] - direction[1] * by, point[1] + direction[0] * by];
+		const before = line.at(-1);
+		if (before) {
+			along.push(along.at(-1)! + Math.hypot(to[0] - before[0], to[1] - before[1]));
+			ways.push(road.ways[at > road.along[piece]! ? piece : piece - 1]!);
+		} else along.push(0);
+		line.push(to);
+	}
+	const nodes = road.nodes.map(({ id, at }) => {
+		const k = ats.findIndex((each) => each > at - 0.01);
+		return { id, at: along[k === -1 ? along.length - 1 : k]! };
+	});
+	return { ...road, line, along, ways, nodes, length: along.at(-1)! };
 }
 
 /** One line from the ways of a road, with its corners rounded. */

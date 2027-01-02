@@ -1,6 +1,7 @@
 import { cornerRadius, roundedCorner } from "./road-field.ts";
 import { type GiveWay, giveWayOf } from "./road-rules.ts";
 import {
+	dividedAt,
 	nearestOn,
 	placeAt,
 	type Point,
@@ -144,33 +145,23 @@ function readStops(
 	return over;
 }
 
-/**
- * The two halves of a road that divides into a way for each direction, as it does
- * where a dual carriageway starts or before an island, or nothing if none does here.
- */
+/** The two halves of a road that divides here, or nothing if none does. */
 function halvesOf(here: readonly Meeting[]): Meeting[] {
-	const isOneWay = ({ road, at }: Meeting) => wayAt(road, at).oneWay !== "no";
-	const whole = here.filter((each) => each.ends && each.rank >= STREET && !isOneWay(each));
-	const halves = here.filter((each) => each.ends && isOneWay(each) && !isRing(each));
-	if (whole.length !== 1 || halves.length !== 2 || halves[0]!.road === halves[1]!.road) return [];
-	return flowOf(halves[0]!) + flowOf(halves[1]!) === 0 ? halves : [];
+	const ends = here.filter((each) => each.ends);
+	const found = dividedAt(
+		ends.map(({ road, at }) => ({ road, away: at < road.length / 2 ? 1 : -1 })),
+	);
+	return ends.filter(({ road }) => found?.halves.some((half) => half.road === road));
 }
 
 const isRing = ({ road, at }: Meeting) => wayAt(road, at).roundabout;
-
-/** Which way traffic goes on a one-way road that ends at a node: 1 is away from it. */
-function flowOf({ road, at }: Meeting): number {
-	const { way, reversed } = road.ways[placeAt(road, at).piece]!;
-	const forwards = (way.oneWay === "forward") !== reversed;
-	return forwards === at < road.length / 2 ? 1 : -1;
-}
 
 /** How far along one half of a road the other is still beside it with no gap between the two. */
 function parting(mine: Meeting, other: Meeting): Split {
 	const { road, at } = mine;
 	const away = at < road.length / 2 ? 1 : -1;
 	const beside = near(other, other.at < other.road.length / 2 ? 1 : -1);
-	const edge = leaves(road, at, away, beside, road.half + other.road.half);
+	const edge = leaves(road, at, away, beside, road.half + other.road.half - 0.1);
 	const end = edge ?? at + away * Math.min(AROUND * 0.7, road.length);
 	return { from: Math.min(at, end), to: Math.max(at, end) };
 }
