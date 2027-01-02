@@ -1,14 +1,16 @@
 import type { World } from "@ascorbic/cursus/data";
 
-/** Open ground about 400 m north of Stonehenge. */
-const STONEHENGE = { easting: 412520.5, northing: 142552.5 };
+/** On the Avenue, about 110 m north-east of the stones, looking along its line at them. */
+const STONEHENGE = { easting: 412324.5, northing: 142271.5, bearing: 230 };
 
 /**
- * Where to start when the page's address does not say: near Stonehenge if this
- * world covers it, otherwise in the middle of the published tiles. `undefined`
- * if there are no tiles.
+ * Where to start when the page's address does not say, and which way to face:
+ * before Stonehenge if this world covers it, otherwise in the middle of the
+ * published tiles. `undefined` if there are no tiles.
  */
-export function startingPlace(world: World): { easting: number; northing: number } | undefined {
+export function startingPlace(
+	world: World,
+): { easting: number; northing: number; bearing?: number } | undefined {
 	const { grid } = world;
 	const x = grid.tileAt(0, grid.toI(STONEHENGE.easting));
 	const y = grid.tileAt(0, grid.toJ(STONEHENGE.northing));

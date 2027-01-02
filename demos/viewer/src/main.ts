@@ -141,7 +141,10 @@ async function start(): Promise<void> {
 
 	/** Where the player has clicked or tapped since the last frame, in CSS pixels. */
 	let pointAt: { x: number; y: number } | undefined;
-	const controls = new Controls((settings.bearing * Math.PI) / 180, runSpeed);
+	// The starting place's own bearing is only for arriving there unasked.
+	const bearing =
+		settings.bearing ?? (settings.easting === undefined ? place.bearing : undefined) ?? 0;
+	const controls = new Controls((bearing * Math.PI) / 180, runSpeed);
 	bindKeyboardAndMouse(canvas, controls);
 	bindTouch(viewer, canvas, element("stick"), controls, (x, y) => (pointAt = { x, y }));
 	const explorer =

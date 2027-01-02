@@ -72,7 +72,7 @@ describe("world server", () => {
 describe("readSettings", () => {
 	it("has defaults and reads the query", () => {
 		expect(readSettings("http://localhost:5173/")).toMatchObject({
-			world: "http://localhost:5173/world/current/viewer/plain/present.json",
+			world: "http://localhost:5173/world/current/patch/plain/present.json",
 			forceWebGL: false,
 			easting: undefined,
 			autowalk: false,
@@ -114,7 +114,7 @@ describe("choosing the world", () => {
 	const worldOf = (query: string) => new URL(readSettings(`http://x/${query}`).world).pathname;
 
 	it("takes the game, style and reconstruction from the address", () => {
-		expect(worldOf("")).toBe("/world/current/viewer/plain/present.json");
+		expect(worldOf("")).toBe("/world/current/patch/plain/present.json");
 		expect(worldOf("?game=patch")).toBe("/world/current/patch/plain/present.json");
 		expect(worldOf("?game=patch&style=ink&reconstruction=past")).toBe(
 			"/world/current/patch/ink/past.json",
@@ -123,7 +123,7 @@ describe("choosing the world", () => {
 
 	it("ignores names that could lead elsewhere, and prefers a whole URL", () => {
 		for (const bad of ["..", "../../x", "a/b", "", "%2e%2e", ".hidden"]) {
-			expect(worldOf(`?game=${bad}`)).toBe("/world/current/viewer/plain/present.json");
+			expect(worldOf(`?game=${bad}`)).toBe("/world/current/patch/plain/present.json");
 		}
 		expect(worldOf("?game=patch&world=/elsewhere.json")).toBe("/elsewhere.json");
 	});
@@ -139,12 +139,16 @@ describe("startingPlace", () => {
 				tileAt: (_: number, index: number) => Math.floor(index / 256),
 			},
 			tileHash: (level: number, x: number, y: number) =>
-				hasStonehenge && level === 0 && x === 107 && y === 29 ? "hash" : undefined,
+				hasStonehenge && level === 0 && x === 106 && y === 28 ? "hash" : undefined,
 			bounds: () => (hasTiles ? bounds : undefined),
 		}) as unknown as World;
 
 	it("is near Stonehenge wherever that is covered, and otherwise the middle", () => {
-		expect(startingPlace(world(true))).toEqual({ easting: 412520.5, northing: 142552.5 });
+		expect(startingPlace(world(true))).toEqual({
+			easting: 412324.5,
+			northing: 142271.5,
+			bearing: 230,
+		});
 		expect(startingPlace(world(false))).toEqual({ easting: 407500, northing: 147500 });
 		expect(startingPlace(world(false, false))).toBeUndefined();
 	});

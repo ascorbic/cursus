@@ -12,7 +12,8 @@ export interface Settings {
 	/** Metres above datum, to start on the ground under a bridge and not on top; see `Walker.teleport`. */
 	height: number | undefined;
 	/** Degrees clockwise from north. */
-	bearing: number;
+	/** Degrees clockwise from north; the starting place's own if not given. */
+	bearing: number | undefined;
 	/** Multiplies walking and running speeds. */
 	speed: number;
 	/** Starts running forwards at once, for measuring. */
@@ -30,7 +31,7 @@ export interface Settings {
 }
 
 /** What `world` is made from, and the values that it has if the address does not say. */
-const WORLD = { game: "viewer", style: "plain", reconstruction: "present" } as const;
+const WORLD = { game: "patch", style: "plain", reconstruction: "present" } as const;
 const NAME = /^[a-z0-9][a-z0-9_-]*$/i;
 
 /** Reads settings from the page's query string. */
@@ -59,7 +60,7 @@ export function readSettings(pageUrl: string): Settings {
 		easting: number("e"),
 		northing: number("n"),
 		height: number("h"),
-		bearing: number("bearing") ?? 0,
+		bearing: number("bearing"),
 		speed: Math.max(0.1, number("speed") ?? 1),
 		autowalk: flag("autowalk"),
 		fog: fog === undefined ? undefined : Math.max(0, fog),
