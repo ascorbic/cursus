@@ -85,8 +85,24 @@ def _mouth(
 
 
 def finger_places(rights: Sequence[Right], ways: Iterable[Version]) -> list[Mouth]:
-    """Every place where a right of way leaves a public road. One that crosses leaves it twice. A
-    right of way that is the road itself has no such place until it leaves it."""
+    """Every place where a right of way, or any other track or path, leaves a public road.
+
+    The map often has a byway as a plain track, and the finger is then all there is to tell. One
+    that crosses a road leaves it twice. A right of way that is the road itself has no such place
+    until it leaves it.
+    """
+    ways = list(ways)
+    known = {right.id for right in rights}
+    plain = [
+        Right(
+            way.evidence[0],
+            "path" if way.class_ == "way.path" else "track",
+            tuple(node.id for node in way.nodes),
+            tuple((node.easting, node.northing) for node in way.nodes),
+        )
+        for way in ways
+        if way.class_ in ("way.path", "way.track") and way.nodes and not known & set(way.evidence)
+    ]
     at: dict[str, list[Version]] = {}
     public = set()
     for way in ways:
@@ -95,7 +111,7 @@ def finger_places(rights: Sequence[Right], ways: Iterable[Version]) -> list[Mout
             for node in way.nodes:
                 at.setdefault(node.id, []).append(way)
     found: dict[tuple[int, int, int], Mouth] = {}
-    for right in rights:
+    for right in [*rights, *plain]:
         if right.id in public:
             continue
         for index, name in enumerate(right.nodes):

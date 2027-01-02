@@ -338,9 +338,10 @@ def find_candidates(
 
 LOOK = """\
 You are shown a whole photograph taken from a road in Britain. Find every sign and board that \
-stands beside the road: traffic signs, direction signs, finger posts, village names, street names, and \
-notices on posts. Count those that are small or far off too, and those seen from behind, which are \
-plain grey. Leave out number plates, writing on vehicles, marks on the road, lamps and bare posts.
+stands beside the road: traffic signs, direction signs, finger posts, village names, street names, \
+and notices on posts. Count those that are small or far off too, and those seen from behind, which \
+are plain grey. Leave out number plates, writing on vehicles, marks on the road, lamps and bare \
+posts.
 For each one give its left, top, right and bottom in pixels. Put everything on one post in one \
 box. Give none if you see none. Most photographs of open road have none.
 """

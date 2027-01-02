@@ -8,12 +8,12 @@ import numpy as np
 import pytest
 import shapely
 
-from cursus_pipeline import signs_fingers
+from cursus_pipeline import signs_fingers, signs_plates_survey
 from cursus_pipeline import signs_plates as plates
 from cursus_pipeline import signs_review as review
-from cursus_pipeline.signs import Road
+from cursus_pipeline.signs import Camera, Road
 from cursus_pipeline.signs_fingers import Right
-from cursus_pipeline.signs_plates import Mouth
+from cursus_pipeline.signs_plates import Mouth, Seen
 from cursus_pipeline.signs_survey import Work
 from cursus_pipeline.signs_verge import CLEAR, Array, Ground, edge_in
 from cursus_pipeline.tables import Bound, Node, Version
@@ -175,6 +175,9 @@ def test_fingers_are_looked_for_where_a_right_of_way_leaves_a_road() -> None:
         ("byway", 100, -90),
         ("byway", 100, 90),
     ]
+    # A track that the map says no more of is looked at too.
+    track = road("4", "way.track", (0, 0), (-50, 0))
+    assert [each.name for each in signs_fingers.finger_places([], [MAIN, track])] == ["track"]
     # One that is the road itself leaves it nowhere.
     along = right("Main Road", "byway", (0, -100), (0, 0), (0, 100))
     assert signs_fingers.finger_places([along], [MAIN]) == []
@@ -200,3 +203,20 @@ def test_rights_of_way_are_taken_from_the_map() -> None:
     assert [(each.id, each.kind, each.nodes) for each in found] == [
         ("osm:way/7", "restricted byway", ("osm:node/1", "osm:node/2"))
     ]
+
+
+def test_the_kind_of_a_finger_needs_two_views() -> None:
+    def seen(photo: str, text: str) -> Seen:
+        answer = {
+            "kind": "byway", "text": text, "arms": 1, "material": "wood", "left": 0, "right": 9,
+        }  # fmt: skip
+        return Seen(photo, 0.0, 0.0, -20.0, answer)
+
+    cameras = {
+        name: Camera(name, "d", 0, 0, -20, 9, 9, (1, 0, 0), (0, 0, 0)) for name in ("a", "b")
+    }
+    records = signs_plates_survey.FINGERS.records
+    [once] = records(MOUTH, [seen("a", "BYWAY"), seen("b", "...")], cameras, 2)
+    assert (once["kind"], once["text"]) == ("unreadable", "")
+    [twice] = records(MOUTH, [seen("a", "BYWAY"), seen("b", "BYWAY")], cameras, 2)
+    assert (twice["kind"], twice["text"], twice["views"]) == ("byway", "BYWAY", 2)

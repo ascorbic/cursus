@@ -295,8 +295,11 @@ def plate_records(
     return records
 
 
-def thing_records(kind: Callable[[Mapping[str, Any]], str], keep: Sequence[str]) -> Records:
-    """Records of things of which a place has one: what most views say that it is, and how many."""
+def thing_records(
+    kind: Callable[[Mapping[str, Any]], str], keep: Sequence[str], least: int = 1
+) -> Records:
+    """Records of things of which a place has one: what most views say that it is, if at least so
+    many do, and otherwise only that there is one."""
 
     def records(
         mouth: Mouth, seen: Sequence[Seen], cameras: Mapping[str, Camera], views: int
@@ -305,9 +308,13 @@ def thing_records(kind: Callable[[Mapping[str, Any]], str], keep: Sequence[str])
             return []
         said = Counter(kind(each.answer) for each in seen)
         named = {name: count for name, count in said.items() if name != "unreadable"}
-        most = max(named, key=lambda name: named[name]) if named else "unreadable"
+        most = max(named, key=lambda name: named[name], default="unreadable")
+        if named.get(most, 0) < least:
+            most = "unreadable"
         east, north, error = plates.where(mouth, seen)
-        best = widest([each for each in seen if kind(each.answer) == most])
+        best = dict(widest([each for each in seen if kind(each.answer) == most] or seen))
+        if most == "unreadable":
+            best["text"] = ""
         return [
             {
                 "kind": most,
@@ -341,7 +348,8 @@ FINGERS = Question(
     signs_fingers.READ_FINGER,
     signs_fingers.FINGER,
     lambda answer: bool(answer["finger"]),
-    thing_records(signs_fingers.kind_read, ("text", "arms", "material")),
+    # A word on a finger is a few pixels high, so one view of it is not enough.
+    thing_records(signs_fingers.kind_read, ("text", "arms", "material"), least=2),
 )
 GIVE_WAYS = Question(
     "give-ways",

@@ -212,6 +212,8 @@ uv run --group survey cursus survey signs --work /tmp/signs --tile SU0045 \
 uv run --group survey cursus survey review --work /tmp/signs signs.geojson
 uv run cursus survey verdicts signs.geojson /tmp/signs/review/verdicts.csv --out checked.geojson
 uv run --group survey cursus survey plates --work /tmp/plates --tile SU0045 --out plates.json
+uv run --group survey cursus survey fingers --work /tmp/fingers --tile SU0045 --out fingers.json
+uv run --group survey cursus survey give-ways --work /tmp/gives --tile SU0045 --out gives.json
 uv run cursus survey signs clean --work /tmp/signs
 ```
 
@@ -227,7 +229,9 @@ Without `--from` and `--to`, `signs` takes every public road of the tiles, which
 
 - **Every record has a `status`.** `accepted` is for signs that two drives or more agree on, `check` for those that someone should look at, and `aside` for what is too poor to ask about. `doubts` says why. In the first tests about one in six of the accepted ones still had a fault, so look at those too before anything is published.
 - **`review` makes sheets** of the signs to check, with what was read beside each, and a table to fill in: `y` right, `n` no sign, `r` a repeat, `w` read wrongly. With `--all` it shows every sign, and it can take the files of several surveys at once.
+- **`look` is for roads that were never searched for signs.** Mapillary has looked for signs only in photographs from about 2022 on. Where the good drives are older, the stage has Haiku find the signs in the whole photographs, which costs more than reading the signs does.
 - **`plates` needs no detections.** It looks at the mouth of every named street, and checks what a plate says against the names that the map has there. A nearby name never changes what was read.
+- **`fingers` and `give-ways` work in the same way**, at the places where a path or track leaves a public road and where one road gives way to another. What a finger says is kept only if two views agree, as the word is a few pixels high.
 - **Mapillary's detections are only an index** of where to look, as its terms do not let them be published. Neither they nor any part of a photograph may be kept: remove the working directory. It cannot be inside the repository or the data directory.
 - **The model is sent a crop and a general instruction**, with nothing about where it is or what it is for. What each run cost is in `spending.jsonl`. `--limit` stops a stage that has spent that many dollars, but not a batch that has been sent.
 - **Credentials** are `MAPILLARY_ACCESS_TOKEN`, and for the Claude API whatever the `anthropic` package finds: `ANTHROPIC_API_KEY`, or the profile that `ant auth login` makes.
