@@ -240,7 +240,7 @@ def _value(version: Version) -> str:
 
 def _largest(geometry: shapely.Geometry) -> shapely.Polygon | None:
     found = tables.by_size(polygons(geometry))
-    return found[0] if found else None  # type: ignore[return-value]
+    return found[0] if found else None
 
 
 def _rectangle(shape: shapely.Polygon) -> tuple[Point, tuple[float, float], tuple[float, float]]:
@@ -858,8 +858,8 @@ def _drive(
     for shed in ground.near(ground.shedded, ground.sheds, plot.shape):
         a, v, b, _ = _reach(shed, frame)
         centre = (a + b) / 2
-        room = centre + wide / 2 < home.left or centre - wide / 2 > home.right or v < home.near
-        if room and left + 0.3 < centre - wide / 2 and centre + wide / 2 < right - 0.3:
+        fits = centre + wide / 2 < home.left or centre - wide / 2 > home.right or v < home.near
+        if fits and left + 0.3 < centre - wide / 2 and centre + wide / 2 < right - 0.3:
             strip = frame.box(centre - wide / 2, 0, centre + wide / 2, v + 0.2)
             break
     # Then beside the house, on the side with more room, or else in front of it.
