@@ -1684,7 +1684,9 @@
 					"value": "bluestone (lintel)",
 					"material": "bluestone",
 					"height": 0.3,
-					"taper": 0.1
+					"taper": 0.1,
+					"slope_east": -0.018,
+					"slope_north": -0.102
 				},
 				"valid_from": {
 					"kind": "known",
@@ -1701,6 +1703,7 @@
 					"number (mapped): W. M. F. Petrie, Stonehenge, 1880",
 					"material (mapped): W. M. F. Petrie, Stonehenge, 1880, Plate I, from his survey of 1877, whose key tells sarsen from bluestone",
 					"taper (conjectural): typical of a weathered stone lying down",
+					"slope (inferred): W. M. F. Petrie, Stonehenge, 1880, p. 10, has its north end buried, so it rises to the other; by as much as its height allows, which is itself a guess",
 					"valid_from (inferred): Stone 23, the last to be put back up, in 1964 (secondary sources only)"
 				]
 			},
