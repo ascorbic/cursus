@@ -3,6 +3,7 @@
 import csv
 import math
 from collections.abc import Sequence
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -13,10 +14,10 @@ import shapely
 from cursus_pipeline import signs_fingers, signs_plates_survey, signs_survey
 from cursus_pipeline import signs_plates as plates
 from cursus_pipeline import signs_review as review
-from cursus_pipeline.signs import Camera, Road, Sighting
+from cursus_pipeline.signs import Camera, Crop, Road, Sighting
 from cursus_pipeline.signs_fingers import Right
 from cursus_pipeline.signs_plates import Mouth, Seen
-from cursus_pipeline.signs_survey import Face, Work
+from cursus_pipeline.signs_survey import Face, SurveyError, Work
 from cursus_pipeline.signs_verge import CLEAR, Array, Ground, edge_in
 from cursus_pipeline.tables import Bound, Node, Version
 
@@ -129,11 +130,60 @@ def test_verdicts_are_put_into_a_survey(tmp_path: Path) -> None:
     assert math.isclose(sum(counts.values()), 3)
 
 
-def test_a_sheet_shows_each_face_first() -> None:
+def survey_of_two_drives(folder: Path) -> Work:
+    """A survey with three crops, `a1` and `a2` of one drive and `b1` of another."""
+    work = Work(folder)
+    cameras = [Camera(n, n[0], 0, 0, -20, 400, 400, (1, 0, 0), (0, 0, 0)) for n in "abc"]
+    photos = [asdict(replace(each, sequence=s)) for each, s in zip(cameras, "xxy", strict=True)]
+    work.write("photographs", {"cameras": photos})
+    names = zip(("a1", "a2", "b1"), "abc", strict=True)
+    work.write("crops", {n: asdict(Crop(photo, 0.4, 0.4, 0.5, 0.5, 40)) for n, photo in names})
+    return work
+
+
+def test_a_sheet_shows_each_face_first(tmp_path: Path) -> None:
+    work = survey_of_two_drives(tmp_path)
     record = {"faces": [{"crops": ["a1", "a2"]}, {"crops": ["b1"]}]}
-    shown = review.best_crops(Work(Path("w")), record)
-    assert [each.stem for each in shown] == ["a1", "b1"]
-    assert [each.stem for each in review.best_crops(Work(Path("w")), record, 3)][2] == "a2"
+    assert review.best_crops(work, record, 2) == ["a1", "b1"]
+    assert review.best_crops(work, record) == ["a1", "b1", "a2"]
+
+
+def test_sheets_do_not_replace_verdicts(tmp_path: Path) -> None:
+    Image = pytest.importorskip("PIL.Image")
+    work = survey_of_two_drives(tmp_path)
+    (tmp_path / "crops").mkdir()
+    for name in ("a1", "a2", "b1"):
+        Image.new("RGB", (40, 40)).save(tmp_path / "crops" / f"{name}.jpg")
+    face = {"seen": "front", "facing": 0, "plates": [], "crops": ["a1", "b1"]}
+    signs = [
+        {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [3.0, 50.0]},
+            "properties": {
+                "id": name, "status": "check", "drives": 2, "faces": [face], "doubts": doubts,
+            },
+        }
+        for name, doubts in (("R007", []), ("R009", ["may be R007 again"]))
+    ]  # fmt: skip
+    part = review.Part("road", work, signs, [NORTHWARD])
+    assert review.sheets(tmp_path / "review", [part]) == (2, [2])
+    table = tmp_path / "review" / "verdicts.csv"
+    rows = list(csv.DictReader(table.read_text().splitlines()))
+    assert [row["doubts"] for row in rows] == ["", "may be 1 again"]
+    assert len(rows[0]["photographs"].split()) == 2
+    table.write_text(table.read_text().replace(",,\n", ",y,\n"))
+    with pytest.raises(SurveyError, match="has verdicts"):
+        review.sheets(tmp_path / "review", [part])
+
+
+def test_a_picture_says_which_side_of_the_car_the_sign_was() -> None:
+    camera = Camera("a", "d", 0, 0, 0, 400, 400, None, (0, 0, 0), travel=math.pi)
+    # A full sphere whose middle looks at the ground is no matter: only the side is looked at.
+    crop = Crop("a", 0.2, 0.4, 0.3, 0.5, 40)
+    looks = camera.ray(0.25, 0.45)[0]
+    side = "left" if math.sin(looks - math.pi) < 0 else "right"
+    assert review.label_for(camera, crop, "B").endswith(f"car goes S\nsign on the car's {side}")
+    assert review.wider(crop, 400, 400) == (40, 120, 160, 240)
 
 
 def road(name: str, class_: str, *points: tuple[float, float]) -> Version:

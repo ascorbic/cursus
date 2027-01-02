@@ -366,6 +366,16 @@ class Agreed:
     doubts: list[str] = field(default_factory=list)
 
 
+def from_behind(views: Sequence[View]) -> bool:
+    """Whether a face is a back, by what most of the drives that saw it say. What is written on a
+    back is no sign."""
+    votes: dict[str, dict[str, float]] = defaultdict(dict)
+    for view in views:
+        said = votes[view.reading.side]
+        said[view.drive] = max(said.get(view.drive, 0.0), view.weight)
+    return sum(votes["back"].values()) >= sum(votes["front"].values())
+
+
 # A view counts as a good one from this weight.
 GOOD = 0.6
 
@@ -379,7 +389,7 @@ def agree(views: Sequence[View], known: Collection[str] = ()) -> Agreed:
     photographs where only one drive passed, to settle a plate.
     """
     fronts = [each for each in views if each.reading.side == "front" and each.reading.plates]
-    if not fronts:
+    if not fronts or from_behind(views):
         backs = [each for each in views if each.reading.side == "back"]
         shapes = [p for each in backs for p in each.reading.plates if p.diagram in ("601.1", "602")]
         found = Agreed("back" if backs else "edge")

@@ -29,6 +29,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import httpx
@@ -37,10 +38,11 @@ import shapely
 from shapely.geometry import shape
 from shapely.ops import substring
 
-from cursus_pipeline import osgb, signs, signs_reading, signs_verge, tables
+from cursus_pipeline import osgb, signs, signs_again, signs_reading, signs_same, signs_verge, tables
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.signs import Camera, Crop, Road, Sighting
 from cursus_pipeline.signs_reading import INSTRUCTIONS, SCHEMA, Agreed, Reading, View
+from cursus_pipeline.signs_same import Spot
 
 TOKEN = "MAPILLARY_ACCESS_TOKEN"
 MAPILLARY = "https://graph.mapillary.com/"
@@ -776,6 +778,50 @@ def read_crops(
         )
 
 
+def second_look(
+    work: Work, features: Sequence[Mapping[str, Any]], model: str, effort: str, limit: float
+) -> None:
+    """Have a model look again at every sign that was not set aside, at its best pictures together,
+    and keep what it says. What was asked before is not asked again."""
+    import anthropic
+
+    began = time.monotonic()
+    drives = {each["id"]: each["sequence"] for each in work.read("photographs")["cameras"]}
+    drive_of = {name: drives[crop["photo"]] for name, crop in work.read("crops").items()}
+    path = work.root / "again.json"
+    stored: dict[str, Any] = json.loads(path.read_text()) if path.is_file() else {}
+    asked = {signs_again.key_of(n): n for n in signs_again.faces_to_ask(features, drive_of)}
+    todo = [names for key, names in asked.items() if key not in stored]
+    client = anthropic.Anthropic()
+    usage: Counter[str] = Counter()
+
+    def ask(names: Sequence[str]) -> Any:  # noqa: ANN401
+        images = [(work.root / "crops" / f"{name}.jpg").read_bytes() for name in names]
+        return client.messages.create(**signs_again.request_for(images, model, effort))
+
+    for some in chunks(todo, 96):
+        if dollars(usage, model, False) > limit:
+            raise SurveyError(f"stopped at the limit of ${limit:.2f}")
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            for names, message in zip(some, pool.map(ask, some), strict=True):
+                used = message.usage
+                usage["requests"] += 1
+                usage["input"] += used.input_tokens
+                usage["cache_write"] += used.cache_creation_input_tokens or 0
+                usage["cache_read"] += used.cache_read_input_tokens or 0
+                usage["output"] += used.output_tokens
+                if message.stop_reason == "end_turn":
+                    text = next(b.text for b in reversed(message.content) if b.type == "text")
+                    stored[signs_again.key_of(names)] = json.loads(text)
+        work.write("again", stored)
+    spent = dollars(usage, model, False)
+    if usage:
+        with (work.root / "spending.jsonl").open("a") as out:
+            row = {"store": "again", "model": model, "dollars": spent, **usage}
+            out.write(json.dumps({**row, "seconds": time.monotonic() - began}) + "\n")
+    print(f"looked again at {usage['requests']} faces, ${spent:.4f}", flush=True)
+
+
 # The output
 
 
@@ -827,6 +873,11 @@ class Survey:
                 (crop.left, crop.top, crop.right, crop.bottom),
                 name,
             )
+
+    @property
+    def drive_of(self) -> dict[str, str]:
+        """The drive that each crop is from."""
+        return {name: each.sequence for name, each in self.seen.items()}
 
     def tracks(self, drive: str) -> tuple[list[list[str]], list[str]]:
         """What one drive saw, as the crops that were cut of each thing and turned out to be signs,
@@ -1178,14 +1229,16 @@ def place_signs(
     ground: signs_verge.Ground,
     lines: Sequence[shapely.LineString],
     known: Collection[str] = (),
+    again: Mapping[str, Any] = MappingProxyType({}),
 ) -> dict[str, Any]:
     """Everything that was read, as one record for each post, in its place, as GeoJSON."""
     survey = Survey(work, work.read(store))
     roads = ground.roads
     faces, alone, bearings = find_faces(survey, roads)
-    agreed = [signs_reading.agree([survey.view(n) for n in f.names], known) for f in faces]
+    faces, agreed, posts = one_record_each(survey, faces, known, roads)
     area = shapely.union_all(list(lines))
     features: list[dict[str, Any]] = []
+    spots: list[Spot] = []
 
     def side(names: Sequence[str], found: Agreed, at: tuple[float, float] | None) -> Any:  # noqa: ANN401
         facing = None
@@ -1221,7 +1274,7 @@ def place_signs(
             "crops": sorted(names),
         }
 
-    for post in posts_of(survey, faces, roads):
+    for post in posts:
         places = [faces[i].place for i in post]
         weights = [1 / max(place[2], 0.1) ** 2 for place in places]
         east = sum(w * place[0] for w, place in zip(weights, places, strict=True)) / sum(weights)
@@ -1248,13 +1301,15 @@ def place_signs(
             "moved_from": stand.was_in,
             "edge_measured": stand.measured,
         }
-        record["doubts"] = doubts(record, stand.free)
+        record["notes"] = notes(record, stand.free)
+        record["doubts"] = signs_again.doubts(record, again, survey.drive_of, known)
         record["status"] = status(record)
-        record["confidence"] = "inferred" if record["doubts"] else "mapped"
         geometry = None
         if error <= LOST:
             geometry = {"type": "Point", "coordinates": [round(at[0], 1), round(at[1], 1)]}
         features.append({"type": "Feature", "geometry": geometry, "properties": record})
+        spots.append(spot_of(survey, faces, agreed, post, roads))
+    repeats(features, spots)
     for name in alone:
         reading = survey.readings[name]
         if reading.clear != "yes" or reading.side != "front":
@@ -1263,14 +1318,19 @@ def place_signs(
             "faces": [side([name], signs_reading.agree([survey.view(name)], known), None)],
             **evidence([name]),
             "drives": 1,
-            "doubts": ["no place: seen in one photograph only"],
+            "notes": ["no place: seen in one photograph only"],
+            "doubts": [],
             "status": "aside",
-            "confidence": "inferred",
         }
         features.append({"type": "Feature", "geometry": None, "properties": record})
     features.sort(key=lambda each: (each["geometry"] is None, str(each["geometry"])))
     for number, feature in enumerate(features, 1):
-        feature["properties"] = {"id": f"R{number:03d}", **feature["properties"]}
+        record = feature["properties"] = {"id": f"R{number:03d}", **feature["properties"]}
+        sure = record["status"] == "accepted" and not record["notes"]
+        record["confidence"] = "mapped" if sure else "inferred"
+    for feature in features:
+        if twin := feature["properties"].pop("twin", None):
+            feature["properties"]["doubts"].append(f"may be {twin['properties']['id']} again")
     return {
         "type": "FeatureCollection",
         "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::27700"}},
@@ -1278,8 +1338,137 @@ def place_signs(
     }
 
 
-def doubts(record: Mapping[str, Any], free: bool) -> list[str]:
-    """What is not settled about a sign. One with none is `mapped`, in the project's terms."""
+def spot_of(
+    survey: Survey,
+    faces: Sequence[Face],
+    agreed: Sequence[Agreed],
+    post: Sequence[int],
+    roads: Sequence[Road],
+) -> Spot:
+    """A post, as far as it matters for whether it is another one again."""
+    weights = [1 / max(faces[i].place[2], 0.1) ** 2 for i in post]
+    east = sum(w * faces[i].place[0] for w, i in zip(weights, post, strict=True)) / sum(weights)
+    north = sum(w * faces[i].place[1] for w, i in zip(weights, post, strict=True)) / sum(weights)
+    return Spot(
+        east,
+        north,
+        track_at(survey, faces[post[0]], roads).road,
+        tuple(tuple(agreed[i].plates) for i in post if agreed[i].side == "front"),
+        names := tuple(name for i in post for name in faces[i].names),
+        side_of(survey, names, track_at(survey, faces[post[0]], roads).road),
+    )
+
+
+def side_of(survey: Survey, names: Sequence[str], road: float) -> float:
+    """Which side of the road something is on, looking along it, from -1 for left to 1 for right.
+
+    Where a sign is put across the road can be metres out. But a car that goes by it has it on its
+    left or on its right, and the nearer it is the further round it is seen.
+    """
+    left = right = 0.0
+    for name in names:
+        camera, bearing = survey.bearings[name]
+        if camera.travel is None:
+            continue
+        round_to = math.sin(float(signs.turned(bearing - camera.travel)))
+        if math.cos(camera.travel - road) < 0:
+            round_to = -round_to
+        weight = abs(round_to) * min(survey.sizes[name], 200.0)
+        if round_to < 0:
+            left += weight
+        else:
+            right += weight
+    return (right - left) / (right + left) if right + left else 0.0
+
+
+def seen_apart(survey: Survey, one: Spot, other: Spot, roads: Sequence[Road]) -> bool:
+    """Whether something shows that two records are of two signs: a photograph with both in it, or
+    a drive that by itself puts them well apart."""
+    for a in one.names:
+        for b in other.names:
+            kind = any(
+                signs_same.alike(p, q)
+                for p in survey.readings[a].plates
+                for q in survey.readings[b].plates
+            )
+            if kind and survey.beside([a], [b]):
+                return True
+    own: list[dict[str, list[str]]] = [defaultdict(list), defaultdict(list)]
+    for names, spot in zip(own, (one, other), strict=True):
+        for name in spot.names:
+            names[survey.seen[name].sequence].append(name)
+    nothing = signs.Settled({}, {})
+    for drive in own[0].keys() & own[1].keys():
+        pair = [track_of(survey, drive, names[drive], roads, nothing) for names in own]
+        if any(track is None or track.error > SURE for track in pair):
+            continue
+        first, second = pair
+        assert first is not None and second is not None
+        far = max(signs_same.OWN, 2 * (first.error + second.error))
+        if signs.same_way(first, second) and signs.gap(first, second)[0] > far:
+            return True
+    return False
+
+
+def one_record_each(
+    survey: Survey, faces: Sequence[Face], known: Collection[str], roads: Sequence[Road]
+) -> tuple[list[Face], list[Agreed], list[list[int]]]:
+    """The faces, what the views of each agree on, and which are on one post, with everything that
+    was recorded twice put together."""
+    faces = list(faces)
+    agreed = [signs_reading.agree([survey.view(n) for n in f.names], known) for f in faces]
+    posts: list[list[int]] = []
+    for post in posts_of(survey, faces, roads):
+        read = [agreed[i].plates for i in post if agreed[i].side == "front"]
+        if len(read) > 1 and not signs_same.belong(*read):
+            posts += [[i] for i in post]
+        else:
+            posts.append(post)
+    spots = [spot_of(survey, faces, agreed, post, roads) for post in posts]
+
+    def two(one: Spot, other: Spot) -> bool:
+        return seen_apart(survey, one, other, roads)
+
+    found: list[list[int]] = []
+    for lot in signs_same.merged(spots, two, signs_same.one_sign):
+        # What was seen the same way round is one face.
+        kept: list[int] = []
+        for i in (each for at in lot for each in posts[at]):
+            track = track_at(survey, faces[i], roads)
+            twin = next(
+                (j for j in kept if signs.same_way(track, track_at(survey, faces[j], roads))), None
+            )
+            if twin is None:
+                kept.append(i)
+                continue
+            better = min(faces[i].place, faces[twin].place, key=lambda place: place[2])
+            faces[twin] = Face(
+                [*faces[twin].names, *faces[i].names],
+                sorted({*faces[twin].drives, *faces[i].drives}),
+                better,
+            )
+            agreed[twin] = signs_reading.agree([survey.view(n) for n in faces[twin].names], known)
+        found.append(kept)
+    return faces, agreed, found
+
+
+def repeats(features: Sequence[dict[str, Any]], spots: Sequence[Spot]) -> None:
+    """Have each record that may be a sign of which there is a better one say so. Of two that were
+    left apart, the better one is that which more drives saw."""
+    order = sorted(
+        (i for i, each in enumerate(features) if each["properties"]["status"] != "aside"),
+        key=lambda i: (-features[i]["properties"]["drives"], features[i]["properties"]["error"]),
+    )
+    for at, i in enumerate(order):
+        for j in order[:at]:
+            if signs_same.maybe_one(spots[i], spots[j]):
+                features[i]["properties"]["twin"] = features[j]
+                features[i]["properties"]["status"] = "check"
+                break
+
+
+def notes(record: Mapping[str, Any], free: bool) -> list[str]:
+    """What is to be known about how a sign was seen and placed."""
     found = [each for face in record["faces"] for each in face["doubts"]]
     if not any(face["seen"] == "front" for face in record["faces"]):
         found.append("its front was not seen")
@@ -1315,6 +1504,4 @@ def status(record: Mapping[str, Any]) -> str:
     alone = record["drives"] == 1 and record["drives_past"] > 2
     if record["error"] > LOST or alone or not any(map(named, record["faces"])):
         return "aside"
-    read = [each for face in record["faces"] if named(face) for each in face["doubts"]]
-    settled = not read and record["drives"] > 1 and record["error"] <= SURE
-    return "accepted" if settled else "check"
+    return "check" if record["doubts"] else "accepted"

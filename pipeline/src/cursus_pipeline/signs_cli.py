@@ -27,7 +27,7 @@ from cursus_pipeline.tiles import Tile, parse_tile
 if TYPE_CHECKING:
     type Commands = argparse._SubParsersAction[argparse.ArgumentParser]
 
-STAGES = ("candidates", "group", "crops", "read", "place")
+STAGES = ("candidates", "group", "crops", "read", "again", "place")
 
 
 def add_commands(commands: "Commands") -> None:
@@ -139,6 +139,9 @@ def add_reviews(surveys: "Commands") -> None:
     review.add_argument(
         "--all", action="store_true", help="every sign, and not only those marked `check`"
     )
+    review.add_argument(
+        "--tile", nargs="+", type=_tile, default=[], help="the tiles whose roads the maps show"
+    )
     review.set_defaults(command=run_review)
     verdicts = surveys.add_parser("verdicts", help="put a filled in table into a survey")
     verdicts.add_argument("signs", type=Path)
@@ -210,17 +213,25 @@ def run_give_ways(options: argparse.Namespace) -> int:
 
 def run_review(options: argparse.Namespace) -> int:
     root = options.work.resolve()
-    parts = [
-        signs_review.Part(
-            path.stem,
-            survey.Work(root / path.stem if (root / path.stem).is_dir() else root),
-            signs_review.read_survey(path)["features"],
-        )
-        for path in options.signs
-    ]
+    data = Path(options.data_dir or data_directory())
+    roads = survey.load_roads(data, [tile.ea_name for tile in options.tile])
     statuses = ("accepted", "check", "aside") if options.all else ("check",)
+    parts = []
+    for path in options.signs:
+        own = root / path.stem if (root / path.stem).is_dir() else root
+        part = signs_review.Part(
+            path.stem, survey.Work(own), signs_review.read_survey(path)["features"], roads
+        )
+        shown = [
+            name
+            for each in part.features
+            if each["properties"]["status"] in statuses
+            for name in signs_review.best_crops(part.work, each["properties"])
+        ]
+        signs_review.widen(part.work, survey.Mapillary(), shown)
+        parts.append(part)
     signs, counts = signs_review.sheets(root / "review", parts, statuses)
-    print(f"{signs} signs on {len(counts)} sheets ({counts}), in {root / 'review'}")
+    print(f"{signs} signs on {len(counts)} sheets, in {root / 'review'}")
     print("fill in verdicts.csv: " + "; ".join(f"{k} {v}" for k, v in _verdicts().items()))
     return 0
 
@@ -287,11 +298,20 @@ def run(options: argparse.Namespace) -> int:
             options.batch,
             options.limit,
         )
-    if "place" in stages:
+    if {"again", "place"} & set(stages):
         area = shapely.union_all(lines).buffer(survey.BESIDE + 20)
         ground = signs_verge.load(Path(data), [tile.ea_name for tile in options.tile], roads, area)
         known = survey.names_of(Path(data), [tile.ea_name for tile in options.tile])
-        signs = survey.place_signs(work, options.readings, ground, lines, known)
+
+        def place() -> dict[str, Any]:
+            again = work.read("again") if (work.root / "again.json").is_file() else {}
+            return survey.place_signs(work, options.readings, ground, lines, known, again)
+
+    if "again" in stages:
+        # What is asked about is what was read of each sign, so they have to be told apart first.
+        survey.second_look(work, place()["features"], options.model, options.effort, options.limit)
+    if "place" in stages:
+        signs = place()
         options.out.parent.mkdir(parents=True, exist_ok=True)
         options.out.write_text(json.dumps(signs, indent=1, ensure_ascii=False) + "\n")
         placed = sum(each["geometry"] is not None for each in signs["features"])
