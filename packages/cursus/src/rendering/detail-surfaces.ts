@@ -46,6 +46,7 @@ import { CONTACT_SHADE, EDGE_SPAN, SURFACE_PICTURES } from "../streaming/ground-
 import { TRACK_REACH, WHEEL_LINE, WHEELS } from "../streaming/tracks.ts";
 import { LEVELS, STROKE_KINDS, STROKE_PICTURE } from "../streaming/road-lines.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
+import { YARD_FINER, YARD_SPAN } from "../streaming/yard-picture.ts";
 import {
 	acrossRows,
 	BROAD_OFFSET,
@@ -152,6 +153,17 @@ const DRY_MUD = colour("#6f6659");
 const TRODDEN_GRASS = colour("#7d7c5b");
 /** Metres to which the wheel lines of a way through grass start to fade, and are gone. */
 const REACHES = { ways: [70, 105] } as const;
+/** Hard ground beside buildings: tarmac that nobody looks after, concrete, gravel, and blocks. */
+const YARD_TARMAC = colour(GROUND_COLOURS.yard_tarmac!.colour);
+const YARD_CONCRETE = colour(GROUND_COLOURS.yard_concrete!.colour);
+const YARD_GRAVEL = colour(GROUND_COLOURS.yard_gravel!.colour);
+const YARD_PAVING = colour(GROUND_COLOURS.yard_paving!.colour);
+/** What it has along its edge, and how wide that is in metres. */
+const YARD_EDGING = colour("#8f8a80");
+const EDGING = 0.1;
+/** Metres between the joints of concrete, and along and across a block. */
+const SLAB = 4.25;
+const BLOCK = [0.2125, 0.10625] as const;
 
 /** Metres from the viewer at which painted lines start to fade, and are gone. */
 const LINES_FADE = [75, 112] as const;
@@ -176,6 +188,9 @@ interface Detail {
 
 /** Metres that the noise layer is stretched over: it has to go into `WRAP`, and its jagged features are half a metre. */
 const NOISE_SIZE = 17;
+
+/** What is above the ground has none. */
+const NO_YARD = { concrete: float(0), gravel: float(0), paving: float(0), inside: float(0) };
 
 /** Layer of the texture that is dead leaves, and how far up ground has to face not to be a bank. */
 const LITTER_LAYER = DETAIL_LAYERS.indexOf("litter");
@@ -218,6 +233,9 @@ export class DetailSurfaces {
 	readonly #contact: DataTexture;
 	/** What is painted on roads, as `packStrokes` has it. */
 	readonly #strokes: DataTexture;
+	/** Yards, drives and paths beside buildings, from `buildYardPicture`. */
+	readonly #yards: DataTexture;
+	readonly #hasYards = uniform(0);
 	/** From `swardSheet`, and from `buildTraitPicture`. */
 	readonly #sheet: DataTexture;
 	readonly #traits: DataTexture;
@@ -282,6 +300,10 @@ export class DetailSurfaces {
 		this.#strokes = new DataTexture(none, width, height, RGBAFormat, FloatType);
 		this.#strokes.magFilter = this.#strokes.minFilter = NearestFilter;
 		this.#strokes.needsUpdate = true;
+		const finer = WINDOW * YARD_FINER;
+		this.#yards = new DataTexture(new Uint8Array(finer * finer * 4), finer, finer);
+		this.#yards.magFilter = this.#yards.minFilter = LinearFilter;
+		this.#yards.needsUpdate = true;
 		const { size: along } = SHEET;
 		this.#sheet = new DataTexture(new Uint8Array(along * along * 4).fill(128), along, along);
 		this.#sheet.wrapS = this.#sheet.wrapT = RepeatWrapping;
@@ -298,7 +320,8 @@ export class DetailSurfaces {
 	get bytes(): number {
 		const { width, height, depth } = this.#textures.image;
 		const strokes = STROKE_PICTURE.width * STROKE_PICTURE.height * 16;
-		const windows = WINDOW * WINDOW * 4 * SURFACE_PICTURES + CONTACT.size ** 2 + strokes;
+		const yards = (WINDOW * YARD_FINER) ** 2 * 4;
+		const windows = WINDOW * WINDOW * 4 * SURFACE_PICTURES + CONTACT.size ** 2 + strokes + yards;
 		const pattern = (SHEET.size ** 2 * 16) / 3 + TRAIT_PICTURE.size ** 2 * 4;
 		return Math.ceil((width * height * depth * 4 * 4) / 3 + pattern) + windows;
 	}
@@ -319,7 +342,13 @@ export class DetailSurfaces {
 		strokes: Float32Array<ArrayBuffer>,
 		east: number,
 		north: number,
+		yards?: Uint8Array<ArrayBuffer>,
 	): void {
+		this.#hasYards.value = yards ? 1 : 0;
+		if (yards) {
+			this.#yards.image.data = yards;
+			this.#yards.needsUpdate = true;
+		}
 		this.#window.image.data = pixels;
 		this.#window.needsUpdate = true;
 		this.#strokes.image.data = strokes;
@@ -371,6 +400,7 @@ export class DetailSurfaces {
 		this.#window.dispose();
 		this.#contact.dispose();
 		this.#strokes.dispose();
+		this.#yards.dispose();
 		this.#sheet.dispose();
 		this.#traits.dispose();
 	}
@@ -681,6 +711,29 @@ export class DetailSurfaces {
 	}
 
 	/**
+	 * How much of a pixel is hard ground beside a building, how far inside its edge that is in
+	 * metres, and how much of it is concrete, gravel and blocks. `place` is in metres from the
+	 * window's first sample.
+	 */
+	#yard(place: Node<"vec2">, inWindow: Node<"float">) {
+		const samples = place.div(this.#spacing).mul(YARD_FINER).add(0.5);
+		const found = (
+			texture(this.#yards, samples.div(WINDOW * YARD_FINER)).level(
+				int(0),
+			) as unknown as Node<"vec4">
+		).toVar();
+		const inside = found.x
+			.sub(0.5)
+			.mul(2 * YARD_SPAN)
+			.toVar();
+		const blur = positionView.length().mul(0.0012).add(0.012);
+		const much = smoothstep(blur.negate(), blur, inside).mul(this.#hasYards).mul(inWindow).toVar();
+		// Where two sorts meet there is a line between them.
+		const sort = (share: Node<"float">) => smoothstep(0.42, 0.58, share).toVar();
+		return { much, inside, concrete: sort(found.y), gravel: sort(found.z), paving: sort(found.w) };
+	}
+
+	/**
 	 * The ground at the pixel being drawn. `base` gives its colour as it is from
 	 * far away, for an offset in metres that makes the edges between classes ragged,
 	 * and has to put the colour that it reads there through `separate`. It is given the
@@ -739,9 +792,16 @@ export class DetailSurfaces {
 			const earthy = (own ? float(0.4) : plain.z).toVar();
 			/** Metres from the line that a wheel takes along it, below 0 towards its middle. */
 			const wheel = (own ? float(TRACK_REACH) : plain.y.mul(TRACK_REACH).sub(WHEELS)).toVar();
+			const yard = own ? undefined : this.#yard(local, inWindow);
 			const sward = own
 				? undefined
-				: this.#sward(normal, smoothstep(0.3, 0.6, wayShare).mul(inWindow), verge);
+				: this.#sward(
+						normal,
+						smoothstep(0.3, 0.6, wayShare)
+							.mul(inWindow)
+							.max(yard?.much ?? 0),
+						verge,
+					);
 			/** Of the soil here, and where turf is scraped away, how much has the chalk showing. */
 			const sorts = (own?.sorts ?? this.#windowAtLayer(at, 2)).toVar();
 			if (sward) {
@@ -758,9 +818,12 @@ export class DetailSurfaces {
 			// First whether it is a way at all, or beside one there would be a strip that is nothing in
 			// particular, where what grows is in several parts.
 			const onWay = wayShare.greaterThanEqual(wild).toVar();
+			/** A road goes on over whatever is beside it. */
+			const yards = (yard ? select(onWay, float(0), yard.much) : float(0)).toVar();
+			const isYard = yards.greaterThan(0.5).toVar();
 			const isTarmac = onWay.and(shares.z.greaterThanEqual(shares.y)).toVar();
 			const isChalk = onWay.and(shares.z.lessThan(shares.y)).toVar();
-			const isSoil = onWay.not().and(shares.w.greaterThanEqual(shares.x)).toVar();
+			const isSoil = onWay.not().and(isYard.not()).and(shares.w.greaterThanEqual(shares.x)).toVar();
 			/** Of the tarmac here, how much is in good repair. The two grades meet at a joint. */
 			const repair = sorts.x.div(shares.z.max(0.01)).toVar();
 			const good = smoothstep(0.42, 0.58, repair).toVar();
@@ -821,9 +884,10 @@ export class DetailSurfaces {
 								.mul(closed.mul(0.75).add(0.35).min(1)),
 				)
 				.mul(natural)
+				.mul(yards.mul(0.85).oneMinus())
 				.toVar();
-			const isLitter = onWay.not().and(litter.greaterThan(0.35)).toVar();
-			const layer = select(
+			const isLitter = onWay.not().and(isYard.not()).and(litter.greaterThan(0.35)).toVar();
+			const underfoot = select(
 				isLitter,
 				int(LITTER_LAYER),
 				select(
@@ -835,6 +899,11 @@ export class DetailSurfaces {
 						select(isSoil, select(chalky.greaterThan(0.5), int(1), int(3)), int(0)),
 					),
 				),
+			);
+			const layer = (
+				yard
+					? select(isYard, select(yard.gravel.greaterThan(0.5), int(1), int(2)), underfoot)
+					: underfoot
 			).toVar();
 			// A texture laid from above is drawn out on a bank, so a steep one has it from the side.
 			const sideways = abs(normal.x).greaterThan(abs(normal.z)).toVar();
@@ -873,9 +942,13 @@ export class DetailSurfaces {
 			).toVar();
 			const soft = mix(0.12, 0.03, clean).toVar();
 			const amount = select(
-				isLitter,
-				smoothstep(0, 0.12, litter.sub(0.35)),
-				smoothstep(soft.negate(), soft, over),
+				isYard,
+				float(1),
+				select(
+					isLitter,
+					smoothstep(0, 0.12, litter.sub(0.35)),
+					smoothstep(soft.negate(), soft, over),
+				),
 			)
 				.mul(near)
 				.toVar();
@@ -939,6 +1012,21 @@ export class DetailSurfaces {
 				.mul(deep)
 				.toVar();
 
+			if (yard) {
+				const { concrete, gravel, paving, inside } = yard;
+				const made = mix(
+					mix(mix(YARD_TARMAC, YARD_CONCRETE, concrete), YARD_GRAVEL, gravel),
+					YARD_PAVING,
+					paving,
+				);
+				// Stained and mended, and greener in the corners that nobody uses.
+				const stain = noise.w.mul(0.2).add(noise.z.mul(0.12)).add(1);
+				const edging = smoothstep(EDGING + 0.02, EDGING - 0.01, inside)
+					.mul(gravel.oneMinus())
+					.mul(smoothstep(60, 25, positionView.length()));
+				picture.assign(mix(picture, mix(made.mul(stain), YARD_EDGING, edging.mul(0.75)), yards));
+			}
+
 			const lined = smoothstep(LINES_FADE[1], LINES_FADE[0], positionView.length())
 				.mul(inWindow)
 				.toVar();
@@ -963,10 +1051,55 @@ export class DetailSurfaces {
 				.add(0.15);
 			// Further off there is nothing of it to see.
 			If(amount.greaterThan(0), () => {
-				If(isLitter, () => {
-					bump.assign(0.5);
-					close.assign(picture);
+				If(isYard, () => {
+					const { concrete, gravel, paving, inside } = yard ?? NO_YARD;
+					const pixel = abs(right).add(abs(up)).toVar();
+					/** How much of a pixel is a joint between things this far apart. */
+					const joint = (at: Node<"float">, apart: number, wide: number, blur: Node<"float">) =>
+						smoothstep(
+							blur.add(wide),
+							float(wide).mul(0.4),
+							abs(at.div(apart).fract().sub(0.5)).sub(0.5).negate().mul(apart),
+						).mul(smoothstep(apart * 0.5, apart * 0.12, blur));
+					const slabs = joint(place.x, SLAB, 0.014, pixel.x)
+						.max(joint(place.y, SLAB, 0.014, pixel.y))
+						.mul(concrete);
+					const row = place.y.div(BLOCK[1]).floor();
+					const along = place.x.add(row.mul(BLOCK[0] / 2));
+					const fine = smoothstep(0.05, 0.015, pixel.x.max(pixel.y)).toVar();
+					const blocks = joint(along, BLOCK[0], 0.006, pixel.x)
+						.max(joint(place.y, BLOCK[1], 0.006, pixel.y))
+						.mul(fine)
+						.mul(paving);
+					const each = hash(along.div(BLOCK[0]).floor().add(row.mul(5120)).add(4096))
+						.sub(0.5)
+						.mul(0.34)
+						.mul(fine)
+						.mul(paving);
+					const grain = mix(float(0.5), float(0.95), gravel).mul(paving.mul(0.4).oneMinus());
+					const stones = mix(vec3(1), vec3(0.72, 0.72, 0.76), mark.mul(gravel).mul(0.6));
+					// Weeds and moss come up at the edges and along the joints.
+					const weeds = smoothstep(0.55, 0, inside.add(noise.y.mul(0.5)))
+						.mul(smoothstep(-0.1, 0.35, noise.x.add(light)))
+						.mul(0.4);
+					close.assign(
+						mix(
+							picture
+								.mul(light.mul(grain).add(1))
+								.mul(stones)
+								.mul(each.add(1))
+								.mul(slabs.mul(0.5).oneMinus())
+								.mul(blocks.mul(0.45).oneMinus()),
+							SHADED_GRASS,
+							weeds,
+						),
+					);
+					bump.assign(mix(float(0.14), float(0.34), gravel));
 				})
+					.ElseIf(isLitter, () => {
+						bump.assign(0.5);
+						close.assign(picture);
+					})
 					.ElseIf(isChalk, () => {
 						// Two ruts, worn smooth, where wheels go either side of the middle. They are wider, deeper
 						// and wetter in some places than in others.

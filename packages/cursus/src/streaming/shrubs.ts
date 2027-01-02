@@ -140,6 +140,41 @@ export const SHRUBS = {
 		lean: 0.02,
 		bark: [0.13, 0.13, 0.115],
 	},
+	/** Clipped box and the like, in a garden. */
+	box: {
+		...plain,
+		picture: "broad",
+		wide: 0.56,
+		widest: 0.42,
+		bare: 0,
+		sprays: 24,
+		spray: 0.11,
+		leaves: [
+			[0.04, 0.085, 0.022],
+			[0.075, 0.14, 0.032],
+		],
+		stems: 2,
+		thick: 0.014,
+		lean: 0.1,
+	},
+	/** Roses, lavender and whatever else flowers in a bed. */
+	rose: {
+		...plain,
+		picture: "thorn",
+		wide: 0.6,
+		widest: 0.6,
+		bare: 0.1,
+		sprays: 13,
+		spray: 0.13,
+		leaves: [
+			[0.065, 0.12, 0.034],
+			[0.1, 0.17, 0.05],
+		],
+		flowers: { share: 0.24, colour: [0.5, 0.16, 0.24] },
+		stems: 5,
+		thick: 0.009,
+		lean: 0.5,
+	},
 	/** An ash or a sycamore that has come up in the shade, thin and reaching. */
 	sapling: {
 		...plain,

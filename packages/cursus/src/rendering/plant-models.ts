@@ -12,6 +12,8 @@ export const KITES = 12;
 export const CORNER_PIXELS = 3;
 /** What marks the kites of a solid: see `createPlantModels`. */
 export const SOLID = 0.75;
+/** What marks those of something stiff that has a colour of its own, as a stone. */
+export const STIFF = 0.25;
 
 type Vector = readonly [x: number, y: number, z: number];
 
@@ -28,6 +30,8 @@ interface Kite {
 	shift?: Vector;
 	/** Part of something solid, which has the grass's colour but is no blade of it. */
 	solid?: boolean;
+	/** It does not bend or widen. */
+	stiff?: boolean;
 }
 
 const STALK = "#7d9a4a";
@@ -423,6 +427,33 @@ function anthill(): Kite[] {
 	});
 }
 
+/** A slab with a round top. Each face is a kite, with two of its corners out to the sides. */
+function headstone(): Kite[] {
+	const [half, thick, shoulder] = [0.29, 0.055, 0.8];
+	const quad = (a: Vector, b: Vector, c: Vector, colour: string): Kite => {
+		// From one corner to the one across from it, by way of the other two.
+		const middle = a.map((each, n) => (each + c[n]!) / 2) as unknown as Vector;
+		const side = b.map((each, n) => each - middle[n]!) as unknown as Vector;
+		return { base: a, middle, tip: c, side, colour, stiff: true };
+	};
+	const face = (z: number, colour: string) => [
+		quad([-half, -0.15, z], [half, -0.15, z], [half, shoulder, z], colour),
+		quad([-half, shoulder, z], [half, shoulder, z], [half * 0.9, 1.02, z], colour),
+	];
+	const edge = (x: number, colour: string) =>
+		quad([x, -0.15, -thick], [x, -0.15, thick], [x, shoulder, thick], colour);
+	const [front, back] = [face(thick, "#8f8c7e"), face(-thick, "#7f7d70")];
+	return [
+		...front,
+		...back,
+		edge(-half, "#716f63"),
+		edge(half, "#98958a"),
+		quad([-half, shoulder, -thick], [-half, shoulder, thick], [0, 1.0, thick], "#9c9a8d"),
+		quad([half, shoulder, -thick], [half, shoulder, thick], [0, 1.0, thick], "#9c9a8d"),
+		...Array.from({ length: KITES - 8 }, () => edge(-half, "#716f63")),
+	];
+}
+
 const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 	turf: () => grass(1, { spread: 1.7, lean: 0.7, width: 0.046, droop: 0.3, dead: 0.16 }),
 	turfOpen: () => grass(2, { spread: 2, lean: 1, width: 0.04, droop: 0.5, dead: 0.25 }),
@@ -506,6 +537,7 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 	thistle,
 	dock,
 	branch,
+	headstone,
 };
 
 /** What the colour of the grass is multiplied by at one corner of a kite, from the side that it is on. */
@@ -524,7 +556,8 @@ function lower(kite: Kite): Kite {
  * kite, in the order of base, two sides and tip, has three pixels: the place on
  * the kite's spine and how far up the plant it is; the way out to its side; and
  * its colour in linear light, with 1 after it if it is to multiply the grass's, or
- * `SOLID` if it is to be that but is not a blade.
+ * `SOLID` if it is to be that but is not a blade. `STIFF` is for a colour of its own on
+ * something that does not bend.
  */
 export function createPlantModels(): DataTexture {
 	const width = KITES * 4 * CORNER_PIXELS;
@@ -545,7 +578,7 @@ export function createPlantModels(): DataTexture {
 				pixels.set(
 					kite.colour === undefined
 						? [...folded(kite, way), kite.solid ? SOLID : 1]
-						: [colour.r, colour.g, colour.b, 0],
+						: [colour.r, colour.g, colour.b, kite.stiff ? STIFF : 0],
 					at + 8,
 				);
 			}

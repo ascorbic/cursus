@@ -40,7 +40,7 @@ import { type CoverData, countWithin, FADE_START } from "../streaming/ground-cov
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { DRAW_ORDER } from "./draw-order.ts";
 import { groundShade } from "./material.ts";
-import { CORNER_PIXELS, createPlantModels, KITES, SOLID } from "./plant-models.ts";
+import { CORNER_PIXELS, createPlantModels, KITES, SOLID, STIFF } from "./plant-models.ts";
 import { releaseValues } from "./release.ts";
 import { quickShadows } from "./shadow-filters.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
@@ -275,15 +275,16 @@ function createCoverMaterial(
 		);
 	// There are fewer plants further away, so their leaves are wider, to cover as much.
 	const solid = tint.w.greaterThan(0.5).and(tint.w.lessThan((1 + SOLID) / 2));
+	const stiff = solid.or(tint.w.greaterThan(STIFF / 2).and(tint.w.lessThan(0.5)));
 	const width = select(
-		solid,
+		stiff,
 		float(1),
 		select(tint.w.greaterThan(0.5), distance.mul(0.07).add(1), distance.mul(0.035).add(1)),
 	);
 	const gone = smoothstep(HALVES.from, HALVES.to, far);
 	const halved = select(
 		positionGeometry.x.lessThan((KITES / 2) * 4 - 0.5),
-		gone.mul(HALVES.wider).add(1),
+		select(stiff, float(1), gone.mul(HALVES.wider).add(1)),
 		gone.oneMinus(),
 	);
 	const shape = turned(spine.xyz.add(side.xyz.mul(width).mul(halved))).mul(size);
@@ -292,10 +293,10 @@ function createCoverMaterial(
 	const front = gustFront(root, origin);
 	// Tall grass gives way to a gust, and short turf hardly moves.
 	const gives = smoothstep(0.15, 0.6, size).mul(front);
-	const loose = select(solid, float(0), spine.y.mul(size));
+	const loose = select(stiff, float(0), spine.y.mul(size));
 	const sway = spine.y.mul(loose).mul(gust.mul(0.09).add(0.05).add(gives.mul(0.3)));
 	// Each leans a way of its own.
-	const lean = loose.mul(0.35);
+	const lean = select(solid, float(0), spine.y.mul(size)).mul(0.35);
 	const up = sqrt(float(1).sub(slope.xy.dot(slope.xy)).max(0.05));
 	const x = shape.x.add(sway).add(lean.mul(slope.z.sub(0.5)));
 	const z = shape.z.add(sway.mul(0.5)).add(lean.mul(slope.w.sub(0.5)));

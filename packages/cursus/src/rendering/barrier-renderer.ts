@@ -58,6 +58,11 @@ interface Hull {
 	bytes: number;
 }
 
+/** The boundaries of gardens in one chunk, a hull for each square that has any. */
+interface Gardens {
+	hulls: Hull[];
+}
+
 interface Part {
 	mesh: Mesh<InstancedBufferGeometry, MeshLambertNodeMaterial>;
 	counts: Uint32Array;
@@ -96,6 +101,7 @@ export class BarrierRenderer {
 	readonly #pieceMaterial: MeshLambertNodeMaterial;
 	#leafMaterials: TwoSteps | undefined;
 	readonly #hulls = new Map<LayerChunk<VectorChunkData>, Hull | undefined>();
+	readonly #gardens = new Map<LayerChunk<VectorChunkData>, Gardens>();
 	readonly #patches = new Map<string, Patch>();
 	readonly #uploads = new FrameBudget(256 * 2 ** 10);
 	readonly #quad = quad();
@@ -139,7 +145,9 @@ export class BarrierRenderer {
 	setTier(tier: DetailTier["barriers"] | undefined, jobs?: JobRunner): void {
 		this.#tier = tier;
 		this.#jobs = jobs;
-		if (!tier) for (const key of this.#patches.keys()) this.#dropPatch(key);
+		if (tier) return;
+		for (const key of this.#patches.keys()) this.#dropPatch(key);
+		for (const chunk of this.#gardens.keys()) this.#dropGardens(chunk);
 	}
 
 	/** Gives hedges their leaves. Until then they have none. */
@@ -168,6 +176,7 @@ export class BarrierRenderer {
 		this.#origin.value.set(originEast, originNorth);
 		this.#uploads.beginFrame();
 		this.#drawHulls();
+		this.#drawGardens(eye);
 		const reach = this.#tier && this.#jobs ? this.#tier.reach : 0;
 		this.#reach.value = this.#leafMaterials ? reach : 0;
 		if (eye && reach > 0) this.#drawPatches(eye, reach);
@@ -177,6 +186,7 @@ export class BarrierRenderer {
 	dispose(): void {
 		this.#disposed = true;
 		for (const key of this.#patches.keys()) this.#dropPatch(key);
+		for (const chunk of this.#gardens.keys()) this.#dropGardens(chunk);
 		for (const hull of this.#hulls.values()) this.#dropHull(hull);
 		this.#hulls.clear();
 		this.#quad.dispose();
@@ -212,6 +222,49 @@ export class BarrierRenderer {
 			stats.hullTriangles += index.count / 3;
 			this.#place(mesh, chunk, 0, 0);
 		}
+	}
+
+	/** What is around gardens, which is invented, so there is none of it without a tier. */
+	#drawGardens(eye?: { easting: number; northing: number }): void {
+		const gardens = this.#tier?.gardens;
+		const { vectors } = this.#features;
+		const reach = gardens?.reach ?? 0;
+		for (const chunk of this.#gardens.keys()) {
+			if (chunk.data === undefined || chunk.distance > reach + 2 * SLACK) this.#dropGardens(chunk);
+		}
+		if (!gardens || !eye) return;
+		for (const chunk of vectors.loaded) {
+			const squares = chunk.data!.gardens;
+			if (squares.length === 0 || chunk.distance > reach) continue;
+			let made = this.#gardens.get(chunk);
+			if (!made) this.#gardens.set(chunk, (made = { hulls: [] }));
+			while (made.hulls.length < squares.length) {
+				const next = squares[made.hulls.length]!;
+				if (!this.#uploads.take(bytesOf(next))) {
+					this.#stats.waiting++;
+					break;
+				}
+				made.hulls.push(this.#createHull(next));
+			}
+			const { grid } = vectors;
+			const x = eye.easting - grid.toEasting(chunk.x, 0);
+			const y = eye.northing - grid.toNorthing(chunk.y, 0);
+			for (const { mesh, near, far } of made.hulls) {
+				const { center, radius } = mesh.geometry.boundingSphere!;
+				const away = Math.max(0, Math.hypot(center.x - x, center.z + y) - radius);
+				mesh.visible = away < reach || this.#fresh.includes(mesh);
+				if (!mesh.visible) continue;
+				const index = away < gardens.near ? near : far;
+				if (mesh.geometry.index !== index) mesh.geometry.setIndex(index);
+				this.#stats.hullTriangles += index.count / 3;
+				this.#place(mesh, chunk, 0, 0);
+			}
+		}
+	}
+
+	#dropGardens(chunk: LayerChunk<VectorChunkData>): void {
+		for (const hull of this.#gardens.get(chunk)?.hulls ?? []) this.#dropHull(hull);
+		this.#gardens.delete(chunk);
 	}
 
 	#place(mesh: Mesh, { x, y }: { x: number; y: number }, east: number, north: number): void {

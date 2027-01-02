@@ -7,6 +7,7 @@ import { type Monuments, mownAt, NUMBERS, VERGE_REACH } from "./sward.ts";
 import type { OpenRange } from "./open-range.ts";
 import { joinRoads, type Point, type RoadInput } from "./roads.ts";
 import { buildTrackField, inSplay, isGrass, type TrackMouth, trackMouths } from "./tracks.ts";
+import { buildYardPicture, type PackedYards } from "./yard-picture.ts";
 
 export interface GroundSurfaceInput extends Omit<
 	SurfaceInput,
@@ -28,6 +29,8 @@ export interface GroundSurfaceInput extends Omit<
 	verged: Uint8Array<ArrayBuffer>;
 	/** Stones within `MOWN` of the square, in metres from its south-west sample. */
 	monuments: Monuments;
+	/** From `packYards`, from its south-west sample, if there is hard ground beside buildings. */
+	yards?: PackedYards | undefined;
 }
 
 /** What the ground near the viewer is made of, for its material and for what grows on it. */
@@ -39,6 +42,8 @@ export interface GroundSurfaces {
 	setting: Setting;
 	/** Pavements, which stand above the road, if it is known how high the ground is. */
 	pavements?: RoadMeshData | undefined;
+	/** From `buildYardPicture`, if there is any. */
+	yards?: Uint8Array<ArrayBuffer> | undefined;
 }
 
 /** What `GroundSurfaceInput.sorts` says of a class. */
@@ -46,6 +51,16 @@ export const SORT = { sealed: 1, builtUp: 2, woodland: 3, track: 4 } as const;
 
 /** Works out everything about a square of ground that is drawn close up. Meant to run in a worker. */
 export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
+	const found = withoutYards(input);
+	const yards = buildYardPicture(input.yards, input.size, input.spacing);
+	if (!yards) return found;
+	// Nothing grows on hard ground, and little right at its edge.
+	const { edge } = found.setting;
+	for (let k = 0; k < edge.length; k++) edge[k] = Math.min(edge[k]!, yards.edge[k]! + 0.05);
+	return { ...found, yards: yards.pixels };
+}
+
+function withoutYards(input: GroundSurfaceInput): GroundSurfaces {
 	const { size, spacing, ways, sorts, crowns, verged, monuments } = input;
 	let { codes } = input;
 	const closed = crowns?.length ? buildCanopy(crowns, size) : undefined;

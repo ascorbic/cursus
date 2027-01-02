@@ -153,6 +153,7 @@ describe("FeatureIndex", () => {
 			decks: [],
 			sites: [],
 			waters: [],
+			yards: [],
 			ways: [{ ...way, part: 2 }],
 		});
 		expect(index.wayLines(index.get(TRACK)!)).toHaveLength(2);
@@ -176,6 +177,7 @@ describe("FeatureIndex", () => {
 			decks: [],
 			sites: [],
 			waters: [],
+			yards: [],
 			ways: [],
 		};
 		index.add(29, 7, north);

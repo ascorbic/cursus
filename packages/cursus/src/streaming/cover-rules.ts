@@ -1,3 +1,4 @@
+import { forClass } from "../data/classes.ts";
 import type { GroundClass } from "../data/manifest.ts";
 import { type TraitTable, traitTable } from "./ground-traits.ts";
 import type { ShrubRule } from "./shrubs.ts";
@@ -29,6 +30,7 @@ export const PLANTS = [
 	"thistle",
 	"dock",
 	"branch",
+	"headstone",
 ] as const;
 
 export type Plant = (typeof PLANTS)[number];
@@ -235,6 +237,53 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 		flowers: [{ plant: "daisy", density: 5, height: [0.04, 0.07] }],
 		clumps: [],
 	},
+	garden: {
+		plants: ["turf"],
+		density: 34,
+		height: [0.025, 0.055],
+		dry: 0.02,
+		flowers: [{ plant: "daisy", density: 5, height: [0.035, 0.06] }],
+		clumps: [],
+		shrubs: [
+			{ shrub: "box", density: 0.004, height: [0.5, 1.2] },
+			{ shrub: "rose", density: 0.004, height: [0.5, 1.1] },
+			{ shrub: "hazel", density: 0.0012, height: [1.6, 2.8] },
+		],
+	},
+	flower_bed: {
+		plants: ["herb", "herb", "fern", "tuftOpen"],
+		density: 15,
+		height: [0.14, 0.34],
+		dry: 0,
+		flowers: [
+			{ plant: "oxeye", density: 7, height: [0.25, 0.42] },
+			{ plant: "cowslip", density: 7, height: [0.16, 0.3] },
+			{ plant: "bluebell", density: 8, height: [0.2, 0.34] },
+			{ plant: "buttercup", density: 5, height: [0.2, 0.4] },
+		],
+		clumps: [{ plant: "herb", density: 0.9, height: [0.25, 0.5] }],
+		shrubs: [
+			{ shrub: "rose", density: 0.16, height: [0.5, 1.15] },
+			{ shrub: "box", density: 0.11, height: [0.4, 0.95] },
+		],
+	},
+	// Mown a few times in a summer, around stones that lean.
+	churchyard: {
+		plants: ["tuft", "turf"],
+		density: 40,
+		height: [0.07, 0.15],
+		tall: { plants: ["tuft", "tuftOpen"], density: 38, height: [0.16, 0.3] },
+		dry: 0.15,
+		flowers: [
+			{ plant: "daisy", density: 6, height: [0.05, 0.09] },
+			{ plant: "cowslip", density: 3, height: [0.12, 0.2] },
+			{ plant: "buttercup", density: 3, height: [0.14, 0.26] },
+		],
+		clumps: [
+			{ plant: "headstone", density: 0.085, height: [0.55, 1.15] },
+			{ plant: "tussock", density: 0.06, height: [0.16, 0.28], where: "tall" },
+		],
+	},
 };
 
 /** Chalk grassland on open range: tussocks and upright brome in seed, hardly grazed. */
@@ -328,11 +377,16 @@ export interface CoverTable {
 	sown: readonly boolean[];
 }
 
+/** What grows on a class. Hard ground beside a building is a sort of built-up land, but nothing does there. */
+function ruleOf(entry: GroundClass | undefined): CoverRule | undefined {
+	return entry?.variant?.startsWith("yard_") ? undefined : entry && forClass(entry, COVER_RULES);
+}
+
 export function coverTable(table: Readonly<Record<string, GroundClass>>): CoverTable {
 	const names = Array.from({ length: 256 }, (_, code) => table[String(code)]?.name ?? "");
 	return {
 		// A class that this client does not know is left bare: it might be a surface.
-		rules: names.map((name) => (Object.hasOwn(COVER_RULES, name) ? COVER_RULES[name] : undefined)),
+		rules: Array.from({ length: 256 }, (_, code) => ruleOf(table[String(code)])),
 		openRange: OPEN_RANGE,
 		traits: traitTable(table),
 		verge: VERGE,

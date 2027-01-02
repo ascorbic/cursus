@@ -28,6 +28,7 @@ import {
 	type BarrierMeshData,
 	buildBarrierDetail,
 	buildBarrierMesh,
+	buildGardenMeshes,
 } from "./barrier-mesh.ts";
 import { buildDetailTextures } from "./detail-textures.ts";
 import { buildGroundCover, buildShrubs, type CoverData, type CoverInput } from "./ground-cover.ts";
@@ -37,7 +38,7 @@ import {
 	type GroundSurfaces,
 } from "./ground-surfaces.ts";
 import { buildTraitPicture, type TraitPictureInput } from "./ground-traits.ts";
-import { type BarrierPlan, planBarriers } from "./hedge-styles.ts";
+import { type BarrierPlan, isGarden, planBarriers } from "./hedge-styles.ts";
 import { buildHouseMesh, type HouseMeshData } from "./house-mesh.ts";
 import { buildHouseTextures } from "./house-textures.ts";
 import { buildPlainRoads, type PlainRoadInput, type RoadMeshData } from "./road-mesh.ts";
@@ -56,6 +57,8 @@ export interface VectorChunkData {
 	mesh: SolidMeshData | undefined;
 	/** Its hedges and walls, ready to draw. */
 	barriers: BarrierMeshData | undefined;
+	/** The boundaries of gardens, in squares. */
+	gardens: BarrierMeshData[];
 	/** What is made up about them, for what is drawn near the viewer. */
 	plan: BarrierPlan;
 	/** Its water. */
@@ -151,17 +154,26 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 			const records = decodeVectors(job.input.buffer);
 			const mesh = buildSolidMesh(records, job.input.chunkSize);
 			const plan = planBarriers(records);
-			const barriers = buildBarrierMesh(records.barriers, plan);
+			const standing = records.barriers.flatMap((each, k) => (isGarden(each) ? [] : [k]));
+			const barriers = buildBarrierMesh(
+				standing.map((k) => records.barriers[k]!),
+				{ hedges: standing.map((k) => plan.hedges[k]), gates: [] },
+			);
+			const gardens = buildGardenMeshes(records.barriers, plan);
 			const { lattice } = job.input;
 			const water = lattice && buildWaterMesh(records.waters, lattice);
 			const transfer = [
 				...(mesh ? [mesh.positions, mesh.surfaces, mesh.index] : []),
 				...(water ? [water.positions, water.looks, water.index] : []),
-				...(barriers
-					? [barriers.positions, barriers.surfaces, barriers.looks, barriers.near, barriers.far]
-					: []),
+				...[...(barriers ? [barriers] : []), ...gardens].flatMap((each) => [
+					each.positions,
+					each.surfaces,
+					each.looks,
+					each.near,
+					each.far,
+				]),
 			].map(({ buffer }) => buffer);
-			return { output: { records, mesh, barriers, plan, water }, transfer };
+			return { output: { records, mesh, barriers, gardens, plan, water }, transfer };
 		}
 		case "backdrop": {
 			const { edge, land, layout, cover, lines } = job.input;
@@ -208,9 +220,10 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		}
 		case "surfaces": {
 			const output = buildGroundSurfaces(job.input);
-			const { pictures, strokes, setting } = output;
+			const { pictures, strokes, setting, yards } = output;
 			const transfer = [pictures, strokes, setting.edge, setting.woods];
 			if (setting.splay) transfer.push(setting.splay);
+			if (yards) transfer.push(yards);
 			const shapes = output.pavements ? Object.values(output.pavements) : [];
 			return { output, transfer: [...transfer, ...shapes].map(({ buffer }) => buffer) };
 		}

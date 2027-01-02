@@ -40,6 +40,7 @@ function barrier(kind: string, more: Partial<BarrierRecord> = {}): BarrierRecord
 		heightSource: "measured",
 		form: null,
 		material: null,
+		kind: null,
 		...more,
 	};
 }

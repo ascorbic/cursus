@@ -60,6 +60,12 @@ const BLOSSOM = colour("#cfccba");
 const BLOSSOM_SHADE = colour("#78865b");
 const MORTAR = colour("#827b6e");
 
+/** The brick of a wall of brick and flint, how far apart its bands are, and the share that is brick. */
+const BRICK = colour("#8f5743").mul(0.62);
+const BAND = { every: 0.55, brick: 0.4 } as const;
+/** What is below this is a hedge. */
+const HEDGES_TO = BARRIER_SURFACE.banded / 2;
+
 /** Share of the light that walls and fences give back of what their colours say, as houses have it. */
 const BUILT = 0.62;
 
@@ -115,7 +121,7 @@ export function createBarrierMaterial({
 	);
 	const distance = positionWorld.distance(viewer);
 	const tint = select(
-		kind.lessThan(BARRIER_SURFACE.wall / 2),
+		kind.lessThan(HEDGES_TO),
 		leafColour(look.xyz),
 		look.xyz.mul(look.xyz).mul(BUILT),
 	);
@@ -157,7 +163,23 @@ export function createBarrierMaterial({
 		.mul(0.5)
 		.add(0.75);
 	const courses = smoothstep(45, 12, distance);
-	const wall = mix(tint.mul(mix(float(1), each, courses)), MORTAR, joint.mul(0.6).mul(courses));
+	const laid = mix(tint.mul(mix(float(1), each, courses)), MORTAR, joint.mul(0.6).mul(courses));
+	// Three courses of brick and then a band of flints in mortar, over and over.
+	const band = select(fract(at.y.div(BAND.every)).lessThan(BAND.brick), float(1), float(0));
+	const knapped = cellNoise(vec3(at.x.mul(15), at.y.mul(17), at.z.mul(15)));
+	const flints = mix(MORTAR, tint, smoothstep(0.22, 0.4, knapped)).mul(knapped.mul(0.5).add(0.7));
+	const banded = mix(
+		mix(tint.mul(1.1), flints, courses),
+		mix(BRICK, mix(BRICK.mul(each), MORTAR, joint.mul(0.6)), courses),
+		band,
+	);
+	// What is rendered is streaked below its top, and green at its foot.
+	const plain = tint.mul(mix(float(1), coarse.mul(0.16).add(fine.mul(0.1)).add(0.86), close));
+	const wall = select(
+		kind.lessThan((BARRIER_SURFACE.banded + BARRIER_SURFACE.wall) / 2),
+		banded,
+		select(kind.lessThan((BARRIER_SURFACE.wall + BARRIER_SURFACE.plain) / 2), laid, plain),
+	);
 	// Upright boards, edge to edge.
 	const gap = select(fract(along.div(0.15)).lessThan(0.07), float(0.5), float(1));
 	const plank = cellNoise(vec3(along.div(0.15), 1, 7))
@@ -168,14 +190,14 @@ export function createBarrierMaterial({
 	// As `covered` has it, for each corner.
 	const root = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz.distance(viewer);
 	const bare = select(
-		reach.greaterThan(0).and(surface.w.mul(127).lessThan(BARRIER_SURFACE.wall / 2)),
+		reach.greaterThan(0).and(surface.w.mul(127).lessThan(HEDGES_TO)),
 		smoothstep(reach.mul(0.9), reach.mul(0.35), root),
 		float(0),
 	);
 	material.positionNode = positionGeometry.sub(surface.xyz.mul(bare).mul(INSIDE.in));
 
-	const middle = (BARRIER_SURFACE.wall + BARRIER_SURFACE.boards) / 2;
-	const hedge = kind.lessThan(BARRIER_SURFACE.wall / 2);
+	const middle = (BARRIER_SURFACE.plain + BARRIER_SURFACE.boards) / 2;
+	const hedge = kind.lessThan(HEDGES_TO);
 	material.colorNode = select(hedge, leaves, select(kind.lessThan(middle), wall, boards));
 	// Leaves are not in the shade of those right beside them, as trees' are not.
 	material.receivedShadowPositionNode = positionWorld.add(

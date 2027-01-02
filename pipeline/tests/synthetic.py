@@ -482,6 +482,13 @@ def surface(x: Metres, y: Metres) -> Metres:
     return ground(x, y) + np.where(under_deck, cutting(x, y), 0) + above
 
 
+def intensity(x: Metres, y: Metres) -> Metres:
+    """Bright grass, and a dark yard beside the cottage."""
+    west, south = COTTAGE[0]
+    yard = (x > west - 9) & (x < west - 1) & (y > south) & (y < south + 8)
+    return np.where(yard, 40.0, 120.0)
+
+
 @cache
 def raster_zip(tile: Tile, product: str, shape: Callable[[Metres, Metres], Metres]) -> bytes:
     """A ZIP as the Environment Agency makes them. Nothing outside the place has data."""
@@ -526,6 +533,10 @@ def dtm_key(tile: Tile) -> str:
 
 def dsm_key(tile: Tile) -> str:
     return f"source/ea/national_lidar_programme_first_return_dsm/2021/{tile.ea_name}.zip"
+
+
+def intensity_key(tile: Tile) -> str:
+    return f"source/ea/national_lidar_programme_intensity/2021/{tile.ea_name}.zip"
 
 
 def osm_key(tile: Tile, snapshot: str = SNAPSHOT) -> str:
@@ -645,6 +656,7 @@ def mirror(store: LocalStore) -> None:
     for tile in (WEST, EAST):
         put(store, dtm_key(tile), raster_zip(tile, "DTM", ground))
         put(store, dsm_key(tile), raster_zip(tile, "FZ_DSM", surface))
+        put(store, intensity_key(tile), raster_zip(tile, "Intensity_LZ", intensity))
         for key, body in cover_pages(tile).items():
             put(store, key, json.dumps(body).encode())
     for key, body in heritage_pages().items():

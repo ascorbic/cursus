@@ -299,6 +299,14 @@ const TRAITS_OF: Readonly<Record<string, Traits<number>>> = {
 	// Hardly anything but what `swardColour` knows a ley by.
 	temporary_grass: { ...GRASS, rough: 0.05 },
 	built_up: { ...GRASS, rough: 0.1, flowers: 0.15 },
+	// A lawn that is cut each week, and one that is cut when somebody has the time.
+	garden: { ...GRASS, rough: 0.04, flowers: 0.12 },
+	churchyard: { ...GRASS, rough: 0.45, flowers: 0.5 },
+	yard_tarmac: GRASS,
+	yard_concrete: GRASS,
+	yard_gravel: GRASS,
+	yard_paving: GRASS,
+	flower_bed: GRASS,
 	woodland: { ...GRASS, rough: 0.1 },
 	winter_cereal: CROP,
 	spring_cereal: THIN,

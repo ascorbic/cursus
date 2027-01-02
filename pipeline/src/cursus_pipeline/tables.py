@@ -1041,7 +1041,9 @@ def _check_front(attrs: Mapping[str, object], where: str) -> None:
     front, form = attrs.get("front"), attrs.get("front_form")
     if front is not None and front not in FRONTS:
         raise TableError(f"{where}: {front!r} is not a front: see tables.FRONTS")
-    if form is not None and form not in FRONTS.get(str(front), ()):
+    # An override is checked a field at a time, so the form can come without what it is a form of.
+    forms = [each for known in FRONTS.values() for each in known]
+    if form is not None and form not in (forms if front is None else FRONTS.get(str(front), ())):
         raise TableError(f"{where}: {form!r} is not a form of {front}: see tables.FRONTS")
     for name, known in (
         ("front_material", BARRIER_MATERIALS),

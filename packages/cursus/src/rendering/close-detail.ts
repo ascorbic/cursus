@@ -11,6 +11,8 @@ import { SORT } from "../streaming/ground-surfaces.ts";
 import { ROAD_PART } from "../streaming/road-mesh.ts";
 import { reliefWindow } from "../streaming/relief.ts";
 import { RoadWays } from "../streaming/road-ways.ts";
+import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
+import { type PackedYards, packYards } from "../streaming/yard-picture.ts";
 import { monumentsAround, stonesAround } from "../streaming/stone-contact.ts";
 import { type Monuments, MOWN } from "../streaming/sward.ts";
 import { readGroundWindow } from "../streaming/ground-window.ts";
@@ -494,6 +496,8 @@ export class CloseDetail {
 			? readCrowns(trees, west, south, WINDOW, grid.spacing)
 			: new Float32Array();
 		const ways = made.roads?.around(west, south, (WINDOW - 1) * grid.spacing);
+		const yards =
+			features && yardsAround(features.features.vectors, west, south, WINDOW * grid.spacing);
 		const monuments = this.#monuments(west, south, (WINDOW - 1) * grid.spacing);
 		const range = (this.#openRange ??= readOpenRange(streamer));
 		if (!window || !crowns || !monuments || !range || (made.roads && !ways)) return;
@@ -519,15 +523,16 @@ export class CloseDetail {
 				sorts,
 				crowns,
 				ways,
+				...(yards && { yards }),
 				verged: made.traits.table.verged,
 				monuments: monuments.map(([x, y]) => [x - i * grid.spacing, y - j * grid.spacing]),
 			})
 			.then(
-				({ pictures, strokes, setting, pavements }) => {
+				({ pictures, strokes, setting, pavements, yards: drawn }) => {
 					made.window = { i, j, changes };
 					if (this.#made !== made) return;
 					made.setting = { ...setting, i, j };
-					made.surfaces.setWindow(pictures, strokes, i * grid.spacing, j * grid.spacing);
+					made.surfaces.setWindow(pictures, strokes, i * grid.spacing, j * grid.spacing, drawn);
 					made.pavements?.set(pavements, west, south);
 				},
 				(error: unknown) => {
@@ -595,6 +600,25 @@ export class CloseDetail {
 		made.houses?.dispose();
 		made.surfaces.dispose();
 	}
+}
+
+/** The hard ground beside buildings in a square, if there is any. */
+function yardsAround(
+	{ loaded, grid }: FeatureStreamer["vectors"],
+	west: number,
+	south: number,
+	size: number,
+): PackedYards | undefined {
+	const found: number[] = [];
+	for (const { x, y, data } of loaded) {
+		const { yards } = data!.records;
+		// From the corner of the chunk.
+		const [east, north] = [west - grid.toEasting(x, 0), south - grid.toNorthing(y, 0)];
+		if (yards.length === 0 || east > grid.size || north > grid.size) continue;
+		if (east + size < 0 || north + size < 0) continue;
+		packYards(yards, east, north, size, found);
+	}
+	return found.length > 0 ? new Float32Array(found) : undefined;
 }
 
 /** A square of samples out of a larger one, or `undefined` if that does not have all of it. */

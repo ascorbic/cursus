@@ -26,7 +26,7 @@ export interface HedgeStyle {
 	/** Young leaves in linear light: each hedge is somewhere between the two. */
 	leaves: readonly [Colour, Colour];
 	/** Which of the trees' pictures of leaves it has. */
-	picture: "thorn" | "broad";
+	picture: "thorn" | "broad" | "pine";
 	/** How much of it can be in flower, 0 to 1. */
 	blossom: number;
 }
@@ -124,7 +124,7 @@ export const HEDGE_STYLES = {
 		picture: "broad",
 		blossom: 0,
 	},
-	/** Beech, with its copper leaves of last year among the new ones. */
+	/** Beech in May, which has just pushed off its copper leaves of last year. */
 	beech: {
 		...plain,
 		section: SQUARE,
@@ -132,10 +132,50 @@ export const HEDGE_STYLES = {
 		waves: 0.03,
 		shoots: [0.05, 0.15],
 		leaves: [
-			[0.17, 0.085, 0.04],
-			[0.2, 0.15, 0.055],
+			[0.088, 0.185, 0.028],
+			[0.15, 0.27, 0.046],
 		],
 		picture: "broad",
+		blossom: 0,
+	},
+	/** What is clipped around gardens: small in the leaf, and close. */
+	privet: {
+		...plain,
+		section: SQUARE,
+		lumps: 0.045,
+		waves: 0.025,
+		shoots: [0.05, 0.1],
+		leaves: [
+			[0.052, 0.112, 0.024],
+			[0.088, 0.16, 0.034],
+		],
+		picture: "thorn",
+		blossom: 0,
+	},
+	laurel: {
+		...plain,
+		section: ROUNDED,
+		lumps: 0.1,
+		waves: 0.05,
+		shoots: [0.08, 0.15],
+		leaves: [
+			[0.045, 0.105, 0.02],
+			[0.07, 0.15, 0.028],
+		],
+		picture: "broad",
+		blossom: 0,
+	},
+	conifer: {
+		...plain,
+		section: SQUARE,
+		lumps: 0.06,
+		waves: 0.03,
+		shoots: [0, 0],
+		leaves: [
+			[0.036, 0.072, 0.024],
+			[0.066, 0.1, 0.03],
+		],
+		picture: "pine",
 		blossom: 0,
 	},
 } as const satisfies Readonly<Record<string, HedgeStyle>>;
@@ -171,8 +211,13 @@ const UNCUT = 3.2;
 /** Metres from a building within which a hedge is a garden's. */
 const GARDEN = 18;
 
+/** What is drawn around the plots of buildings, and only near the viewer. */
+export function isGarden({ kind }: Pick<BarrierRecord, "kind">): boolean {
+	return kind === "garden";
+}
+
 /** A number from 0 to 1 that is an ID's own, and the same in every chunk. */
-function chanceOf(id: string): number {
+export function chanceOf(id: string): number {
 	let seed = 2166136261;
 	for (let k = 0; k < id.length; k++) seed = Math.imul(seed ^ id.charCodeAt(k), 16777619);
 	seed = Math.imul(seed ^ (seed >>> 15), 2246822519);
@@ -223,9 +268,9 @@ export function gatesOf(
 	ways: readonly Pick<WayRecord, "line" | "width">[] = [],
 ): Gate[] {
 	const parts = new Map(barriers.map((each) => [`${each.id}/${each.part}`, each]));
-	return barriers.flatMap(({ id, part, line, class: name }) => {
+	return barriers.flatMap(({ id, part, line, class: name, kind }) => {
 		const next = parts.get(`${id}/${part + 1}`);
-		if (!next || name === "barrier.wall") return [];
+		if (!next || name === "barrier.wall" || name === "barrier.gate" || kind) return [];
 		const [a, b] = [line.at(-1)!, next.line[0]!];
 		const across = Math.hypot(b[0] - a[0], b[1] - a[1]);
 		if (across < GATE.least || across > GATE.most) return [];
@@ -259,6 +304,9 @@ export function planBarriers({
 	const reach = GARDEN * 100;
 	const hedges = barriers.map((barrier) => {
 		if (barrier.class !== "barrier.hedge") return undefined;
+		if (barrier.form && Object.hasOwn(HEDGE_STYLES, barrier.form)) {
+			return barrier.form as HedgeName;
+		}
 		const [west, south, east, north] = barrier.bounds;
 		const close = buildings.filter(
 			({ bounds }) =>

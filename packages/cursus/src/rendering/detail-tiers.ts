@@ -53,6 +53,8 @@ export interface DetailTier {
 	barriers: {
 		/** Metres to the furthest leaves on hedges and the furthest fences. */
 		reach: number;
+		/** Metres to the furthest walls, hedges and boards around gardens, and to where they have all their lumps. */
+		gardens: { reach: number; near: number };
 	};
 	shadows: ShadowTier;
 }
@@ -75,7 +77,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		stones: { fine: -Infinity, coarse: 120 },
 		houses: { textureSize: 256, bumps: false },
 		trees: { full: 11, most: 0.4, reach: 90, count: 400 },
-		barriers: { reach: 70 },
+		barriers: { reach: 70, gardens: { reach: 220, near: 60 } },
 		shadows: { cascades: [{ to: 80, leaves: false }], mapSize: 1536 },
 	},
 	high: {
@@ -90,7 +92,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		stones: { fine: 25, coarse: 300 },
 		houses: { textureSize: 512, bumps: true },
 		trees: { full: 19, most: 1, reach: 200, count: 1800 },
-		barriers: { reach: 160 },
+		barriers: { reach: 160, gardens: { reach: 520, near: 140 } },
 		shadows: {
 			cascades: [
 				{ to: 42, leaves: true },

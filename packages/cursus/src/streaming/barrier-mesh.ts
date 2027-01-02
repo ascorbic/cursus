@@ -1,10 +1,13 @@
 import type { BarrierRecord } from "../data/vectors.ts";
 import {
+	type BarrierPlan,
+	chanceOf,
 	type Gate,
 	gatesOf,
 	HEDGE_STYLES,
 	type HedgeName,
 	type HedgeStyle,
+	isGarden,
 	planBarriers,
 	unmeasured,
 } from "./hedge-styles.ts";
@@ -19,7 +22,7 @@ import { scatter, smoothScatter } from "./scatter.ts";
  */
 
 /** What a surface of the mesh is, as a signed byte. */
-export const BARRIER_SURFACE = { hedge: 0, wall: 64, boards: 127 } as const;
+export const BARRIER_SURFACE = { hedge: 0, banded: 44, wall: 64, plain: 84, boards: 127 } as const;
 
 export interface BarrierMeshData {
 	/** x and z are from the chunk's south-west corner; y is above datum. */
@@ -61,9 +64,34 @@ const MATERIALS: Readonly<Record<string, Colour>> = {
 	concrete: [0.36, 0.355, 0.33],
 	flint: [0.25, 0.25, 0.24],
 	metal: [0.2, 0.21, 0.21],
+	render: [0.6, 0.575, 0.5],
 	stone: [0.36, 0.33, 0.27],
 	wood: [0.21, 0.155, 0.1],
 };
+/** What is on top of a garden's wall: how far it stands out, and how thick it is, in metres. */
+const COPING = { out: 0.035, thick: 0.07 } as const;
+/** Of the same, by what the wall is of. Brick is laid on edge, and what rain would spoil has tiles. */
+const TILES: Colour = [0.27, 0.1, 0.06];
+const COPINGS: Readonly<Record<string, Colour>> = {
+	brick: [0.25, 0.1, 0.065],
+	flint: [0.27, 0.105, 0.065],
+	render: TILES,
+	cob: TILES,
+	chalk: TILES,
+	concrete: [0.4, 0.395, 0.37],
+	stone: [0.4, 0.37, 0.31],
+};
+/** Pillars at the ends of some of them: half their width, how much higher they are, and the least length of wall. */
+const PILLAR = { half: 0.17, more: 0.13, least: 2.5, share: 0.55 } as const;
+/** Fences around gardens are brown, grey with age, or stained, and some of pickets are white. */
+const STAINS: readonly Colour[] = [
+	[0.21, 0.155, 0.1],
+	[0.25, 0.215, 0.17],
+	[0.16, 0.1, 0.06],
+	[0.27, 0.17, 0.085],
+];
+const PAINTED: Colour = [0.68, 0.67, 0.62];
+
 /** Brick, flint and cob together from a distance, where nothing says which a wall is. */
 const PLAIN_WALL: Colour = [0.36, 0.27, 0.2];
 
@@ -293,11 +321,100 @@ function addHedge(mesh: Mesh, hedge: BarrierRecord, style: HedgeStyle): void {
 	}
 }
 
+/** What a fence around a garden is stained or painted. */
+function stainOf({ id, form }: BarrierRecord): Colour {
+	const own = chanceOf(id);
+	if (form === "pickets" && own < 0.45) return PAINTED;
+	return STAINS[Math.floor(own * 997) % STAINS.length]!;
+}
+
+/** Which of `BARRIER_SURFACE` a garden's wall has. */
+function courseOf({ material, form }: BarrierRecord): number {
+	if (form === "banded") return BARRIER_SURFACE.banded;
+	return material === "render" || material === "cob" || material === "concrete"
+		? BARRIER_SURFACE.plain
+		: BARRIER_SURFACE.wall;
+}
+
+/** A square post of brick or the like at the end of a wall, with a cap on it. */
+function addPillar(mesh: Mesh, section: Section, surface: number, colour: Colour, cap: Colour) {
+	const [rx, rz] = section.right;
+	const box = (half: number, low: number, high: number, kind: number, of: Colour) => {
+		const corner = (a: number, b: number, y: number) =>
+			[
+				section.x + (rx * a - rz * b) * half,
+				section.ground + y,
+				section.z + (rz * a + rx * b) * half,
+			] as const;
+		const faces = [
+			[1, 0],
+			[0, 1],
+			[-1, 0],
+			[0, -1],
+		] as const;
+		for (const [a, b] of faces) {
+			const normal = [rx * a - rz * b, 0, rz * a + rx * b] as const;
+			const at = (side: number, y: number) =>
+				mesh.add(corner(a - b * side, b + a * side, y), normal, kind, of);
+			const [p, q, r, s] = [at(-1, low), at(-1, high), at(1, high), at(1, low)];
+			for (const index of [mesh.near, mesh.far]) mesh.quad(index, p, q, r, s);
+		}
+		const top = (a: number, b: number) => mesh.add(corner(a, b, high), [0, 1, 0], kind, of);
+		const [p, q, r, s] = [top(-1, -1), top(-1, 1), top(1, 1), top(1, -1)];
+		mesh.quad(mesh.near, p, q, r, s);
+	};
+	const high = section.height + PILLAR.more;
+	box(PILLAR.half, -FOOTING, high, surface, colour);
+	box(PILLAR.half + 0.03, high, high + 0.06, BARRIER_SURFACE.plain, cap);
+}
+
+/** A wall around a garden, with its coping and sometimes pillars at its ends. */
+function addGardenWall(mesh: Mesh, wall: BarrierRecord): void {
+	const surface = courseOf(wall);
+	const material = wall.material ?? "brick";
+	const shade = 0.85 + 0.3 * chanceOf(`${wall.id}/shade`);
+	const tint = (of: Colour) => of.map((each) => Math.min(0.75, each * shade)) as unknown as Colour;
+	const colour = tint(MATERIALS[material] ?? PLAIN_WALL);
+	const cap = tint(COPINGS[material] ?? TILES);
+	const low = { ...wall, heights: wall.heights.map((each) => each - COPING.thick * 100) };
+	addWall(mesh, low, surface, colour);
+	const sections = sectionsOf(wall, 4);
+	let before: number[] | undefined;
+	for (const section of sections) {
+		const [rx, rz] = section.right;
+		const wide = { ...section, half: section.half + COPING.out };
+		const under = 1 - COPING.thick / Math.max(section.height, 0.2);
+		const point = (out: number, up: number, normal: readonly [number, number, number]) =>
+			mesh.add(onOutline(wide, out, up), normal, BARRIER_SURFACE.plain, cap);
+		const here = [
+			point(-1, under, [-rx, 0, -rz]),
+			point(-1, 1, [-rx, 0, -rz]),
+			point(-1, 1, [0, 1, 0]),
+			point(1, 1, [0, 1, 0]),
+			point(1, 1, [rx, 0, rz]),
+			point(1, under, [rx, 0, rz]),
+		];
+		for (const k of before ? [0, 2, 4] : []) {
+			mesh.quad(mesh.near, before![k]!, before![k + 1]!, here[k + 1]!, here[k]!);
+			if (k === 2) mesh.quad(mesh.far, before![k]!, before![k + 1]!, here[k + 1]!, here[k]!);
+		}
+		before = here;
+	}
+	const has = chanceOf(`${wall.id}/pillars`) < PILLAR.share && sections[0]!.height > 0.6;
+	if (!has || sections.at(-1)!.along < PILLAR.least) return;
+	const brick = surface === BARRIER_SURFACE.banded ? tint(MATERIALS.brick!) : colour;
+	const course = surface === BARRIER_SURFACE.banded ? BARRIER_SURFACE.wall : surface;
+	for (const end of [sections[0]!, sections.at(-1)!]) addPillar(mesh, end, course, brick, cap);
+}
+
 /** A wall, or a fence of boards: flat sides, and a flat top. */
-function addWall(mesh: Mesh, wall: BarrierRecord): void {
-	const boards = wall.class === "barrier.fence";
-	const surface = boards ? BARRIER_SURFACE.boards : BARRIER_SURFACE.wall;
-	const colour = MATERIALS[wall.material ?? ""] ?? (boards ? MATERIALS.wood! : PLAIN_WALL);
+function addWall(
+	mesh: Mesh,
+	wall: BarrierRecord,
+	surface: number = wall.class === "barrier.fence" ? BARRIER_SURFACE.boards : BARRIER_SURFACE.wall,
+	colour: Colour = MATERIALS[wall.material ?? ""] ??
+		(wall.class === "barrier.fence" ? MATERIALS.wood! : PLAIN_WALL),
+): void {
 	const sections = sectionsOf(wall, 4);
 	const last = sections.length - 1;
 	let before: number[] | undefined;
@@ -346,9 +463,45 @@ export function buildBarrierMesh(
 	for (const [k, barrier] of barriers.entries()) {
 		const style = HEDGE_STYLES[hedges[k] ?? "trimmed"];
 		if (barrier.class === "barrier.hedge") addHedge(mesh, barrier, style);
-		else if (barrier.class === "barrier.wall" || barrier.form === "boards") addWall(mesh, barrier);
+		else if (isGarden(barrier) && barrier.class === "barrier.wall") addGardenWall(mesh, barrier);
+		else if (isGarden(barrier) && barrier.form === "boards") {
+			addWall(mesh, barrier, BARRIER_SURFACE.boards, stainOf(barrier));
+		} else if (barrier.class === "barrier.wall" || barrier.form === "boards") {
+			addWall(mesh, barrier);
+		}
 	}
 	return mesh.finish();
+}
+
+/** Metres along a side of the squares that the boundaries of gardens are drawn in. */
+export const GARDEN_BLOCK = 256;
+
+/**
+ * The same for the boundaries of gardens, a mesh for each square that has any, as
+ * they are only drawn near the viewer. What is in which goes by its middle.
+ */
+export function buildGardenMeshes(
+	barriers: readonly BarrierRecord[],
+	{ hedges }: BarrierPlan,
+): BarrierMeshData[] {
+	const blocks = new Map<string, number[]>();
+	for (const [k, { bounds }] of barriers.entries()) {
+		if (!isGarden(barriers[k]!)) continue;
+		const [x, y] = [(bounds[0] + bounds[2]) / 200, (bounds[1] + bounds[3]) / 200];
+		const key = `${Math.floor(x / GARDEN_BLOCK)},${Math.floor(y / GARDEN_BLOCK)}`;
+		const block = blocks.get(key);
+		if (block) block.push(k);
+		else blocks.set(key, [k]);
+	}
+	return [...blocks.values()].flatMap((block) => {
+		const plan = { hedges: block.map((k) => hedges[k]), gates: [] };
+		return (
+			buildBarrierMesh(
+				block.map((k) => barriers[k]!),
+				plan,
+			) ?? []
+		);
+	});
 }
 
 // What is drawn only near the viewer.
@@ -373,6 +526,8 @@ const FENCES: Readonly<
 			bar: number;
 			colour: Colour;
 			uprights?: number;
+			/** Half the thickness of those. */
+			upright?: number;
 		}
 	>
 > = {
@@ -391,6 +546,17 @@ const FENCES: Readonly<
 		colour: MATERIALS.concrete!,
 	},
 	rails: { post: 1.9, thick: 0.12, bars: [0.3, 0.6, 0.9], bar: 0.045, colour: MATERIALS.wood! },
+	pickets: {
+		post: 1.8,
+		thick: 0.075,
+		bars: [0.28, 0.76],
+		bar: 0.03,
+		colour: MATERIALS.wood!,
+		uprights: 0.115,
+		upright: 0.024,
+	},
+	/** Close boards have their faces in the mesh, and posts of concrete or of wood between them. */
+	boards: { post: 1.83, thick: 0.1, bars: [0.985], bar: 0.04, colour: MATERIALS.wood! },
 	bars: {
 		post: 2.4,
 		thick: 0.06,
@@ -516,7 +682,16 @@ export function buildBarrierDetail({
 		if (top < north * 100 || south > north * 100 + size) continue;
 		const style = HEDGE_STYLES[hedges[k] ?? "trimmed"];
 		if (barrier.class === "barrier.hedge") spray(barrier, style, inside, leaves, pieces);
-		else if (barrier.class === "barrier.fence" && barrier.form !== "boards") {
+		else if (barrier.class === "barrier.gate") {
+			const [a, b] = [barrier.line[0]!, barrier.line.at(-1)!];
+			if (!inside((a[0] + b[0]) / 200, -(a[1] + b[1]) / 200)) continue;
+			const at = ([x, y, ground]: typeof a) => [x / 100, ground / 100, -y / 100] as const;
+			if (barrier.form === "field") gate(at(a), at(b), pieces);
+			else gardenGate(at(a), at(b), barrier.heights[0]! / 100, stainOf(barrier), pieces);
+		} else if (
+			barrier.class === "barrier.fence" &&
+			(barrier.form !== "boards" || isGarden(barrier))
+		) {
 			fence(barrier, inside, pieces);
 		}
 	}
@@ -722,6 +897,32 @@ function gate(
 	if (!metal) piece(at(0.5, height), at(shut, height * bars[0]), thick * 0.8, colour);
 }
 
+/** A gate for people: a frame with upright pales, hung between two posts. */
+function gardenGate(
+	from: readonly [number, number, number],
+	end: readonly [number, number, number],
+	height: number,
+	colour: Colour,
+	to: Instance[],
+): void {
+	const at = (share: number, up: number) => [
+		from[0] + (end[0] - from[0]) * share,
+		from[1] + (end[1] - from[1]) * share + up,
+		from[2] + (end[2] - from[2]) * share,
+	];
+	const piece = (a: number[], b: number[], half: number, rank: number) =>
+		to.push({ rank, first: [...a, half], second: [...b, rank], look: look(colour) });
+	for (const share of [0.03, 0.97]) piece(at(share, -FOOTING), at(share, height + 0.12), 0.05, 0);
+	for (const up of [0.22, 0.78]) piece(at(0.08, height * up), at(0.92, height * up), 0.022, 0.1);
+	const pales = 7;
+	for (let k = 0; k < pales; k++) {
+		const share = 0.1 + (0.8 * k) / (pales - 1);
+		// A little higher in the middle.
+		const high = height * (0.94 + 0.08 * (1 - Math.abs((2 * k) / (pales - 1) - 1)));
+		piece(at(share, 0.07), at(share, high), 0.024, 0.2);
+	}
+}
+
 function fence(
 	record: BarrierRecord,
 	inside: (x: number, z: number) => boolean,
@@ -730,7 +931,15 @@ function fence(
 	const made = FENCES[record.form ?? "wire"] ?? FENCES.wire!;
 	const wood = made.colour === MATERIALS.wood;
 	const own = record.material === null ? undefined : MATERIALS[record.material];
-	const colour = own && own !== MATERIALS.wood ? own : wood ? WEATHERED : made.colour;
+	const garden = isGarden(record);
+	const colour =
+		own && own !== MATERIALS.wood
+			? own
+			: wood
+				? garden
+					? stainOf(record)
+					: WEATHERED
+				: made.colour;
 	const thin = made.bar < 0.01;
 	const sections = sectionsOf(record, made.post);
 	const piece = (
@@ -749,15 +958,15 @@ function fence(
 		const after = sections[n + 1];
 		const turn = before ? before.right[0] * post.right[0] + before.right[1] * post.right[1] : 0;
 		const strains = wood && thin && (!before || !after || turn < STRAINER.turn);
-		const lean = strains ? 0.03 : wood ? 0.19 : 0.01;
-		const more = strains ? 0.16 : (random(1) - 0.3) * (wood ? 0.16 : 0.03);
+		const lean = strains ? 0.03 : garden ? 0.015 : wood ? 0.19 : 0.01;
+		const more = strains ? 0.16 : (random(1) - 0.3) * (wood && !garden ? 0.16 : 0.03);
 		const top = [
 			post.x + (random(0) - 0.5) * lean,
 			post.ground + post.height * (1.05 + more),
 			post.z + (random(2) - 0.5) * lean,
 		];
 		// Some have been replaced and are still pale, and others are nearly black.
-		const shade = wood ? 0.5 + 0.85 * random(3) : 0.85 + 0.3 * random(3);
+		const shade = wood && !garden ? 0.5 + 0.85 * random(3) : 0.85 + 0.3 * random(3);
 		const warm = wood ? 0.1 * (random(4) - 0.5) : 0;
 		const tint = colour.map(
 			(each, axis) => each * shade * (1 + warm * (1 - axis)),
@@ -791,7 +1000,7 @@ function fence(
 			const t = k / uprights;
 			const place = (share: number) =>
 				at(post, share).map((each, axis) => each + (at(next, share)[axis]! - each) * t);
-			piece(place(0.05), place(1), 0.009, colour, 0.7);
+			piece(place(0.05), place(1), made.upright ?? 0.009, colour, made.upright ? 0.3 : 0.7);
 		}
 	}
 }

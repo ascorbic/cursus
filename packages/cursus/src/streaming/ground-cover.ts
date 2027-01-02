@@ -141,7 +141,7 @@ export function reachOf(rank: number): number {
 
 /** The same for clumps, of which more are there far off, and nearly all of the largest. */
 function clumpReach(rank: number, plant: Plant): number {
-	return plant === "anthill" ? 1 - 0.5 * rank : 1 - rank ** (1 / 1.3);
+	return plant === "anthill" || plant === "headstone" ? 1 - 0.5 * rank : 1 - rank ** (1 / 1.3);
 }
 
 /** Share of its reach at which a plant starts to shrink. */
@@ -397,7 +397,11 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			reach,
 			sample: at(Math.round(x), Math.round(y)),
 			dry,
-			turn: scatter(cellX, cellY, salt + 2),
+			// The dead face east.
+			turn:
+				plant === "headstone"
+					? 0.235 + 0.03 * scatter(cellX, cellY, salt + 2)
+					: scatter(cellX, cellY, salt + 2),
 			first: scatter(cellX, cellY, salt + 3),
 			second: scatter(cellX, cellY, salt + 4),
 			colour: colour as Sown["colour"],
@@ -742,7 +746,11 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 							);
 						}
 					}
-					add(x, y, height, plant, look, rule.dry, reach, cellX, cellY, 500, 1);
+					// Graves are in rows, more or less.
+					const row = GRAVES / spacing;
+					const across =
+						plant === "headstone" ? Math.round((west + x) / row) * row - west + (x % 0.3) : x;
+					add(across, y, height, plant, look, rule.dry, reach, cellX, cellY, 500, 1);
 					break;
 				}
 			}
@@ -807,6 +815,8 @@ function besideRoads(
 /** Plants of turf on an anthill, which are only there close to the viewer, and how wide one is for its height. */
 const ANTHILL_TURF = 72;
 export const ANTHILL_WIDE = 1.8;
+/** Metres between rows of graves. */
+const GRAVES = 2.6;
 /** Metres from the middle of a tree within which there are no bushes. */
 const TRUNK = 1;
 /** Samples around one that tell whether it is near the edge of its class. */
@@ -904,6 +914,9 @@ const SURFACE_OF: Readonly<
 	rough_grassland: { turf: 1 },
 	scrub: { turf: 1 },
 	built_up: { turf: 1 },
+	garden: { turf: 1 },
+	churchyard: { turf: 1 },
+	flower_bed: { soil: 1 },
 	woodland: { turf: 0.6, soil: 0.4, leafy: 1 },
 	oilseed_rape: { soil: 1 },
 	winter_cereal: { soil: 1 },

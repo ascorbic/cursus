@@ -1,0 +1,1764 @@
+{
+	"overrides": [
+		{
+			"feature": "f_0044bf8eca5d5be5",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge; lawn. Seen in Mapillary 335062478028924 (2020-08-11)."
+		},
+		{
+			"feature": "f_0342b83aafe31252",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 989418898466474 (2020-08-11), 4099590603455783 (2020-08-11)."
+		},
+		{
+			"feature": "f_04008447ce859de3",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: white wall with a brick top. Seen in Mapillary 302073544805050 (2020-09-05), 1168031438383749 (2025-02-22)."
+		},
+		{
+			"feature": "f_06084beab4abb7f7",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_over": "hedge",
+				"attrs.front_height": 0.7
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: hedge and paling fence on a brick wall. Seen in Mapillary 1794137324763643 (2025-03-26), 667181095668839 (2025-03-26)."
+		},
+		{
+			"feature": "f_070e8de37b8d6e47",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: clipped hedge. Seen in Mapillary 1111549277653506 (2025-03-26), 1001972111430573 (2025-03-26)."
+		},
+		{
+			"feature": "f_079fd27f413de6a8",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1291940472211039 (2024-07-04)."
+		},
+		{
+			"feature": "f_082064d5a848e4b6",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 1352074299148466 (2025-02-22)."
+		},
+		{
+			"feature": "f_0a0f540e33b87296",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone",
+				"attrs.front_over": "hedge",
+				"attrs.front_height": 0.8
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: hedge; stone wall. Seen in Mapillary 314191203591045 (2020-01-25), 821432875166652 (2020-01-25)."
+		},
+		{
+			"feature": "f_0ce8d38c526a0ebc",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "pickets"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: picket fence. Seen in Mapillary 29885452394387375 (2025-03-26), 1051796850091853 (2025-02-22)."
+		},
+		{
+			"feature": "f_0f57e4f4075df8b3",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: stone wall. Seen in Mapillary 1725199044331824 (2020-01-25)."
+		},
+		{
+			"feature": "f_0f6b335912e4fed7",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 639077592069235 (2025-03-26), 679882594379849 (2025-03-26)."
+		},
+		{
+			"feature": "f_11b8aaa35a312492",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 989164917507367 (2026-07-04)."
+		},
+		{
+			"feature": "f_1331019e64ccb786",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 690847068325352 (2020-08-11), 374547640608845 (2020-08-11)."
+		},
+		{
+			"feature": "f_13db5f748fb19b8a",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_height": 0.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: low brick and block wall. Seen in Mapillary 1791283458113357 (2025-03-26), 1177179171079253 (2025-02-22)."
+		},
+		{
+			"feature": "f_13ddc7c1b87104c4",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1203139524517950 (2025-03-26)."
+		},
+		{
+			"feature": "f_13e6c5a43041ddc5",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1838377173736398 (2025-10-12), 1522324095566936 (2025-10-12)."
+		},
+		{
+			"feature": "f_14c66fc64405dc29",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_height": 0.7
+			},
+			"digest": "420787819409fb6d111375178e28514034af38ef2ccb10a1245ccbbcb0b4a6b5",
+			"note": "Along the front: rail fence and low wall. Seen in Mapillary 1169965831264198 (2025-03-26)."
+		},
+		{
+			"feature": "f_198efdc22ab8a507",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 477296463540698 (2020-01-25)."
+		},
+		{
+			"feature": "f_1c7c989da9aeb1fd",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 765946510978668 (2015-09-25)."
+		},
+		{
+			"feature": "f_1d45bfd711913cf1",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: pink wall. Seen in Mapillary 309311247233731 (2020-01-25)."
+		},
+		{
+			"feature": "f_1eef1452d1d2c513",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1691850628431296 (2025-02-22)."
+		},
+		{
+			"feature": "f_1f4bf3cb233fd040",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 824616135152508 (2020-09-05)."
+		},
+		{
+			"feature": "f_2064235714a3688d",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_over": "boards",
+				"attrs.front_height": 0.7
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: brick wall and board fence in front. Seen in Mapillary 1004631114895696 (2025-02-22)."
+		},
+		{
+			"feature": "f_206544712915127a",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 294114418867357 (2020-09-01)."
+		},
+		{
+			"feature": "f_2169bc8de3e9f8db",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 1736804943917249 (2025-03-26), 1157254449348895 (2025-02-22)."
+		},
+		{
+			"feature": "f_222545d1b46d972c",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1199652971673969 (2025-03-26), 630542823114609 (2025-03-26)."
+		},
+		{
+			"feature": "f_224e0aea270f2841",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: fence. Seen in Mapillary 752253418798024 (2020-01-25)."
+		},
+		{
+			"feature": "f_249cc80dd7c8ca43",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "bars",
+				"attrs.front_material": "metal"
+			},
+			"digest": "5ecad62737fdb4a7cc575d705d3344cb57840b226c30f5803481d2e6f757673e",
+			"note": "Along the front: iron railings. Seen in Mapillary 925511121631630 (2020-01-25), 1720474688159633 (2020-01-25)."
+		},
+		{
+			"feature": "f_24ca4532e80e6353",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_over": "hedge",
+				"attrs.front_height": 0.7
+			},
+			"digest": "e6d5bd55a688b3b6bf2a8a81b4261b038ef720d27630c17621ae07a8968cf5ba",
+			"note": "Along the front: hedge on a wall. Seen in Mapillary 1603976746925445 (2025-03-26), 4384108865162353 (2026-09-12)."
+		},
+		{
+			"feature": "f_265e46a69704f04c",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 298964938362442 (2020-09-05), 1709663122956628 (2025-03-26)."
+		},
+		{
+			"feature": "f_28048feac440a9b8",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 202712685024678 (2020-08-11), 916007089191063 (2020-08-11)."
+		},
+		{
+			"feature": "f_2b316c12b091499a",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 327555368719931 (2020-01-25)."
+		},
+		{
+			"feature": "f_2e452b9098712375",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 909456148050696 (2025-02-22)."
+		},
+		{
+			"feature": "f_303a59b6ce08a970",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: set back behind hedges. Seen in Mapillary 375581601899990 (2024-07-04)."
+		},
+		{
+			"feature": "f_306088d59ee44933",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: lawn. Seen in Mapillary 172790338181214 (2019-09-30), 301322894899934 (2019-09-30)."
+		},
+		{
+			"feature": "f_33e5c1ba3592b5b0",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_form": "banded",
+				"attrs.front_material": "flint"
+			},
+			"digest": "5ecad62737fdb4a7cc575d705d3344cb57840b226c30f5803481d2e6f757673e",
+			"note": "Along the front: flint and stone wall. Seen in Mapillary 794896591161370 (2020-09-01), 1446163009403315 (2022-04-03)."
+		},
+		{
+			"feature": "f_34f0d11a05a8e7e4",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 1377679187596396 (2026-07-04), 856576803368804 (2025-10-12)."
+		},
+		{
+			"feature": "f_3539f91f3cb085bf",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 844667411178698 (2025-03-26), 547194641731317 (2025-03-26)."
+		},
+		{
+			"feature": "f_38a8f897aa4841a2",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_height": 0.7
+			},
+			"digest": "420787819409fb6d111375178e28514034af38ef2ccb10a1245ccbbcb0b4a6b5",
+			"note": "Along the front: low wall. Seen in Mapillary 315603896621685 (2020-01-22), 1215265598916280 (2020-01-22)."
+		},
+		{
+			"feature": "f_38efb9d4a516b7c6",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_height": 0.7,
+				"attrs.front_over": "hedge"
+			},
+			"digest": "e6d5bd55a688b3b6bf2a8a81b4261b038ef720d27630c17621ae07a8968cf5ba",
+			"note": "Along the front: hedge and low wall. Seen in Mapillary 1163128918373746 (2025-03-26), 794932006499253 (2025-10-12)."
+		},
+		{
+			"feature": "f_3ab01813dfc55b38",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall and gates. Seen in Mapillary 3839179822999880 (2025-03-26), 663423366141403 (2025-02-22)."
+		},
+		{
+			"feature": "f_3b28c49eb532a2b2",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: tiled garage wing with board doors. Seen in Mapillary 569515312817860 (2025-03-26), 24030745473181728 (2025-02-22)."
+		},
+		{
+			"feature": "f_3f34b7ef8faca1c5",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 803536083610623 (2020-09-01)."
+		},
+		{
+			"feature": "f_435a5ab3253d6c53",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render",
+				"attrs.front_height": 0.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: low rendered wall. Seen in Mapillary 181777667172536 (2020-01-25), 217995563175087 (2020-01-25)."
+		},
+		{
+			"feature": "f_43960123a5cb9e57",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 2407771936264474 (2025-03-26)."
+		},
+		{
+			"feature": "f_45fcf678a2a8155e",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge",
+				"attrs.front_form": "beech"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: clipped beech hedge. Seen in Mapillary 468293307614516 (2019-03-10), 366359274793572 (2019-03-10)."
+		},
+		{
+			"feature": "f_4644069d3fc01c29",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1129875344198569 (2019-09-30), 1450016335373658 (2020-01-25)."
+		},
+		{
+			"feature": "f_47dc3ab9b1c72536",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 645816331156523 (2025-02-22), 1161015849313673 (2025-10-12)."
+		},
+		{
+			"feature": "f_481e923906e45ab3",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 927979306862782 (2026-09-12), 1207582484309695 (2025-03-26)."
+		},
+		{
+			"feature": "f_494c485700dd7acd",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_over": "pickets",
+				"attrs.front_height": 0.7
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: paling fence on a brick wall. Seen in Mapillary 765399190796528 (2020-01-25)."
+		},
+		{
+			"feature": "f_49aa6780222f1910",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_height": 0.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: low brick wall. Seen in Mapillary 1226199934463423 (2020-01-25)."
+		},
+		{
+			"feature": "f_49dc52b992adc419",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_height": 0.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: low brick wall. Seen in Mapillary 652418024155652 (2025-03-26), 2461917244166022 (2025-03-26)."
+		},
+		{
+			"feature": "f_4a3693999cfc1e8a",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: fence. Seen in Mapillary 830367714543661 (2020-01-25), 3944476115673296 (2020-01-22)."
+		},
+		{
+			"feature": "f_4cd636acd0b1a959",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: stone wall. Seen in Mapillary 4097858097207003 (2025-02-22), 1337580887565778 (2025-03-26)."
+		},
+		{
+			"feature": "f_4e2197f9fd2e4a56",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 4070900739653672 (2020-01-22), 395199538207597 (2020-01-22)."
+		},
+		{
+			"feature": "f_4ed4fb2ca623a69d",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 343708183756537 (2019-09-30), 2825745317674796 (2019-09-30)."
+		},
+		{
+			"feature": "f_52d76c3779c5de55",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_height": 0.7,
+				"attrs.front_over": "hedge"
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: low brick wall and hedge. Seen in Mapillary 453874905710476 (2020-08-11), 374547640608845 (2020-08-11)."
+		},
+		{
+			"feature": "f_52e6de2472351cf4",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_height": 0.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: low brick wall. Seen in Mapillary 1150012325476807 (2020-08-11), 911099526343897 (2020-08-11)."
+		},
+		{
+			"feature": "f_52e783928a2daa69",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 319037336252558 (2019-09-28), 1196041237483579 (2020-01-25)."
+		},
+		{
+			"feature": "f_55057cb9404baebc",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence; hedge. Seen in Mapillary 601826565962228 (2025-02-22), 1910821376513329 (2025-10-12)."
+		},
+		{
+			"feature": "f_55aec8678aabeea5",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 4331464957080596 (2025-03-26), 530028836768915 (2025-02-22)."
+		},
+		{
+			"feature": "f_55d6194c33b866b9",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: rendered wall with a brick top. Seen in Mapillary 482757763050317 (2020-01-25), 291896465916982 (2020-09-05)."
+		},
+		{
+			"feature": "f_56413dcd1cb97cc1",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 823210308580957 (2020-01-25), 2107667872719099 (2020-01-25)."
+		},
+		{
+			"feature": "f_569af31891a4cef1",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 820274182234795 (2020-01-25), 505179633863738 (2020-01-22)."
+		},
+		{
+			"feature": "f_5865a17cec04fb2e",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: stone wall. Seen in Mapillary 507243982068500 (2025-02-22), 493363687155921 (2025-02-22)."
+		},
+		{
+			"feature": "f_5ad96f5842b7abcd",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 5458913307516385 (2020-09-01)."
+		},
+		{
+			"feature": "f_5b3c0bb53cd65b14",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 200430331922140 (2020-09-05)."
+		},
+		{
+			"feature": "f_5e372c8eb1b0fa26",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: clipped hedge. Seen in Mapillary 2467017400307322 (2025-02-22), 1287360852527024 (2025-02-22)."
+		},
+		{
+			"feature": "f_5fb8de31f27fb5b3",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 972287648443625 (2025-03-26)."
+		},
+		{
+			"feature": "f_5fcbeb3889b5a283",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: white wall. Seen in Mapillary 464529078174614 (2019-09-30), 890356998192263 (2019-09-30)."
+		},
+		{
+			"feature": "f_61031a5dc435e93f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 1314475553179440 (2025-03-26), 794932006499253 (2025-10-12)."
+		},
+		{
+			"feature": "f_62de83da828ff656",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: white wall. Seen in Mapillary 340987780700264 (2020-01-22), 299251485020518 (2015-09-25)."
+		},
+		{
+			"feature": "f_63cf6a623641e9e6",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render",
+				"attrs.front_height": 1.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: high rendered wall. Seen in Mapillary 520423426425890 (2022-04-03), 223374815863674 (2020-09-01)."
+		},
+		{
+			"feature": "f_64a705df44090e7c",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge",
+				"attrs.front_form": "beech"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: beech hedge. Seen in Mapillary 646736191469975 (2025-03-26)."
+		},
+		{
+			"feature": "f_68b126bfd0e5bc96",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 330043691834483 (2020-01-25), 313880676813938 (2020-01-22)."
+		},
+		{
+			"feature": "f_68c17de577f28caa",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 3879463245695429 (2026-07-04), 1011443830893298 (2025-03-26)."
+		},
+		{
+			"feature": "f_6d72b0e760d4eee4",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1199652971673969 (2025-03-26), 1321002655790655 (2025-02-22)."
+		},
+		{
+			"feature": "f_6dbffa6c324cfc01",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 949672967247939 (2025-03-26), 1474390576657280 (2025-03-26)."
+		},
+		{
+			"feature": "f_6dcfad1770e3594f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1215265598916280 (2020-01-22), 184861536843074 (2020-01-22)."
+		},
+		{
+			"feature": "f_7014ccfe126387dd",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: lawn; chain fence. Seen in Mapillary 487323952597833 (2019-09-30)."
+		},
+		{
+			"feature": "f_71ac05a53bd27047",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_height": 0.7,
+				"attrs.front_over": "hedge"
+			},
+			"digest": "e6d5bd55a688b3b6bf2a8a81b4261b038ef720d27630c17621ae07a8968cf5ba",
+			"note": "Along the front: hedge on a low wall. Seen in Mapillary 1069375351691022 (2025-03-26), 1327077621945041 (2025-02-22)."
+		},
+		{
+			"feature": "f_7206bf41fc5174af",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_height": 0.7
+			},
+			"digest": "420787819409fb6d111375178e28514034af38ef2ccb10a1245ccbbcb0b4a6b5",
+			"note": "Along the front: rail fence and low wall. Seen in Mapillary 1169965831264198 (2025-03-26)."
+		},
+		{
+			"feature": "f_73009e0ad352f011",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render",
+				"attrs.front_height": 1.7,
+				"attrs.front_over": "hedge"
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: high rendered wall with a hedge. Seen in Mapillary 2090490484688454 (2025-10-12)."
+		},
+		{
+			"feature": "f_737553e9669c80bd",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_over": "hedge",
+				"attrs.front_height": 0.7
+			},
+			"digest": "e6d5bd55a688b3b6bf2a8a81b4261b038ef720d27630c17621ae07a8968cf5ba",
+			"note": "Along the front: hedge; fence on a wall. Seen in Mapillary 1594313751280907 (2025-03-26), 1124500043575220 (2026-09-12)."
+		},
+		{
+			"feature": "f_7736b66b922bdac7",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 8182268998495887 (2024-07-04), 645941228366553 (2025-03-26)."
+		},
+		{
+			"feature": "f_77b25a9217822607",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_over": "boards",
+				"attrs.front_height": 0.7
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: fence on a brick wall. Seen in Mapillary 24015257001397496 (2025-03-26)."
+		},
+		{
+			"feature": "f_78ac9da9df9a29ab",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render",
+				"attrs.front_height": 1.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: high rendered wall. Seen in Mapillary 722667498905037 (2022-04-03)."
+		},
+		{
+			"feature": "f_79be71932bb06e3a",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_height": 0.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: low brick wall. Seen in Mapillary 958497209702773 (2025-03-26), 650620824231988 (2025-03-26)."
+		},
+		{
+			"feature": "f_79e0c985c739001c",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: lawn. Seen in Mapillary 941529686663691 (2019-09-30)."
+		},
+		{
+			"feature": "f_7f377bfb08c71e95",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1862946807812198 (2025-03-26), 1866984057438689 (2025-03-26)."
+		},
+		{
+			"feature": "f_83cb6bbb7b16709b",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 1157617874666394 (2020-01-25), 315603896621685 (2020-01-22)."
+		},
+		{
+			"feature": "f_856ee41834dcfb0d",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_height": 0.7,
+				"attrs.front_over": "boards"
+			},
+			"digest": "e6d5bd55a688b3b6bf2a8a81b4261b038ef720d27630c17621ae07a8968cf5ba",
+			"note": "Along the front: board fence on a low wall. Seen in Mapillary 9378799825537319 (2025-03-26)."
+		},
+		{
+			"feature": "f_884f917d0a5fd055",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 1164763031776871 (2025-03-26)."
+		},
+		{
+			"feature": "f_89b644a1aa3ba5e4",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: stone and brick wall. Seen in Mapillary 614943018014349 (2025-02-22), 2573170756382742 (2025-10-12)."
+		},
+		{
+			"feature": "f_8a91e061f5716b52",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: white wall with brick piers. Seen in Mapillary 282123696939359 (2020-01-22), 4070900739653672 (2020-01-22)."
+		},
+		{
+			"feature": "f_8f0a3a05c279867b",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "rails"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: rail fence. Seen in Mapillary 1230887078519623 (2025-03-26), 1001249674900666 (2025-03-26)."
+		},
+		{
+			"feature": "f_905c3f6ae02c3f6a",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 4099590603455783 (2020-08-11)."
+		},
+		{
+			"feature": "f_90cbd393f447c98e",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "rails"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: rail fence. Seen in Mapillary 1330102547495870 (2022-04-03), 1007676193288624 (2022-04-03)."
+		},
+		{
+			"feature": "f_93199f3a01461558",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 2345066446026476 (2026-07-04), 1187251426255195 (2025-03-26)."
+		},
+		{
+			"feature": "f_9350618980fc4dbe",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 209398357468034 (2020-01-25), 1401776490163547 (2020-01-22)."
+		},
+		{
+			"feature": "f_967e0d550fb045c7",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 535620829644752 (2025-03-26), 3928058027329734 (2026-07-04)."
+		},
+		{
+			"feature": "f_9816745899788340",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 309216884187363 (2020-09-05), 136889411814787 (2020-09-05)."
+		},
+		{
+			"feature": "f_9942df6e632c6d67",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "bars",
+				"attrs.front_material": "metal"
+			},
+			"digest": "5ecad62737fdb4a7cc575d705d3344cb57840b226c30f5803481d2e6f757673e",
+			"note": "Along the front: iron railings. Seen in Mapillary 9499165303509287 (2025-03-26)."
+		},
+		{
+			"feature": "f_9a1de530e4501bf1",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_over": "hedge",
+				"attrs.front_height": 0.7
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: clipped hedge on a brick wall. Seen in Mapillary 202712685024678 (2020-08-11), 916007089191063 (2020-08-11)."
+		},
+		{
+			"feature": "f_9abe9a113b4db183",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone",
+				"attrs.front_over": "hedge",
+				"attrs.front_height": 0.8
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: hedge; stone wall. Seen in Mapillary 2653924668276091 (2025-10-12), 1982291812181235 (2025-02-22)."
+		},
+		{
+			"feature": "f_9e3283c94fa41b5e",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_height": 0.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: low brick wall. Seen in Mapillary 911099526343897 (2020-08-11), 502171344249023 (2020-08-11)."
+		},
+		{
+			"feature": "f_9e88452a6ad4abdf",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "bars",
+				"attrs.front_material": "metal"
+			},
+			"digest": "5ecad62737fdb4a7cc575d705d3344cb57840b226c30f5803481d2e6f757673e",
+			"note": "Along the front: iron railings. Seen in Mapillary 1333023571237191 (2025-02-22), 677917458011804 (2025-03-26)."
+		},
+		{
+			"feature": "f_a35402355dd86a58",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 672108758654280 (2025-03-26)."
+		},
+		{
+			"feature": "f_a3fe9ed765ce859c",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_over": "boards",
+				"attrs.front_height": 0.7
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: board fence on a brick wall. Seen in Mapillary 1345537680066521 (2025-03-26), 1157254449348895 (2025-02-22)."
+		},
+		{
+			"feature": "f_a666734d20d28b5b",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 675749661662610 (2025-03-26)."
+		},
+		{
+			"feature": "f_a77a3d060b8d6828",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "rails"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: rail fence. Seen in Mapillary 1321210619146229 (2025-03-26), 668770999065123 (2025-03-26)."
+		},
+		{
+			"feature": "f_a7cfc30a69916a5f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 652418024155652 (2025-03-26), 1650127176729498 (2026-09-12)."
+		},
+		{
+			"feature": "f_a9ef1b4d487aa351",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 280892820385090 (2020-09-05), 302073544805050 (2020-09-05)."
+		},
+		{
+			"feature": "f_ab5936439e1b5154",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 543958315390047 (2025-03-26), 973622217699487 (2025-02-22)."
+		},
+		{
+			"feature": "f_ab8a9955e3879f5b",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "concrete"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: block wall. Seen in Mapillary 315200573504425 (2020-09-01), 1218925025234360 (2020-09-05)."
+		},
+		{
+			"feature": "f_ad3bccb3c5d601f0",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 294114418867357 (2020-09-01)."
+		},
+		{
+			"feature": "f_ae3b74f74e06855b",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1431190380554030 (2020-01-25), 497922811347004 (2020-01-25)."
+		},
+		{
+			"feature": "f_b28572d74679e835",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 299251485020518 (2015-09-25), 557558861894665 (2020-01-22)."
+		},
+		{
+			"feature": "f_b28f6620389eda08",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 374547640608845 (2020-08-11), 889151384996515 (2020-08-11)."
+		},
+		{
+			"feature": "f_b413adc92a6287d8",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_form": "banded",
+				"attrs.front_material": "flint"
+			},
+			"digest": "5ecad62737fdb4a7cc575d705d3344cb57840b226c30f5803481d2e6f757673e",
+			"note": "Along the front: flint and brick wall. Seen in Mapillary 1207582484309695 (2025-03-26)."
+		},
+		{
+			"feature": "f_b42d965f38de2343",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 522392765425175 (2019-03-10)."
+		},
+		{
+			"feature": "f_b5c4affd43bee083",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone",
+				"attrs.front_over": "hedge",
+				"attrs.front_height": 0.8
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: rough stone wall; hedge. Seen in Mapillary 1328534724865776 (2025-03-26)."
+		},
+		{
+			"feature": "f_b9645e9669146794",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: open front. Seen in Mapillary 1697625684505567 (2025-02-22)."
+		},
+		{
+			"feature": "f_b9ddf7680f131434",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_height": 0.7,
+				"attrs.front_over": "pickets"
+			},
+			"digest": "e6d5bd55a688b3b6bf2a8a81b4261b038ef720d27630c17621ae07a8968cf5ba",
+			"note": "Along the front: picket fence on a retaining wall. Seen in Mapillary 1181871570248010 (2025-03-26)."
+		},
+		{
+			"feature": "f_ba24516d0d0e81a6",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1838377173736398 (2025-10-12)."
+		},
+		{
+			"feature": "f_bed26da9b1a5aa6d",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 816802229240320 (2019-09-30)."
+		},
+		{
+			"feature": "f_bedc5bcb362c23af",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: white wall. Seen in Mapillary 1691850628431296 (2025-02-22), 2074656949716849 (2025-02-22)."
+		},
+		{
+			"feature": "f_beedf6f59adec56f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 1964449544083841 (2025-03-26), 1859436538212303 (2025-03-26)."
+		},
+		{
+			"feature": "f_c0a245e90f6588d5",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: lawn. Seen in Mapillary 1177179171079253 (2025-02-22), 1341254887058743 (2025-02-22)."
+		},
+		{
+			"feature": "f_c2e491b767d861ca",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 679882594379849 (2025-03-26), 672108758654280 (2025-03-26)."
+		},
+		{
+			"feature": "f_c4ac4afcf15e2736",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 1164246798211787 (2025-03-26), 3956871997961497 (2025-03-26)."
+		},
+		{
+			"feature": "f_c585dfcd0083a756",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 302559318108749 (2020-08-11)."
+		},
+		{
+			"feature": "f_c7e079415c259bfb",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 824616135152508 (2020-09-05)."
+		},
+		{
+			"feature": "f_c83bda8a88e5d4ee",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "pickets"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: paling fence. Seen in Mapillary 1060999465851579 (2025-03-26)."
+		},
+		{
+			"feature": "f_c8ba0d888fb1a334",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_height": 0.7,
+				"attrs.front_over": "bars"
+			},
+			"digest": "e6d5bd55a688b3b6bf2a8a81b4261b038ef720d27630c17621ae07a8968cf5ba",
+			"note": "Along the front: low wall with railings. Seen in Mapillary 546138641838775 (2025-03-26), 680858024515937 (2025-03-26)."
+		},
+		{
+			"feature": "f_ca1d6508ccea8f2e",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 472083194084262 (2020-01-25), 505179633863738 (2020-01-22)."
+		},
+		{
+			"feature": "f_ccca23d08c7b3b1f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: white wall. Seen in Mapillary 650362594191280 (2025-02-22), 791527470319272 (2025-10-12)."
+		},
+		{
+			"feature": "f_cd26e0b5a69657d9",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 524767042220143 (2020-01-25)."
+		},
+		{
+			"feature": "f_d2358777794fba5f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: rendered wall with a tiled top. Seen in Mapillary 5614177368623369 (2019-03-10), 143839994376307 (2019-03-10)."
+		},
+		{
+			"feature": "f_d312c9d0fef344a1",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 944003664159030 (2025-02-22), 1154474586384461 (2025-02-22)."
+		},
+		{
+			"feature": "f_d5e77516093d313c",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: lawn. Seen in Mapillary 172790338181214 (2019-09-30), 343708183756537 (2019-09-30)."
+		},
+		{
+			"feature": "f_d6dbbff4c0a5dc98",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 5458913307516385 (2020-09-01), 1137595176750443 (2020-09-05)."
+		},
+		{
+			"feature": "f_d7f11046daa12bb6",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_form": "banded",
+				"attrs.front_material": "flint"
+			},
+			"digest": "5ecad62737fdb4a7cc575d705d3344cb57840b226c30f5803481d2e6f757673e",
+			"note": "Along the front: brick and flint wall. Seen in Mapillary 2166756260919730 (2026-09-12), 1208891334202605 (2025-03-26)."
+		},
+		{
+			"feature": "f_d90b756592c72195",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: stone wall. Seen in Mapillary 1013208384110313 (2025-03-26), 966056272305326 (2025-03-26)."
+		},
+		{
+			"feature": "f_db51a786f8322552",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick",
+				"attrs.front_height": 0.7
+			},
+			"digest": "86c1b3296847547db09f2aa94819d81896db1f8414618e1700a5a7761375a891",
+			"note": "Along the front: low brick wall. Seen in Mapillary 152462076775332 (2020-08-11), 1133799807095677 (2020-08-11)."
+		},
+		{
+			"feature": "f_dbe2f90d99891357",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1609081399759202 (2025-03-26)."
+		},
+		{
+			"feature": "f_dcae6817e96c3f46",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "rails"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: rail fence. Seen in Mapillary 474841746958761 (2020-09-01), 2951594885059050 (2020-09-05)."
+		},
+		{
+			"feature": "f_de9d158197f5c933",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "pickets"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: paling fence. Seen in Mapillary 1060999465851579 (2025-03-26), 1786713002201900 (2025-03-26)."
+		},
+		{
+			"feature": "f_e11d1f03f1aa98ac",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 776709809676565 (2020-08-11), 949359455816758 (2020-08-11)."
+		},
+		{
+			"feature": "f_e1927d4557c8f65f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "bars",
+				"attrs.front_material": "metal"
+			},
+			"digest": "5ecad62737fdb4a7cc575d705d3344cb57840b226c30f5803481d2e6f757673e",
+			"note": "Along the front: railings. Seen in Mapillary 1162287758720981 (2025-03-26), 2407771936264474 (2025-03-26)."
+		},
+		{
+			"feature": "f_e200d302ed40ee4d",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: white wall. Seen in Mapillary 180119253987743 (2020-01-22)."
+		},
+		{
+			"feature": "f_e20463b5f70e42bf",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone",
+				"attrs.front_over": "hedge",
+				"attrs.front_height": 0.8
+			},
+			"digest": "0859832c513c1f8c9e009bb30086c9375474f40da8265171e704977836f1c3ba",
+			"note": "Along the front: stone wall; hedge. Seen in Mapillary 1608212689376204 (2020-01-25), 306119151121640 (2019-09-28)."
+		},
+		{
+			"feature": "f_e26b52d3917e427b",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "bars",
+				"attrs.front_material": "metal"
+			},
+			"digest": "5ecad62737fdb4a7cc575d705d3344cb57840b226c30f5803481d2e6f757673e",
+			"note": "Along the front: railings. Seen in Mapillary 938582290235735 (2020-01-22), 1157617874666394 (2020-01-25)."
+		},
+		{
+			"feature": "f_e3dff783d19bd240",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 169104841710866 (2019-09-30)."
+		},
+		{
+			"feature": "f_e44879f973ae57c6",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "rails"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: rail fence; hedge. Seen in Mapillary 3675409432593065 (2025-10-12)."
+		},
+		{
+			"feature": "f_e65f1c6bee020e37",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: white wall with brick piers. Seen in Mapillary 282123696939359 (2020-01-22), 4070900739653672 (2020-01-22)."
+		},
+		{
+			"feature": "f_e7b670446bb6e7dc",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "render"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: white rendered wall. Seen in Mapillary 2775547902632296 (2025-03-26), 546138641838775 (2025-03-26)."
+		},
+		{
+			"feature": "f_e97d11d92a58f66f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge",
+				"attrs.front_form": "beech"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: beech hedge. Seen in Mapillary 949672967247939 (2025-03-26), 664738746140020 (2025-03-26)."
+		},
+		{
+			"feature": "f_e9a84b34899f90f6",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1982291812181235 (2025-02-22), 1364454885625408 (2026-07-04), 876864849527774 (2020-09-05)."
+		},
+		{
+			"feature": "f_eacc6a4d9608d16d",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge and gate. Seen in Mapillary 200430331922140 (2020-09-05)."
+		},
+		{
+			"feature": "f_ec13d601bf324d14",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: board fence and high hedge. Seen in Mapillary 509946615518315 (2025-03-26)."
+		},
+		{
+			"feature": "f_edf3dcf6599f435b",
+			"version": "observed",
+			"set": {
+				"attrs.front": "open"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: lawn. Seen in Mapillary 1510676683670297 (2025-03-26), 1320180612368614 (2025-03-26)."
+		},
+		{
+			"feature": "f_ee66eb2064e9ca2f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_height": 0.7,
+				"attrs.front_over": "bars"
+			},
+			"digest": "e6d5bd55a688b3b6bf2a8a81b4261b038ef720d27630c17621ae07a8968cf5ba",
+			"note": "Along the front: iron railings on a low wall. Seen in Mapillary 885716020204759 (2025-02-22)."
+		},
+		{
+			"feature": "f_eee8b2a5b2dff20a",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence; low brick wall. Seen in Mapillary 989418898466474 (2020-08-11)."
+		},
+		{
+			"feature": "f_eeeae6552c83e7ba",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 645816331156523 (2025-02-22), 1161015849313673 (2025-10-12)."
+		},
+		{
+			"feature": "f_efc74d0441c39ef8",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: carved bargeboards. Seen in Mapillary 1179549443526879 (2025-02-22), 280892820385090 (2020-09-05)."
+		},
+		{
+			"feature": "f_f2440a03982298d8",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1199652971673969 (2025-03-26), 630542823114609 (2025-03-26)."
+		},
+		{
+			"feature": "f_f70e4130b36d5e59",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall; white palings. Seen in Mapillary 2284222862337648 (2026-09-12), 637975832419806 (2025-03-26)."
+		},
+		{
+			"feature": "f_f7b46b41568d25cb",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "brick"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: brick wall. Seen in Mapillary 3808911399220067 (2020-01-25)."
+		},
+		{
+			"feature": "f_f92dd1e458e6284b",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: white bargeboards. Seen in Mapillary 481599503266779 (2020-01-25)."
+		},
+		{
+			"feature": "f_fac5a006b79447e0",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge and low fence. Seen in Mapillary 2345066446026476 (2026-07-04), 1187251426255195 (2025-03-26)."
+		},
+		{
+			"feature": "f_fb29f48ca642b74d",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "boards"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: board fence. Seen in Mapillary 180222047332506 (2020-01-25), 310234917375880 (2020-01-25)."
+		},
+		{
+			"feature": "f_fb5c91f2c92340fb",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "rails"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: rail fence. Seen in Mapillary 1175487764078039 (2025-03-26), 1034804881818161 (2025-02-22)."
+		},
+		{
+			"feature": "f_fcc04b7ff4778cfb",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 335062478028924 (2020-08-11)."
+		},
+		{
+			"feature": "f_fdf2e269b6e6ba54",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 1937991503396377 (2025-02-22), 2141475083300098 (2026-07-04)."
+		},
+		{
+			"feature": "f_fe65ba250640320f",
+			"version": "observed",
+			"set": {
+				"attrs.front": "hedge"
+			},
+			"digest": "bac3dac5db788610d22ca28f1648b168c60cc7db2d3c007b23d15ea92e440dcc",
+			"note": "Along the front: hedge. Seen in Mapillary 619111754087640 (2025-02-22)."
+		},
+		{
+			"feature": "f_feb70f5aafaaf21d",
+			"version": "observed",
+			"set": {
+				"attrs.front": "wall",
+				"attrs.front_material": "stone"
+			},
+			"digest": "3083d50ec946ef55abc2b6df54cbeab78b5e4480befc89080ca05992bf213aad",
+			"note": "Along the front: stone wall. Seen in Mapillary 800444183911695 (2020-01-25)."
+		},
+		{
+			"feature": "f_feff156a5065c1be",
+			"version": "observed",
+			"set": {
+				"attrs.front": "fence",
+				"attrs.front_form": "rails"
+			},
+			"digest": "3fdb840b2f68a0b1f5997e148509b61628ca8e2623c4667a4d731cf6863801af",
+			"note": "Along the front: rail fence. Seen in Mapillary 1330102547495870 (2022-04-03), 1007676193288624 (2022-04-03)."
+		}
+	]
+}

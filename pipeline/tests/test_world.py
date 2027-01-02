@@ -616,6 +616,9 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "worn",
         },
         "observe-hedges": {"hedges", "canopy", "rasters", "tables", "tiles"},
+        "observe-hardstanding": {"hardstanding", "canopy", "tables", "way_widths", *shared},
+        "reconstruct-plots": {"plots", "hardstanding", "tables", "tiles", "way_widths"},
+        "reconstruct-gardens": {"gardens", "tables", "way_widths", *shared},
         "reconstruct-barriers": {"barriers", "hedges", "tables", "way_widths", *shared},
         "reconstruct-features": {
             "versions",
@@ -907,7 +910,7 @@ def test_the_repository_has_usable_authored_files() -> None:
     files = Authored()
     plan = files.plan("present")
     # Hedges are found in lidar, which each tile has from a year of its own.
-    assert set(plan.observations) - {"hedges"} <= files.pins().keys()
+    assert set(plan.observations) - {"hedges", "hardstanding"} <= files.pins().keys()
     assert classes.code_of(plan.fallback)
     # These raise if anything is wrong with them.
     files.versions(), files.edits(plan), files.cover(plan), files.shift_areas()

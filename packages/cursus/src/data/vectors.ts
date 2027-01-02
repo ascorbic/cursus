@@ -234,10 +234,31 @@ export interface BarrierRecord extends BaseRecord {
 	widths: number[];
 	/** What `heights` rest on. `confidence` is in its being there at all: hedges seen only in lidar are `inferred`. */
 	heightSource: HeightSource;
-	/** How a fence is made, such as `wire`, `mesh`, `rails`, `bars` or `boards`, or null if it is not known. */
+	/**
+	 * How a fence is made, such as `wire`, `mesh`, `rails`, `bars`, `boards` or `pickets`, or null if
+	 * it is not known. Around a garden, also what a hedge is of, such as `privet`, that a wall is
+	 * `banded`, and what sort of gate a `barrier.gate` is: `garden` or `field`.
+	 */
 	form: string | null;
 	/** Such as `brick` or `wood`, or null if it is not known. */
 	material: string | null;
+	/** `garden` if it is at the edge of a building's plot and made up, or null. */
+	kind: string | null;
+}
+
+/** Ground that goes with a building and is no road: a yard, a drive, a path, or a bed of flowers. It is whole in every chunk that it is in. */
+export interface YardRecord {
+	id: string;
+	part: number;
+	/** `yard.` and then `tarmac`, `concrete`, `gravel`, `paving` or `bed`. */
+	class: string;
+	/** ID of the building that it goes with, or null. */
+	building: string | null;
+	/** What says so: `seen` in a photograph, `mapped`, `measured` in lidar, or `inferred`. */
+	source: string;
+	confidence: Confidence;
+	bounds: [number, number, number, number];
+	outline: Polygon;
 }
 
 /**
@@ -278,6 +299,8 @@ export interface VectorChunk {
 	/** Empty for a chunk from before there were any, or that has none. */
 	waters: WaterRecord[];
 	ways: WayRecord[];
+	/** Empty for a chunk from before there were any, or that has none. */
+	yards: YardRecord[];
 }
 
 const KINDS = ["blocks", "buildings", "sites", "ways"] as const;
@@ -302,6 +325,7 @@ const WATER_FIELDS = [
 	"depths",
 	"headings",
 ];
+const YARD_FIELDS = ["id", "part", "class", "bounds", "outline"];
 const BARRIER_FIELDS = ["line", "heights", "widths", "heightSource"];
 /** Lists that a deck has an entry in for each of its samples. */
 const DECK_SAMPLES = ["heights", "open", "classes"] as const;
@@ -351,7 +375,7 @@ function checkRecords(
  * with no `taper`, `lean` or `slope` are their footprints raised straight up, and
  * so are buildings with no `roofs`. Ways from before there was a `ground`, a
  * `highway` and the fields after them say nothing of those. Only chunks with decks,
- * barriers or water have a list of them.
+ * barriers, water or yards have a list of them.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
@@ -364,6 +388,8 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	checkRecords(chunk, "barriers", BARRIER_FIELDS);
 	chunk.waters ??= [];
 	checkRecords(chunk, "waters", WATER_FIELDS, []);
+	chunk.yards ??= [];
+	checkRecords(chunk, "yards", YARD_FIELDS, []);
 	const decoded = chunk as unknown as VectorChunk;
 	for (const { id, runs, levels, depths, headings } of decoded.waters) {
 		const samples = runs.reduce((total, [, , count]) => total + count, 0);
@@ -379,6 +405,7 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 		}
 		barrier.form ??= null;
 		barrier.material ??= null;
+		barrier.kind ??= null;
 	}
 	for (const deck of decoded.decks) {
 		const samples = deck.heights?.length;

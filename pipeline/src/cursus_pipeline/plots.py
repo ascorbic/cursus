@@ -73,9 +73,11 @@ class Plotting:
     # more, which is wider on a main road.
     pavement: float = 1.7
     spare: float = 0.35
-    verge: float = 0.9
+    verge: float = 0.35
     # A home that is nearer to the front of its plot than this is at the edge of the street itself.
-    on_street: float = 1.3
+    on_street: float = 0.9
+    # How far from the edge of a road the front of a plot can be, with a footway between them.
+    footway: float = 5.0
     drive: float = 2.8
     path: float = 1.1
     bed: float = 0.9
@@ -92,7 +94,7 @@ PLOTTING = Plotting()
 
 # What the fronts of homes are, by the sort of street. The survey of 316 buildings in four villages
 # has what stands along the front of 185 of them: hedges before about 2 in 5, walls before 1 in 3,
-# fences or railings before most of the rest. Photographs show the estates with the most open fronts.
+# fences or railings before most of the rest. Estates have the most open fronts in photographs.
 FRONTS: Mapping[str, Shares] = {
     "old": {"hedge": 0.33, "wall": 0.39, "boards": 0.07, "pickets": 0.05, "rails": 0.05,
             "bars": 0.05, "open": 0.06},
@@ -239,10 +241,29 @@ def _largest(geometry: shapely.Geometry) -> shapely.Polygon | None:
     return found[0] if found else None  # type: ignore[return-value]
 
 
+def _rectangle(shape: shapely.Polygon) -> tuple[Point, tuple[float, float], tuple[float, float]]:
+    """The narrowest rectangle around a building that lies along one of its walls: the way that it
+    lies, and how far it reaches that way and to the left of it. Of two as narrow, to the
+    centimetre, it is the one along the first wall."""
+    points = _corners(shape)
+    best: tuple[float, Point, tuple[float, float], tuple[float, float]] | None = None
+    for a, b in itertools.pairwise(points):
+        if math.dist(a, b) < 0.1:
+            continue
+        way = _unit(b[0] - a[0], b[1] - a[1])
+        along, across = _span(points, way), _span(points, (-way[1], way[0]))
+        narrow = round(min(along[1] - along[0], across[1] - across[0]), 2)
+        if best is None or narrow < best[0]:
+            best = narrow, way, along, across
+    if best is None:
+        return (1.0, 0.0), _span(points, (1.0, 0.0)), _span(points, (0.0, 1.0))
+    return best[1:]
+
+
 def _narrowness(shape: shapely.Polygon) -> float:
-    """How wide a shape is, the least way across."""
-    box = _corners(shapely.minimum_rotated_rectangle(shape))
-    return min(math.dist(box[0], box[1]), math.dist(box[1], box[2])) if len(box) > 3 else 0.0
+    """How wide a building is, the least way across."""
+    _, along, across = _rectangle(shape)
+    return min(along[1] - along[0], across[1] - across[0])
 
 
 def _on_ground(way: Version) -> bool:
@@ -250,12 +271,13 @@ def _on_ground(way: Version) -> bool:
 
 
 def street_edge(way: Version, options: Plotting) -> float:
-    """How far from the middle of a road the plots beside it start."""
+    """How far from the middle of a road the plots beside it start. There is room for a pavement
+    wherever clients draw one: see `pavementsOf` in the client."""
     half = width_of(way) / 2
     value, sidewalk = _value(way), way.attrs.get("sidewalk")
     slow = int(way.attrs.get("speed_limit") or 60) <= 30
     paved = value in ESTATE or sidewalk in ("both", "left", "right")
-    paved = paved or (slow and way.class_ in ("way.road.major", "way.road.minor"))
+    paved = paved or (slow and value in ("highway=primary", "highway=trunk"))
     if sidewalk == "no":
         paved = False
     more = options.verge if way.class_ == "way.road.major" else 0.0
@@ -265,7 +287,7 @@ def street_edge(way: Version, options: Plotting) -> float:
 def _front_of(
     shape: shapely.Polygon,
     roads: Sequence[Version],
-    tree: Any,
+    tree: Any,  # noqa: ANN401 (no types)
     options: Plotting,
 ) -> tuple[Version, Frame] | None:
     """The road that a building fronts, and its frame there."""
@@ -336,7 +358,8 @@ def homes_of(
     # Away from a village nothing says that a plain building is a home.
     known = [shape for _, use, shape, _ in made if use in HOMES or use == "perhaps"]
     beside = shapely.STRtree(known)
-    homes, others = [], []
+    homes: list[Home] = []
+    others: list[Home] = []
     for version, use, shape, military in made:
         found = _front_of(shape, roads, tree, options)
         if use == "perhaps":
@@ -523,8 +546,28 @@ class Ground:
         whole = shapely.union_all([self.edges[each] for each in near])
         return whole.buffer(2.5).buffer(-2.5) if len(near) > 1 else whole
 
+    def street(self, street: Version, shape: shapely.Geometry) -> shapely.Geometry:
+        """A road near a place, with all that goes on from it under the same name."""
+        name = street.attrs.get("name")
+        return shapely.union_all(
+            [
+                self.edges[each]
+                for each in sorted(self.edged.query(shape, "intersects").tolist())
+                if self.ways[each].feature == street.feature
+                or (name is not None and self.ways[each].attrs.get("name") == name)
+            ]
+        )
+
     def near(self, tree: Any, shapes: Sequence[Any], shape: shapely.Geometry) -> list[Any]:  # noqa: ANN401
         return [shapes[each] for each in sorted(tree.query(shape, "intersects").tolist())]
+
+
+def _across(home: Home, other: Home) -> bool:
+    """Whether the road that a home fronts goes between it and another."""
+    if home.street is None:
+        return False
+    between = shapely.LineString([middle(home.shape), middle(other.shape)])
+    return bool(between.intersects(home.street.geometry))
 
 
 def plot_of(home: Home, ground: Ground) -> Plot | None:
@@ -535,7 +578,8 @@ def plot_of(home: Home, ground: Ground) -> Plot | None:
     low = home.near - 3 if home.street is None else 0.0
     cell = _corners(frame.box(home.left - side, low, home.right + side, home.far + depth))[:-1]
     for other in ground.around(home.shape, 75):
-        if other.id != home.id:
+        # One on the other side of the road has the road between them.
+        if other.id != home.id and not _across(home, other):
             cell = clipped(cell, *dividing_line(home, other))
             if len(cell) < 3:
                 return None
@@ -569,10 +613,25 @@ def plot_of(home: Home, ground: Ground) -> Plot | None:
         return None
     found = found.simplify(0.1)
     # Its front is along the street that it faces, and not along one at its side.
-    front = found.exterior.intersection(corridor.boundary.buffer(0.15))
+    front = found.exterior.intersection(corridor.boundary.buffer(0.5))
+    if home.street is not None:
+        # A footway that is mapped beside the road can be between the two.
+        front = front.intersection(ground.street(home.street, whole).buffer(options.footway))
+        front = _along(front, frame)
     clip = frame.box(home.left - side - 2, -1, home.right + side + 2, home.near + 0.5)
     front = _lines(front.intersection(clip))
     return Plot(home, found, front if home.street is not None else shapely.LineString())
+
+
+def _along(line: shapely.Geometry, frame: Frame) -> shapely.Geometry:
+    """What of a line goes along the road, rather than away from it."""
+    kept = []
+    for part in shapely.get_parts(line):
+        for a, b in itertools.pairwise(_corners(part)):
+            way = _unit(b[0] - a[0], b[1] - a[1])
+            if abs(way[0] * frame.along[0] + way[1] * frame.along[1]) > 0.7:
+                kept.append(shapely.LineString([a, b]))
+    return shapely.MultiLineString(kept)
 
 
 def _lines(geometry: shapely.Geometry) -> shapely.Geometry:
@@ -729,6 +788,18 @@ class Laid:
         self.counts[f"{class_} {made.source}"] += round(line.length)
 
 
+def _before(front: shapely.Geometry, home: Home) -> float:
+    """How far from the middle of the road the front of a plot is, right before the home."""
+    points = [home.frame.of(each) for each in _corners(front)]
+    found = [
+        a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0])
+        for u in (home.left, (home.left + home.right) / 2, home.right)
+        for a, b in itertools.pairwise(points)
+        if min(a[0], b[0]) <= u <= max(a[0], b[0]) and abs(b[0] - a[0]) > 1e-3
+    ]
+    return max(found, default=min((v for _, v in points), default=home.near))
+
+
 def _reach(line: shapely.Geometry, frame: Frame) -> tuple[float, float, float, float]:
     points = [frame.of(each) for each in _corners(line)]
     return (min(u for u, _ in points), min(v for _, v in points),
@@ -744,16 +815,17 @@ def _drive(
     attrs = home.version.attrs
     if plot.front.is_empty or attrs.get("drive") == "none":
         return [], shapely.Polygon()
-    left, _near, right, far = _reach(plot.front, frame)
+    left, _, right, _ = _reach(plot.front, frame)
+    far = _before(plot.front, home)
     seen = attrs.get("drive")
     kind = str(seen) if seen else pick(DRIVES[home.sort], chance(home.id, "drive"))
     # One that is on the map already.
     for index in sorted(ground.edged.query(plot.front, "intersects").tolist()):
         way = ground.ways[index]
-        if index not in ground.streets and way.class_ in ("way.road.service", "way.track"):
-            if way.geometry.distance(plot.front) < 0.5:
-                laid.counts["drives mapped"] += 1
-                return [], shapely.Polygon()
+        drives = index not in ground.streets and way.class_ in ("way.road.service", "way.track")
+        if drives and way.geometry.distance(plot.front) < 0.5:
+            laid.counts["drives mapped"] += 1
+            return [], shapely.Polygon()
     # One that lidar shows: hard ground that comes up to the front.
     close = plot.front.buffer(1.3, cap_style="flat").intersection(hard)
     gaps = []
@@ -769,9 +841,9 @@ def _drive(
     if gaps:
         laid.counts["drives measured"] += 1
         joined = shapely.union_all(gaps)
-        laid.yard(f"{home.id}:way in", f"yard.{_of_hard(home, hard, ground)}",
-                  joined.difference(hard).intersection(frame.box(left - 5, 0, right + 5, far + 1.4)),
-                  "measured", home.id)  # fmt: skip
+        over = frame.box(left - 5, 0, right + 5, far + 1.4).intersection(joined.difference(hard))
+        kind = _of_hard(home, hard, ground)
+        laid.yard(f"{home.id}:way in", f"yard.{kind}", over, "measured", home.id)
         return gaps, shapely.union(joined, hard.intersection(plot.shape))
     setback = home.near - far
     if seen is None and chance(home.id, "has drive") > {"old": 0.72, "estate": 0.9}.get(
@@ -840,10 +912,10 @@ def furnish(plot: Plot, ground: Ground, done: list[shapely.Geometry], laid: Laid
     ).buffer(0)
     gaps, covered = _drive(plot, ground, hard, laid)
     covered = shapely.union(covered, hard.intersection(plot.shape))
-    far = _reach(plot.front, frame)[3] if not plot.front.is_empty else home.near
+    far = _before(plot.front, home)
     setback = home.near - far
     on_street = setback < options.on_street
-    made = None if on_street or plot.front.is_empty else front_of(home, setback)
+    made = None if plot.front.is_empty else front_of(home, setback)
     openings = [each.buffer(0.3, join_style="mitre") for each in gaps]
 
     # A path to the door, unless the drive goes there.
@@ -866,9 +938,12 @@ def furnish(plot: Plot, ground: Ground, done: list[shapely.Geometry], laid: Laid
 
     if made:
         line = plot.front
+        if on_street:
+            # The house itself is at the edge of the street, and a wall goes on from it.
+            line = line.difference(frame.box(home.left, 0, home.right, home.near + 1))
         ways_in = [*openings, *([path.buffer(0.1, join_style="mitre")] if path else [])]
         rest = line.difference(shapely.union_all(ways_in)) if ways_in else line
-        for each in _pieces(rest):
+        for each in _pieces(rest, 1.5 if on_street else 0.6):
             laid.hem(home, "front", each, made)
             if made.over:
                 top = Made(
@@ -1002,7 +1077,18 @@ def churchyard(home: Home, ground: Ground, plots: Any, laid: Laid) -> None:  # n
                     "landuse=religious")
     ]  # fmt: skip
     reach = options.churchyard if home.use == "church" else 7.0
-    box = shapely.minimum_rotated_rectangle(home.shape)
+    way, along, across = _rectangle(home.shape)
+    box = shapely.Polygon(
+        [
+            (way[0] * a - way[1] * b, way[1] * a + way[0] * b)
+            for a, b in (
+                (along[0], across[0]),
+                (along[1], across[0]),
+                (along[1], across[1]),
+                (along[0], across[1]),
+            )
+        ]
+    )
     whole = shapely.union_all(mapped) if mapped else box.buffer(reach, join_style="mitre")
     corridor = ground.corridor(whole.buffer(1))
     rest = whole.difference(corridor)

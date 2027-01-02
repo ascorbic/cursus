@@ -151,6 +151,7 @@ const chunkOf = (buildings: BuildingRecord[]): VectorChunk => ({
 	decks: [],
 	sites: [],
 	waters: [],
+	yards: [],
 	ways: [],
 });
 
