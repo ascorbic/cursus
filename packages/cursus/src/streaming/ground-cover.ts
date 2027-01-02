@@ -21,6 +21,7 @@ import { FAR, type RoadField } from "./road-field.ts";
 import { type Relief, reliefBetween, type ReliefWindow } from "./relief.ts";
 import { growShrubs, MOST_SHRUBS, type PlacedShrub, type ShrubDetail } from "./shrubs.ts";
 import { contactShade, type StoneFoot } from "./stone-contact.ts";
+import { spreadLevels, type WaterLevels } from "./water-levels.ts";
 import { lookAt, nearTrack, TRACK_REACH, type TrackField } from "./tracks.ts";
 import { scatter, smoothScatter } from "./scatter.ts";
 import {
@@ -41,6 +42,7 @@ import {
 	type Traits,
 	TRAMLINES,
 	VERGE_REACH,
+	VERGE_TRAITS,
 } from "./sward.ts";
 
 /** Lattice samples along the side of a patch of plants. Tiles hold a whole number of them. */
@@ -88,6 +90,8 @@ export interface CoverInput {
 	setting?: Setting | undefined;
 	/** Unsealed ways on and around the patch, from its corner, as `trackPieces` has them. */
 	tracks?: Float32Array<ArrayBuffer> | undefined;
+	/** The surface of water on and around the patch, from its corner. */
+	waters?: WaterLevels | undefined;
 }
 
 /** What the ground beside roads and beneath trees is like, for a square of samples. */
@@ -110,6 +114,14 @@ const VERGE_RISES = 2.2;
 /** Half the width of the strip of grass down the middle of a track, and what colour the ground there is. */
 const MIDDLE_GRASS = 0.5;
 const MIDDLE_COLOUR = [0.105, 0.125, 0.045] as const;
+/**
+ * Metres that the ground beside water is above it, or below 0 under it, between which what grows is that
+ * of a bank, and how much that varies. It goes by heights, so it follows the edge of the water as it is
+ * seen, whatever shape the banks are given and whatever the map has beside them.
+ */
+const BANK = { shallows: -0.24, edge: -0.03, top: 0.34, varies: 0.3 } as const;
+/** Colour of the ground there, which is grass and not the bed. */
+const BANK_COLOUR = [0.08, 0.112, 0.036] as const;
 /** Metres from a way, by its class, within which there are no clumps, as they go by the classes alone. */
 const CLUMPS_OFF = 2.5;
 
@@ -210,7 +222,10 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		? besideRoads(window.codes, size, setting.edge, (code) => table.sealed[code]!)
 		: window.codes;
 	const ruleAt = (k: number): CoverRule | undefined => table.rules[codes[k]!];
-	let any = false;
+	const levels = input.waters?.length
+		? spreadLevels(input.waters, size, PATCH_MARGIN, spacing)
+		: undefined;
+	let any = levels !== undefined;
 	for (let b = 0; b <= patch && !any; b++) {
 		for (let a = 0; a <= patch && !any; a++) any = ruleAt(at(a, b)) !== undefined;
 	}
@@ -427,6 +442,9 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		const track = input.tracks?.length
 			? nearTrack(input.tracks, x * spacing, y * spacing)
 			: undefined;
+		const bank =
+			levels && atWater(track?.isGrass === true ? undefined : levels, x, y, cellX, cellY);
+		if (bank) return bank;
 		// Nothing grows on a sample that is itself bare, however the edge beside it is blurred.
 		if (!ruleAt(at(Math.round(x), Math.round(y)))) return track && alongMiddle(track, x, y);
 		if (splay && between(splay, x, y) > 0.5) return undefined;
@@ -519,6 +537,57 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			look: { traits, pattern, steep, woody },
 		};
 	};
+	/** What grows at the edge of water, and in its shallows. */
+	function atWater(
+		levels: Float32Array | undefined,
+		x: number,
+		y: number,
+		cellX: number,
+		cellY: number,
+	) {
+		if (!levels) return undefined;
+		const k = at(Math.round(x), Math.round(y));
+		// A road goes over it, or runs beside it with an edge of its own.
+		if (table.way[window.codes[k]!]! || (setting && between(setting.edge, x, y) < VERGE_FILLS)) {
+			return undefined;
+		}
+		const level = between(levels, x, y);
+		const surfaceOf = Number.isNaN(level) ? levels[k]! : level;
+		const ground = surface(x, y);
+		if (ground === undefined || Number.isNaN(surfaceOf)) return undefined;
+		const above = ground - surfaceOf;
+		const [i, j] = [(west + x) * spacing, (south + y) * spacing];
+		const top = BANK.top + BANK.varies * (smoothScatter(i / 2.3, j / 2.3, 120) - 0.5);
+		if (above < BANK.shallows || above > top) return undefined;
+		const isShallow = above < BANK.edge;
+		// Reeds are in beds, with open water between them, and the edge has gaps where cattle drink.
+		const bed = smoothScatter(i / 3.4, j / 3.4, 121);
+		const much = isShallow
+			? NUMBERS.ramp(0.52, 0.72, bed)
+			: 0.55 + 0.45 * NUMBERS.ramp(0.2, 0.45, bed);
+		if (much < 0.05) return undefined;
+		const shade = canopy ? between(canopy, x, y) : 0;
+		return {
+			mound: 0,
+			rule: isShallow ? table.shallows : table.bankside,
+			onTrack: false,
+			code: codes[k]!,
+			sample: k,
+			shade,
+			open: Math.sqrt(much) * (1 - 0.4 * shade),
+			low: 1,
+			kept: false,
+			fromWay: CLUMPS_OFF,
+			tall: NUMBERS.ramp(0.35, 0.75, scatter(cellX, cellY, 101) * 0.4 + bed * 0.7),
+			look: {
+				traits: VERGE_TRAITS,
+				pattern: swardAt(i, j),
+				steep: 0,
+				woody: false,
+				plain: BANK_COLOUR,
+			},
+		};
+	}
 	/** What grows down the middle of a track with a surface of its own, where no wheel goes. */
 	function alongMiddle(
 		{ away, grassy: [off, on] }: NonNullable<ReturnType<typeof nearTrack>>,

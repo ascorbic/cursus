@@ -16,6 +16,7 @@ import { type PackedYards, packYards } from "../streaming/yard-picture.ts";
 import { monumentsAround, stonesAround } from "../streaming/stone-contact.ts";
 import { type Monuments, MOWN } from "../streaming/sward.ts";
 import { readGroundWindow } from "../streaming/ground-window.ts";
+import { watersAround } from "../streaming/water-levels.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
 import type { TileStreamer } from "../streaming/tile-streamer.ts";
 import type { BarrierStats } from "./barrier-renderer.ts";
@@ -357,6 +358,15 @@ export class CloseDetail {
 			...(features && {
 				stonesAround: (easting: number, northing: number, size: number) =>
 					stonesAround(features.features.vectors, easting, northing, size),
+				watersAround: (easting: number, northing: number, size: number) =>
+					watersAround(
+						features.features.vectors,
+						tileLayout(streamer.grid),
+						streamer.grid.spacing,
+						easting,
+						northing,
+						size,
+					),
 				monumentsAround: (easting: number, northing: number, size: number) =>
 					this.#monuments(easting, northing, size),
 			}),

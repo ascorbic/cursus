@@ -184,3 +184,20 @@ def test_places_in_photographs() -> None:
     # Four in five is what it takes for hedges to be published at all.
     assert np.mean(right[True]) >= 0.8
     assert np.mean(right[False]) >= 0.85
+
+
+def test_a_cell_leaves_no_crumb_of_a_hedge() -> None:
+    def lengths(*points: tuple[float, float]) -> list[float]:
+        parts = hedges.split_at_cells(shapely.LineString(points), 10)
+        assert sum(each.length for each in parts) == pytest.approx(
+            shapely.LineString(points).length
+        )
+        return [round(each.length) for each in parts]
+
+    assert lengths((400_950, 140_500), (401_080, 140_500)) == [50, 80]
+    # Cut at the edge, there would be 4 m of it in the next cell.
+    assert lengths((400_900, 140_500), (401_004, 140_500)) == [104]
+    assert lengths((400_996, 140_500), (401_060, 140_500)) == [64]
+    # Across a corner, where a cell has only a little of it.
+    assert lengths((400_960, 140_960), (401_040, 141_034)) == [54, 54]
+    assert lengths((400_900, 140_500), (400_930, 140_500)) == [30]

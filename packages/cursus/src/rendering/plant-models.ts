@@ -455,6 +455,11 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 	ivy,
 	fern,
 	nettle,
+	/** Long stiff leaves that stand nearly upright and bend at their tips, as sedge and young reeds do. */
+	reed: () =>
+		grass(26, { spread: 0.16, lean: 0.24, width: 0.0125, droop: 0.34, dead: 0.14 }).map((blade) =>
+			blade.shift ? blade : { ...blade, shift: [0.78, 1.02, 0.9] },
+		),
 	thistle,
 	dock,
 	branch,

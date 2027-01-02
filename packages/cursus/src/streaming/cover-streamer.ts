@@ -24,6 +24,7 @@ import { readRelief, RELIEF_LEVEL, RELIEF_REACH, type ReliefWindow } from "./rel
 import type { Monuments } from "./sward.ts";
 import type { StoneFoot } from "./stone-contact.ts";
 import type { TileStreamer } from "./tile-streamer.ts";
+import type { WaterLevels } from "./water-levels.ts";
 
 /** A square of ground and the plants on it. */
 export interface CoverPatch {
@@ -63,6 +64,8 @@ export interface CoverStreamerOptions {
 		northing: number,
 		size: number,
 	) => Float32Array<ArrayBuffer> | undefined;
+	/** The surface of water, given as for `stonesAround`, as `watersAround` has it, or `undefined` if that is not known yet. */
+	watersAround?: (easting: number, northing: number, size: number) => WaterLevels | undefined;
 	/** Trees, beneath which less grows. */
 	trees?: ChunkLayer<TreeChunkData> | undefined;
 	/** Patches being built at once. Default 2. */
@@ -178,6 +181,7 @@ export class CoverStreamer {
 				settingAround = () => null,
 				monumentsAround = () => [],
 				tracksAround = () => new Float32Array(),
+				watersAround = () => new Float32Array(),
 				openRange,
 			} = this.#options;
 			const setting = settingAround(...from, size);
@@ -199,7 +203,8 @@ export class CoverStreamer {
 			}
 			// Last, as it is the most work.
 			const tracks = tracksAround(...corner, metres);
-			if (!tracks) {
+			const waters = tracks && watersAround(...corner, metres);
+			if (!tracks || !waters) {
 				k++;
 				continue;
 			}
@@ -211,6 +216,7 @@ export class CoverStreamer {
 				crowns,
 				monuments,
 				tracks,
+				waters,
 				setting: setting ?? undefined,
 				range: range && cutOpenRange(range, window.i, window.j, window.size),
 			});
@@ -263,7 +269,15 @@ export class CoverStreamer {
 		patch: CoverPatch,
 		around: Pick<
 			CoverInput,
-			"window" | "relief" | "stones" | "crowns" | "setting" | "range" | "monuments" | "tracks"
+			| "window"
+			| "relief"
+			| "stones"
+			| "crowns"
+			| "setting"
+			| "range"
+			| "monuments"
+			| "tracks"
+			| "waters"
 		>,
 	): Promise<void> {
 		const { streamer, jobs, palette, density, layer = "grass" } = this.#options;

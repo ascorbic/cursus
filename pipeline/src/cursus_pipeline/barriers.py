@@ -71,6 +71,9 @@ class Openings:
     widest: float = 4.0
     # Anything shorter between two gaps is a post.
     shortest: float = 1.0
+    # And what is left of a hedge that was found in lidar is a bush if it is shorter than this, and
+    # not a hedge. One that somebody mapped is kept whatever its length.
+    scrap: float = 10.0
     # The longest stretch without a vertex, so that it follows the ground.
     spacing: float = 4.0
     # A hedge is as high as lidar has it if there is vegetation along this much of it.
@@ -368,6 +371,7 @@ def raised(
         clear = options.wall if version.confidence == "inferred" else 0.0
         walls = shapely.union_all([each.geometry for each in buildings]).buffer(clear)
         surface = shapely.union(surface, walls)
+    crumbles = version.class_ == "barrier.hedge" and version.confidence == "inferred"
     part = 0
     for stretch in stretches:
         stretch = shapely.segmentize(stretch, options.spacing)
@@ -404,7 +408,7 @@ def raised(
                 grounds = samples_of(ground, places)
                 for known in _runs(np.isfinite(grounds)):
                     line = shapely.LineString(places[known])
-                    if line.length < options.shortest:
+                    if line.length < (options.scrap if crumbles else options.shortest):
                         continue
                     yield Barrier(
                         feature=version.feature,

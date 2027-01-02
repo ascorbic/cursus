@@ -867,7 +867,7 @@ function spray(
 /** Leaves that are newer than the rest of a hedge's, which are bronze or yellower, by chance. */
 function aged(leaf: Colour, chance: number): Colour {
 	const much = chance ** 2;
-	return [leaf[0] * (1 + 0.62 * much), leaf[1] * (1 + 0.1 * much), leaf[2] * (1 - 0.15 * much)];
+	return [leaf[0] * (1 + 0.36 * much), leaf[1] * (1 + 0.1 * much), leaf[2] * (1 - 0.15 * much)];
 }
 
 /** Stems from the ground to the top of half a metre of hedge, and twigs off them, all a little crooked. */

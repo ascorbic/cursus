@@ -14,9 +14,11 @@ photographs, in 104 places beside public roads.
 
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from itertools import pairwise
 
 import numpy as np
 import shapely
+import shapely.ops
 from numpy.typing import NDArray
 
 from cursus_pipeline import canopy as canopies
@@ -79,8 +81,9 @@ class Finder:
     wood: float = 6.0
     # A hedge or a wall on the map, this near, is the same thing.
     mapped: float = 4.0
-    # The shortest piece worth keeping of what is left when those are taken away.
-    scrap: float = 5.0
+    # The shortest piece worth keeping of what is left when those are taken away. Anything less is
+    # a bush beside a gap. A piece that is as short where a cell ends goes with the rest of it.
+    scrap: float = 10.0
 
 
 FINDER = Finder()
@@ -469,9 +472,6 @@ def hedges_of(
             samples = np.nan_to_num(canopy.read(box), nan=0.0)
             samples[roofs[south : south + size, west : west + size] > 0] = 0
             east, north = AREA_EAST[0] + box.west, AREA_NORTH[0] + box.south
-            cell = shapely.box(
-                east + MARGIN, north + MARGIN, east + MARGIN + CELL, north + MARGIN + CELL
-            )
             for strip in find(samples, options):
                 # A sample is at the middle of its square.
                 line = shapely.LineString(strip.path[:, ::-1] + [east + 0.5, north + 0.5])
@@ -480,11 +480,40 @@ def hedges_of(
                 if len(near):
                     parts = [each for each in _lines(left) if each.length >= options.scrap]
                     left = shapely.MultiLineString(parts)
-                for piece in _lines(left.intersection(cell)):
-                    if piece.length >= 1:
+                for piece in _lines(left):
+                    for own in split_at_cells(piece, options.scrap):
+                        middle = own.interpolate(0.5, normalized=True)
+                        if not (east <= middle.x - MARGIN < east + CELL):
+                            continue
+                        if not (north <= middle.y - MARGIN < north + CELL):
+                            continue
                         # With a vertex between its ends, which gets a height of its own.
-                        simple = shapely.simplify(piece, 0.25)
+                        simple = shapely.simplify(own, 0.25)
                         yield shapely.segmentize(simple, simple.length / 1.99), strip
+
+
+def split_at_cells(line: shapely.LineString, scrap: float) -> list[shapely.LineString]:
+    """The parts of a line that are in different cells. One shorter than `scrap` stays with the part
+    that it goes on from, so that no hedge ends in a crumb where a cell does."""
+    edges = []
+    west, south, east, north = line.bounds
+    for at in range(int(west // CELL) + 1, int(east // CELL) + 1):
+        edges.append(shapely.LineString([(at * CELL, south - 1), (at * CELL, north + 1)]))
+    for at in range(int(south // CELL) + 1, int(north // CELL) + 1):
+        edges.append(shapely.LineString([(west - 1, at * CELL), (east + 1, at * CELL)]))
+    crossed = [
+        line.project(shapely.Point(point))
+        for edge in edges
+        for point in shapely.get_coordinates(line.intersection(edge))
+    ]
+    places = [0.0]
+    for place in sorted(crossed):
+        if place - places[-1] >= scrap and line.length - place >= scrap:
+            places.append(place)
+    places.append(line.length)
+    return [
+        shapely.ops.substring(line, start, end) for start, end in pairwise(places) if end > start
+    ]
 
 
 def _lines(geometry: shapely.Geometry) -> list[shapely.LineString]:
@@ -537,7 +566,7 @@ def observe_task(
 
     return Task(
         name="observe-hedges",
-        version="1",
+        version="2",
         scope={"tile": tile.ea_name, "snapshot": snapshot},
         params=asdict(options),
         inputs={"osm": osm, **{name: canopy_key(surveys[each]) for each, name in names.items()}},

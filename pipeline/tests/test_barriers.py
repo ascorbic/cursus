@@ -259,3 +259,15 @@ def test_it_goes_by_the_width_of_each_road_and_not_of_its_class() -> None:
         # It is looked at every 0.25 m, on each side.
         assert width - 0.1 <= end - start <= width + 0.7
         assert overlap(stretches(fence, bridge), bridge, width) < 0.05
+
+
+def test_a_road_leaves_two_hedges_and_no_crumbs() -> None:
+    found = replace(version("barrier.hedge", LINE), confidence="inferred")
+    road = version("way.road.unclassified", [(112.0, 0.0), (112.0, 100.0)])
+    across = version("way.road.unclassified", [(70.0, 0.0), (70.0, 100.0)])
+    left = spans(stretches(found, road, across))
+    assert len(left) == 2
+    assert left[0][0] == 20
+    assert all(east - west >= 10 for west, east in left)
+    # What somebody mapped is there, however little of it is left.
+    assert len(spans(stretches(version("barrier.hedge", LINE), road, across))) == 3

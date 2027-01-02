@@ -25,6 +25,7 @@ export const PLANTS = [
 	"ivy",
 	"fern",
 	"nettle",
+	"reed",
 	"thistle",
 	"dock",
 	"branch",
@@ -350,6 +351,32 @@ export const VERGE: CoverRule = {
 	pictured: [{ plant: "parsley", density: 1.5, height: [0.75, 1.15], drifts: 6 }],
 };
 
+/** What stands at the edge of water, whatever is beyond it: sedge and nettles, and grass that leans over. */
+export const BANKSIDE: CoverRule = {
+	plants: ["sward", "tuft", "sward", "reed"],
+	density: 54,
+	height: [0.42, 0.8],
+	tall: { plants: ["reed", "sward", "reed", "tuft"], density: 50, height: [0.75, 1.25] },
+	dry: 0.06,
+	flowers: [{ plant: "buttercup", density: 2, height: [0.3, 0.45] }],
+	clumps: [
+		{ plant: "reed", density: 0.4, height: [0.9, 1.4] },
+		{ plant: "nettle", density: 0.35, height: [0.7, 1.1] },
+		{ plant: "herb", density: 0.35, height: [0.3, 0.55] },
+	],
+	pictured: [{ plant: "parsley", density: 0.5, height: [0.7, 1.05], drifts: 6 }],
+};
+
+/** What stands in the shallows, with its feet in the water. */
+export const SHALLOWS: CoverRule = {
+	plants: ["reed"],
+	density: 40,
+	height: [0.7, 1.25],
+	dry: 0.05,
+	flowers: [],
+	clumps: [{ plant: "reed", density: 0.8, height: [0.9, 1.45] }],
+};
+
 /** Grass in the ditch of an old earthwork, where it is damp and nothing cuts it. */
 export const DITCH: CoverRule = {
 	plants: ["tuft", "tuftOpen"],
@@ -418,6 +445,8 @@ export interface CoverTable {
 	ditch: CoverRule;
 	mound: CoverRule;
 	heap: CoverRule;
+	bankside: CoverRule;
+	shallows: CoverRule;
 	hasVerge: readonly boolean[];
 	way: readonly boolean[];
 	/** Classes that are sealed ways. */
@@ -446,6 +475,8 @@ export function coverTable(table: Readonly<Record<string, GroundClass>>): CoverT
 		ditch: DITCH,
 		mound: MOUND,
 		heap: HEAP,
+		bankside: BANKSIDE,
+		shallows: SHALLOWS,
 		hasVerge: names.map((name) => HAS_VERGES.has(name)),
 		way: names.map((name) => WAYS.has(name)),
 		sealed: names.map((name) => name === "tarmac"),
