@@ -355,7 +355,7 @@ describe("markingsOf", () => {
 		],
 		["a slip road", { highway: "trunk_link", lanes: 1, oneWay: "forward" }, ""],
 		["a main road in a world without types", { highway: null, reference: "A360" }, "centre"],
-		["a trunk road with a kerb", { highway: "trunk", lanes: 2, speedLimit: 40 }, "centre"],
+		["a trunk road with a kerb", { highway: "trunk", lanes: 2, speedLimit: 30 }, "centre"],
 		["a main road through a village", { lanes: 2, speedLimit: 30 }, "centre"],
 		[
 			"a tertiary road whose lanes are mapped",
@@ -479,11 +479,11 @@ describe("junctions that someone has looked at", () => {
 		}
 	});
 
-	it("has solid edge lines only where they have, but for two with a line on one side", () => {
+	it("has solid edge lines only where they have, but for three with a line on one side", () => {
 		const wrong = junctions.filter(
 			({ major, seen }) => markingsOf(asWay(major)).edges !== seen.edges,
 		);
-		expect(names(wrong)).toEqual(["The Common, north end", "Maddington"]);
+		expect(names(wrong)).toEqual(["Berwick Road", "The Common, north end", "Maddington"]);
 	});
 });
 
@@ -882,15 +882,60 @@ describe("buildLines", () => {
 		),
 	];
 
-	it("paints nothing for lanes where the halves of a road that divides still overlap", () => {
-		const painted = lines(divided(7.8)).filter(isPaint);
-		for (const { from, to, often } of painted) {
-			if (often === 0) continue;
-			const x = (from[0] + to[0]) / 2;
-			// Their middles are 7.3 m apart, and so they are side by side, from about 36 m along.
-			expect(x < 80.01 || x > 113, `${x}`).toBe(true);
+	it("has lines for lanes where a road divides, but none of one half on the other", () => {
+		// Two lanes each way, and then two that go apart, as the A303 does by Longbarrow.
+		for (const width of [7.8, 14.6]) {
+			const ways = divided(width);
+			const halves = joinRoads(ways).filter(({ half }) => half < 3.7);
+			const dashes = lines(ways).filter(({ often, kind }) => often > 0 && kind === undefined);
+			for (const { from, to } of dashes) {
+				const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+				if (middle[0] < 81) continue;
+				const over = halves.filter((half) => nearestOn(half, middle).away < half.half - 0.5);
+				expect(over, `${width} m at ${middle.join()}`).toHaveLength(1);
+			}
+			expect(dashes.some(({ from }) => from[0] > 120)).toBe(true);
+			// Where there is room for all of them at once, they go on without a break.
+			if (width > 14) expect(dashes.some(({ from }) => from[0] > 79.5 && from[0] < 95)).toBe(true);
 		}
-		expect(painted.some(({ from, often }) => often > 0 && from[0] > 120)).toBe(true);
+	});
+
+	it("has a hatched strip between two broken lines where somebody has seen one", () => {
+		const road = (length: number) =>
+			lines([
+				way(
+					"f_1",
+					[
+						[20, 50],
+						[20 + length, 50],
+					],
+					{
+						centreLine: "hatched",
+						highway: "trunk",
+						lanes: 2,
+						speedLimit: 60,
+						width: 7.8,
+					},
+				),
+			]).filter(isPaint);
+		const found = road(170);
+		const along = found.filter(({ often, from }) => often > 0 && Math.abs(from[1] - 50) < 1);
+		expect(new Set(along.map(({ from }) => from[1].toFixed(2)))).toEqual(
+			new Set(["50.55", "49.45"]),
+		);
+		// Marks of 6 m, with gaps of 3 m.
+		for (const { often, painted } of along) {
+			expect(Math.abs(1 / often - 9)).toBeLessThan(0.3);
+			expect(painted).toBeCloseTo(2 / 3);
+		}
+		// A bar in each mark and in each gap, further on at the end that is nearer who comes along.
+		const bars = found.filter(({ from, to }) => from[1] < 49.6 && to[1] > 50.4);
+		expect(Math.abs(bars.length - 170 / 4.5)).toBeLessThan(2);
+		for (const { from, to } of bars) expect(to[0] - from[0]).toBeCloseTo(1.1);
+		// And no other line down the middle.
+		expect(
+			found.filter(({ from, to }) => Math.abs(from[1] - 50) < 0.3 && Math.abs(to[1] - 50) < 0.3),
+		).toHaveLength(0);
 	});
 
 	it("puts the halves of a wide road side by side as soon as it divides, with no step at its sides", () => {

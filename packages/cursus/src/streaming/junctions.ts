@@ -63,6 +63,8 @@ export interface MiniRoundabout {
 export interface Split {
 	from: number;
 	to: number;
+	/** The other half. */
+	other: Road;
 }
 
 interface Meeting {
@@ -246,7 +248,7 @@ function parting(mine: Meeting, other: Meeting): Split {
 	const beside = near(other, other.at < other.road.length / 2 ? 1 : -1);
 	const edge = leaves(road, at, away, beside, road.half + other.road.half - 0.1);
 	const end = edge ?? at + away * Math.min(AROUND * 0.7, road.length);
-	return { from: Math.min(at, end), to: Math.max(at, end) };
+	return { from: Math.min(at, end), to: Math.max(at, end), other: other.road };
 }
 
 /** The rank of a road at a place along it. */

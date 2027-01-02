@@ -187,7 +187,7 @@ export interface WayRecord extends BaseRecord {
 	speedLimit: number | null;
 	roundabout: boolean;
 	/** What is painted down the middle, if the source or someone who looked says, or null. */
-	centreLine: "broken" | "double" | "none" | null;
+	centreLine: "broken" | "double" | "hatched" | "none" | null;
 	/** What is across an end of the way where it gives way, by the node there, if that is known. */
 	marks: Record<string, WayMark>;
 	/** Nodes on this piece that are mini-roundabouts, which are paint on a flat road, with no island. */

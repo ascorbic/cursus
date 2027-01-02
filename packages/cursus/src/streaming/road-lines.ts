@@ -111,6 +111,22 @@ const ISLAND_KERB = 0.07;
 const FLUSH_KERB = 0.065;
 /** From the middle of a road to the middle of each of two solid lines, which are 0.175 apart: manual, chapter 5, 3.2.1. */
 const DOUBLE = { half: 0.075, out: 0.1625 } as const;
+/**
+ * The hatched strip down the middle of a road: diagram 1040 (manual, chapter 5, 2.7).
+ * `half` is from the middle to each of the two broken lines along it, as photographs of
+ * the A303 show. A bar goes across in each mark and in each gap, `skew` metres further on
+ * at its left end, which is towards the lane of whoever comes along. It narrows to
+ * nothing over `taper` metres at its ends.
+ */
+const HATCHED = {
+	slow: { every: 6, painted: 2 / 3 },
+	fast: { every: 9, painted: 2 / 3 },
+	half: 0.55,
+	line: 0.075,
+	bar: 0.1,
+	skew: 1.1,
+	taper: 30,
+} as const;
 /** Shortest line for giving way across half a road: manual, chapter 3, 3.2.3. If it would be less, it goes all the way. */
 const LEAST_HALF = 2.75;
 /**
@@ -257,7 +273,7 @@ function alongRoad(
 ): void {
 	const { stops, mouths, warned, splits } = junctions;
 	/** Where the other half of a road that divides is still under this one, lines for lanes would cross. */
-	const isSplit = (at: number) => splits.some(({ from, to }) => at > from && at < to);
+	const splitAt = (at: number) => splits.find(({ from, to }) => at > from && at < to)?.other;
 	const inJunction = (at: number) =>
 		stops.some(({ at: edge, away, node }) =>
 			away === 1 ? at > node - 0.01 && at < edge : at < node + 0.01 && at > edge,
@@ -311,6 +327,10 @@ function alongRoad(
 		trace(road, input, strokes, side * DOUBLE.out, at, marks);
 	}
 
+	if (marks.some(({ centre }) => centre === "hatched")) {
+		hatch(road, marks, junctions, inJunction, input, strokes);
+	}
+
 	const most = Math.max(...marks.map(({ lanes }) => lanes));
 	for (let lane = 1; lane <= most; lane++) {
 		const offset = road.half * ((2 * lane) / (most + 1) - 1);
@@ -319,8 +339,11 @@ function alongRoad(
 			input,
 			strokes,
 			offset,
-			(at, { lanes, fast }) => {
-				if (lanes !== most || inJunction(at) || isSplit(at)) return undefined;
+			(at, { lanes, fast }, point) => {
+				if (lanes !== most || inJunction(at)) return undefined;
+				// Each half has the lanes on its own side, and one that is still on the other opens later.
+				const other = splitAt(at);
+				if (other && nearestOn(other, point).away < other.half + 0.3) return undefined;
 				const { often, phase } = beats[1]![fast ? 1 : 0]!(at);
 				return { half: 0.05, often, phase, painted: LANE[fast ? 1 : 0].painted };
 			},
@@ -340,8 +363,10 @@ function alongRoad(
 				if (!edges) return undefined;
 				// What is across the end of another road is not this line; see `crossMouth`.
 				if (mine.some(({ from, to }) => at > from && at < to)) return undefined;
+				const half = splitAt(at);
 				for (const other of nearby.at(point)) {
-					if (other === road) continue;
+					// The line that parts the two directions is the inner edge of the narrower half.
+					if (other === road || (other === half && isNarrower(road, other))) continue;
 					const nearest = nearestOn(other, point);
 					// What is beyond the end of another road is not on it.
 					const isBeyond = nearest.at <= 0 || nearest.at >= other.length;
@@ -353,6 +378,84 @@ function alongRoad(
 			mine.flatMap(({ from, to }) => [from, to]),
 		);
 	}
+}
+
+const isNarrower = (road: Road, other: Road) =>
+	road.half < other.half ||
+	(road.half === other.half && road.ways[0]!.way.id < other.ways[0]!.way.id);
+
+/** Paints the hatched strip down the middle of a road, wherever it has one. */
+function hatch(
+	road: Road,
+	marks: readonly Markings[],
+	junctions: Junctions,
+	inJunction: (at: number) => boolean,
+	input: LineInput,
+	strokes: Stroke[],
+): void {
+	const isHatched = (at: number) =>
+		marks[placeAt(road, at).piece]!.centre === "hatched" && !inJunction(at);
+	const beats = [HATCHED.slow, HATCHED.fast].map((pattern) => rhythm(road, junctions, pattern));
+	const beat = (at: number) => beats[marks[placeAt(road, at).piece]!.fast ? 1 : 0]!(at);
+	// Where it starts and stops, other than at the end of what is loaded of the road.
+	const ends: number[] = [];
+	for (const [k, { centre }] of marks.entries()) {
+		if (k > 0 && (centre === "hatched") !== (marks[k - 1]!.centre === "hatched")) {
+			ends.push(road.along[k]!);
+		}
+	}
+	ends.push(...junctions.stops.map(({ at }) => at));
+	const width = (at: number) => {
+		const gone = Math.min(...ends.map((end) => Math.abs(end - at)));
+		return HATCHED.half * Math.min(1, Math.max(0.15, gone / HATCHED.taper));
+	};
+	for (const side of [1, -1]) {
+		trace(
+			road,
+			input,
+			strokes,
+			(at) => side * width(at),
+			(at) => {
+				if (!isHatched(at)) return undefined;
+				return { half: HATCHED.line, ...beat(at), painted: HATCHED.fast.painted };
+			},
+			marks,
+		);
+	}
+	const step = 0.25;
+	const { painted } = HATCHED.fast;
+	for (let at = step; at < road.length; at += step) {
+		if (!isHatched(at) || width(at) < HATCHED.half * 0.4) continue;
+		const [before, after] = [at - step, at].map((each) => {
+			const { often, phase } = beat(each);
+			return { often, bars: phase - painted / 2, gaps: phase - (1 + painted) / 2 };
+		}) as [Bars, Bars];
+		if (before.often !== after.often) continue;
+		if (
+			Math.floor(before.bars) === Math.floor(after.bars) &&
+			Math.floor(before.gaps) === Math.floor(after.gaps)
+		) {
+			continue;
+		}
+		const out = width(at) - HATCHED.line;
+		const inside = (place: number) => Math.min(road.length, Math.max(0, place));
+		const from = beside(road, inside(at - HATCHED.skew / 2), -out);
+		const to = beside(road, inside(at + HATCHED.skew / 2), out);
+		paint(
+			{ from, to, half: HATCHED.bar, often: 0, phase: 0, painted: 1 },
+			road,
+			at,
+			input,
+			strokes,
+		);
+	}
+}
+
+/** How many bars have gone by in the marks, and how many in the gaps, at a place on a hatched strip. */
+interface Bars {
+	often: number;
+	bars: number;
+	gaps: number;
 }
 
 type Style = Pick<Stroke, "half" | "often" | "phase" | "painted" | "kind">;
@@ -575,13 +678,13 @@ function trace(
 	road: Road,
 	{ metres, decks, spacing }: LineInput,
 	strokes: Stroke[],
-	offset: number,
+	offset: number | ((at: number) => number),
 	styleAt: (at: number, marks: Markings, point: Point, piece: number) => Style | undefined,
 	marks: readonly Markings[],
 	/** Places along the road where a step has to end, for what starts or stops exactly there. */
 	breaks: readonly number[] = [],
 ): void {
-	const place = (at: number) => beside(road, at, offset);
+	const place = (at: number) => beside(road, at, typeof offset === "number" ? offset : offset(at));
 	let open: { stroke: Stroke; start: number; points: Point[] } | undefined;
 	const close = () => {
 		if (open) strokes.push(open.stroke);

@@ -249,10 +249,10 @@
 			"version": "observed",
 			"set": {
 				"attrs.width": 4.5,
-				"attrs.centre_line": "none"
+				"attrs.centre_line": "broken"
 			},
 			"digest": "e16d5faf4a3c865870180b1aafc3ce44ed978d6f63a96a6c036a627ff29e3764",
-			"note": "Tarmac measured in the lidar's intensity (2021): as the next way. No line down the middle: seen in 2026-07, https://www.mapillary.com/app/?pKey=1505023987578612&focus=photo"
+			"note": "Tarmac measured in the lidar's intensity (2021): as the next way. A broken line down the middle, from the bridge northwards: seen in 2026-07, https://www.mapillary.com/app/?pKey=1546450150458354&focus=photo"
 		},
 		{
 			"feature": "f_a0d9bf1a65e5548e",
@@ -318,6 +318,114 @@
 			},
 			"digest": "528a129d3238eea9dd2c461275eaed5980d5e7aacc632032ffefc13dffb7899f",
 			"note": "High Street: a pavement behind a railing on this side, and none on the other. Seen in 2020-01, https://www.mapillary.com/app/?pKey=6010544638959267&focus=photo"
+		},
+		{
+			"feature": "f_24e73cc0d79e9783",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "hatched"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 east of Longbarrow: a hatched strip down the middle, between two broken lines. The same at 5 of 5 places. Seen in 2026-08, https://www.mapillary.com/app/?pKey=1724732659077099&focus=photo"
+		},
+		{
+			"feature": "f_fbe10c0a5a68dcdc",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "hatched"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 at the byway: a hatched strip down the middle, between two broken lines. Seen in 2026-08, https://www.mapillary.com/app/?pKey=1609206300810225&focus=photo"
+		},
+		{
+			"feature": "f_346e0380cbe3b714",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "hatched"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 at the byway: a hatched strip down the middle, between two broken lines. Seen in 2026-08, https://www.mapillary.com/app/?pKey=2213407779219015&focus=photo"
+		},
+		{
+			"feature": "f_978038a189a10d14",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "hatched"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 by Stonehenge: a hatched strip down the middle, between two broken lines. The same at 4 of 4 places. Seen in 2026-08, https://www.mapillary.com/app/?pKey=1772868660509439&focus=photo"
+		},
+		{
+			"feature": "f_abdb4ebd18123692",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "hatched"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 by King Barrow Ridge: a hatched strip down the middle, between two broken lines. The same at 2 of 2 places. Seen in 2026-08, https://www.mapillary.com/app/?pKey=1356910139890552&focus=photo"
+		},
+		{
+			"feature": "f_59e4af6dec64a16c",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "hatched"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 west of Winterbourne Stoke: a hatched strip down the middle, between two broken lines. The same at 5 of 5 places. Seen in 2026-07, https://www.mapillary.com/app/?pKey=1788283835470802&focus=photo"
+		},
+		{
+			"feature": "f_41c8e5f1d868d9e7",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "hatched"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 at the edge of the area: a hatched strip down the middle, between two broken lines. It has a third lane as well, which is not recorded. Seen in 2026-07, https://www.mapillary.com/app/?pKey=1265974405462455&focus=photo"
+		},
+		{
+			"feature": "f_77f97e64f94a90ee",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "hatched"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 into Winterbourne Stoke: a hatched strip down the middle, between two broken lines. Seen in 2026-07, https://www.mapillary.com/app/?pKey=1686876205915899&focus=photo"
+		},
+		{
+			"feature": "f_3bca14330827baea",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "double"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 at the B3083, Winterbourne Stoke: two solid lines down the middle. Seen in 2021-03, https://www.mapillary.com/app/?pKey=278711927229719&focus=photo"
+		},
+		{
+			"feature": "f_b9ee4b25a7d29607",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "double"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 in Winterbourne Stoke: two solid lines down the middle. Seen in 2022-04, https://www.mapillary.com/app/?pKey=2080919145405489&focus=photo"
+		},
+		{
+			"feature": "f_63fc2ebe08f73c1d",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "double"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "A303 at the bridge, Winterbourne Stoke: two lines down the middle, of which the north one is broken from here on. Seen in 2021-03, https://www.mapillary.com/app/?pKey=218060686459256&focus=photo"
+		},
+		{
+			"feature": "f_43c23866f16981ae",
+			"version": "observed",
+			"set": {
+				"attrs.centre_line": "broken"
+			},
+			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
+			"note": "B3083 north of the bridge, Shrewton: a broken line round the bend. Seen in 2026-07, https://www.mapillary.com/app/?pKey=1623707662420179&focus=photo"
 		}
 	]
 }

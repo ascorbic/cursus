@@ -972,8 +972,9 @@
 			"across": "half",
 			"rest": true,
 			"triangle": true,
-			"edges": false
-		}
+			"edges": true
+		},
+		"note": "The line along the edge is solid on the far side, and goes past the end of the side road in broken marks."
 	},
 	{
 		"name": "Church Street",
@@ -1016,8 +1017,9 @@
 			"across": "half",
 			"rest": true,
 			"triangle": false,
-			"edges": false
-		}
+			"edges": true
+		},
+		"note": "The line along the edge goes past openings on both sides in broken marks."
 	},
 	{
 		"name": "Berwick Road",

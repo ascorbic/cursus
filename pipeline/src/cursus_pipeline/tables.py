@@ -179,8 +179,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
 # What can be across the end of a road that gives way: two broken lines, one, a kerb laid flush and
 # no paint, or nothing.
 MARKS = ("double", "single", "kerb", "none")
-# What can be down the middle of one: a broken line, two solid ones, or nothing.
-CENTRE_LINES = ("broken", "double", "none")
+# What can be down the middle of one: a broken line, two solid ones, a hatched strip, or nothing.
+CENTRE_LINES = ("broken", "double", "hatched", "none")
 PAINTED: Mapping[str, tuple[str, ...]] = {
     "mark_start": MARKS,
     "mark_end": MARKS,

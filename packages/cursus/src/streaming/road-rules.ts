@@ -7,8 +7,11 @@ import { rankOf, type RoadWay, STREET } from "./roads.ts";
 
 /** Narrowest lane that can have a line beside it, in metres. */
 const LANE_WIDTH = 2.5;
-/** Highest limit, in miles an hour, of a road whose kerb is its edge, and which has no line there. */
-const BUILT_UP_LIMIT = 40;
+/**
+ * Highest limit, in miles an hour, of a road whose kerb is its edge, and which has no line there.
+ * Photographs of the A303 in Winterbourne Stoke, where the limit is 40, show the lines.
+ */
+const BUILT_UP_LIMIT = 30;
 /** Highest limit of a road onto which a residential street may have nothing painted across its end. */
 const QUIET_LIMIT = 30;
 /** Narrowest road that has a line down its middle, in metres: manual, chapter 5, 2.2.6. */
@@ -16,7 +19,7 @@ const TWO_LANES = 5.5;
 
 /** What is painted along a way. */
 export interface Markings {
-	centre: "broken" | "double" | undefined;
+	centre: "broken" | "double" | "hatched" | undefined;
 	/** Lines between lanes that go the same way. */
 	lanes: number;
 	edges: boolean;
