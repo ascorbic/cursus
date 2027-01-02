@@ -232,6 +232,8 @@ const LOW_EAVES = 425;
 function hasLowEaves(house: House, part: RoofPart): boolean {
 	return (
 		house.dress.kind === "house" &&
+		// Thatch lifts over them instead.
+		house.dress.cover !== "thatch" &&
 		part === house.parts[0] &&
 		house.dress.storeys === 2 &&
 		part.eaves < LOW_EAVES

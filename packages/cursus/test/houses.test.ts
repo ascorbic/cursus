@@ -737,6 +737,93 @@ describe("buildHouseMesh", () => {
 		marks: {},
 	});
 
+	describe("under thatch", () => {
+		const cottage = (more: Partial<BuildingRecord> = {}, shape: Partial<RoofRecord> = {}) =>
+			building(box(1000, 1000, 1200, 700), [roof({ eaves: 460, ridge: 860, ...shape })], {
+				...BARE,
+				wall: "render",
+				cover: "thatch",
+				use: "house",
+				storeys: 20,
+				...more,
+			});
+		const made = (each: BuildingRecord) => vertices(buildHouseMesh([each], [], 1024)!);
+		const straw = (each: BuildingRecord) =>
+			made(each).filter(({ fabric }) => fabric === COVER.thatch);
+		const walls = (each: BuildingRecord) =>
+			made(each).filter(({ fabric }) => fabric === WALL.render);
+
+		it("is deep at the eaves, and comes well out past the walls", () => {
+			// Beside the middle of a long wall, which is at z = -10.
+			const edge = straw(cottage()).filter(
+				({ at }) => at[2]! > -9.8 && Math.abs(at[0]! - 16) < 1.5,
+			);
+			const heights = edge.map(({ at }) => at[1]!);
+			expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.3);
+			expect(Math.max(...edge.map(({ at }) => at[2]!))).toBeGreaterThan(-9.55);
+		});
+
+		it("has its walls stop beneath it, which is lower than what the lidar met", () => {
+			const long = walls(cottage()).filter(({ at }) => at[2] === -10);
+			const top = Math.max(...long.map(({ at }) => at[1]!)) - 100;
+			expect(top).toBeLessThan(4.35);
+			expect(top).toBeGreaterThan(3.9);
+		});
+
+		it("is soft: its slopes run into each other, and no crease is sharp", () => {
+			const over = straw(cottage({ details: ["hipped"] })).filter(({ at }) => at[1]! > 107.5);
+			// On the ridge it faces straight up, and not two ways.
+			const ridge = over.filter(
+				({ at }) => Math.abs(at[2]! + 13.5) < 0.05 && Math.abs(at[0]! - 16) < 1.5,
+			);
+			expect(ridge.length).toBeGreaterThan(0);
+			for (const { normal } of ridge) expect(normal[1]).toBeGreaterThan(0.9);
+		});
+
+		it("lifts over the upper windows where there is no room for them", () => {
+			const top = (eaves: number) => {
+				const long = walls(cottage({}, { eaves })).filter(({ at }) => at[2] === -10);
+				const heights = long.map(({ at }) => at[1]!).filter((each) => each > 101);
+				return [Math.min(...heights), Math.max(...heights)] as const;
+			};
+			const [low, high] = top(380);
+			expect(high - low).toBeGreaterThan(0.5);
+			expect(high).toBeGreaterThan(103.7);
+			const [even, same] = top(520);
+			expect(same - even).toBeLessThan(0.4);
+		});
+
+		it("comes down its ends as somebody saw that it does", () => {
+			const end = (details: string[]) => {
+				const wall = walls(cottage({ details })).filter(({ at }) => Math.abs(at[0]! - 10) < 1e-3);
+				return Math.max(...wall.map(({ at }) => at[1]!)) - 100;
+			};
+			const [hipped, half, gabled] = [["hipped"], ["half_hipped"], ["gabled"]].map(end) as [
+				number,
+				number,
+				number,
+			];
+			expect(hipped).toBeLessThan(half - 0.8);
+			expect(half).toBeLessThan(gabled - 0.8);
+		});
+
+		it("is steep where nobody has measured it, with room for its floors", () => {
+			const guess = cottage({ height: 900 }, { eaves: 560, ridge: 700, source: "inferred" });
+			const highest = Math.max(...straw(guess).map(({ at }) => at[1]!)) - 100;
+			expect(highest).toBeGreaterThan(8);
+			const long = walls(guess).filter(({ at }) => at[2] === -10);
+			expect(Math.max(...long.map(({ at }) => at[1]!))).toBeGreaterThan(103.9);
+		});
+
+		it("has pointed windows if they were seen, and never sashes of its own accord", () => {
+			const kinds = (details: string[]) =>
+				new Set(made(cottage({ details })).map(({ opening }) => opening[0]));
+			expect(kinds(["gothic_windows"])).toContain(OPENING.gothic);
+			expect(kinds([])).toContain(OPENING.cottage);
+			expect(kinds([])).not.toContain(OPENING.sash);
+		});
+	});
+
 	/** How far the roof of a building, or anything on it, comes out of its footprint. */
 	const furthest = (each: BuildingRecord, ways: WayRecord[] = []) => {
 		const mesh = buildHouseMesh([each], ways, 1024)!;

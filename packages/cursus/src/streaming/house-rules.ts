@@ -766,7 +766,9 @@ export function dressBuildings(
 			if (kind === "outbuilding" && wall === "weatherboard") whole.paleTrim = false;
 			if (whole.cover === "thatch" && kind === "house") {
 				// Under that much roof there is a second floor, if anybody could stand up in it.
-				if (building.storeys === null && own.ridge > 5.8) whole.storeys = 2;
+				if (building.storeys !== null)
+					whole.storeys = Math.max(1, Math.floor(building.storeys / 10));
+				else if (own.ridge > 5.8) whole.storeys = 2;
 				whole.roomsInRoof = false;
 				whole.age = "old";
 				whole.estate = false;
