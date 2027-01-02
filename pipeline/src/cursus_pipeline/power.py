@@ -46,7 +46,7 @@ class Layout:
     highest: float
     # Supports that are higher than the usual come so much higher at a time.
     step: float
-    # Wires are never nearer to the ground than this.
+    # Wires are put up to be no nearer to the ground than this.
     clearance: float
     # Two supports further apart than this have one between them that the map lacks.
     longest: float
@@ -64,8 +64,8 @@ LAYOUTS: Mapping[str, Layout] = {
         3.6, 2, 0.0143, 1750, 41.6, 53.6, 3.0, 7.6, 500,
     ),
     "132": Layout(
-        ((0.0, 0.0), *_both((3.6, 3.8), (4.3, 7.8), (3.9, 11.8))),
-        1.6, 1, 0.0098, 1700, 25.6, 37.6, 3.0, 6.7, 420,
+        ((0.0, 0.0), *_both((4.3, 3.7), (5.2, 7.8), (4.5, 11.7))),
+        1.6, 1, 0.0098, 1930, 25.6, 37.6, 3.0, 6.7, 420,
     ),
     "33x2": Layout(
         _both((1.1, 0.25), (1.1, 1.55), (1.1, 2.85)),
@@ -94,13 +94,16 @@ class Options:
     # Most of a pylon that lidar shows is within so much of where the map has it.
     near: float = 8.0
     # What is lower than this is a crop or a hedge.
-    low: float = 2.0
+    crop: float = 2.0
     # It is at least so many samples, no wider than this, and as high as this somewhere.
     samples: int = 4
     widest: float = 22.0
     tall: float = 4.0
     # A highest return that is at least this share of the usual height is the top.
     believed: float = 0.78
+    # Wires that are nearer to the ground than this share of what they are put up at are too low for
+    # the heights that lidar shows to be the whole of them.
+    low: float = 0.75
     # A mast stands this far clear of what is around it.
     stands_out: float = 3.0
     mast: float = 15.0
@@ -125,47 +128,47 @@ OPTIONS = Options()
 
 
 def thing_of(tags: Mapping[str, str]) -> tuple[str, Attributes] | None:
-    """The class of a thing that an element is, and what it says about it.
+    """The class of the thing that an element is, and what it says about it.
 
     A street lamp is often mapped as a utility pole too, and is none. A tower is one only if it is
     for radio: the others are churches, follies and lookouts.
     """
     power, made = tags.get("power"), tags.get("man_made")
     if power in ("tower", "portal"):
-        return "thing.pylon", _said(tags)
+        return "pylon", _said(tags)
     if power == "pole":
-        return "thing.power_pole", _said(tags)
+        return "power_pole", _said(tags)
     if power == "transformer":
-        return "thing.substation_kit", {"form": "transformer"}
+        return "substation_kit", {"variant": "transformer"}
     if (
         power == "substation"
         and tags.get("building", "no") == "no"
         and tags.get("location") not in ("indoor", "underground", "rooftop")
     ):
-        return "thing.substation_kit", {"form": "kiosk"}
+        return "substation_kit", {"variant": "kiosk"}
     if made == "utility_pole" and "highway" not in tags:
         if tags.get("utility") in ("street_lighting", "power"):
-            return ("thing.power_pole", _said(tags)) if tags["utility"] == "power" else None
-        return "thing.telephone_pole", _said(tags)
+            return ("power_pole", _said(tags)) if tags["utility"] == "power" else None
+        return "telephone_pole", _said(tags)
     if tags.get("building", "no") != "no" and made not in ("mast", "water_tower"):
         return None
     if made == "water_tower":
-        return "thing.tower", {"form": "water"}
+        return "tower", {"variant": "water"}
     lattice = tags.get("tower:construction") == "lattice"
     if made == "communications_tower" or (
         made == "tower" and (lattice or tags.get("tower:type") == "communication")
     ):
-        return "thing.tower", {"form": "lattice"} if lattice else {}
+        return "tower", {"variant": "lattice"} if lattice else {}
     if made == "mast":
         lit = tags.get("tower:type") == "lighting"
-        return "thing.mast", {"form": "lighting"} if lit else {"form": "lattice"} if lattice else {}
+        return "mast", {"variant": "lighting"} if lit else {"variant": "lattice"} if lattice else {}
     return None
 
 
 def _said(tags: Mapping[str, str]) -> Attributes:
     found: Attributes = {}
     if tags.get("poles") in ("bipole", "two") or tags.get("structure") in ("bipole", "H-frame"):
-        found["form"] = "twin"
+        found["variant"] = "twin"
     if "transformer" in tags:
         found["transformer"] = True
     if tags.get("line_attachment") == "anchor" or tags.get("line_management") == "termination":
@@ -226,7 +229,7 @@ def see_pylon(canopy: Mosaic, place: Point, options: Options = OPTIONS) -> Seen 
     reach = math.ceil(options.near + options.widest / 2)
     samples, easts, norths = _around(canopy, place, reach)
     best: NDArray[np.bool_] | None = None
-    for patch in _patches(samples > options.low):
+    for patch in _patches(samples > options.crop):
         if patch.sum() < options.samples or samples[patch].max() < options.tall:
             continue
         edge = patch[0].any() or patch[-1].any() or patch[:, 0].any() or patch[:, -1].any()
@@ -389,6 +392,8 @@ class End:
     level: float
     facing: float
     strain: bool
+    # Of that level, above the ground.
+    height: float
 
 
 @dataclass(frozen=True)
@@ -534,7 +539,17 @@ def hang(
                     or abs(turned(before, after)) > options.turn
                 )
                 level = support.ground + support.height - under
-                made.append(End(each, support.easting, support.northing, level, way, strain))
+                made.append(
+                    End(
+                        each,
+                        support.easting,
+                        support.northing,
+                        level,
+                        way,
+                        strain,
+                        support.height - under,
+                    )
+                )
             spans.append(Span(line.id, line.layout, part, *made))
     carried = dict(supports)
     held_by = defaultdict(list)
@@ -587,7 +602,7 @@ def judge(span: Span, astray: float, found: Clearance, options: Options = OPTION
     notes = []
     if span.length > layout.longest or astray > options.astray:
         notes.append("missing support")
-    if found.ground < layout.clearance:
+    if found.ground < options.low * layout.clearance:
         notes.append("low")
     if found.above < 0:
         notes.append("through something")
@@ -644,26 +659,33 @@ def _needed(
     """How much higher each support of a span has to be for its wires to be clear of everything, or
     of the ground if they cannot be of all else. Nothing for one that is high enough or known."""
     layout = LAYOUTS[span.layout]
+    at_first = look(span)
+    # Higher poles are no answer to one that the map lacks.
+    if "missing support" in at_first.notes:
+        return {}
+    unknown = ("inferred", "measured") if "low" in at_first.notes else ("inferred",)
     clear_of_ground: dict[str, float] | None = None
     for count in range(math.ceil((layout.highest - layout.height) / layout.step) + 1):
         up = {
             end.support: min(count * layout.step, max(layout.highest - support.height, 0.0))
             for end in (span.start, span.end)
-            if (support := supports[end.support]).height_source != "mapped"
+            if (support := supports[end.support]).height_source in unknown
         }
         start, end = (
-            replace(each, level=each.level + up.get(each.support, 0.0))
+            replace(
+                each,
+                level=each.level + up.get(each.support, 0.0),
+                height=each.height + up.get(each.support, 0.0),
+            )
             for each in (span.start, span.end)
         )
         found = look(replace(span, start=start, end=end))
         wanted = {name: metres for name, metres in up.items() if metres > 0}
-        # Higher poles are no answer to one that the map lacks.
-        if "missing support" in found.notes:
-            return {}
-        if not {"low", "through something"} & set(found.notes):
-            return wanted
-        if "low" not in found.notes and clear_of_ground is None:
-            clear_of_ground = wanted
+        if found.clearance.ground >= layout.clearance:
+            if found.clearance.above >= 0:
+                return wanted
+            if clear_of_ground is None:
+                clear_of_ground = wanted
         if not up:
             break
     return clear_of_ground or {}

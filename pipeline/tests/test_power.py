@@ -56,16 +56,16 @@ def line(names: Sequence[str], layout: str = "11", name: str = "w") -> Line:
 @pytest.mark.parametrize(
     ("tags", "expected"),
     [
-        ({"power": "tower"}, "thing.pylon"),
-        ({"power": "pole"}, "thing.power_pole"),
-        ({"man_made": "utility_pole", "utility": "telecom"}, "thing.telephone_pole"),
-        ({"man_made": "utility_pole", "utility": "power"}, "thing.power_pole"),
-        ({"man_made": "mast", "tower:type": "communication"}, "thing.mast"),
-        ({"man_made": "mast", "building": "yes"}, "thing.mast"),
-        ({"man_made": "tower", "tower:type": "communication"}, "thing.tower"),
-        ({"man_made": "water_tower"}, "thing.tower"),
-        ({"power": "transformer"}, "thing.substation_kit"),
-        ({"power": "substation", "substation": "minor_distribution"}, "thing.substation_kit"),
+        ({"power": "tower"}, "pylon"),
+        ({"power": "pole"}, "power_pole"),
+        ({"man_made": "utility_pole", "utility": "telecom"}, "telephone_pole"),
+        ({"man_made": "utility_pole", "utility": "power"}, "power_pole"),
+        ({"man_made": "mast", "tower:type": "communication"}, "mast"),
+        ({"man_made": "mast", "building": "yes"}, "mast"),
+        ({"man_made": "tower", "tower:type": "communication"}, "tower"),
+        ({"man_made": "water_tower"}, "tower"),
+        ({"power": "transformer"}, "substation_kit"),
+        ({"power": "substation", "substation": "minor_distribution"}, "substation_kit"),
         # A street lamp is mapped as a utility pole too, and is not for wires.
         ({"man_made": "utility_pole", "highway": "street_lamp"}, None),
         ({"man_made": "utility_pole", "utility": "street_lighting"}, None),
@@ -86,8 +86,8 @@ def test_the_map_says_what_a_thing_is(tags: dict[str, str], expected: str | None
 
 def test_what_a_pole_carries_is_kept() -> None:
     assert thing_of({"power": "pole", "poles": "bipole", "transformer": "distribution"}) == (
-        "thing.power_pole",
-        {"form": "twin", "transformer": True},
+        "power_pole",
+        {"variant": "twin", "transformer": True},
     )
 
 
@@ -190,7 +190,7 @@ def test_going_past_north_is_a_small_turn() -> None:
 
 def span(length: float = 90, layout: str = "11", strain: bool = False) -> Span:
     ends = [
-        End(name, *at(20 + east, 30), 109.2, 90.0, strain)
+        End(name, *at(20 + east, 30), 109.2, 90.0, strain, 9.2)
         for name, east in (("a", 0.0), ("b", length))
     ]
     return Span("w", layout, 0, *ends)
@@ -310,15 +310,21 @@ def test_a_pole_of_known_height_stays_as_it_is() -> None:
     assert math.isfinite(found[0].clearance.above)
 
 
-def test_what_lidar_shows_of_a_height_is_the_least_that_it_is() -> None:
-    canopy = flat()
-    canopy[28:33, 55:58] = 9.5
-    supports = {
-        each: pole(each, east, height_source="measured") for each, east in (("a", 10), ("b", 100))
-    }
-    _, carried = raised([line(["a", "b"])], supports, raster(flat(100)), raster(canopy))
-    assert carried["a"].height > 9.2
-    assert carried["a"].height_source == "inferred"
+def test_lidar_is_believed_unless_the_wires_would_be_plainly_too_low() -> None:
+    def height(rise: float) -> tuple[float, str]:
+        ground = flat(100)
+        ground[:, 40:70] += rise
+        supports = {
+            each: pole(each, east, height_source="measured")
+            for each, east in (("a", 10), ("b", 100))
+        }
+        _, carried = raised([line(["a", "b"])], supports, raster(ground), raster(flat()))
+        return carried["a"].height, carried["a"].height_source
+
+    # The wires are 5.2 m above the ground, and then 3.2 m.
+    assert height(3) == (9.2, "measured")
+    assert height(5)[0] > 11
+    assert height(5)[1] == "inferred"
 
 
 def test_a_pole_at_an_end_or_a_bend_is_stayed_against_the_pull() -> None:

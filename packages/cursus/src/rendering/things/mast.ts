@@ -22,7 +22,7 @@ const LATTICE_FROM = 17;
 const heightOf = (thing: ThingRecord) => (thing.height ?? 1500) / 100;
 
 function kindOf(thing: ThingRecord): MastModel["kind"] {
-	const known = wordOf(thing, "form");
+	const known = wordOf(thing, "variant");
 	if (known === "lattice" || known === "pole" || known === "lighting" || known === "water") return known;
 	return thing.class === "tower" || heightOf(thing) >= LATTICE_FROM ? "lattice" : "pole";
 }

@@ -15,7 +15,7 @@ const WARNING: Look = { finish: "plain", colour: [0.72, 0.5, 0.02] };
 const IRON: Look = { finish: "galvanised", colour: [0.25, 0.26, 0.26] };
 
 const kindOf = (thing: ThingRecord): SubstationModel["kind"] =>
-	wordOf(thing, "form") === "transformer" ? "transformer" : "kiosk";
+	wordOf(thing, "variant") === "transformer" ? "transformer" : "kiosk";
 
 /** Half the length and half the width of each, and its height. */
 const SIZES = { transformer: [2.5, 1.9, 4.3], kiosk: [1.35, 0.95, 2.05] } as const;

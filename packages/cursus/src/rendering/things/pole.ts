@@ -194,7 +194,7 @@ export const pole = defineForm<PoleModel>({
 			telephone,
 			carries: carries === "400" || carries === "132" ? "33x2" : carries,
 			height: Math.round(heightOf(thing) * 10),
-			twin: wordOf(thing, "form") === "twin",
+			twin: wordOf(thing, "variant") === "twin",
 			transformer: thing.attrs["transformer"] === true,
 			branch: bearingFrom(thing, "branch"),
 			stay: bearingFrom(thing, "stay"),
@@ -302,11 +302,11 @@ export const pole = defineForm<PoleModel>({
 		return { lean: [east * sine + north * cosine, east * cosine - north * sine] };
 	},
 	blocks(thing): readonly Block[] {
-		const poles = wordOf(thing, "form") === "twin" ? [-APART, APART] : [0];
+		const poles = wordOf(thing, "variant") === "twin" ? [-APART, APART] : [0];
 		return poles.map((z) => ({ x: [-0.15, 0.15], y: [-1, 3], z: [z - 0.15, z + 0.15] }));
 	},
 	outline(thing) {
-		const wide = wordOf(thing, "form") === "twin" ? APART + 0.15 : 0.16;
+		const wide = wordOf(thing, "variant") === "twin" ? APART + 0.15 : 0.16;
 		return { x: [-0.16, 0.16], y: [0, heightOf(thing)], z: [-wide, wide] };
 	},
 	describe(thing) {
