@@ -15,13 +15,10 @@ import {
 } from "three/webgpu";
 import {
 	abs,
-	atan,
-	cos,
 	dFdx,
 	dFdy,
 	float,
 	Fn,
-	hash,
 	If,
 	int,
 	ivec2,
@@ -31,7 +28,6 @@ import {
 	positionWorld,
 	property,
 	select,
-	sin,
 	smoothstep,
 	texture,
 	textureLoad,
@@ -50,8 +46,8 @@ import {
 	CONTACT_SHADE,
 	EDGE_SPAN,
 	SURFACE_PICTURES,
-	TRACK_REACH,
 } from "../streaming/ground-cover.ts";
+import { TRACK_REACH, WHEEL_LINE, WHEELS } from "../streaming/tracks.ts";
 import { LEVELS, STROKE_KINDS, STROKE_PICTURE } from "../streaming/road-lines.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
 import {
@@ -149,21 +145,21 @@ const CUT_STRIP = 1.1;
 /** Earth and grit beside a road, slabs and kerbs, and paint that has been driven over for years. */
 const ROADSIDE = colour("#6c5f4e");
 const GRIT = colour("#898174");
+const EDGE_GRIT = colour("#716c62");
 const PAVEMENT = colour("#7a7773");
 const KERB = colour("#9b9992");
 const PAINT = colour("#cbcac0");
+
+/** Hard stone and earth that is trodden into a track, and grass that wheels go over now and then. */
+const TRACK_STONE = colour("#827c6d");
+const TRODDEN_GRASS = colour("#85805a");
+/** Metres to which the wheel lines of a way through grass start to fade, and are gone. */
+const REACHES = { ways: [70, 105] } as const;
 
 /** Metres from the viewer at which painted lines start to fade, and are gone. */
 const LINES_FADE = [75, 112] as const;
 /** Metres across a kerb. */
 const KERB_WIDTH = 0.13;
-
-/**
- * Metres between places where a road may have been mended, which has to go into
- * `WRAP`, how far each is kept from the edge of its square, which no mend is
- * longer than, and how many of those on a road have one, by its grade.
- */
-const MENDS = { spacing: 8.5, margin: 2.3, good: 0.3, worn: 0.75 } as const;
 
 /** How much a place changes from one pixel to the next, across the screen and up it. */
 interface Steps {
@@ -544,58 +540,21 @@ export class DetailSurfaces {
 	}
 
 	/**
-	 * Where a road has been dug up or patched: how much of this pixel is inside
-	 * the mend, how much is the seam around it, and a random number for it. Each is
-	 * a rectangle that lies along or across the road, a long way from the next.
-	 */
-	#mend(place: Node<"vec2">, square: Node<"vec2">, share: Node<"float">) {
-		const { spacing, margin } = MENDS;
-		const cell = place.div(spacing).floor().toVar();
-		const many = WRAP / spacing;
-		const wrapped = cell.sub(cell.div(many).floor().mul(many));
-		const seed = wrapped.x.add(wrapped.y.mul(many)).mul(8).toVar();
-		const random = (n: number) => hash(seed.add(n));
-		const middle = vec2(random(0), random(1))
-			.mul(spacing - 2 * margin)
-			.add(margin);
-		const offset = place.sub(cell.mul(spacing)).sub(middle).toVar();
-		// Which way the road runs at the middle of the mend, if it is on a road at all.
-		const road = this.#windowAtLayer(square.sub(offset.div(this.#spacing * WINDOW)), 2)
-			.yz.sub(MIDDLE)
-			.mul(2)
-			.toVar();
-		const angle = atan(road.y, road.x).div(2).toVar();
-		const along = offset.x.mul(cos(angle)).add(offset.y.mul(sin(angle)));
-		const across = offset.y.mul(cos(angle)).sub(offset.x.mul(sin(angle)));
-		const half = select(
-			random(2).lessThan(0.4),
-			// A trench across the road, or a patch.
-			vec2(random(3).mul(0.15).add(0.2), 2.2),
-			vec2(random(3).mul(1.2).add(0.4), random(4).mul(0.4).add(0.3)),
-		);
-		const out = abs(vec2(along, across)).sub(half).toVar();
-		const beyond = out.x.max(out.y).toVar();
-		// Wider and fainter with distance, as a pixel covers more.
-		const blur = positionView.length().mul(0.004).add(0.008).toVar();
-		const there = random(5).lessThan(share).and(road.length().greaterThan(0.5));
-		const much = select(there, float(1), float(0)).toVar();
-		return {
-			inside: smoothstep(blur, blur.negate(), beyond).mul(much),
-			seam: smoothstep(blur.add(0.012), 0, abs(beyond))
-				.mul(float(0.02).div(blur.add(0.012)))
-				.mul(much),
-			tone: random(6),
-		};
-	}
-
-	/**
-	 * How much of a pixel is paint, how much is the joint down the middle of a
-	 * road, and how much lighter or darker it is for having been mended. `place` is in metres from the window's first sample, and `right` and
+	 * How much of a pixel is paint, how much is a joint or a crack, or the tar around a
+	 * mend, how much lighter or darker it is for having been mended, and how much of it is
+	 * kerb, or below 0 how much mud is on it. `place` is in metres from the window's first
+	 * sample, `rough` is the same pushed about by noise, for what no machine laid, and `right` and
 	 * `up` are how much that changes from one pixel to the next. Each stroke is
 	 * averaged over what the pixel covers, across it and along it, so that lines
 	 * fade into the road with distance and do not shimmer.
 	 */
-	#lines(place: Node<"vec2">, right: Node<"vec2">, up: Node<"vec2">, level: number): Node<"vec4"> {
+	#lines(
+		place: Node<"vec2">,
+		rough: Node<"vec2">,
+		right: Node<"vec2">,
+		up: Node<"vec2">,
+		level: number,
+	): Node<"vec4"> {
 		const { width, cell, margin } = STROKE_PICTURE;
 		const across = Math.ceil(((WINDOW - 1) * this.#spacing) / cell);
 		const load = (n: Node<"int">) =>
@@ -624,7 +583,10 @@ export class DetailSurfaces {
 					const whole = ends.zw.sub(ends.xy).toVar();
 					const length = whole.length().max(1e-3).toVar();
 					const along = whole.div(length).toVar();
-					const from = place.sub(ends.xy).toVar();
+					const kind = look.w.div(4).floor().mod(8).toVar();
+					const from = select(kind.lessThan(STROKE_KINDS.kerb + 0.5), place, rough)
+						.sub(ends.xy)
+						.toVar();
 					const t = from.dot(along).toVar();
 					const sideways = (by: Node<"vec2">) => by.x.mul(along.y).sub(by.y.mul(along.x));
 					const aside = sideways(from).toVar();
@@ -657,59 +619,63 @@ export class DetailSurfaces {
 					const over = overlap(aside, wide, half.negate(), half);
 					const within = overlap(t, long, float(0), length);
 					/** Marks that have gone by, counting parts of one. */
-					const share = look.w.div(16).floor().div(100).toVar();
+					const share = look.w.div(32).floor().div(100).toVar();
 					const passed = (by: Node<"float">) => {
 						const marks = look.x.add(by.mul(look.y)).toVar();
 						return marks.floor().mul(share).add(marks.fract().min(share));
 					};
-					const marked = select(
-						look.y.greaterThan(0),
-						passed(t.add(long.div(2)))
-							.sub(passed(t.sub(long.div(2))))
-							.div(long.mul(look.y).max(1e-5)),
-						float(1),
-					);
-					const much = over
-						.mul(within)
-						.mul(marked)
-						.mul(smoothstep(2 * most, most, wide))
-						.toVar();
-					const kind = look.w.div(4).floor().mod(4).toVar();
-					found.addAssign(
-						select(
-							kind.greaterThan(STROKE_KINDS.kerb - 0.5),
-							vec4(0, 0, 0, much),
+					If(kind.lessThan(STROKE_KINDS.patch - 0.5), () => {
+						const marked = select(
+							look.y.greaterThan(0),
+							passed(t.add(long.div(2)))
+								.sub(passed(t.sub(long.div(2))))
+								.div(long.mul(look.y).max(1e-5)),
+							float(1),
+						);
+						const much = over
+							.mul(within)
+							.mul(marked)
+							.mul(smoothstep(2 * most, most, wide))
+							.toVar();
+						found.addAssign(
 							select(
-								kind.lessThan(STROKE_KINDS.seam - 0.5),
+								kind.lessThan(STROKE_KINDS.kerb - 0.5),
 								vec4(much, 0, 0, 0),
-								// A patch has a joint around it, which closes as it gets further away.
 								select(
-									kind.lessThan(STROKE_KINDS.patch - 0.5),
-									vec4(0, much, 0, 0),
-									vec4(
-										0,
-										smoothstep(
-											0.05,
-											0,
-											abs(abs(aside).sub(half)).min(
-												abs(t.sub(length.div(2)))
-													.sub(length.div(2))
-													.abs(),
-											),
-										)
-											.mul(much)
-											.mul(smoothstep(0.1, 0.02, wide)),
-										much.mul(look.x),
-										0,
-									),
+									kind.lessThan(STROKE_KINDS.seam - 0.5),
+									vec4(0, 0, 0, much),
+									vec4(0, much.mul(share), 0, 0),
 								),
 							),
-						),
-					);
+						);
+					}).Else(() => {
+						const middle = length.div(2);
+						const beside = abs(vec2(t.sub(middle), aside)).toVar();
+						// A pixel covers more of it along the view than across, and its edge is as soft as that.
+						const blur = wide.min(long).mul(0.5).add(0.012).toVar();
+						const inner = vec2(middle, half).sub(look.y);
+						const corner = beside.sub(inner).toVar();
+						const out = corner.max(0).length().add(corner.x.max(corner.y).min(0)).sub(look.y).toVar();
+						const inside = smoothstep(blur, blur.negate(), out);
+						// Tar is brushed along the edge, and is too thin to see from far off.
+						const tar = smoothstep(blur.add(0.03), blur.mul(0.5), abs(out))
+							.mul(float(0.035).div(blur.add(0.023)).min(1))
+							.mul(share);
+						// What is on the road is thickest in the middle and peters out, by how far along it is too.
+						const far = vec2(t.sub(middle).div(middle.add(half)), aside.div(half));
+						const mud = far.dot(far).oneMinus().max(0).mul(share);
+						found.addAssign(
+							select(
+								kind.lessThan(STROKE_KINDS.mud - 0.5),
+								vec4(0, tar.mul(0.8), inside.mul(look.x), 0),
+								vec4(0, 0, 0, mud.negate()),
+							),
+						);
+					});
 				});
 			});
 		});
-		return vec4(found.xy.min(1), found.z, found.w.min(1));
+		return vec4(found.xy.min(1), found.z, found.w.clamp(-1, 1));
 	}
 
 	/**
@@ -753,7 +719,8 @@ export class DetailSurfaces {
 			/** Share of the ground that vehicles run on, as tarmac is shared out at an edge. */
 			const driven = (own?.shares.z ?? around.z).toVar();
 			// A road has a clean edge, and a good one cleaner, where tracks and crops do not.
-			const clean = smoothstep(0.1, 0.4, (own?.sorts ?? this.#windowAtLayer(square, 2)).x)
+			const plain = this.#windowAtLayer(square, 2).toVar();
+			const clean = smoothstep(0.1, 0.4, (own?.sorts ?? plain).x)
 				.mul(0.8)
 				.max(smoothstep(0.1, 0.4, driven).mul(0.65))
 				.toVar();
@@ -765,8 +732,11 @@ export class DetailSurfaces {
 			const inWindow = smoothstep(0.5, 0.42, edge.x.max(edge.y)).mul(this.#strength).toVar();
 			const last = this.#windowAtLayer(square, 3).toVar();
 			const verge = last.x.mul(inWindow).toVar();
-			/** Of the track here, how much has grass between the wheels. */
-			const grassy = (own ? float(0) : last.y.div(shares.y.max(0.01)).clamp()).toVar();
+			/** How much grass the nearest track has on it, and how far what it is made of is earth. */
+			const grassy = (own ? float(0) : last.y).toVar();
+			const earthy = (own ? float(0.4) : plain.z).toVar();
+			/** Metres from the line that a wheel takes along it, below 0 towards its middle. */
+			const wheel = (own ? float(TRACK_REACH) : plain.y.mul(TRACK_REACH).sub(WHEELS)).toVar();
 			const sward = own
 				? undefined
 				: this.#sward(normal, smoothstep(0.3, 0.6, wayShare).mul(inWindow), verge);
@@ -804,6 +774,29 @@ export class DetailSurfaces {
 					.mul(2 * EDGE_SPAN);
 			const beside = edgeBy(shares.z).toVar();
 			const offRoad = edgeBy(driven).add(noise.x.mul(0.015)).toVar();
+			/** How far what is tarmac here is for walking on, with a kerb along it. */
+			const paved = own ? float(0) : smoothstep(0.3, 0.6, offRoad.sub(beside)).toVar();
+			/**
+			 * Metres beyond the broken lip of the tarmac, which has crumbled back from its own line by
+			 * up to a hand's width, and more where a track comes out.
+			 */
+			const lip = beside
+				.add(
+					noise.x
+						.mul(0.15)
+						.add(noise.y.mul(0.11))
+						.add(0.06)
+						.max(0)
+						.mul(shares.y.mul(2).clamp().add(1))
+						.mul(paved.oneMinus()),
+				)
+				.toVar();
+			/** As far as a pixel goes across it. */
+			const lipBlur = abs(dFdx(beside))
+				.add(abs(dFdy(beside)))
+				.mul(0.6)
+				.add(0.007)
+				.toVar();
 			/** A good road is only cracked near its edges, and here and there. */
 			const sound = repair
 				.greaterThan(0.5)
@@ -907,10 +900,14 @@ export class DetailSurfaces {
 				SHADED_GRASS,
 				smoothstep(0.1, 0.6, closed).mul(woods.oneMinus()).mul(natural).mul(0.75),
 			);
-			// Grass is worn away to earth in places right beside where vehicles go.
-			const bare = smoothstep(0.5, 0.05, beside.add(noise.y.mul(0.45)).max(beside.mul(0.9)))
-				.mul(smoothstep(1.2, 0.6, offRoad))
-				.mul(near);
+			// Broken tarmac and grit lie along the edge, as far as the grass has not closed over them, and
+			// soil shows through further out. Both are in grains, and are nowhere the same width.
+			const grain = noise.y.mul(0.34).add(noise.w.mul(0.16)).sub(light.mul(0.38)).toVar();
+			const besideWheels = smoothstep(1.2, 0.6, offRoad).mul(near).mul(natural.sub(shares.y).clamp());
+			const gritty = smoothstep(0.05, -0.05, beside.sub(0.07).add(grain)).mul(besideWheels);
+			const worn = smoothstep(0.09, -0.09, beside.sub(0.24).add(grain.mul(1.5)))
+				.mul(besideWheels)
+				.mul(0.75);
 			// The strip along a road that is cut for drivers to see is paler, down to last year's stalks.
 			const cut = smoothstep(CUT_STRIP + 0.3, CUT_STRIP - 0.2, offRoad.add(noise.y.mul(0.5)))
 				.mul(smoothstep(0.1, 0.5, offRoad))
@@ -919,7 +916,32 @@ export class DetailSurfaces {
 			const grown = mix(green, mix(green, CUT_GRASS, 0.55), cut);
 			// Little light comes down between the blades of tall grass to the ground that they stand on.
 			const deep = sward ? sward.tall.mul(near).mul(cut.oneMinus()).mul(0.4).oneMinus() : float(1);
-			const picture = mix(grown, ROADSIDE.mul(0.92), bare.mul(0.75)).mul(deep).toVar();
+			// Two lines are worn through the grass of a way that has no surface of its own.
+			const way = smoothstep(WHEEL_LINE + 0.14, WHEEL_LINE - 0.12, abs(wheel.add(noise.y.mul(0.16))))
+				.mul(shares.y.oneMinus().mul(shares.z.oneMinus()).clamp())
+				.mul(grassy)
+				.mul(smoothstep(REACHES.ways[1], REACHES.ways[0], positionView.length()))
+				.mul(inWindow);
+			const rubbed = mix(grown, mix(TRODDEN_GRASS, EARTH, earthy.mul(0.6)), way.mul(0.8));
+			const soiled = mix(rubbed, ROADSIDE.mul(light.mul(0.5).add(0.9)), worn);
+			const picture = mix(soiled, EDGE_GRIT.mul(light.mul(1.3).add(0.95)), gritty.mul(0.85))
+				.mul(deep)
+				.toVar();
+
+			const lined = smoothstep(LINES_FADE[1], LINES_FADE[0], positionView.length())
+				.mul(inWindow)
+				.toVar();
+			const hasLines = isTarmac.and(lined.greaterThan(0)).and(driven.greaterThan(0.45)).toVar();
+			/** From `#lines`, faded with distance. */
+			const painted = vec4(0).toVar();
+			If(hasLines, () => {
+				// What is straight on a plan has never been quite so on a road.
+				const near = local.add(noise.xy.mul(0.012));
+				const rough = local.add(noise.xy.mul(0.1)).add(noise.zw.mul(0.16));
+				painted.assign(
+					this.#lines(near, rough, right, up, own ? LEVELS.deck : LEVELS.ground).mul(lined),
+				);
+			});
 
 			const close = vec3(0).toVar();
 			const bump = float(0.42).toVar();
@@ -935,80 +957,110 @@ export class DetailSurfaces {
 					close.assign(picture);
 				})
 					.ElseIf(isChalk, () => {
-						// Two ruts, worn smooth, where wheels go either side of the middle.
+						// Two ruts, worn smooth, where wheels go either side of the middle. They are wider, deeper
+						// and wetter in some places than in others.
 						const middle = (offset: Node<"vec2">) =>
 							own
-								? float(TRACK_REACH * this.#spacing)
-								: this.#windowAtLayer(square.add(offset.div(WINDOW)), 1).x.mul(
-										TRACK_REACH * this.#spacing,
-									);
-						const out = middle(vec2(0, 0)).sub(0.85).toVar();
-						const rut = smoothstep(0.38, 0.1, abs(out.add(ragged.x.mul(0.3)))).toVar();
+								? float(TRACK_REACH)
+								: this.#windowAtLayer(square.add(offset.div(WINDOW)), 2).y.mul(TRACK_REACH);
+						const out = wheel.add(noise.z.mul(0.12)).add(ragged.x.mul(0.3)).toVar();
+						const wide = noise.w.mul(0.22).add(0.34).add(grassy.mul(-0.08)).toVar();
+						const rut = smoothstep(wide, wide.mul(0.3), abs(out))
+							.mul(smoothstep(TRACK_REACH * 0.99, TRACK_REACH * 0.9, wheel.add(WHEELS)))
+							.toVar();
 						const slope = vec2(
 							middle(vec2(0.5, 0)).sub(middle(vec2(-0.5, 0))),
 							middle(vec2(0, 0.5)).sub(middle(vec2(0, -0.5))),
 						).div(this.#spacing);
+						const deep = noise.z.mul(0.9).add(0.9).toVar();
 						rutted.assign(
 							slope
 								.mul(smoothstep(0.45, 0, abs(out)))
 								.mul(out)
-								.mul(-1.1)
+								.mul(deep)
+								.mul(-1.25)
 								.mul(amount),
 						);
-						const worn = mix(CHALK, DAMP_CHALK, rut.mul(0.62).add(ragged.y.mul(0.5)).clamp());
-						const chalk = mix(
-							worn.mul(light.mul(0.6).add(1)),
-							FLINT.mul(light.mul(0.9).add(1)),
-							mark.mul(rut.mul(0.6).oneMinus()).mul(flinty),
+						// From clean chalk, through what is stained by the soil, to trodden stone and earth.
+						const stain = earthy
+							.mul(0.85)
+							.add(noise.w.mul(0.3))
+							.add(ragged.y.mul(0.5))
+							.add(rut.mul(0.3))
+							.clamp();
+						const made = mix(
+							mix(CHALK, DAMP_CHALK, stain.mul(1.25).clamp()),
+							TRACK_STONE,
+							smoothstep(0.45, 1, stain),
 						);
+						// Water stands in the ruts, and what it leaves is dark and smooth.
+						const wet = smoothstep(0.12, 0.42, noise.w.add(noise.z.mul(0.5)))
+							.mul(smoothstep(0.35, 1, rut))
+							.mul(earthy.mul(0.5).add(0.4))
+							.toVar();
+						const chalk = mix(
+							made.mul(light.mul(wet.mul(-0.5).add(0.75)).add(1)),
+							FLINT.mul(light.mul(0.9).add(1)),
+							mark.mul(rut.mul(0.6).oneMinus()).mul(flinty).mul(earthy.mul(0.5).add(0.55)),
+						).mul(mix(vec3(1), vec3(0.56, 0.51, 0.45), wet));
 						// Grass creeps in from the sides, other than where wheels go.
 						// It starts in the hollows between the rubble, so the grain of the chalk breaks it up.
 						const creeping = smoothstep(
 							0,
 							0.12,
-							shares.y.oneMinus().mul(1.1).add(noise.y.mul(0.5)).sub(light.mul(1.1)).sub(0.38),
+							shares.y
+								.oneMinus()
+								.mul(1.1)
+								.add(noise.y.mul(0.5))
+								.sub(light.mul(1.1))
+								.sub(grassy.mul(-0.14).add(0.38)),
 						).mul(rut.oneMinus());
-						// Down the middle it is never driven on. `out` is from the middle of a rut. Between
-						// samples the distance can be as much as 0.5 where the middle is, so all nearer than
-						// that has to be grass, or there would be a bead of it at each sample on the middle.
-						const unused = smoothstep(-0.18, -0.35, out.add(light.mul(0.3))).mul(grassy);
+						// Down the middle it is never driven on. Between samples the distance can be as much as
+						// 0.5 where the middle is, so all nearer than that has to be grass, or there would be a
+						// bead of it at each sample on the middle. Where there is less, it is in tufts.
+						const unused = smoothstep(
+							0.06,
+							-0.1,
+							out.add(light.mul(0.35)).add(0.3).add(noise.y.mul(0.35)).add(grassy.mul(-0.75).add(0.5)),
+						);
+						const tufted = unused.mul(smoothstep(0.15, 0.4, grassy));
 						const turf = UNUSED_GRASS.mul(light.mul(0.8).add(0.95)).mul(noise.y.mul(0.3).add(1));
 						const surface = mix(chalk, picture.mul(light.mul(0.8).add(0.95)), creeping.mul(0.8));
-						close.assign(mix(picture, mix(surface, turf, unused.mul(0.85)), isWay));
+						close.assign(mix(picture, mix(surface, turf, tufted.mul(0.85)), isWay));
 					})
 					.ElseIf(isTarmac, () => {
-						// Earth and grit gather at the sides, more where a road is not looked after.
-						const sides = mix(0.9, 0.45, good);
-						const dusty = smoothstep(sides.negate(), 0, offRoad.add(noise.w.mul(0.5)))
-							.mul(smoothstep(-0.3, 0.3, light.add(noise.y)).mul(0.5).add(0.5))
-							.mul(mix(0.6, 0.5, good));
-						// Wheels polish two tracks in each lane, and what drips falls between them.
-						const wheels = smoothstep(0.17, 0.03, abs(around.x.sub(0.285)))
-							.add(smoothstep(0.17, 0.03, abs(around.x.sub(0.7))))
-							.mul(noise.z.mul(0.8).add(0.9));
-						// Which way a road runs is not known above the ground, so it has none there.
-						const often = own ? float(0) : mix(MENDS.worn, MENDS.good, good);
-						const mend = this.#mend(place, square, often);
-						const inside = mend.inside.toVar();
+						// Earth and grit gather at the sides, more where a road is not looked after, and lie
+						// between the chippings before they cover them.
+						const sides = mix(0.55, 0.24, good);
+						const dusty = smoothstep(
+							0.1,
+							-0.16,
+							offRoad.negate().div(sides).sub(0.45).add(noise.y.mul(1.1)).add(light.mul(0.9)),
+						).mul(mix(0.45, 0.28, good));
+						// Wheels polish two tracks in each lane, and what drips falls between them. Neither goes
+						// on for long without a break.
+						const wheels = smoothstep(0.2, 0.02, abs(around.x.sub(0.285)))
+							.add(smoothstep(0.2, 0.02, abs(around.x.sub(0.7))))
+							.mul(noise.w.mul(1.4).add(0.6).clamp());
+						/** How far it is inside a mend, where nothing has cracked yet. */
+						const mended = smoothstep(0.02, 0.06, abs(painted.z)).toVar();
 						// Cracks only in places, and none in what has been laid since.
 						const cracked = mark
 							.mul(mix(smoothstep(-0.15, 0.2, noise.w), 0.7, good))
-							.mul(inside.oneMinus());
+							.mul(mended.oneMinus());
+						// Older tarmac is mottled with what has stained it, been rubbed off it, and dried on it.
 						const tone = noise.w
-							.mul(mix(0.3, 0.22, good))
-							.add(noise.z.mul(mix(0.16, 0.1, good)))
-							.add(own ? float(0) : wheels.mul(0.17).sub(0.08))
-							.add(inside.mul(mend.tone.mul(0.24).sub(0.36)));
+							.mul(mix(0.34, 0.26, good))
+							.add(noise.z.mul(mix(0.24, 0.16, good)))
+							.add(noise.x.mul(noise.y).mul(0.5))
+							.add(own ? float(0) : wheels.mul(0.11).sub(0.05));
 						const road = mix(tarmacs, mix(GRIT, ROADSIDE, noise.y.add(0.5).clamp()), dusty)
-							.mul(light.mul(mix(0.6, 0.45, good)).add(1))
+							.mul(light.mul(mix(0.95, 0.85, good).sub(mended.mul(0.2))).add(1))
 							.mul(tone.add(1))
 							.mul(cracked.mul(0.6).oneMinus())
-							.mul(mend.seam.mul(0.35).oneMinus())
 							.toVar();
 						const tarmac = vec3(road).toVar();
 						if (!own) {
-							// What is tarmac but not for vehicles is a pavement, with a kerb along it.
-							const paved = smoothstep(0.3, 0.6, offRoad.sub(beside)).toVar();
 							const gutter = smoothstep(-0.16, 0, offRoad).mul(paved);
 							const middle = KERB_WIDTH / 2;
 							const kerb = smoothstep(0.02, -0.02, abs(offRoad.sub(middle)).sub(middle)).mul(paved);
@@ -1018,7 +1070,11 @@ export class DetailSurfaces {
 							tarmac.assign(mix(tarmac, KERB.mul(light.mul(0.3).add(1)), kerb));
 						}
 						bump.assign(mix(0.28, 0.25, good));
-						close.assign(mix(picture, tarmac, isWay));
+						// The lip is crumbled, and a little dark where it is broken off.
+						const crumbled = lip.add(light.mul(0.045).mul(paved.oneMinus()));
+						const top = smoothstep(lipBlur, lipBlur.negate(), crumbled).mul(near);
+						const broken = smoothstep(0.05, 0.01, abs(lip.add(0.025))).mul(paved.oneMinus());
+						close.assign(mix(picture, tarmac.mul(broken.mul(0.22).oneMinus()), top));
 					})
 					.ElseIf(isSoil, () => {
 						const earthy = picture.mul(light.mul(0.7).add(0.97));
@@ -1071,22 +1127,28 @@ export class DetailSurfaces {
 			);
 			// It reaches further away than there is any texture.
 			const ground = mix(picture, close, amount).toVar();
-			const lined = smoothstep(LINES_FADE[1], LINES_FADE[0], positionView.length())
-				.mul(inWindow)
-				.toVar();
-			If(isTarmac.and(lined.greaterThan(0)).and(driven.greaterThan(0.5)), () => {
-				// What is straight on a plan has never been quite so on a road.
-				const near = local.add(noise.xy.mul(0.012));
-				const painted = this.#lines(near, right, up, own ? LEVELS.deck : LEVELS.ground).toVar();
+			If(hasLines, () => {
 				// Worn through to the chippings, more in some places than others.
 				const left = smoothstep(-0.5, 0.15, noise.w.add(noise.y.mul(0.8)).sub(light.mul(1.6)))
 					.mul(0.65)
 					.add(0.22);
-				const joint = smoothstep(-0.35, 0.2, noise.w.add(noise.x)).mul(0.5);
-				ground.mulAssign(painted.y.mul(joint).mul(lined).oneMinus());
-				ground.mulAssign(painted.z.mul(lined).add(1));
-				ground.assign(mix(ground, PAINT, painted.x.mul(left).mul(lined)));
-				ground.assign(mix(ground, KERB.mul(light.mul(0.3).add(1)), painted.w.mul(lined)));
+				const sides = smoothstep(lipBlur, lipBlur.negate(), lip);
+				ground.mulAssign(painted.z.mul(sides).add(1));
+				// Tar has the look of a wet line, and a crack has dirt in it.
+				const joint = smoothstep(-0.45, 0.1, noise.w.add(noise.x)).mul(0.25).add(0.45);
+				ground.mulAssign(painted.y.mul(joint).mul(sides).oneMinus());
+				// Mud is in clots, and what is thin is only between the chippings.
+				const mud = smoothstep(
+					0.2,
+					0.75,
+					painted.w.negate().sub(light.mul(0.35)).add(noise.y.mul(0.5)).add(noise.w.mul(0.3)),
+				)
+					.mul(painted.w.lessThan(-0.01).select(float(1), float(0)))
+					.mul(sides);
+				const dirt = mix(DAMP_CHALK, EARTH, noise.z.add(0.5).clamp()).mul(light.mul(0.5).add(0.95));
+				ground.assign(mix(ground, dirt, mud.mul(0.72)));
+				ground.assign(mix(ground, PAINT, painted.x.mul(left).mul(mud.mul(0.6).oneMinus())));
+				ground.assign(mix(ground, KERB.mul(light.mul(0.3).add(1)), painted.w.max(0)));
 			});
 			const dead = mix(
 				vec3(...LITTER),
@@ -1155,6 +1217,15 @@ export class DetailSurfaces {
 		const shares = varying(vec2(found.x.mul(1 - spread).add(spread), found.z).mul(open));
 		material.aoNode = shares.x;
 		material.emissiveNode = this.#leafLight(shares.y, at);
+	}
+
+	/** How much lighter or darker something laid by hand is at a place in the scene, up close and broadly. */
+	worked(at: Node<"vec3">): { light: Node<"float">; broad: Node<"float"> } {
+		const place = vec2(at.x.add(this.#wrapped.x), this.#wrapped.y.sub(at.z));
+		return {
+			light: this.#sample(place.div(DETAIL_SIZE), int(2)).x.sub(MIDDLE).mul(2),
+			broad: this.#sample(place.div(NOISE_SIZE), int(NOISE_LAYER)).w.sub(MIDDLE).mul(2),
+		};
 	}
 
 	#above(at: Node<"vec3">): Node<"vec3"> {

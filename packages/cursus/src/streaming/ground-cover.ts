@@ -18,6 +18,7 @@ import { FAR, type RoadField } from "./road-field.ts";
 import { type Relief, reliefBetween, type ReliefWindow } from "./relief.ts";
 import { growShrubs, MOST_SHRUBS, type PlacedShrub, type ShrubDetail } from "./shrubs.ts";
 import { contactShade, type StoneFoot } from "./stone-contact.ts";
+import { lookAt, nearTrack, TRACK_REACH, type TrackField } from "./tracks.ts";
 import { scatter, smoothScatter } from "./scatter.ts";
 import {
 	acrossRows,
@@ -79,6 +80,8 @@ export interface CoverInput {
 	relief?: ReliefWindow | undefined;
 	/** What is known of the ground from further around it than the window is, for each of its samples. */
 	setting?: Setting | undefined;
+	/** Unsealed ways on and around the patch, from its corner, as `trackPieces` has them. */
+	tracks?: Float32Array<ArrayBuffer> | undefined;
 }
 
 /** What the ground beside roads and beneath trees is like, for a square of samples. */
@@ -87,13 +90,20 @@ export interface Setting {
 	edge: Float32Array<ArrayBuffer>;
 	/** How far inside a wood it is, 0 to 1, as `buildWoods` has it. */
 	woods: Float32Array<ArrayBuffer>;
+	/** 1 where a track opens out to meet a road, beyond what its class says. */
+	splay?: Float32Array<ArrayBuffer>;
 }
 
 /** Metres from the edge of a road by its own line within which the classes of the ground can be off. */
 const EDGE_OFF = 2.6;
 /** Metres from the edge of a road to where grass grows as thickly, and as high, as it does further off. */
-const VERGE_FILLS = 0.6;
+const VERGE_FILLS = 0.45;
+/** How far the grass beside a road stays back from it in places, and comes up to it in others, in metres. */
+const VERGE_BITES = 0.55;
 const VERGE_RISES = 2.2;
+/** Half the width of the strip of grass down the middle of a track, and what colour the ground there is. */
+const MIDDLE_GRASS = 0.42;
+const MIDDLE_COLOUR = [0.105, 0.125, 0.045] as const;
 /** Metres from a way, by its class, within which there are no clumps, as they go by the classes alone. */
 const CLUMPS_OFF = 2.5;
 
@@ -341,7 +351,14 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		y: number,
 		height: readonly [low: number, high: number],
 		plant: Plant,
-		look: { traits: Traits<number>; pattern: Pattern<number>; steep: number; woody: boolean },
+		look: {
+			traits: Traits<number>;
+			pattern: Pattern<number>;
+			steep: number;
+			woody: boolean;
+			/** What colour the ground there would be, if its class does not say. */
+			plain?: readonly [number, number, number];
+		},
 		dry: number,
 		reach: number,
 		cellX: number,
@@ -357,7 +374,9 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		// A stone is on top of it.
 		if (shade === 1) return;
 		const [low, high] = height;
-		const plain = [0, 1, 2].map((channel) => linear(between(picture, x, y, 4, channel) / 255));
+		const plain =
+			look.plain ??
+			[0, 1, 2].map((channel) => linear(between(picture, x, y, 4, channel) / 255));
 		const colour: number[] = swardColour(
 			NUMBERS,
 			plain as [number, number, number],
@@ -366,7 +385,7 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			look.steep,
 			swathAt(acrossRows((west + x) * spacing, (south + y) * spacing)),
 		);
-		colour.push(between(picture, x, y, 4, 3) / 255);
+		colour.push(look.plain ? 1 : between(picture, x, y, 4, 3) / 255);
 		const inside = setting ? between(setting.woods, x, y) : 1;
 		// What grows on the floor of a wood is green, whatever that is covered with.
 		if (canopy && !look.woody) underCanopy(colour, between(canopy, x, y), inside);
@@ -392,8 +411,12 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			Math.round(x + (scatter(cellX, cellY, 90) - 0.5) * 0.7),
 			Math.round(y + (scatter(cellX, cellY, 91) - 0.5) * 0.7),
 		);
+		const track = input.tracks?.length
+			? nearTrack(input.tracks, x * spacing, y * spacing)
+			: undefined;
 		// Nothing grows on a sample that is itself bare, however the edge beside it is blurred.
-		if (!ruleAt(at(Math.round(x), Math.round(y)))) return undefined;
+		if (!ruleAt(at(Math.round(x), Math.round(y)))) return track && alongMiddle(track, x, y);
+		if (setting?.splay && between(setting.splay, x, y) > 0.5) return undefined;
 		const rule = ruleAt(grassNear(k, cellX, cellY));
 		if (!rule) return undefined;
 		// Little grows in deep shade.
@@ -403,6 +426,14 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		const open = (1 - between(bare, x, y)) * (1 - (woody ? 0.3 : 0.75) * shade * shade * inside);
 		const edge = setting ? between(setting.edge, x, y) : FAR;
 		if (edge < 0.04) return undefined;
+		// Grass comes up to the tarmac in some places, and is worn back from it in others.
+		const filled =
+			edge +
+			VERGE_BITES *
+				(smoothScatter(((west + x) * spacing) / 0.7, ((south + y) * spacing) / 0.7, 97) - 0.45);
+		const onTrack = track?.isGrass === true && track.away < track.half + 0.25;
+		/** Of its height, and of how many plants there are, what is left where it is driven on. */
+		const trodden = !onTrack ? 1 : track.wheel ? 0.3 : 0.55;
 		// What is sown stops short of a tree, and the grass beneath is never cut or grazed.
 		const wild = table.sown[codes[k]!]! && shade * (1 - inside) > 0.25;
 		const traits = traitsOf(k);
@@ -427,16 +458,30 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		const scraped = scrapedShare(NUMBERS, traits, pattern.scraped, steep);
 		return {
 			mound,
-			rule: isDitch ? table.ditch : verge ? table.verge : isOpen ? table.openRange : rule,
+			rule:
+				onTrack || (!isDitch && !verge && !isOpen)
+					? rule
+					: isDitch
+						? table.ditch
+						: verge
+							? table.verge
+							: table.openRange,
+			onTrack,
 			code: codes[k]!,
 			sample: k,
 			shade,
-			open: open * Math.sqrt(0.06 + 0.94 * smooth(edge / VERGE_FILLS)) * (1 - scraped),
-			low: 0.3 + 0.7 * smooth(edge / VERGE_RISES),
+			open:
+				open *
+				Math.sqrt(0.06 + 0.94 * smooth(filled / VERGE_FILLS)) *
+				(1 - scraped) *
+				(onTrack && track.wheel ? 0.6 : 1),
+			low: (0.3 + 0.7 * smooth(edge / VERGE_RISES)) * trodden,
 			kept,
 			fromWay: wayDistance[k]! * spacing,
 			/** How far what is tall grows here, and not what is short. */
-			tall: woody
+			tall: onTrack
+				? 0
+				: woody
 				? // Where there is light, which is at the edge and where crowns part.
 					NUMBERS.ramp(0.25, 0.8, edgeOf(k) * 0.7 + (1 - shade) * 0.5 + pattern.tall * 0.2)
 				: Math.max(
@@ -452,6 +497,49 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			look: { traits, pattern, steep, woody },
 		};
 	};
+	/** What grows down the middle of a track with a surface of its own, where no wheel goes. */
+	function alongMiddle(
+		{ away, grassy: [off, on] }: NonNullable<ReturnType<typeof nearTrack>>,
+		x: number,
+		y: number,
+	) {
+		if (off < 0 || away > MIDDLE_GRASS) return undefined;
+		const [i, j] = [west + x, south + y];
+		const look = { earthy: 0 };
+		const { grassy } = lookAt(
+			[
+				{ ...look, grassy: off },
+				{ ...look, grassy: on },
+			],
+			openRangeAt(range, i, j),
+			i * spacing,
+			j * spacing,
+		);
+		const much = NUMBERS.ramp(0.3, 0.75, grassy) * (1 - smooth(away / MIDDLE_GRASS) ** 2);
+		if (much < 0.1) return undefined;
+		const k = at(Math.round(x), Math.round(y));
+		const traits = { rough: 0.5, chalky: 0.5, flowers: 0, crop: 0 };
+		return {
+			mound: 0,
+			rule: table.verge,
+			onTrack: true,
+			code: codes[k]!,
+			sample: k,
+			shade: 0,
+			open: Math.sqrt(much),
+			low: 0.35,
+			kept: false,
+			fromWay: 0,
+			tall: 0,
+			look: {
+				traits,
+				pattern: swardAt(i * spacing, j * spacing),
+				steep: 0,
+				woody: false,
+				plain: MIDDLE_COLOUR,
+			},
+		};
+	}
 	const inTramline = (x: number, y: number) =>
 		fromTramline(acrossRows((west + x) * spacing, (south + y) * spacing)) < TRAMLINES.width / 2;
 	if (layer === "clumps") {
@@ -514,6 +602,7 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			const y = (b + scatter(cellX, cellY, 32)) * bed;
 			const found = growing(x, y, cellX, cellY);
 			if (!found) continue;
+			if (found.onTrack) continue;
 			const { rule, open, low, look } = found;
 			let chance = scatter(cellX, cellY, 33) * FLOWERS_PER_METRE ** 2;
 			for (const flower of rule.flowers) {
@@ -548,7 +637,8 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 				const x = (a + scatter(cellX, cellY, 71)) * cell;
 				const y = (b + scatter(cellX, cellY, 72)) * cell;
 				const found = growing(x, y, cellX, cellY);
-				if (!found?.rule.shrubs || found.kept || found.fromWay < CLUMPS_OFF) continue;
+				if (!found?.rule.shrubs || found.kept || found.onTrack) continue;
+				if (found.fromWay < CLUMPS_OFF) continue;
 				const { rule, look } = found;
 				const edge = table.woodland[found.code] ? edgeOf(found.sample) : 0;
 				const thicket = NUMBERS.ramp(
@@ -605,7 +695,7 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 				const x = (a + scatter(cellX, cellY, 61)) * cell;
 				const y = (b + scatter(cellX, cellY, 62)) * cell;
 				const found = growing(x, y, cellX, cellY);
-				if (!found || found.kept || found.fromWay < CLUMPS_OFF) continue;
+				if (!found || found.kept || found.onTrack || found.fromWay < CLUMPS_OFF) continue;
 				const { rule, open, tall, look, mound } = found;
 				if (rule.tramlines && inTramline(x, y)) continue;
 				let chance = scatter(cellX, cellY, 63) * MOST_CLUMPS;
@@ -848,6 +938,8 @@ export interface SurfaceInput {
 	shares: Float32Array<ArrayBuffer>;
 	/** Where sealed roads are by their own lines, which then say where their edges are. */
 	roads?: RoadField | undefined;
+	/** Where unsealed ways are by theirs. Without it, it is worked out from the classes. */
+	tracks?: TrackField | undefined;
 	/** How far each sample is a verge beside a road, 0 to 1. */
 	verge?: Float32Array | undefined;
 	/** From `buildCanopy` and `buildWoods`, if they have been made already. */
@@ -856,8 +948,6 @@ export interface SurfaceInput {
 		| undefined;
 }
 
-/** Metres from the middle of a track that the second layer's red channel can hold. */
-export const TRACK_REACH = 4;
 /** Samples around one that are looked at to find the middle of a track. */
 const TRACK_LOOK = 5;
 /**
@@ -877,14 +967,13 @@ export const DARK_PICTURE = 3;
 /**
  * Turns a square of classes into `SURFACE_PICTURES` pictures, one after the
  * other: the shares of `SURFACES`, blended between classes as the ground's
- * colours are; the distance from the middle of a chalk track, in red, or how far
- * across a road it is from its middle, with how far leaves close over the ground
+ * colours are; how far across a road it is from its middle, in red, with how far leaves close over the ground
  * in green, the share that vehicles run on in blue, which leaves pavements out,
- * and how far inside a wood it is in alpha; and for tarmac, the share that is
- * in good repair, in red, and which way the road runs, in green and blue, as the
- * cosine and sine of twice its angle about a middle of 128, with the share that
- * is chalky soil in alpha; and how far it is a verge, in red, with the share
- * that is a track with grass down its middle in green, and the share
+ * and how far inside a wood it is in alpha; the share that is tarmac
+ * in good repair, in red, the distance from the middle of a track in green, how far
+ * what that is made of is earth in blue, and the share that
+ * is chalky soil in alpha; and how far it is a verge, in red, with how much grass
+ * there is on the nearest track in green, and the share
  * that is dark tarmac in blue and that is the floor of a wood in alpha. Meant to run in a worker.
  */
 export function buildSurfaces({
@@ -893,6 +982,7 @@ export function buildSurfaces({
 	shares,
 	crowns,
 	roads,
+	tracks,
 	canopy: made,
 	verge,
 }: SurfaceInput): Uint8Array<ArrayBuffer> {
@@ -929,20 +1019,19 @@ export function buildSurfaces({
 			for (let n = 0; n < SHARES; n++) sum[n] = blended[from + n]!;
 			const sample = b * size + a;
 			const known = roads !== undefined && roads.edge[sample]! < EDGE_SPAN;
-			let turn: number | undefined;
-			if (known) {
-				turn = roads.angle[sample]!;
-				takeEdge(blended, size, a, b, roads, sum);
-			} else if (sum[TARMAC]! > 0) {
-				turn = alongWay(isRoad, a, b)?.angle;
-				if (turn !== undefined && sum[TARMAC]! < 1) smoothEdge(blended, size, a, b, turn, sum);
+			if (known) takeEdge(blended, size, a, b, roads, sum);
+			else if (sum[TARMAC]! > 0 && sum[TARMAC]! < 1) {
+				const turn = alongWay(isRoad, a, b)?.angle;
+				if (turn !== undefined) smoothEdge(blended, size, a, b, turn, sum);
 			}
 			for (let n = 0; n < 4; n++) pictures[k + n] = Math.round(sum[n]! * 255);
-			const middle = (sum[CHALK]! > 0 ? alongWay(isTrack, a, b)?.away : undefined) ?? TRACK_REACH;
+			const middle =
+				tracks?.middle[sample] ??
+				(sum[CHALK]! > 0 ? alongWay(isTrack, a, b)?.away : undefined) ??
+				TRACK_REACH;
+			const grassy = tracks?.grassy[sample] ?? sum[GRASSY]! / Math.max(sum[CHALK]!, 1e-3);
 			const second = size * size * 4 + k;
-			const isAcross = known && sum[CHALK] === 0;
-			const out = isAcross ? roads.across[sample]! : Math.min(middle, TRACK_REACH) / TRACK_REACH;
-			pictures[second] = Math.round(out * 255);
+			pictures[second] = Math.round((known ? roads.across[sample]! : 1) * 255);
 			if (canopy) pictures[second + 1] = Math.round(canopy[sample]! * 255);
 			const driven = known ? edgeShare(roads.carriageway[sample]!) : sum[TARMAC]!;
 			pictures[second + 2] = Math.round(driven * 255);
@@ -953,11 +1042,11 @@ export function buildSurfaces({
 			pictures[road] = Math.round(sum[GOOD]! * 255);
 			pictures[road + 3] = Math.round(sum[CHALKY]! * 255);
 			if (verge) pictures[size * size * 12 + k] = Math.round(verge[sample]! * 255);
-			pictures[size * size * 12 + k + 1] = Math.round(sum[GRASSY]! * 255);
+			pictures[size * size * 12 + k + 1] = Math.round(Math.min(1, grassy) * 255);
 			pictures[size * size * 12 + k + 2] = Math.round(sum[DARK]! * 255);
 			pictures[size * size * 12 + k + 3] = Math.round(sum[LEAFY]! * 255);
-			pictures[road + 1] = 128 + (turn === undefined ? 0 : Math.round(Math.cos(turn * 2) * 127));
-			pictures[road + 2] = 128 + (turn === undefined ? 0 : Math.round(Math.sin(turn * 2) * 127));
+			pictures[road + 1] = Math.round((Math.min(middle, TRACK_REACH) / TRACK_REACH) * 255);
+			pictures[road + 2] = Math.round((tracks?.earthy[sample] ?? 0.4) * 255);
 		}
 	}
 	return pictures;

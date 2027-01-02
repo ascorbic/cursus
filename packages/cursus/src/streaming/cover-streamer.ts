@@ -56,6 +56,12 @@ export interface CoverStreamerOptions {
 	reach: number;
 	/** Share of the plants to have, 0 to 1. */
 	density: number;
+	/** Unsealed ways as `CoverInput.tracks` has them, given as for `stonesAround`, or `undefined` if that is not known yet. */
+	tracksAround?: (
+		easting: number,
+		northing: number,
+		size: number,
+	) => Float32Array<ArrayBuffer> | undefined;
 	/** Trees, beneath which less grows. */
 	trees?: ChunkLayer<TreeChunkData> | undefined;
 	/** Patches being built at once. Default 2. */
@@ -165,6 +171,7 @@ export class CoverStreamer {
 				stonesAround = () => [],
 				settingAround = () => null,
 				monumentsAround = () => [],
+				tracksAround = () => new Float32Array(),
 				openRange,
 			} = this.#options;
 			const setting = settingAround(...from, size);
@@ -184,6 +191,12 @@ export class CoverStreamer {
 				k++;
 				continue;
 			}
+			// Last, as it is the most work.
+			const tracks = tracksAround(...corner, metres);
+			if (!tracks) {
+				k++;
+				continue;
+			}
 			this.#waiting.splice(k, 1);
 			void this.#build(patch, {
 				window,
@@ -191,6 +204,7 @@ export class CoverStreamer {
 				stones,
 				crowns,
 				monuments,
+				tracks,
 				setting: setting ?? undefined,
 				range: range && cutOpenRange(range, window.i, window.j, window.size),
 			});
@@ -243,7 +257,7 @@ export class CoverStreamer {
 		patch: CoverPatch,
 		around: Pick<
 			CoverInput,
-			"window" | "relief" | "stones" | "crowns" | "setting" | "range" | "monuments"
+			"window" | "relief" | "stones" | "crowns" | "setting" | "range" | "monuments" | "tracks"
 		>,
 	): Promise<void> {
 		const { streamer, jobs, palette, density, layer = "grass" } = this.#options;

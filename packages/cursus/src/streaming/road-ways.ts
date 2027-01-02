@@ -1,7 +1,8 @@
 import type { WayRecord } from "../data/vectors.ts";
 import type { FeatureStreamer } from "./feature-streamer.ts";
 import type { Placed } from "./feature-index.ts";
-import { rankOf, type RoadDeck, type RoadInput, type RoadWay } from "./roads.ts";
+import { trackPieces } from "./tracks.ts";
+import { joinRoads, rankOf, type RoadDeck, type RoadInput, type RoadWay } from "./roads.ts";
 
 /** Metres around a square that have to be loaded before its roads are known. */
 const AROUND = 32;
@@ -26,11 +27,24 @@ export function madeOf({ ground, class: kind }: WayRecord): "good" | "worn" | un
 	return kind.startsWith("way.road.") ? "good" : undefined;
 }
 
-/** The sealed ways of the chunks that are loaded, which are only put together again when those change. */
+/** Whether a way is one that is not sealed, and that wheels or feet have worn. */
+export function isTrack({ ground, class: kind, highway, tunnel }: WayRecord): boolean {
+	if (tunnel || ground === null) return false;
+	if (/^(chalk|grassy)_track$/.test(ground)) return true;
+	// A path that is only walked is as often no more than a line on the map.
+	return ground === "grassland" && (!kind.startsWith("way.path") || highway === "bridleway");
+}
+
+function move(way: Found, easting: number, northing: number): RoadWay {
+	return { ...way, line: way.line.map(([x, y]) => [x - easting, y - northing]) };
+}
+
+/** The ways of the chunks that are loaded, which are only put together again when those change. */
 export class RoadWays {
 	readonly #features: FeatureStreamer;
 	#changes = -1;
 	#ways: Found[] = [];
+	#tracks: Found[] = [];
 	#at = new Map<string, Found[]>();
 
 	constructor(features: FeatureStreamer) {
@@ -49,22 +63,11 @@ export class RoadWays {
 	 * the same places whichever square is asked for.
 	 */
 	around(easting: number, northing: number, size: number): RoadInput | undefined {
-		const { vectors, decks } = this.#features;
-		const { grid } = vectors;
-		const [west, south] = [easting - AROUND, northing - AROUND];
-		const [east, north] = [easting + size + AROUND, northing + size + AROUND];
-		const [first, last] = [grid.chunkAt(west, south), grid.chunkAt(east, north)];
-		for (let y = first.y; y <= last.y; y++) {
-			for (let x = first.x; x <= last.x; x++) {
-				if (!vectors.settledAt(grid.toEasting(x, 1), grid.toNorthing(y, 1))) return undefined;
-			}
-		}
-		this.#read();
-		const chosen = new Set(
-			this.#ways.filter(
-				({ bounds: [w, s, e, n] }) => w < east && s < north && e > west && n > south,
-			),
-		);
+		const isNear = this.#settled(easting, northing, size);
+		if (!isNear) return undefined;
+		const { decks } = this.#features;
+		const moved = (way: Found) => move(way, easting, northing);
+		const chosen = new Set(this.#ways.filter(isNear));
 		// A set that grows as it is gone through has what was added too.
 		for (const way of chosen) {
 			if (rankOf(way) < LINED) continue;
@@ -73,10 +76,8 @@ export class RoadWays {
 			}
 		}
 		return {
-			ways: [...chosen].map((way) => ({
-				...way,
-				line: way.line.map(([x, y]) => [x - easting, y - northing]),
-			})),
+			ways: [...chosen].map(moved),
+			tracks: this.#tracks.filter(isNear).map(moved),
 			decks: [...decks]
 				.filter((deck) => deck.distanceTo(easting + size / 2, northing + size / 2) < size + AROUND)
 				.map(({ record, i, j, columns, grid: lattice }): RoadDeck => ({
@@ -89,15 +90,43 @@ export class RoadWays {
 		};
 	}
 
+	/** The unsealed ways on a square of ground, for what grows there, or `undefined` if that is not known yet. */
+	tracksOn(easting: number, northing: number, size: number): Float32Array<ArrayBuffer> | undefined {
+		const isNear = this.#settled(easting, northing, size);
+		if (!isNear) return undefined;
+		const near = this.#tracks.filter(isNear).map((way) => move(way, easting, northing));
+		return near.length > 0 ? trackPieces(joinRoads(near), size) : new Float32Array();
+	}
+
+	/** What tells the ways near a square of ground, once all that there are have loaded. */
+	#settled(easting: number, northing: number, size: number) {
+		const { vectors } = this.#features;
+		const { grid } = vectors;
+		const [west, south] = [easting - AROUND, northing - AROUND];
+		const [east, north] = [easting + size + AROUND, northing + size + AROUND];
+		const [first, last] = [grid.chunkAt(west, south), grid.chunkAt(east, north)];
+		for (let y = first.y; y <= last.y; y++) {
+			for (let x = first.x; x <= last.x; x++) {
+				if (!vectors.settledAt(grid.toEasting(x, 1), grid.toNorthing(y, 1))) return undefined;
+			}
+		}
+		this.#read();
+		return ({ bounds: [w, s, e, n] }: Found) => w < east && s < north && e > west && n > south;
+	}
+
 	#read(): void {
 		const { index, vectors } = this.#features;
 		if (this.#changes === vectors.changes) return;
 		this.#changes = vectors.changes;
 		this.#ways = [];
+		this.#tracks = [];
 		this.#at = new Map();
 		for (const { id, ways } of index) {
 			const made = ways[0] && madeOf(ways[0].record);
 			if (made) this.#ways.push(...this.#join(id, ways, made === "good"));
+			else if (ways[0] && isTrack(ways[0].record)) {
+				this.#tracks.push(...this.#join(id, ways, false));
+			}
 		}
 		for (const way of this.#ways) {
 			for (const node of new Set(way.nodes)) {
@@ -151,6 +180,8 @@ export class RoadWays {
 				speedLimit: record.speedLimit,
 				roundabout: record.roundabout,
 				centreLine: record.centreLine,
+				surface: record.surface,
+				ground: record.ground,
 				marks: Object.assign({}, ...run.map((piece) => piece.record.marks)) as WayRecord["marks"],
 				bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
 			};

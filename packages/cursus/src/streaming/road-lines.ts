@@ -1,4 +1,5 @@
-import { scatter } from "./scatter.ts";
+import { scatter, smoothScatter } from "./scatter.ts";
+import { isGrass, type TrackMouth } from "./tracks.ts";
 import { type Junctions, type Mouth, readJunctions } from "./junctions.ts";
 import { type Markings, markingsOf } from "./road-rules.ts";
 import {
@@ -8,6 +9,7 @@ import {
 	type Point,
 	type Road,
 	type RoadDeck,
+	type RoadWay,
 	STREET,
 } from "./roads.ts";
 
@@ -28,13 +30,18 @@ export interface Stroke {
 	painted: number;
 	level: (typeof LEVELS)[keyof typeof LEVELS];
 	/** What it is, if not paint. */
-	kind?: "seam" | "patch" | "kerb";
+	kind?: "seam" | "patch" | "kerb" | "mud" | "crack";
 	/** How much lighter or darker a patch is. */
 	tone?: number;
+	/** Radius of the corners of a patch, in metres. */
+	round?: number;
 }
 
-/** Numbers for the kinds of stroke in what `packStrokes` makes. */
-export const STROKE_KINDS = { paint: 0, seam: 1, patch: 2, kerb: 3 } as const;
+/**
+ * Numbers for the kinds of stroke in what `packStrokes` makes. Of what is not paint,
+ * `painted` is how strong it is, or for a patch how much tar there is around its edge.
+ */
+export const STROKE_KINDS = { paint: 0, kerb: 1, seam: 2, crack: 3, patch: 4, mud: 5 } as const;
 
 interface Pattern {
 	/** Metres from the start of one mark to the start of the next, and how much of that is painted. */
@@ -169,6 +176,8 @@ export interface LineInput {
 	/** Metres along each side of the square that lines are wanted in, and between the samples of decks. */
 	metres: number;
 	spacing: number;
+	/** Where tracks come out on to them. */
+	mouths?: readonly TrackMouth[];
 }
 
 /** Everything that is painted on the roads of a square. */
@@ -186,6 +195,14 @@ export function buildLines(input: LineInput): Stroke[] {
 		for (const mouth of here.mouths) crossMouth(road, mouth, marks, input, strokes);
 		alongRoad(road, marks, here, nearby, input, strokes);
 	}
+	// Last, as what there is no room for in a cell is taken from these first.
+	for (const road of roads) {
+		const [west, south, east, north] = road.bounds;
+		if (west > metres || south > metres || east < 0 || north < 0) continue;
+		mendRoad(road, input, strokes);
+		crackRoad(road, input, strokes);
+	}
+	for (const mouth of input.mouths ?? []) dirtyRoad(mouth, input, strokes);
 	return strokes;
 }
 
@@ -221,18 +238,20 @@ function alongRoad(
 	const good = road.ways.map(({ way }) => way.good);
 	if (road.half >= SEAMED) {
 		// The two halves of a road are laid one after the other. The joint is beside the paint.
-		const seam: Style = { half: 0.01, often: 0, phase: 0, painted: 1, kind: "seam" };
+		const seam: Style = { half: 0.01, often: 0, phase: 0, painted: 0.8, kind: "seam" };
+		const open = road.ways.map(({ way }) => seamsOf(way));
 		trace(
 			road,
 			input,
 			strokes,
 			0.12,
-			(at, _, __, piece) => (good[piece] && !inJunction(at) ? seam : undefined),
+			(at, _, point, piece) =>
+				good[piece] && !inJunction(at) && open[piece]!(point)
+					? seam
+					: undefined,
 			marks,
 		);
 	}
-	mendRoad(road, input, strokes);
-
 	trace(
 		road,
 		input,
@@ -300,44 +319,198 @@ function alongRoad(
 
 type Style = Pick<Stroke, "half" | "often" | "phase" | "painted" | "kind">;
 
-/** How a road of each grade is mended: metres between places where it may be, and how many of those are. */
-const PATCHES = { good: { every: 19, share: 0.45 }, worn: { every: 11, share: 0.6 } } as const;
+/** Share of the joints between two widths of tarmac that have opened, and metres that one goes on for. */
+const SEAMS = { share: 0.36, over: 34 } as const;
 
 /**
- * Lays rectangles of other tarmac along the lanes of a road, where it has been
- * dug up or surfaced again. Each way has its own, counted from where it was
- * drawn from, so they are in the same places however much of the road is loaded.
+ * Where along a way the joint down its middle has opened enough to see, by where it is.
+ * Some were laid in one width and have none.
  */
-function mendRoad(road: Road, { metres, decks, spacing }: LineInput, strokes: Stroke[]): void {
-	const outside = (n: 0 | 1, ...points: Point[]) =>
-		points.every((point) => point[n] < 0) || points.every((point) => point[n] > metres);
+function seamsOf(way: RoadWay): (point: Point) => boolean {
+	const seed = seedOf(way);
+	const [x, y] = way.line[0]!;
+	return (point) => {
+		// By how far it is from where the way starts, which does not vary with how much is loaded.
+		const gone = Math.hypot(point[0] - x, point[1] - y);
+		return smoothScatter(gone / SEAMS.over, seed % 4096, 430) < SEAMS.share;
+	};
+}
+
+const seedOf = ({ id }: Pick<RoadWay, "id">) => Number.parseInt(id.slice(-7), 16) || 0;
+
+/**
+ * Places along a road where something may have been done to it, as the metres
+ * along it and a source of random numbers for each. Each way has its own, counted
+ * from where it was drawn from, so they are in the same places however much of the
+ * road is loaded.
+ */
+function* placesAlong(road: Road, every: (way: RoadWay) => number, salt: number) {
 	for (let first = 0; first < road.ways.length;) {
 		const { way, reversed } = road.ways[first]!;
 		let next = first + 1;
 		while (next < road.ways.length && road.ways[next]!.way === way) next++;
 		const [begins, ends] = [road.along[first]!, road.along[next]!];
 		first = next;
-		const seed = Number.parseInt(way.id.slice(-7), 16) || 0;
-		const { every, share } = PATCHES[way.good ? "good" : "worn"];
-		for (let n = 0; (n + 1) * every < ends - begins; n++) {
-			const random = (salt: number) => scatter(n, seed, 400 + salt);
-			if (random(0) >= share) continue;
-			const gone = (n + 0.4 * random(1)) * every;
-			const length = Math.min(0.8 + random(2) ** 2 * every, ends - begins - gone);
-			const start = reversed ? ends - gone - length : begins + gone;
-			// Some are the width of a lane, and the rest are the line of a pipe or a cable.
-			const isLane = random(3) < 0.45;
-			const half = isLane ? road.half * 0.48 : 0.2 + random(4) * 0.4;
-			const room = road.half - 2 * half - 0.5;
-			const out = isLane ? road.half * 0.5 : half + 0.25 + random(6) * Math.max(0, room);
-			const offset = (random(5) < 0.5 ? 1 : -1) * (reversed ? -out : out);
-			const spot = (at: number) => beside(road, at, offset);
-			const [from, to] = [spot(start), spot(start + length)];
-			if (outside(0, from, to) || outside(1, from, to)) continue;
-			if ([from, to].some((point) => deckAt(decks, point, way.id, spacing))) continue;
-			const tone = random(7) < 0.72 ? -0.1 - 0.2 * random(8) : 0.06 + 0.1 * random(8);
-			const painted = { often: 0, phase: 0, painted: 1, level: LEVELS.both };
-			strokes.push({ ...painted, from, to, half, kind: "patch", tone });
+		const seed = seedOf(way);
+		const step = every(way);
+		for (let n = 0; (n + 1) * step < ends - begins; n++) {
+			const random = (which: number) => scatter(n, seed, salt + which);
+			const gone = (n + 0.5 * random(0)) * step;
+			yield {
+				way,
+				random,
+				at: reversed ? ends - gone : begins + gone,
+				/** Metres that are left of the way beyond it, and which way along the road they go. */
+				room: ends - begins - gone,
+				onwards: reversed ? -1 : 1,
+			};
+		}
+	}
+}
+
+/** Lays strokes that are not paint, other than where the road is on a deck or beneath one. */
+function lay(
+	{ metres, decks, spacing }: LineInput,
+	way: RoadWay,
+	strokes: Stroke[],
+	stroke: Omit<Stroke, "level" | "often" | "phase">,
+): void {
+	const ends = [stroke.from, stroke.to];
+	const reach = stroke.half + 1;
+	const isOut = ([0, 1] as const).some(
+		(axis) =>
+			ends.every((point) => point[axis] < -reach) ||
+			ends.every((point) => point[axis] > metres + reach),
+	);
+	if (isOut || ends.some((point) => deckAt(decks, point, way.id, spacing))) return;
+	strokes.push({ ...stroke, often: 0, phase: 0, level: LEVELS.both });
+}
+
+/** Metres between places where a road of each grade may be mended, and how many of those are. */
+const PATCHES = {
+	good: { every: 17, share: 0.5 },
+	worn: { every: 6.5, share: 0.62 },
+} as const;
+
+/**
+ * Lays other tarmac where a road has been dug up or has broken: the trench of a pipe
+ * or a cable along it or across it, a lane that has been surfaced again, a hole that has
+ * been filled, or a patch of no particular shape.
+ */
+function mendRoad(road: Road, input: LineInput, strokes: Stroke[]): void {
+	const grade = ({ good }: RoadWay) => PATCHES[good ? "good" : "worn"];
+	for (const place of placesAlong(road, (way) => grade(way).every, 400)) {
+		const { way, random, at, room, onwards } = place;
+		if (random(1) >= grade(way).share) continue;
+		const side = (random(2) < 0.5 ? 1 : -1) * onwards;
+		const tone = random(3) < 0.72 ? -0.1 - 0.24 * random(4) : 0.06 + 0.12 * random(4);
+		const { half } = road;
+		const sort = random(5);
+		const along = (length: number, width: number, out: number, round: number, tar: number) => {
+			const end = at + onwards * Math.min(length, room);
+			lay(input, way, strokes, {
+				from: beside(road, at, side * out),
+				to: beside(road, end, side * out),
+				half: width,
+				round: Math.min(round, width),
+				painted: tar,
+				tone,
+				kind: "patch",
+			});
+		};
+		if (sort < 0.24) {
+			// Across all of it, or from one side to somewhere past its middle, and not quite square.
+			const far = random(6) < 0.5 ? half - 0.15 : half * (0.1 + 0.5 * random(6));
+			const skew = (random(7) - 0.5) * 0.9;
+			lay(input, way, strokes, {
+				from: beside(road, at, side * (half - 0.1)),
+				to: beside(road, Math.min(road.length, Math.max(0, at + skew)), -side * far),
+				half: 0.2 + 0.28 * random(8),
+				round: 0.05,
+				painted: 0.4 + 0.6 * random(9),
+				tone,
+				kind: "patch",
+			});
+		} else if (sort < 0.42) {
+			const width = 0.18 + 0.2 * random(6);
+			const out = width + 0.3 + random(7) * Math.max(0, half - 2 * width - 0.6);
+			along(5 + 22 * random(8) ** 2, width, out, 0.05, 0.3 + 0.7 * random(9));
+		} else if (sort < 0.52 && way.good) {
+			along(5 + 14 * random(6), half * 0.48, half * 0.5, 0.12, 0.25);
+		} else if (sort < 0.8) {
+			const width = 0.3 + 0.75 * random(6) ** 2;
+			const out = random(7) * Math.max(0, half - width - 0.1);
+			along(0.5 + 2.2 * random(8), width, out, 0.25, random(9));
+		} else {
+			// Holes start near the edge, and there is seldom only one.
+			for (let n = 0; n < 1 + Math.floor(random(6) * 3); n++) {
+				const size = 0.14 + 0.2 * random(10 + n);
+				const place = at + onwards * Math.min(room, n * 0.9 + random(20 + n));
+				const out = side * (half - 0.35 - random(30 + n) ** 2 * half * 1.1);
+				lay(input, way, strokes, {
+					from: beside(road, place, out),
+					to: beside(road, place + size * (0.9 + random(40 + n)), out),
+					half: size,
+					round: size,
+					painted: 0.5,
+					tone: tone - 0.06,
+					kind: "patch",
+				});
+			}
+		}
+	}
+}
+
+/** The same for cracks that run from one side of a road towards the other. */
+const CRACKS = { good: { every: 13, share: 0.32 }, worn: { every: 4.6, share: 0.6 } } as const;
+
+/** Lays the long cracks of a road, which the ground's material makes wander. */
+function crackRoad(road: Road, input: LineInput, strokes: Stroke[]): void {
+	const grade = ({ good }: RoadWay) => CRACKS[good ? "good" : "worn"];
+	for (const { way, random, at } of placesAlong(road, (way) => grade(way).every, 460)) {
+		if (random(1) >= grade(way).share) continue;
+		const side = random(2) < 0.5 ? 1 : -1;
+		const inside = (place: number) => Math.min(road.length, Math.max(0, place));
+		const end = road.half * (random(3) < 0.3 ? -0.9 : 0.6 - 0.9 * random(4));
+		const skew = (random(5) - 0.5) * 2.6;
+		const from = beside(road, at, side * (road.half - 0.05));
+		const to = beside(road, inside(at + skew), side * end);
+		const painted = 0.45 + 0.5 * random(6);
+		lay(input, way, strokes, { from, to, half: 0.011, painted, kind: "crack" });
+		if (random(7) > 0.4) continue;
+		// Some of them fork.
+		const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+		const on = beside(road, inside(at + skew + (random(8) < 0.5 ? 1 : -1) * 1.5), side * end * 0.4);
+		lay(input, way, strokes, { from: middle, to: on, half: 0.008, painted: painted * 0.8, kind: "crack" });
+	}
+}
+
+/** Lays the chalk and mud that wheels bring out of a track, across its mouth and away along the road. */
+function dirtyRoad({ road, at, side, way }: TrackMouth, input: LineInput, strokes: Stroke[]): void {
+	// What is on a main road is soon swept off it by what goes by.
+	const much = (isGrass(way) ? 0.45 : 0.9) * (road.rank > STREET ? 0.65 : 1);
+	const inside = (place: number) => Math.min(road.length, Math.max(0, place));
+	const from = road.half - 0.6;
+	const wide = way.width / 2 + 1.1;
+	const over = { kind: "mud", half: 1.25, painted: much } as const;
+	const ends = [inside(at - wide), inside(at + wide)] as const;
+	lay(input, way, strokes, {
+		...over,
+		from: beside(road, ends[0], side * from),
+		to: beside(road, ends[1], side * from),
+	});
+	const random = (salt: number) => scatter(Math.round(at), seedOf(way), 480 + salt);
+	for (const onwards of [1, -1]) {
+		for (const [n, out] of [0.75, 2.35].entries()) {
+			if (out > road.half * 2 - 0.5) continue;
+			const length = 5 + 8 * random(n + onwards + 1);
+			lay(input, way, strokes, {
+				kind: "mud",
+				half: 0.2,
+				painted: much * 0.45,
+				from: beside(road, inside(at + onwards * 0.4), side * (road.half - out)),
+				to: beside(road, inside(at + onwards * (wide + length)), side * (road.half - out)),
+			});
 		}
 	}
 }
@@ -575,9 +748,9 @@ export const MOST_STROKES = 12;
  * Packs strokes for the ground's material, which has to find those near a pixel.
  * The first pixels have one for each cell of the square, south row first: where
  * its strokes start, and how many it has. Each stroke has two: its ends, and
- * then its phase, or the tone of a patch, its marks for each metre, half its
- * width, and a code. That is its level, plus 4 times its kind, plus 16 times its
- * share of paint in hundredths. One in several cells is there once for each.
+ * then its phase, or the tone of a patch, its marks for each metre, or the
+ * radius of a patch's corners, half its width, and a code. That is its level, plus
+ * 4 times its kind, plus 32 times its share of paint in hundredths. One in several cells is there once for each.
  */
 export function packStrokes(strokes: readonly Stroke[], metres: number): Float32Array<ArrayBuffer> {
 	const { width, height, cell, margin } = STROKE_PICTURE;
@@ -614,14 +787,14 @@ export function packStrokes(strokes: readonly Stroke[], metres: number): Float32
 		const here = all.filter((stroke) => !less.has(stroke));
 		const count = Math.min(here.length, MOST_STROKES, Math.floor((width * height - next) / 2));
 		pixels.set([next, count], k * 4);
-		for (const { from, to, phase, often, half, painted, level, kind, tone } of here.slice(
+		for (const { from, to, phase, often, half, painted, level, kind, tone, round } of here.slice(
 			0,
 			count,
 		)) {
 			// A phase can lose its whole marks, which keeps it exact.
 			const start = tone ?? phase - Math.floor(phase);
-			const code = Math.round(painted * 100) * 16 + STROKE_KINDS[kind ?? "paint"] * 4 + level;
-			pixels.set([...from, ...to, start, often, half, code], next * 4);
+			const code = Math.round(painted * 100) * 32 + STROKE_KINDS[kind ?? "paint"] * 4 + level;
+			pixels.set([...from, ...to, start, round ?? often, half, code], next * 4);
 			next += 2;
 		}
 	}

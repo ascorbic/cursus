@@ -28,6 +28,9 @@ export interface RoadWay {
 	centreLine: WayRecord["centreLine"];
 	/** The same for what is across it where it meets others, by node. */
 	marks: WayRecord["marks"];
+	/** What the map says it is surfaced with, and the ground class or variant that it is made of. */
+	surface?: string | null;
+	ground?: string | null;
 }
 
 /** Where a deck is above the ground, and which ways are on it. */
@@ -44,6 +47,8 @@ export interface RoadDeck {
 /** What is known of the roads on and around a square of ground. */
 export interface RoadInput {
 	ways: RoadWay[];
+	/** The same for ways that are not sealed. */
+	tracks?: RoadWay[];
 	decks: RoadDeck[];
 }
 

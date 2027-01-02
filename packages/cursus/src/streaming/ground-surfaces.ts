@@ -1,11 +1,20 @@
 import { buildCanopy, buildLeafLight, buildWoods } from "./canopy.ts";
 import { buildSurfaces, type Setting, type SurfaceInput } from "./ground-cover.ts";
 import { buildRoadField, FAR } from "./road-field.ts";
+import { buildPavements, type Ground, type RoadMeshData } from "./road-mesh.ts";
 import { buildLines, packStrokes, STROKE_PICTURE } from "./road-lines.ts";
 import { type Monuments, mownAt, NUMBERS, VERGE_REACH } from "./sward.ts";
-import { joinRoads, type RoadInput } from "./roads.ts";
+import type { OpenRange } from "./open-range.ts";
+import { joinRoads, type Point, type RoadInput } from "./roads.ts";
+import { buildTrackField, inSplay, isGrass, type TrackMouth, trackMouths } from "./tracks.ts";
 
-export interface GroundSurfaceInput extends Omit<SurfaceInput, "roads" | "canopy" | "verge"> {
+export interface GroundSurfaceInput extends Omit<SurfaceInput, "roads" | "tracks" | "canopy" | "verge"> {
+	/** Lattice position of the south-west sample. */
+	corner: readonly [i: number, j: number];
+	/** Heights of the square's samples, and how they are encoded. */
+	heights?: Pick<Ground, "samples" | "layout"> | undefined;
+	/** Where tanks go, around the square. */
+	range?: OpenRange | undefined;
 	/** Metres between samples. */
 	spacing: number;
 	/** Roads on and around the square, from its south-west sample, if the world has any features. */
@@ -25,31 +34,36 @@ export interface GroundSurfaces {
 	/** From `packStrokes`. */
 	strokes: Float32Array<ArrayBuffer>;
 	setting: Setting;
+	/** Pavements, which stand above the road, if it is known how high the ground is. */
+	pavements?: RoadMeshData | undefined;
 }
 
 /** What `GroundSurfaceInput.sorts` says of a class. */
-export const SORT = { sealed: 1, builtUp: 2, woodland: 3 } as const;
+export const SORT = { sealed: 1, builtUp: 2, woodland: 3, track: 4 } as const;
 
 /** Works out everything about a square of ground that is drawn close up. Meant to run in a worker. */
 export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
-	const { codes, size, spacing, ways, sorts, crowns, verged, monuments } = input;
+	const { size, spacing, ways, sorts, crowns, verged, monuments } = input;
+	let { codes } = input;
 	const closed = crowns?.length ? buildCanopy(crowns, size) : undefined;
 	const woods = closed
 		? buildWoods(closed, size, spacing, (k) => sorts[codes[k]!] === SORT.woodland)
 		: new Float32Array(size * size);
 	const lit = () => closed && buildLeafLight(closed, woods, size, spacing);
-	if (!ways || ways.ways.length === 0) {
+	if (!ways || ways.ways.length + (ways.tracks?.length ?? 0) === 0) {
 		return {
 			pictures: buildSurfaces({
 				...input,
 				canopy: closed && { closed, woods, leafLight: lit() },
 			}),
 			strokes: new Float32Array(STROKE_PICTURE.width * STROKE_PICTURE.height * 4),
-			setting: { edge: new Float32Array(size * size).fill(FAR), woods },
+			setting: { edge: new Float32Array(size * size).fill(FAR), woods, splay: new Float32Array(size * size) },
 		};
 	}
 	const { decks } = ways;
 	const all = joinRoads(ways.ways);
+	const unsealed = joinRoads(ways.tracks ?? []);
+	const mouths = trackMouths(all, unsealed);
 	const roads = buildRoadField({
 		roads: all,
 		decks,
@@ -59,7 +73,10 @@ export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
 		isBuiltUp: (a, b) => sorts[codes[b * size + a]!] === SORT.builtUp,
 	});
 	const metres = (size - 1) * spacing;
-	const strokes = packStrokes(buildLines({ roads: all, decks, metres, spacing }), metres);
+	const strokes = packStrokes(buildLines({ roads: all, decks, metres, spacing, mouths }), metres);
+	const tracks = ways.tracks && buildTrackField({ ...input, tracks: unsealed });
+	const splay = new Float32Array(size * size);
+	codes = openMouths(codes, mouths, roads.edge, splay, input);
 	// Dead leaves do not lie on or beside a road, even one through a wood, and it has open shade.
 	const offRoad = (k: number) => Math.min(1, Math.max(0, (roads.edge[k]! - 2) / 4));
 	for (let k = 0; k < woods.length; k++) woods[k]! *= offRoad(k);
@@ -87,11 +104,55 @@ export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
 	return {
 		pictures: buildSurfaces({
 			...input,
+			codes,
 			roads,
+			tracks,
 			canopy: closed && { closed, woods, leafLight },
 			verge,
 		}),
 		strokes,
-		setting: { edge: roads.edge, woods },
+		setting: { edge: roads.edge, woods, splay },
+		pavements:
+			input.heights && buildPavements(all, unsealed, roads, { ...input.heights, size, spacing }),
 	};
+}
+
+/**
+ * Classes of the ground with the surface of each track carried out to the edge of
+ * the road that it meets, wider there, where wheels cut the corner. Where it does
+ * is put into `splay`.
+ */
+function openMouths(
+	codes: Uint8Array<ArrayBuffer>,
+	mouths: readonly TrackMouth[],
+	edge: Float32Array,
+	splay: Float32Array,
+	{ size, spacing, sorts }: Pick<GroundSurfaceInput, "size" | "spacing" | "sorts">,
+): Uint8Array<ArrayBuffer> {
+	const opened = mouths.length > 0 ? new Uint8Array(codes) : codes;
+	const inside = (n: number) => Math.min(size - 1, Math.max(0, Math.round(n / spacing)));
+	const reach = 8;
+	for (const mouth of mouths) {
+		if (isGrass(mouth.way)) continue;
+		const { edge: at, direction } = mouth;
+		if (at.some((n) => n < -reach || n > (size - 1) * spacing + reach)) continue;
+		// Of what the track itself is, a little way along it.
+		const own = [3, 4, 5, 6]
+			.map((by) => {
+				const [x, y]: Point = [at[0] + direction[0] * by, at[1] + direction[1] * by];
+				return codes[inside(y) * size + inside(x)]!;
+			})
+			.find((code) => sorts[code] === SORT.track);
+		if (own === undefined) continue;
+		for (let b = inside(at[1] - reach); b <= inside(at[1] + reach); b++) {
+			for (let a = inside(at[0] - reach); a <= inside(at[0] + reach); a++) {
+				const k = b * size + a;
+				if (edge[k]! < -0.5 || sorts[opened[k]!] === SORT.sealed) continue;
+				if (!inSplay(mouth, [a * spacing, b * spacing])) continue;
+				opened[k] = own;
+				splay[k] = 1;
+			}
+		}
+	}
+	return opened;
 }

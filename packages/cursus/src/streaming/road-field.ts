@@ -53,8 +53,7 @@ export interface RoadField {
 	carriageway: Float32Array<ArrayBuffer>;
 	/** How far across the nearest road it is from its middle, as a share of half its width. */
 	across: Float32Array<ArrayBuffer>;
-	/** Which way the nearest road runs, as an angle from east, and whether it is in good repair. */
-	angle: Float32Array<ArrayBuffer>;
+	/** Whether the nearest road is in good repair. */
 	good: Uint8Array<ArrayBuffer>;
 }
 
@@ -145,7 +144,6 @@ export function buildRoadField(input: FieldInput): RoadField {
 		edge: new Float32Array(count).fill(FAR),
 		carriageway: new Float32Array(count).fill(FAR),
 		across: new Float32Array(count).fill(1),
-		angle: new Float32Array(count),
 		good: new Uint8Array(count),
 	};
 	/** For the nearest two roads to each sample: the distance, that for rounding corners, and which. */
@@ -209,7 +207,6 @@ export function buildRoadField(input: FieldInput): RoadField {
 					const east = (over * dx - side * dy) / (middle || 1);
 					const north = (over * dy + side * dx) / (middle || 1);
 					if (keep(nearest, sample, { road: index, away, rounding, east, north })) {
-						field.angle[sample] = Math.atan2(dy, dx);
 						field.good[sample] = way.good ? 1 : 0;
 						field.across[sample] = Math.min(1, (away + half) / half);
 					}

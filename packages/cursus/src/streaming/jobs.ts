@@ -40,6 +40,7 @@ import { buildTraitPicture, type TraitPictureInput } from "./ground-traits.ts";
 import { type BarrierPlan, planBarriers } from "./hedge-styles.ts";
 import { buildHouseMesh, type HouseMeshData } from "./house-mesh.ts";
 import { buildHouseTextures } from "./house-textures.ts";
+import { buildPlainRoads, type PlainRoadInput, type RoadMeshData } from "./road-mesh.ts";
 import { buildSoftStones, type SoftStoneData } from "./soft-stones.ts";
 import { buildSolidMesh, type SolidMeshData } from "./solid-mesh.ts";
 import { buildContact, type ContactInput } from "./stone-contact.ts";
@@ -99,6 +100,7 @@ export interface TerrainJobs {
 	cover: { input: CoverInput; output: CoverData | undefined };
 	shrubs: { input: CoverInput; output: ShrubDetail | undefined };
 	surfaces: { input: GroundSurfaceInput; output: GroundSurfaces };
+	"plain-roads": { input: PlainRoadInput; output: RoadMeshData | undefined };
 	stones: {
 		input: { blocks: BlockRecord[]; chunkSize: number };
 		output: SoftStoneData | undefined;
@@ -208,7 +210,14 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 			const output = buildGroundSurfaces(job.input);
 			const { pictures, strokes, setting } = output;
 			const transfer = [pictures, strokes, setting.edge, setting.woods];
-			return { output, transfer: transfer.map(({ buffer }) => buffer) };
+			if (setting.splay) transfer.push(setting.splay);
+			const shapes = output.pavements ? Object.values(output.pavements) : [];
+			return { output, transfer: [...transfer, ...shapes].map(({ buffer }) => buffer) };
+		}
+		case "plain-roads": {
+			const output = buildPlainRoads(job.input);
+			const transfer = output ? Object.values(output).map(({ buffer }) => buffer) : [];
+			return { output, transfer };
 		}
 		case "stones": {
 			const output = buildSoftStones(job.input.blocks, job.input.chunkSize);

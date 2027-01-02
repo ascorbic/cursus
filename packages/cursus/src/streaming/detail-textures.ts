@@ -267,13 +267,34 @@ function chalk(size: number): Sheet {
 /** Chippings across a repeat of the tarmacs: 7 mm each, or 11 mm in the larger of the two samples that are mixed. */
 const CHIPPINGS = 300;
 
-/** Even, closed tarmac: fine chippings rolled flat, and next to nothing else. */
+/**
+ * Chippings of tarmac as a light and a height: mostly fine ones, with some that are
+ * larger and paler or darker, which are what is seen of it from a car, and hollows
+ * between that are dark with binder. `worn` is how far they stand out of it.
+ */
+function aggregate(u: number, v: number, worn: number): { light: number; height: number } {
+	const { first, id } = nearest(u, v, CHIPPINGS, 55);
+	const stone = ramp(0.65, 0.2, first);
+	const large = lumps(u, v, 130, 0.34, 57);
+	const top = ramp(0, 0.5, large.top);
+	const hollow = ramp(0.15, 0.7, waves(u, v, 84, 2, 59));
+	const mottle = waves(u, v, 26, 3, 62);
+	return {
+		light:
+			stone * (id - 0.42) * 0.95 +
+			top * (large.id - 0.34) * (0.75 + 0.35 * worn) -
+			hollow * (0.3 + 0.2 * worn) +
+			mottle * (0.22 + 0.16 * worn),
+		height: stone * 0.0015 + top * (0.0012 + 0.0012 * worn) - hollow * 0.0012,
+	};
+}
+
+/** Even, closed tarmac, rolled flat. */
 function tarmac(size: number): Sheet {
 	return paint(size, (u, v) => {
 		const broad = waves(u, v, 3, 4, 50);
-		const { first, id } = nearest(u, v, CHIPPINGS, 55);
-		const stone = ramp(0.65, 0.2, first);
-		return [broad * 0.16 + stone * (id - 0.45) * 0.9, stone * 0.0015 + broad * 0.001, 0];
+		const { light, height } = aggregate(u, v, 0);
+		return [broad * 0.16 + light, height + broad * 0.001, 0];
 	});
 }
 
@@ -281,19 +302,14 @@ function tarmac(size: number): Sheet {
 function wornTarmac(size: number): Sheet {
 	return paint(size, (u, v) => {
 		const broad = waves(u, v, 3, 4, 50);
-		const { first, id } = nearest(u, v, CHIPPINGS, 55);
-		const stone = ramp(0.65, 0.2, first);
+		const { light, height } = aggregate(u, v, 1);
 		const bend = (salt: number) =>
-			waves(u, v, 5, 2, salt) * 0.05 + waves(u, v, 40, 2, salt + 4) * 0.004;
+			waves(u, v, 5, 2, salt) * 0.05 + waves(u, v, 40, 2, salt + 4) * 0.008;
 		const plate = nearest(u + bend(70), v + bend(80), 2, 65);
 		// Each runs for a way and stops, or they would join up into a net.
 		const crack =
 			ramp(0.015, 0.004, plate.second - plate.first) * ramp(0.02, 0.16, waves(u, v, 3, 2, 90));
-		return [
-			broad * 0.3 + stone * (id - 0.35) * 0.8,
-			stone * 0.002 + broad * 0.003 - crack * 0.001,
-			crack,
-		];
+		return [broad * 0.3 + light, height + broad * 0.003 - crack * 0.001, crack];
 	});
 }
 

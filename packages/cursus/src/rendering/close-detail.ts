@@ -1,12 +1,14 @@
 import { Group, type PerspectiveCamera } from "three/webgpu";
 import { fullManifest } from "../data/chunks.ts";
 import type { LandBeyond } from "../data/land-beyond.ts";
+import { tileLayout } from "../data/tile.ts";
 import { readCrowns } from "../streaming/canopy.ts";
 import { CoverStreamer } from "../streaming/cover-streamer.ts";
 import { traitTable, type TraitTable } from "../streaming/ground-traits.ts";
 import { type OpenRange, cutOpenRange, readOpenRange } from "../streaming/open-range.ts";
 import { type Setting, surfaceTable } from "../streaming/ground-cover.ts";
 import { SORT } from "../streaming/ground-surfaces.ts";
+import { ROAD_PART } from "../streaming/road-mesh.ts";
 import { reliefWindow } from "../streaming/relief.ts";
 import { RoadWays } from "../streaming/road-ways.ts";
 import { monumentsAround, stonesAround } from "../streaming/stone-contact.ts";
@@ -21,6 +23,7 @@ import { CONTACT, DetailSurfaces, TRAIT_PICTURE, WINDOW } from "./detail-surface
 import type { Daylight } from "./daylight.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
 import { HouseRenderer } from "./house-renderer.ts";
+import { RoadRenderer } from "./road-renderer.ts";
 import { ShrubRenderer, type ShrubStats } from "./shrub-renderer.ts";
 import { StoneRenderer } from "./stone-renderer.ts";
 import { groundPalette } from "./palette.ts";
@@ -60,6 +63,20 @@ const TRAITS_MOVE = 32;
 /** Metres above the ground beyond which that pattern is too far away to see. */
 const TRAITS_HIGH = 500;
 
+/** Samples along a side of the square whose roads are drawn plainly without detail, and that it moves by. */
+const PLAIN_WINDOW = 384;
+const PLAIN_MOVE = 64;
+/** Metres above the ground beyond which they are too far away to matter. */
+const PLAIN_HIGH = 250;
+
+/** What there is of roads without detail. */
+interface PlainRoads {
+	ways: RoadWays;
+	drawn: RoadRenderer;
+	at: { i: number; j: number; changes: number } | undefined;
+	busy: boolean;
+}
+
 /** A layer of plants around the viewer. */
 interface Plants {
 	cover: CoverStreamer;
@@ -79,6 +96,7 @@ interface Made {
 	/** What was worked out with it, or null if that failed. */
 	setting: (Setting & { i: number; j: number }) | null | undefined;
 	roads: RoadWays | undefined;
+	pavements: RoadRenderer | undefined;
 	busy: boolean;
 	stones: StoneRenderer | undefined;
 	houses: HouseRenderer | undefined;
@@ -98,6 +116,7 @@ export class CloseDetail {
 	readonly object = new Group();
 	readonly #options: CloseDetailOptions;
 	#level: DetailLevel = "off";
+	#plain: PlainRoads | undefined;
 	#made: Made | undefined;
 	/** Kept from one level to another, as only how much is drawn differs. */
 	#trees: TreeRenderer | undefined;
@@ -131,7 +150,10 @@ export class CloseDetail {
 		return {
 			...cover,
 			gpuBytes:
-				cover.gpuBytes + stones.bytes + houses.bytes + (made.shrubs?.plants.stats.gpuBytes ?? 0),
+				cover.gpuBytes +
+				stones.bytes +
+				houses.bytes +
+				(made.pavements?.bytes ?? 0) + (made.shrubs?.plants.stats.gpuBytes ?? 0),
 			textureBytes: made.surfaces.bytes + houses.textureBytes,
 			stoneTriangles: stones.triangles,
 			houseTriangles: houses.triangles,
@@ -180,6 +202,7 @@ export class CloseDetail {
 		const world = level !== "off" && fullManifest(streamer.world);
 		if (level === this.#level) return;
 		this.#drop();
+		this.#dropPlain();
 		this.#level = world ? level : "off";
 		// Before the materials, which have to know of it.
 		this.#options.light?.setShadows(world ? DETAIL_TIERS[level].shadows : undefined);
@@ -196,7 +219,7 @@ export class CloseDetail {
 		camera?: PerspectiveCamera,
 	): void {
 		const made = this.#made;
-		if (!made) return;
+		if (!made) return this.#drawPlain(eye);
 		const { streamer, terrain } = this.#options;
 		if (this.#beyond !== streamer.beyond) {
 			// What is near the edge was made as if there were nothing past it.
@@ -218,6 +241,7 @@ export class CloseDetail {
 		if (above < TRAITS_HIGH) this.#describe(made, eye);
 		this.#follow(made, eye);
 		this.#shade(made, eye);
+		made.pavements?.update();
 		made.surfaces.update(terrain.originEast, terrain.originNorth, seconds);
 		this.#trees?.update(eye, seconds, camera);
 		this.#options.features?.barriers.setLeaves(this.#trees?.leaves);
@@ -228,6 +252,65 @@ export class CloseDetail {
 
 	dispose(): void {
 		this.setLevel("off");
+		this.#dropPlain();
+	}
+
+	/** Keeps the roads around the viewer drawn with clean edges and their lines, where there is no detail. */
+	#drawPlain({ easting, northing, height }: { easting: number; northing: number; height: number }) {
+		const { streamer, jobs, terrain, features } = this.#options;
+		const table = fullManifest(streamer.world)?.classes.table;
+		if (!features || !table) return;
+		if (!this.#plain) {
+			const drawn = new RoadRenderer(terrain);
+			this.#plain = { ways: new RoadWays(features.features), drawn, at: undefined, busy: false };
+			this.object.add(drawn.object);
+		}
+		const plain = this.#plain;
+		plain.drawn.update();
+		const ground = streamer.surfaceAt(easting, northing);
+		const isHigh = ground === undefined || height - ground > PLAIN_HIGH;
+		plain.drawn.object.visible = !isHigh;
+		if (isHigh || plain.busy) return;
+		const { grid } = streamer;
+		const snap = (at: number) => Math.round((at - PLAIN_WINDOW / 2) / PLAIN_MOVE) * PLAIN_MOVE;
+		const [i, j] = [snap(grid.toI(easting)), snap(grid.toJ(northing))];
+		const { changes } = plain.ways;
+		if (plain.at?.i === i && plain.at.j === j && plain.at.changes === changes) return;
+		const [west, south] = [grid.toEasting(i), grid.toNorthing(j)];
+		const window = readGroundWindow(streamer, i, j, PLAIN_WINDOW, 0.7);
+		const ways = window && plain.ways.around(west, south, (PLAIN_WINDOW - 1) * grid.spacing);
+		if (!ways) return;
+		const [grades, builtUp] = [new Uint8Array(256), new Uint8Array(256)];
+		for (const [code, { name, variant }] of Object.entries(table)) {
+			if (name === "built_up" || name === "building") builtUp[Number(code)] = 1;
+			if (name !== "tarmac") continue;
+			grades[Number(code)] =
+				variant === "worn_tarmac"
+					? ROAD_PART.worn
+					: variant === "dark_tarmac"
+						? ROAD_PART.dark
+						: ROAD_PART.good;
+		}
+		plain.busy = true;
+		const { codes, samples } = window;
+		const [size, { spacing }, layout] = [PLAIN_WINDOW, grid, tileLayout(grid)];
+		jobs
+			.run("plain-roads", { ways, codes, samples, grades, builtUp, size, spacing, layout })
+			.then(
+				(mesh) => this.#plain === plain && plain.drawn.set(mesh, west, south),
+				(error: unknown) => (this.#lastError = error),
+			)
+			.finally(() => {
+				plain.at = { i, j, changes };
+				plain.busy = false;
+			});
+	}
+
+	#dropPlain(): void {
+		if (!this.#plain) return;
+		this.object.remove(this.#plain.drawn.object);
+		this.#plain.drawn.dispose();
+		this.#plain = undefined;
 	}
 
 	#setTrees(): void {
@@ -261,6 +344,10 @@ export class CloseDetail {
 			palette,
 			openRange: () => this.#openRange,
 			trees: features?.features.trees,
+			...(roads && {
+				tracksAround: (easting: number, northing: number, size: number) =>
+					roads.tracksOn(easting, northing, size),
+			}),
 			...(features && {
 				stonesAround: (easting: number, northing: number, size: number) =>
 					stonesAround(features.features.vectors, easting, northing, size),
@@ -302,6 +389,8 @@ export class CloseDetail {
 		if (stones) this.object.add(stones.object);
 		const houses = features && new HouseRenderer({ features, terrain, jobs, tier: tier.houses });
 		if (houses) this.object.add(houses.object);
+		const pavements = features && new RoadRenderer(terrain, surfaces);
+		if (pavements) this.object.add(pavements.object);
 		const made: Made = {
 			layers,
 			shrubs,
@@ -314,6 +403,7 @@ export class CloseDetail {
 			window: undefined,
 			setting: undefined,
 			roads,
+			pavements,
 			busy: false,
 			stones,
 			houses,
@@ -404,7 +494,8 @@ export class CloseDetail {
 			: new Float32Array();
 		const ways = made.roads?.around(west, south, (WINDOW - 1) * grid.spacing);
 		const monuments = this.#monuments(west, south, (WINDOW - 1) * grid.spacing);
-		if (!window || !crowns || !monuments || (made.roads && !ways)) return;
+		const range = (this.#openRange ??= readOpenRange(streamer));
+		if (!window || !crowns || !monuments || !range || (made.roads && !ways)) return;
 		const { table } = fullManifest(streamer.world)!.classes;
 		const shares = surfaceTable(table);
 		const sorts = new Uint8Array(256);
@@ -412,10 +503,14 @@ export class CloseDetail {
 			if (name === "tarmac") sorts[Number(code)] = SORT.sealed;
 			if (name === "built_up" || name === "building") sorts[Number(code)] = SORT.builtUp;
 			if (name === "woodland") sorts[Number(code)] = SORT.woodland;
+			if (name === "chalk_track") sorts[Number(code)] = SORT.track;
 		}
 		made.busy = true;
 		jobs
 			.run("surfaces", {
+				corner: [i, j],
+				heights: { samples: window.samples, layout: tileLayout(grid) },
+				range: cutOpenRange(range, i, j, WINDOW),
 				codes: window.codes,
 				size: WINDOW,
 				spacing: grid.spacing,
@@ -427,11 +522,12 @@ export class CloseDetail {
 				monuments: monuments.map(([x, y]) => [x - i * grid.spacing, y - j * grid.spacing]),
 			})
 			.then(
-				({ pictures, strokes, setting }) => {
+				({ pictures, strokes, setting, pavements }) => {
 					made.window = { i, j, changes };
 					if (this.#made !== made) return;
 					made.setting = { ...setting, i, j };
 					made.surfaces.setWindow(pictures, strokes, i * grid.spacing, j * grid.spacing);
+					made.pavements?.set(pavements, west, south);
 				},
 				(error: unknown) => {
 					this.#lastError = error;
@@ -492,6 +588,8 @@ export class CloseDetail {
 		}
 		if (made.stones) this.object.remove(made.stones.object);
 		if (made.houses) this.object.remove(made.houses.object);
+		if (made.pavements) this.object.remove(made.pavements.object);
+		made.pavements?.dispose();
 		made.stones?.dispose();
 		made.houses?.dispose();
 		made.surfaces.dispose();
@@ -515,5 +613,9 @@ function cutSetting(
 		}
 		return part;
 	};
-	return { edge: cut(from.edge), woods: cut(from.woods) };
+	return {
+		edge: cut(from.edge),
+		woods: cut(from.woods),
+		...(from.splay && { splay: cut(from.splay) }),
+	};
 }
