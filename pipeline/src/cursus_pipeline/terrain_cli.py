@@ -322,7 +322,7 @@ def _write_release(
     )
 
 
-def _baked_backdrop(build: Build, store: LayeredStore) -> dict[str, str] | None:
+def _baked_backdrop(build: Build, store: LayeredStore) -> backdrop.Baked | None:
     return backdrop.baked(build, reconstructed_tiles(store, build.reconstruction), store)
 
 

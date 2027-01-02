@@ -1,11 +1,15 @@
-"""The land beyond the area of interest, as `docs/formats/terrain.md` defines it under "Backdrop".
+"""The land beyond a world's edge, as `docs/formats/terrain.md` defines it under "Backdrop".
 
-It is OS Terrain 50 in rings around the area, further apart the further out they are. The innermost
+It is OS Terrain 50 in rings around the world, further apart the further out they are. The innermost
 ring is the edge of the published terrain itself, sample for sample, and the land outside is bent to
 meet it, never the other way round.
 
-Three tasks make it: one crops OS Terrain 50 to the land that is needed, one takes the ground along
-the edge of the area from each source tile that has some, and one bakes the two files.
+A world's edge is that of the source tiles that it is built of, which need not be all of the area:
+see `Frame`. So a world of a few tiles has land right up to it, as the whole area does.
+
+Three tasks make the heights: one crops OS Terrain 50 to the land that is needed, one takes the
+ground along its edges from each source tile, and one bakes the two files. `backdrop_cover` adds
+what is on the land.
 """
 
 import math
@@ -26,7 +30,7 @@ from cursus_pipeline.rasters import Box, Mosaic
 from cursus_pipeline.store import LayeredStore
 from cursus_pipeline.tasks import Json, Result, Task, TaskContext, completed, run_task
 from cursus_pipeline.terrain import Build, Reconstruction, Report, TerrainError, ground_key
-from cursus_pipeline.tiles import AREA_EAST, AREA_NORTH, Tile
+from cursus_pipeline.tiles import AREA_EAST, AREA_NORTH, TILE_SIZE, Tile
 
 type Metres = NDArray[np.float64]
 
@@ -52,6 +56,7 @@ SMOOTH = 64
 # OS Terrain 50 is to the nearest 0.1 m. Tidal mud is below zero.
 LAND_SCALE, LAND_OFFSET = 0.1, -50
 
+# Of the whole lattice, in intervals.
 WIDTH, HEIGHT = heights.WIDTH - 1, heights.HEIGHT - 1
 COARSEST = 1 << (heights.LEVELS - 1)
 # How much of the terrain the floor is worked out from, in samples from the edge.
@@ -65,34 +70,79 @@ LAND_WEST, LAND_SOUTH = (
 LAND_EAST, LAND_NORTH = (
     -((-high - REACH - SPACING) // GRID_TILE * GRID_TILE) for high in (AREA_EAST[1], AREA_NORTH[1])
 )
+LAND_BOUNDS = (LAND_WEST, LAND_SOUTH, LAND_EAST, LAND_NORTH)
 if any((low - REACH) % SPACING for low in (AREA_EAST[0], AREA_NORTH[0])):
     raise AssertionError("the land has to begin on the grid of OS Terrain 50")
 
 
 @dataclass(frozen=True)
 class Side:
-    """One side of the area. Heights along it are in order of easting or of northing."""
+    """One side of a world. Heights along it are in order of easting or of northing."""
 
     name: str
     length: int
     # Whether it runs from south to north.
     upright: bool
-    # Which way is out of the area: to higher positions, or to lower ones.
+    # Which way is out of the world: to higher positions, or to lower ones.
     outward: int
+    # Lattice position of the edge, on the axis that the side does not run along.
+    across: int
+    # Lattice position of its start, on the one that it does.
+    start: int = 0
+
+
+@dataclass(frozen=True)
+class Frame:
+    """The edge of a world: a rectangle on the lattice, from its first sample to its last.
+
+    Its first sample each way is at a multiple of `EDGE_SPACING`, as source tiles start at one.
+    """
+
+    west: int
+    south: int
+    # In intervals.
+    width: int
+    height: int
+
+    @classmethod
+    def around(cls, tiles: Collection[Tile]) -> "Frame":
+        """The rectangle that holds some source tiles. Where that has others, there is no land."""
+        boxes = [rasters.tile_box(tile) for tile in tiles]
+        west, south = min(box.west for box in boxes), min(box.south for box in boxes)
+        east = max(box.west + box.columns for box in boxes) - 1
+        north = max(box.south + box.rows for box in boxes) - 1
+        return cls(west, south, east - west, north - south)
 
     @property
-    def across(self) -> int:
-        """Lattice position of the edge, on the axis that the side does not run along."""
-        return 0 if self.outward < 0 else (WIDTH if self.upright else HEIGHT)
+    def sides(self) -> tuple[Side, ...]:
+        """In the order of the published columns."""
+        east, north = self.west + self.width, self.south + self.height
+        return (
+            Side("south", self.width, False, -1, self.south, self.west),
+            Side("north", self.width, False, 1, north, self.west),
+            Side("west", self.height, True, -1, self.west, self.south),
+            Side("east", self.height, True, 1, east, self.south),
+        )
+
+    @property
+    def bounds(self) -> tuple[float, float, float, float]:
+        """West, south, east and north, in metres."""
+        west, south = heights.ORIGIN_EAST + self.west, heights.ORIGIN_NORTH + self.south
+        return west, south, west + self.width, south + self.height
+
+    def has_edge(self, tile: Tile) -> bool:
+        """Whether a source tile is at it."""
+        box = rasters.tile_box(tile)
+        return (
+            box.west == self.west
+            or box.south == self.south
+            or box.west + box.columns - 1 == self.west + self.width
+            or box.south + box.rows - 1 == self.south + self.height
+        )
 
 
-# In the order of the published columns.
-SIDES = (
-    Side("south", WIDTH, upright=False, outward=-1),
-    Side("north", WIDTH, upright=False, outward=1),
-    Side("west", HEIGHT, upright=True, outward=-1),
-    Side("east", HEIGHT, upright=True, outward=1),
-)
+WHOLE = Frame(0, 0, WIDTH, HEIGHT)
+SIDES = WHOLE.sides
 
 
 def stops(length: int, spacing: int) -> NDArray[np.int64]:
@@ -117,19 +167,9 @@ FLOORS = FLOOR_REACH // FLOOR_STEP + 1
 def positions(side: Side, offset: int, spacing: int) -> tuple[Metres, Metres]:
     """Lattice positions along one side of a ring, which is a rectangle this far out all round."""
     along = stops(side.length, spacing).astype(np.float64)
-    along += offset * (2 * along / side.length - 1)
+    along += side.start + offset * (2 * along / side.length - 1)
     across = np.full(along.shape, float(side.across + side.outward * offset))
     return (across, along) if side.upright else (along, across)
-
-
-# Which source tiles are at the edge.
-
-
-def at_edge(tile: Tile) -> bool:
-    west, south, east, north = tile.bounds
-    return west == AREA_EAST[0] or east == AREA_EAST[1] or south == AREA_NORTH[0] or (
-        north == AREA_NORTH[1]
-    )  # fmt: skip
 
 
 # Observe: OS Terrain 50 for the land around the area.
@@ -171,8 +211,8 @@ def observe_task() -> Task:
     )
 
 
-# Reconstruct: the ground along the edge, out of each source tile. Keeping only that lets one task
-# read it for the whole area.
+# Reconstruct: the ground along all four edges of a source tile, whichever of them is a world's.
+# Keeping only that lets one task read it for the whole area.
 
 
 def edge_key(reconstruction: Reconstruction, tile: Tile) -> str:
@@ -180,7 +220,7 @@ def edge_key(reconstruction: Reconstruction, tile: Tile) -> str:
 
 
 def edge_task(reconstruction: Reconstruction, tile: Tile) -> Task:
-    edge = edge_key(reconstruction, tile)
+    edge, whole = edge_key(reconstruction, tile), rasters.tile_box(tile)
 
     def run(context: TaskContext) -> None:
         with Mosaic({tile: context.input("ground")}) as source:
@@ -188,10 +228,13 @@ def edge_task(reconstruction: Reconstruction, tile: Tile) -> Task:
             def fill(box: Box) -> Samples:
                 samples = heights.encode(source.read(box))
                 columns, rows = (
-                    start + np.arange(count)
-                    for start, count in ((box.west, box.columns), (box.south, box.rows))
+                    start - first + np.arange(count)
+                    for start, first, count in (
+                        (box.west, whole.west, box.columns),
+                        (box.south, whole.south, box.rows),
+                    )
                 )
-                kept = _in_band(columns, WIDTH) | _in_band(rows, HEIGHT)[:, np.newaxis]
+                kept = _in_band(columns) | _in_band(rows)[:, np.newaxis]
                 samples[~kept] = heights.NO_DATA
                 return samples
 
@@ -199,7 +242,7 @@ def edge_task(reconstruction: Reconstruction, tile: Tile) -> Task:
 
     return Task(
         name="reconstruct-edge",
-        version="1",
+        version="2",
         scope={"reconstruction": reconstruction.name, "tile": tile.ea_name},
         inputs={"ground": ground_key(reconstruction, tile)},
         outputs=[edge],
@@ -208,13 +251,14 @@ def edge_task(reconstruction: Reconstruction, tile: Tile) -> Task:
     )
 
 
-def _high_band(last: int) -> int:
-    """Where the band along a far edge starts: on the lattice of every level."""
-    return (last - BAND) // COARSEST * COARSEST
+def _first_band(side: Side) -> int:
+    """Where the band along a side starts, across it: on the lattice of every level."""
+    return (side.across - (0 if side.outward < 0 else BAND)) // COARSEST * COARSEST
 
 
-def _in_band(positions: NDArray[np.int64], last: int) -> NDArray[np.bool_]:
-    return (positions < BAND) | (positions >= _high_band(last))
+def _in_band(positions: NDArray[np.int64]) -> NDArray[np.bool_]:
+    """Which positions, counted from a source tile's first, a band along either edge can have."""
+    return (positions < BAND) | (positions >= TILE_SIZE - BAND - COARSEST)
 
 
 # Bake.
@@ -226,23 +270,25 @@ def files(build: Build) -> dict[str, str]:
 
 
 def bake_task(build: Build, tiles: Collection[Tile]) -> Task:
-    """Given the source tiles at the edge of the area that the build has."""
-    keys = files(build)
+    """Given the source tiles that the build has."""
+    keys, frame = files(build), Frame.around(tiles)
+    tiles = edge_tiles(tiles)
 
     def run(context: TaskContext) -> dict[str, Json]:
         with rasterio.open(context.input("land")) as source:
             land = Land(source.read(1)[::-1].astype(np.float64))
         paths = {tile: context.input(tile.ea_name.lower()) for tile in tiles}
         with Mosaic(paths, "uint16", heights.NO_DATA) as ground:
-            edge, rings, details = make(ground, land)
+            edge, rings, details = make(ground, land, frame)
         context.output(keys["edge"]).write_bytes(pack(edge[np.newaxis]))
         context.output(keys["land"]).write_bytes(pack(rings))
         return details
 
     return Task(
         name="bake-backdrop",
-        version="1",
+        version="2",
         scope=build.scope,
+        params={"frame": [frame.west, frame.south, frame.width, frame.height]},
         inputs={
             "land": LAND,
             **{tile.ea_name.lower(): edge_key(build.reconstruction, tile) for tile in tiles},
@@ -279,19 +325,22 @@ class Land:
         return found
 
 
-def make(ground: Mosaic, land: Land) -> tuple[Samples, Samples, dict[str, Json]]:
+def make(
+    ground: Mosaic, land: Land, frame: Frame = WHOLE
+) -> tuple[Samples, Samples, dict[str, Json]]:
     """The published samples of the edge and of the land, and what to record of them."""
-    bands = {side.name: _read_band(ground, side) for side in SIDES}
-    measured = {side.name: _read_edge(bands[side.name][0], side) for side in SIDES}
+    sides = frame.sides
+    bands = {side.name: _read_band(ground, side) for side in sides}
+    measured = {side.name: _read_edge(*bands[side.name], side) for side in sides}
     gaps = {
         side.name: heights.decode(measured[side.name])
         - land.at(*positions(side, 0, EDGE_SPACING))
-        for side in SIDES
+        for side in sides
     }  # fmt: skip
-    known, smooth = _around(gaps)
+    known, smooth = _around(gaps, sides)
 
     edges, rings = [], []
-    for side in SIDES:
+    for side in sides:
         # What the lidar does not have comes from OS Terrain 50, shifted to agree with what it has.
         guessed = heights.encode(
             np.maximum(0, land.at(*positions(side, 0, EDGE_SPACING)) + known[side.name])
@@ -335,14 +384,16 @@ def _encode_land(metres: Metres) -> Samples:
     return values.astype(np.uint16)
 
 
-def _around(gaps: Mapping[str, Metres]) -> tuple[dict[str, Metres], dict[str, Metres]]:
+def _around(
+    gaps: Mapping[str, Metres], sides: Sequence[Side]
+) -> tuple[dict[str, Metres], dict[str, Metres]]:
     """Fill in and smooth a value along the edge, going all the way round so that corners agree.
 
     Gives the values with what is missing filled in from either side of it, and the same smoothed.
     """
     # Anticlockwise from the south-west, each side without its last position, which is the next's.
     turns = (("south", 1), ("east", 1), ("north", -1), ("west", -1))
-    lengths = {side.name: side.length for side in SIDES}
+    lengths = {side.name: side.length for side in sides}
     values, places, start = [], [], 0
     for name, direction in turns:
         along = stops(lengths[name], EDGE_SPACING)
@@ -374,21 +425,18 @@ def _around(gaps: Mapping[str, Metres]) -> tuple[dict[str, Metres], dict[str, Me
 
 
 def _read_band(ground: Mosaic, side: Side) -> tuple[Samples, int, int]:
-    """The ground along one side, and the lattice position of its south-west sample."""
-    last = WIDTH if side.upright else HEIGHT
-    start = 0 if side.outward < 0 else _high_band(last)
-    depth = BAND if side.outward < 0 else last + 1 - start
-    if side.upright:
-        west, south, box = start, 0, Box(start, 0, depth, HEIGHT + 1)
-    else:
-        west, south, box = 0, start, Box(0, start, WIDTH + 1, depth)
-    return ground.read(box), west, south
+    """The ground along one side, and the lattice position of its south-west sample, which is on
+    the lattice of every level."""
+    first, along = _first_band(side), side.start // COARSEST * COARSEST
+    depth = side.across + (BAND if side.outward < 0 else 1) - first
+    length = side.start + side.length + 1 - along
+    box = Box(first, along, depth, length) if side.upright else Box(along, first, length, depth)
+    return ground.read(box), box.west, box.south
 
 
-def _read_edge(band: Samples, side: Side) -> Samples:
-    line = (band[:, 0 if side.outward < 0 else -1] if side.upright
-            else band[0 if side.outward < 0 else -1])  # fmt: skip
-    return line[stops(side.length, EDGE_SPACING)]
+def _read_edge(band: Samples, west: int, south: int, side: Side) -> Samples:
+    line = band[:, side.across - west] if side.upright else band[side.across - south]
+    return line[side.start - (south if side.upright else west) + stops(side.length, EDGE_SPACING)]
 
 
 def lowest(band: Samples) -> Metres:
@@ -487,10 +535,23 @@ def _join_floors(rings: Sequence[Metres]) -> None:
 # Publish.
 
 
-def describe(build: Build, baked: Mapping[str, str]) -> dict[str, object]:
-    """The manifest's entry, given the SHA-256 of each of the files by store key."""
-    names = {name: heights.published_name(baked[key]) for name, key in files(build).items()}
+@dataclass(frozen=True)
+class Baked:
+    """What a build's backdrop was baked as: the SHA-256 of its files by store key, and the edge
+    that it is around."""
+
+    files: Mapping[str, str]
+    frame: Frame
+
+
+def describe(build: Build, baked: Baked) -> dict[str, object]:
+    """The manifest's entry."""
+    names = {name: heights.published_name(baked.files[key]) for name, key in files(build).items()}
+    frame = baked.frame
+    # An older client takes it that a backdrop is around the whole lattice.
+    part = {"frame": vars(frame)} if frame != WHOLE else {}
     return {
+        **part,
         "encoding": heights.ENCODING,
         "blobSuffix": heights.SUFFIX,
         "edge": {
@@ -512,15 +573,21 @@ def describe(build: Build, baked: Mapping[str, str]) -> dict[str, object]:
 # Running the tasks.
 
 
+def edge_tiles(tiles: Collection[Tile]) -> list[Tile]:
+    """The source tiles, of those of a build, that are at its edge."""
+    frame = Frame.around(tiles)
+    return sorted(filter(frame.has_edge, tiles))
+
+
 def plan(build: Build, tiles: Collection[Tile]) -> dict[str, Task]:
     """Every task for a build of some source tiles, by label, in the order to run them. They need
     the finished ground of those tiles."""
     name = build.reconstruction.name
-    edge = sorted(filter(at_edge, tiles))
+    edge = edge_tiles(tiles)
     return {
         "observe OS Terrain 50": observe_task(),
         **{f"edge {each.os_name} {name}": edge_task(build.reconstruction, each) for each in edge},
-        "bake backdrop": bake_task(build, edge),
+        "bake backdrop": bake_task(build, tiles),
     }
 
 
@@ -541,8 +608,8 @@ def bake(
         report(label, done or run_task(task, store, force=force, verify=verify))
 
 
-def baked(build: Build, tiles: Collection[Tile], store: LayeredStore) -> dict[str, str] | None:
-    """Hashes of the files of a finished bake, by store key, if the build has a backdrop."""
+def baked(build: Build, tiles: Collection[Tile], store: LayeredStore) -> Baked | None:
+    """A finished bake, if the build has a backdrop."""
     if not mirrored(store):
         return None
     result: Result | None = None
@@ -550,7 +617,7 @@ def baked(build: Build, tiles: Collection[Tile], store: LayeredStore) -> dict[st
         if (result := completed(task, store)) is None:
             raise TerrainError("the backdrop is out of date: bake the terrain again")
     assert result
-    return digests(result)
+    return Baked(digests(result), Frame.around(tiles))
 
 
 def digests(result: Result) -> dict[str, str]:

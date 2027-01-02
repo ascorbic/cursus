@@ -17,6 +17,7 @@ import brotli
 
 from cursus_pipeline import (
     backdrop,
+    backdrop_cover,
     bareness,
     barriers,
     classes,
@@ -34,9 +35,12 @@ from cursus_pipeline import (
     slabs,
     solids,
     species_map,
+    surroundings,
     tables,
     trees,
     vectors,
+    water_courses,
+    waters,
 )
 from cursus_pipeline.authored import Authored, Cover, Plan, TerrainEdit
 from cursus_pipeline.canopy import canopy_key, canopy_task, surface_surveys
@@ -488,18 +492,54 @@ class World:
             self.centrelines(owner)
         return owners
 
+    def courses(self) -> str | None:
+        """Where the water runs and how high it is, for the whole area, if the reconstruction admits
+        what maps it. Gives the key."""
+        if LAYER not in self.plan.observations:
+            return None
+        mapped = {
+            f"{LAYER}_{tile.ea_name.lower()}": table_key(LAYER, self.snapshot, tile, "touches")
+            for tile in self.observe_osm()
+        }
+        if "landcover" in self.plan.observations:
+            for tile in self.tiles:
+                keys = self._cover_tables(("landcover",), tile)
+                mapped |= {f"{name}_{tile.ea_name.lower()}": key for name, key in keys.items()}
+        for tile in self.surveys:
+            self.shaped(tile)
+        task = water_courses.courses_task(self.plan.name, sorted(self.surveys), mapped)
+        self._run(f"courses of water {self.plan.name}", task)
+        return water_courses.courses_key(self.plan.name)
+
+    def waters(self, tile: Tile) -> str | None:
+        """The samples of a tile that are water or beside it. Gives the key."""
+        if self.courses() is None:
+            return None
+        self.slabs(tile)
+        self._run(f"water {tile.os_name}", waters.waters_task(self.plan.name, tile))
+        return waters.waters_key(self.plan.name, tile)
+
     def slabs(self, tile: Tile) -> list[Slab]:
         """The finished surfaces of the decks that touch a tile."""
         self.decks(tile)
+        courses = self.courses()
         found = self._table(decks.decks_key(self.plan.name, tile), Deck)
         outlines = [deck.outline for deck in found if deck.treatment == "deck" and deck.outline]
+        if courses:
+            outlines += [
+                way.geometry.buffer(slabs.SLABS.astray)
+                for way in self._features("way", tile, "touches")
+                if way.attrs.get("bridge")
+            ]
         # With room for the samples around them.
         around = near(self.surveys, outlines, 2 + slabs.MARGIN)
         owners: set[Tile] = set()
         for each in sorted(around):
             self.decks(each)
             owners |= set(self._owners(each))
-        task = slabs.slabs_task(self.plan.name, tile, around, owners, monuments=self._scheduled())
+        task = slabs.slabs_task(
+            self.plan.name, tile, around, owners, monuments=self._scheduled(), waters=courses
+        )
         self._run(f"slabs {tile.os_name}", task)
         return self._table(decks.slabs_key(self.plan.name, tile), Slab)
 
@@ -508,7 +548,8 @@ class World:
         self.slabs(tile)
         owners = self._owners(tile)
         scheduled = self._scheduled().get(tile)
-        task = ground_task(self.plan.name, tile, owners, monuments=scheduled)
+        water = self.waters(tile)
+        task = ground_task(self.plan.name, tile, owners, monuments=scheduled, water=water)
         self._run(f"ground {tile.os_name}", task)
 
     def solids(self, tile: Tile) -> None:
@@ -552,7 +593,8 @@ class World:
             if LAYER in self.plan.observations:
                 observed[LAYER] = table_key(LAYER, self.snapshot, tile, "touches")
         evidence = self._worn(tile) if bareness.LAYER in self.plan.observations else None
-        task = classes.classes_task(self.plan, tile, cover, observed, evidence)
+        water = self.waters(tile)
+        task = classes.classes_task(self.plan, tile, cover, observed, evidence, water=water)
         self._run(f"classes {tile.os_name}", task)
 
     def _worn(self, tile: Tile) -> Evidence:
@@ -640,6 +682,12 @@ class World:
                     decked[chunk] |= {tile, *near(self.tiles, [slab.geometry], 2 + slabs.MARGIN)}
         for tile in sorted({tile for tiles in decked.values() for tile in tiles}):
             self.classes(tile)
+        # The tiles of this world with water in each chunk.
+        wet: dict[Chunk, set[Tile]] = defaultdict(set)
+        for tile in self.tiles:
+            if key := self.waters(tile):
+                for chunk in vectors.water_chunks(tile, self.store.local_path(key)):
+                    wet[chunk].add(tile)
         members = self._published(members)
         decked = defaultdict(
             set, {chunk: tiles for chunk, tiles in decked.items() if chunk.published}
@@ -647,9 +695,13 @@ class World:
         return self._bake(
             {
                 f"bake vectors {chunk.x},{chunk.y}": vectors.vectors_task(
-                    self.build, chunk, members.get(chunk, set()), decked.get(chunk, ())
+                    self.build,
+                    chunk,
+                    members.get(chunk, set()),
+                    decked.get(chunk, ()),
+                    wet.get(chunk, ()),
                 )
-                for chunk in sorted({*members, *decked})
+                for chunk in sorted({*members, *decked, *wet})
             }
         )
 
@@ -681,12 +733,30 @@ class World:
         """Empty if OS Terrain 50 is not mirrored, as a world need not have a backdrop."""
         if not backdrop.mirrored(self.store):
             return {}
-        for tile in filter(backdrop.at_edge, self.tiles):
+        for tile in backdrop.edge_tiles(self.tiles):
             self.ground(tile)
         *earlier, last = backdrop.plan(self.build, self.tiles).items()
         for label, task in earlier:
             self._run(label, task)
         return self._bake(dict([last]))
+
+    def bake_backdrop_cover(self) -> dict[str, str]:
+        """Empty if there is no backdrop, or if the reconstruction does not admit the map or has one
+        of no more than the area."""
+        if not (
+            backdrop.mirrored(self.store)
+            and LAYER in self.plan.observations
+            and geofabrik.is_extract(self.snapshot)
+        ):
+            return {}
+        self._run(
+            f"cut the surroundings out of the OpenStreetMap extract of {self.snapshot}",
+            surroundings.surroundings_task(self.snapshot, backdrop.LAND_BOUNDS),
+        )
+        for tile in backdrop.edge_tiles(self.tiles):
+            self.classes(tile)
+        task = backdrop_cover.bake_task(self.build, self.tiles, self.snapshot)
+        return self._bake({"bake the cover of the backdrop": task})
 
     def bake_redirects(self) -> dict[str, str]:
         return self._bake({"bake redirects": redirects_task(self.build, self.authored)})
@@ -795,6 +865,7 @@ class World:
         height_files, class_files = self.bake_heights(), self.bake_classes()
         vector_files, tree_files = self.bake_vectors(), self.bake_trees()
         land_files, redirect_files = self.bake_backdrop(), self.bake_redirects()
+        cover_files = self.bake_backdrop_cover()
         ((_, redirects),) = redirect_files.items()
         manifest = world_manifest(
             self.build,
@@ -808,13 +879,29 @@ class World:
             },
             redirects=redirects,
             kinds=species_map.LAYER in self.plan.observations,
+            water=LAYER in self.plan.observations,
         )
         if land_files:
-            manifest["backdrop"] = backdrop.describe(self.build, land_files)
+            frame = backdrop.Frame.around(self.tiles)
+            entry = backdrop.describe(self.build, backdrop.Baked(land_files, frame))
+            if cover_files:
+                entry |= backdrop_cover.describe(self.build, cover_files, frame)
+            manifest["backdrop"] = entry
         files = {
             BLOB: {**height_files, **land_files},
-            CLASS_BLOB: class_files,
-            JSON_BLOB: {**vector_files, **redirect_files},
+            CLASS_BLOB: {
+                **class_files,
+                **{key: each for key, each in cover_files.items() if key.endswith(classes.SUFFIX)},
+            },
+            JSON_BLOB: {
+                **vector_files,
+                **redirect_files,
+                **{
+                    key: each
+                    for key, each in cover_files.items()
+                    if not key.endswith(classes.SUFFIX)
+                },
+            },
             TREE_BLOB: tree_files,
         }
         return lay_out(self.build, manifest, files), sum(map(len, files.values()))
@@ -887,9 +974,10 @@ def world_manifest(
     tree_chunks: Mapping[Chunk, str],
     redirects: str,
     kinds: bool = False,
+    water: bool = False,
 ) -> dict[str, object]:
     """Describe a version 1 world, given the SHA-256 of each of its files. `kinds` is for one that
-    says what kinds of tree it has."""
+    says what kinds of tree it has, and `water` for one whose chunks have the surface of it."""
     # Version 0 with more layers.
     manifest = heights.manifest(
         game=build.game,
@@ -926,7 +1014,14 @@ def world_manifest(
             "noData": classes.NO_DATA,
             "rowOrder": "south-to-north",
             "blobSuffix": classes.SUFFIX,
-            "table": {str(each.code): each.record for each in classes.TABLE},
+            "table": {
+                str(each.code): {
+                    **each.record,
+                    # What draws the world has more than the colour of the ground for it.
+                    **({"surface": True} if water and each.name == "water" else {}),
+                }
+                for each in classes.TABLE
+            },
             "tiles": levels,
         },
         "vectors": {

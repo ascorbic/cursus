@@ -196,6 +196,7 @@ describe("the collider", () => {
 		expect(decks.covers(MIDDLE.easting, MIDDLE.northing, 0.4)).toBe(true);
 		const check = () => {
 			let under = 0;
+			let rails = 0;
 			for (const [easting, northing] of places(deck, 2000)) {
 				const at = { x: frame.toX(easting), z: frame.toZ(northing) };
 				const cast = (y: number, direction: number) => {
@@ -208,12 +209,21 @@ describe("the collider", () => {
 				};
 				const ground = streamer.heightAt(easting, northing)!;
 				const floor = features.decks.floorAt(easting, northing, ground);
-				expect(Math.abs(cast(200, -1)! - floor)).toBeLessThan(0.002);
+				const above = cast(200, -1)! - floor;
+				if (above > 0.3) {
+					// On top of what stands along the sides, or the bar of it lower down.
+					expect(above).toBeLessThan(1.1);
+					rails++;
+					continue;
+				}
+				expect(Math.abs(above)).toBeLessThan(0.002);
 				if (floor - ground < deck.thickness + 0.1) continue;
 				expect(Math.abs(cast(ground + 0.01, 1)! - (floor - deck.thickness))).toBeLessThan(0.002);
 				under++;
 			}
 			expect(under).toBeGreaterThan(100);
+			expect(rails).toBeGreaterThan(0);
+			expect(rails).toBeLessThan(60);
 		};
 		check();
 		frame.originI += 77;

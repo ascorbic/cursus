@@ -624,6 +624,33 @@ Past its open sides a deck carries on at its own height for the samples that its
 
 If its gaps give different outlines it has the largest, unless together they are more than a tenth larger.
 
+**Bridges that the survey has left in.** The terrain model keeps some bridges, mostly small ones, so there is no gap under them to find. If the map has a way as a bridge (`bridge` is set, and it is not in a tunnel), and it crosses [water](#water), and no deck found as above carries it, it has a deck all the same. That goes along the way from `1.5` m before the water to `1.5` m after it, and is `0.3` m wider than the way on each side. Paths count, which they do not for gaps.
+
+- If the surface along the middle of the way is as high over the water as a bridge has to be (`0.35` m), the survey has the bridge. The deck of a road is then that surface, and that of a path a smooth line through it: `measured`.
+- Otherwise it goes straight from one bank to the other: `inferred`.
+- Either way it is at least `0.5` m above the water, and wherever it lies on the ground it has the ground's height.
+
+A bridge over no water on the map is left as it is, and the record says so.
+
+### Water
+
+Two tasks work out the water, in `water_courses.py` and `waters.py`. Only a reconstruction that admits OpenStreetMap has any: in others, water is a class and no more.
+
+**Where it runs.** `courses` is one task for the whole area, because a river only falls all the way if all of it is looked at together. It reads OpenStreetMap's water from the `touches` tables, and the shaped terrain.
+
+1. Lines that are a `river`, `stream`, `canal`, `ditch` or `drain` are joined end to end, and divided where three or more meet. A ditch or drain that falls more than `1` in `100` holds no water and is left out.
+2. Every `2` m along a line, the ground is read up to `5` m to either side. The channel is the lowest path along all of those that does not swerve, so a line that is a few metres out is moved into it.
+3. The height along the channel is cleared of humps up to `36` m long, which are bridges, and then of holes up to `10` m.
+4. The water can be no higher than anywhere upstream, and no lower than anywhere downstream. Its height is the mean of those two limits, so it never rises. Lines that meet agree there. Where water divides, the river goes by the lower way, and the other way is cut down to it.
+5. The surface is `0.03` m above that.
+6. A channel with no outline on the map is as wide as its section is low, within limits by kind.
+
+An outline that no line goes through is still, and level at the 30th percentile of the ground in it. Living England's water, which is in squares of `10` m, adds what OpenStreetMap lacks if it is at least `300` m² and the lidar has it flat to `0.15` m.
+
+A river is `seasonal` if it is on the list of winterbournes in `water_courses.py`, and so is all that flows into it. The Till is the only one so far. The world is as it is in spring, so they run like any other.
+
+**What it does to the ground.** `waters` is one task for a source tile. Samples in a channel are water, unless a way covers them with no deck. In `ground` the bed is then cut, if the survey does not have it lower: `0.12` m below the surface next to the bank and deeper further in, down to between `0.22` and `0.9` m by the width. Ground within `2` samples of the water is raised to `0.06` m above it, if it is lower. This is last of all, after ways have shaped the ground. `classes` gives every one of those samples, and no other, the class `water`.
+
 ### Way profiles
 
 Way profiles are generated, not authored, in four steps that keep every task local and leave no seams:
@@ -715,10 +742,10 @@ One class per sample of the terrain's lattice. Priority, highest first:
 
 1. building footprints
 2. ways at their class width, or wider for some tracks, by their surface (see [Worn ground and wide tracks](#worn-ground-and-wide-tracks))
-3. water: OpenStreetMap's areas, and its lines at a width by kind (rivers and canals `10` m, streams `2` m, others `1.5` m, and none for those in a tunnel)
+3. (water is not put down here, but last of all: see [water](#water))
 4. woodland: the National Forest Inventory, over the woods of OpenStreetMap. Inventory woods that are felled or being prepared for planting are `rough_grassland`, and its shrub is `scrub`
 5. Priority Habitats Inventory lowland calcareous grassland, as `chalk_grassland`
-6. Living England's built-up land and water, which it copies from a survey map
+6. Living England's built-up land, which it copies from a survey map
 7. Crop Map of England
 8. the rest of Living England
 9. the reconstruction's fallback class

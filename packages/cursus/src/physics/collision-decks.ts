@@ -1,5 +1,6 @@
 import RAPIER, { type Collider, type World as RapierWorld } from "@dimforge/rapier3d-compat";
 import type { Deck } from "../data/deck.ts";
+import { buildDeckRails } from "../streaming/deck-rails.ts";
 import { buildDeckMesh } from "../streaming/deck-mesh.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import type { LocalFrame } from "./local-frame.ts";
@@ -90,8 +91,17 @@ export class CollisionDecks {
 
 function describe(deck: Deck): RAPIER.ColliderDesc {
 	const { top, body } = buildDeckMesh(deck, true);
-	const positions = new Float32Array([...top.positions, ...body.positions]);
-	const first = top.positions.length / 3;
-	const index = new Uint32Array([...top.index, ...body.index.map((vertex) => vertex + first)]);
+	// Nobody walks off the side of a bridge.
+	const rails = buildDeckRails(deck);
+	const parts = [top, body, ...(rails ? [rails] : [])];
+	const positions = new Float32Array(parts.flatMap((part) => [...part.positions]));
+	let first = 0;
+	const index = new Uint32Array(
+		parts.flatMap((part) => {
+			const from = first;
+			first += part.positions.length / 3;
+			return Array.from(part.index, (vertex) => vertex + from);
+		}),
+	);
 	return RAPIER.ColliderDesc.trimesh(positions, index);
 }

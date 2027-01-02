@@ -187,15 +187,23 @@ The manifest may also have a [`backdrop`](#backdrop) entry.
 
 ## Backdrop
 
-A world may come with a **backdrop**: the land around the area of interest, coarse and getting coarser with distance, so that the horizon does not end at the edge of the lattice. It is only for the view. Nothing collides with it and nobody can walk on it.
+A world may come with a **backdrop**: the land around it, coarse and getting coarser with distance, so that the horizon does not end at its edge. It is for the view, and for going a little way past the edge. It has no features, and what it says of the ground is rough.
 
-It is optional, in version `0` and version `1` manifests alike. A client must load a world without one, and a client that does not know of it can ignore the entry, so it can be published before every client is updated. It depends on the ground along the edge of the lattice and on nothing else of the world, so reconstructions, games and styles with the same ground there share its files.
+It is optional, in version `0` and version `1` manifests alike. A client must load a world without one, and a client that does not know of it can ignore the entry, so it can be published before every client is updated.
+
+It goes round the **frame**: the smallest rectangle that holds every source tile the world is built of. That is the whole lattice for a world of the whole area. Otherwise the manifest's `frame` says where it is, as the lattice position of its first sample and the intervals across it:
+
+```json
+{ "frame": { "west": 15000, "south": 5000, "width": 14999, "height": 9999 } }
+```
+
+If there is no `frame`, it is the whole lattice, as in worlds from before there was one. A client from then takes it to be the whole lattice always, and fails to load the backdrop of any other, so deploy one that reads `frame` first. If the source tiles do not fill their frame, there is no land where one is missing.
 
 ### Where its heights are
 
-In the following, `W = (width - 1) * spacing` and `H = (height - 1) * spacing` are the sides of the lattice in metres (`44999` and `24999`), and positions are in metres from its first sample.
+In the following, `W` and `H` are the sides of the frame in metres (`44999` and `24999` for the whole lattice), and positions are in metres from its first sample.
 
-The heights are in rows that go round the lattice. The row at **offset** `d` follows a rectangle that is `d` metres outside the edge on all four sides, or inside it if `d` is negative. Each row has the four sides in this order, one after the other, and each side has both of its corners:
+The heights are in rows that go round the frame. The row at **offset** `d` follows a rectangle that is `d` metres outside the edge on all four sides, or inside it if `d` is negative. Each row has the four sides in this order, one after the other, and each side has both of its corners:
 
 | Side  | Runs           | Length `S` | Position of the height at stop `t` |
 | ----- | -------------- | ---------- | ---------------------------------- |
@@ -208,7 +216,7 @@ The stops of a side are `t = min(k * s, S)` for `k = 0..ceil(S / s)`, where `s` 
 
 There are two files:
 
-- **`edge`** has one row, at offset `0`, with a stop every `8` m. These are the published heights of the lattice at those samples, exactly. Where the lattice has no data they are filled in.
+- **`edge`** has one row, at offset `0`, with a stop every `8` m. These are the published heights of the terrain at those samples, exactly. Where it has no data they are filled in.
 - **`land`** has a row for each number in `rows`, innermost first, with a stop every `64` m. `64` is a multiple of `8`, so each of its stops is also a stop of the edge.
   - Rows with a **positive** offset are the land outside, `50` m apart at first and then further apart, up to `25,000` m. Its heights are those of OS Terrain 50, which it is made from, except that within `600` m of the edge they are shifted to meet the terrain. The terrain is never changed to meet them.
   - Rows with an offset of **zero or less** are the **floor**: a surface just under the terrain, from `256` m inside up to the edge. It is at least `0.5` m below the terrain at every level of detail.
@@ -223,6 +231,21 @@ At levels `0` to `3` the terrain has a sample at every stop of the edge but the 
 - Level `L` has no samples beyond the last multiple of `2^L`, so on the north and east sides coarse levels stop short of the edge, by up to `199` m at level `8`. The floor shows there.
 
 The land has no end of its own: a client has to fade it into the sky before the last row.
+
+### What is on it
+
+Two more entries say what is on the land, for a world made from a map that reaches that far. A client must draw a backdrop without them, as it did before there were any.
+
+**`ground`** has two grids of [ground classes](world.md#ground-classes), with the codes of the world's own table:
+
+- **`near`** has a sample every `10` m, as far as `3,000` m from the frame.
+- **`far`** has one every `80` m, as far as the land goes.
+
+Each file is a byte for each sample, rows from south to north and west to east in each, Brotli-compressed. Sample `(a, b)` is at `(start + a * spacing, start + b * spacing)` from the frame's first sample, and stands for the square around it. `0` is for what is over `100` m inside the frame. The classes go on a little way inside so that colours can be blended across the edge.
+
+Woods, water, towns and military land are where OpenStreetMap has them. **Fields are invented.** The map has little of what is grown, so fields are laid out by a fixed rule from their position, with the mixture of crops and grass that the first six tiles have. Within `120` to `520` m of the edge a field has what the world has at the nearest place on the edge, so that one that the edge cuts through goes on.
+
+**`lines`** has the roads, railways and rivers that go on over the land. Its file is JSON: `{"lines": [{"ground": 20, "width": 730, "points": [...]}]}`. `ground` is the code of the class that it is made of, and `width` is in centimetres. `points` are eastings and northings in turn, in tenths of a metre from the frame's first sample: the first two are a position, and each pair after that is the step from the one before. Lines start exactly at the edge. Those that go far are in several pieces, with less detail further out. Trunk, primary and secondary roads and railways go as far as the land does, rivers `12,000` m, and minor roads `5,000` m.
 
 ### Files and manifest entry
 
@@ -240,14 +263,21 @@ Both files hold unsigned 16-bit integers arranged as [`uint16-delta-planes`](#ar
 			"offset": -50,
 			"rows": [-256, -192, -128, -64, 0, 50, 100, 25000],
 			"hash": "<hash>"
-		}
+		},
+		"ground": {
+			"encoding": "uint8",
+			"blobSuffix": ".u8.br",
+			"near": { "spacing": 10, "start": -3000, "columns": 2100, "rows": 1600, "hash": "<hash>" },
+			"far": { "spacing": 80, "start": -24960, "columns": 812, "rows": 749, "hash": "<hash>" }
+		},
+		"lines": { "blobSuffix": ".json.br", "hash": "<hash>" }
 	}
 }
 ```
 
 (`rows` is shortened here: there are 85.) OS Terrain 50 is given to the nearest `0.1` m, which is why the land has a coarser step than the edge. Its `offset` allows for tidal flats, which are below zero.
 
-A client must reject an `encoding` that it does not know, and `rows` that do not rise, have no `0`, or have nothing after it. In the pipeline's data store the files are `backdrop/edge.u16.br` and `backdrop/land.u16.br`, beside `heights/`.
+A client must reject an `encoding` that it does not know, and `rows` that do not rise, have no `0`, or have nothing after it. In the pipeline's data store the files are in `backdrop/`, beside `heights/`.
 
 ## Worked example
 
@@ -274,7 +304,7 @@ The format comes with automated tests checking that:
 - tiles agree at corners where four tiles meet
 - levels agree: every level `L + 1` sample equals the level `L` sample at the same lattice position
 - each tile's apron equals the neighbouring tiles' interior samples
-- the backdrop's edge equals the published samples along the edge of the lattice, and its floor is below every level
+- the backdrop's edge equals the published samples all the way round the frame, for a world of the whole area and for one of a few tiles, and its floor is below every level
 
 ## Open questions
 

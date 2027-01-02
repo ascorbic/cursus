@@ -101,6 +101,43 @@ sky.update(renderer, camera, terrain);
 - **Their shadows** are in the sun's light, as `light.clouds`, so every material that is lit has them, at any distance and at every level. It is one look at a texture for each pixel.
 - **Haze** begins 200 m from the viewer, thins with height, and takes more blue than red, so far land turns blue and then pale. It fades into the colour that the sky has at the horizon in the same direction, which is brighter and warmer towards the sun. `haze` sets its density per metre near the ground: the default, `HAZE.density`, is 0.0001, in which one sees about 40 km.
 
+### Beyond the edge
+
+A world can come with the [land around it](../../docs/formats/terrain.md#backdrop). `loadBackdrop` gives it, and it does two things:
+
+```ts
+import { LandBeyond } from "@ascorbic/cursus/data";
+import { BackdropRenderer } from "@ascorbic/cursus/rendering";
+import { loadBackdrop } from "@ascorbic/cursus/streaming";
+
+const data = await loadBackdrop(world, jobs);
+if (data) {
+	// Heights, plants and the ground that a walker stands on then go on past the edge.
+	streamer.beyond = new LandBeyond(data.beyond);
+	const backdrop = new BackdropRenderer({ world, data, terrain, jobs, sky });
+	scene.add(backdrop.object);
+	// In every frame, after the updates of the terrain and of `CloseDetail`:
+	if (backdrop.detail !== detail.surfaces) backdrop.setDetail(detail.surfaces);
+	backdrop.update({ easting, northing });
+}
+```
+
+- By the edge the land is drawn as the terrain is: the same colours, close-up texture and plants, by the classes that it has, and the same light. Its roads are strips laid on it, and close to the viewer they have the texture and lines of any other road, as far as their own records reach.
+- A `Walker` can go `2,000` m past the edge (`collision.beyond`) and then stops. Nothing stands on the land there: no trees, hedges or buildings.
+- Woods on it are only a colour.
+
+### Water
+
+`FeatureRenderer` draws the [water](../../docs/formats/world.md#water) in the chunks. What is under the surface is a picture, worked out for each pixel from the depth: gravel and weed in a river, and silt in a pond. `setDetail` decides how much there is to it:
+
+| Level          | Water                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `high`         | Ripples of two sizes that go with the flow, and a bed of gravel and weed combed out along it |
+| `low`          | Ripples of one size, and the same bed with less to the weed                                  |
+| `off`, `plain` | A flat surface over a plain bed                                                              |
+
+All of them reflect more the lower the eye is. `features.water.setSky(sky)` has them reflect a `Sky`, though without its clouds, and `{ horizon, zenith }` two colours in linear light. Grass beside water is as tall as it is beside a road.
+
 `CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges, uneven faces and a slight spread at the foot, within about a decimetre of their recorded shapes (and the Heel Stone within three), with bluestones worn rounder than sarsens, fallen stones hollowed on top, and a stone that comes nearly to a point, which only the Heel Stone does, drawn as an unworked boulder, and dims the light of the sky at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and dims the light of the sky beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
 
 ```ts
@@ -142,18 +179,18 @@ The ground has one pattern, in `streaming/sward.ts`, which says where grass is t
 
 How much of the pattern shows, and what grows, goes by the class of the ground. The rules are in `streaming/cover-rules.ts`:
 
-| Ground                                            | What grows there                                                                                                                                                                               |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chalk grassland on open range                     | Tussocks and grass in seed, 0.4 to 0.8 m high, with shorter turf between, cowslips and orchids, groups of anthills, ragged scrapes and runs, and a few thorns, brambles and gorse bushes       |
-| Other chalk grassland                             | Turf of 5 to 10 cm with small flowers, and longer patches                                                                                                                                      |
-| Rough grassland and scrub                         | As open range, with more bushes                                                                                                                                                                |
-| Grassland                                         | Green grass of 10 to 20 cm, with the dark rank tufts that cattle leave, docks, thistles and buttercups                                                                                         |
-| Temporary grass                                   | Even green grass, striped by a mower every 3 m                                                                                                                                                 |
-| Winter cereals                                    | Rows, with tramlines 24 m apart. All run the same way, as no field boundaries are published                                                                                                    |
-| Spring cereals, and arable of no known crop       | Seedlings of about 10 cm in rows 16 cm apart, over pale soil with flints, and tramlines                                                                                                        |
-| Oilseed rape                                      | An even sheet of yellow about 1.2 m high                                                                                                                                                       |
-| Woodland                                          | Dead leaves, dog's mercury, ivy, ferns, drifts of bluebells and fallen boughs, beneath hazel, elder, holly, bramble and saplings, which are thickest at the edge, with nettles and grass there |
-| Within 4 m of a sealed road, but for the built-up | Tall grass, cow parsley and other flowers, and shorter grass in the first 2 m                                                                                                                  |
+| Ground                                                        | What grows there                                                                                                                                                                               |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chalk grassland on open range                                 | Tussocks and grass in seed, 0.4 to 0.8 m high, with shorter turf between, cowslips and orchids, groups of anthills, ragged scrapes and runs, and a few thorns, brambles and gorse bushes       |
+| Other chalk grassland                                         | Turf of 5 to 10 cm with small flowers, and longer patches                                                                                                                                      |
+| Rough grassland and scrub                                     | As open range, with more bushes                                                                                                                                                                |
+| Grassland                                                     | Green grass of 10 to 20 cm, with the dark rank tufts that cattle leave, docks, thistles and buttercups                                                                                         |
+| Temporary grass                                               | Even green grass, striped by a mower every 3 m                                                                                                                                                 |
+| Winter cereals                                                | Rows, with tramlines 24 m apart. All run the same way, as no field boundaries are published                                                                                                    |
+| Spring cereals, and arable of no known crop                   | Seedlings of about 10 cm in rows 16 cm apart, over pale soil with flints, and tramlines                                                                                                        |
+| Oilseed rape                                                  | An even sheet of yellow about 1.2 m high                                                                                                                                                       |
+| Woodland                                                      | Dead leaves, dog's mercury, ivy, ferns, drifts of bluebells and fallen boughs, beneath hazel, elder, holly, bramble and saplings, which are thickest at the edge, with nettles and grass there |
+| Within 4 m of a sealed road or of water, but for the built-up | Tall grass, cow parsley and other flowers, and shorter grass in the first 2 m                                                                                                                  |
 
 **Open range is a guess.** Nothing that is published says what is grazed. Chalk grassland in one unbroken piece of 10 km² or more is taken to be range, and the rest to be grazed or mown. Near Stonehenge the piece is about 4 km², and the training area around Tilshead is one of about 46 km². Within 90 m of a standing stone the turf is short whatever is around it, and there are no verges.
 

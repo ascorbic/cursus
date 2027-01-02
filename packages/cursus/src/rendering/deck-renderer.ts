@@ -13,6 +13,7 @@ import {
 	attribute,
 	mix,
 	modelPosition,
+	mx_noise_float,
 	positionGeometry,
 	positionWorld,
 	transformNormalToView,
@@ -25,6 +26,7 @@ import { fullManifest } from "../data/chunks.ts";
 import type { Deck } from "../data/deck.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { buildDeckMesh } from "../streaming/deck-mesh.ts";
+import { buildDeckRails } from "../streaming/deck-rails.ts";
 import { buildGroundColours, type GroundPalette } from "../streaming/ground-colours.ts";
 import {
 	buildSurfaces,
@@ -54,12 +56,13 @@ const CONCRETE = new Color("#75716a");
 interface Drawn {
 	readonly top: Mesh<BufferGeometry, MeshLambertNodeMaterial>;
 	readonly body: Mesh<BufferGeometry, MeshLambertNodeMaterial>;
+	readonly rails: Mesh<BufferGeometry, MeshLambertNodeMaterial> | undefined;
 	readonly bytes: number;
 }
 
 /**
  * Draws the decks that a feature streamer has loaded: on top as the ground of
- * the same classes would look, and with plain sides and underside. Their shape
+ * the same classes would look, with plain sides and underside, and a wall or rails along them. Their shape
  * is always that of the full detail, whatever the terrain around them has.
  */
 export class DeckRenderer {
@@ -74,6 +77,7 @@ export class DeckRenderer {
 	readonly #originNorth = uniform(0);
 	readonly #drawn = new Map<Deck, Drawn>();
 	readonly #bodyMaterial = createBodyMaterial();
+	readonly #railMaterial = createRailMaterial();
 	#topMaterial: MeshLambertNodeMaterial;
 	#changes = -1;
 
@@ -119,9 +123,10 @@ export class DeckRenderer {
 		}
 		this.#originEast.value = this.#terrain.originEast;
 		this.#originNorth.value = this.#terrain.originNorth;
-		for (const [{ grid, i, j }, { top, body }] of this.#drawn) {
+		for (const [{ grid, i, j }, { top, body, rails }] of this.#drawn) {
 			this.#terrain.toScene(grid.toEasting(i), grid.toNorthing(j), 0, top.position);
 			body.position.copy(top.position);
+			rails?.position.copy(top.position);
 		}
 	}
 
@@ -137,10 +142,13 @@ export class DeckRenderer {
 		this.#drawn.clear();
 		this.#topMaterial.dispose();
 		this.#bodyMaterial.dispose();
+		this.#railMaterial.dispose();
 	}
 
-	#drop({ top, body }: Drawn): void {
+	#drop({ top, body, rails }: Drawn): void {
 		this.object.remove(top, body);
+		if (rails) this.object.remove(rails);
+		rails?.geometry.dispose();
 		top.geometry.dispose();
 		body.geometry.dispose();
 	}
@@ -159,9 +167,18 @@ export class DeckRenderer {
 		rest.setAttribute("position", new BufferAttribute(body.positions, 3));
 		rest.setAttribute("normal", new BufferAttribute(body.normals, 3));
 		rest.setIndex(new BufferAttribute(body.index, 1));
+		const sides = buildDeckRails(deck);
+		const standing = sides && new BufferGeometry();
+		if (sides && standing) {
+			standing.setAttribute("position", new BufferAttribute(sides.positions, 3));
+			standing.setAttribute("normal", new BufferAttribute(sides.normals, 3));
+			standing.setAttribute("railColour", new BufferAttribute(sides.colours, 3));
+			standing.setIndex(new BufferAttribute(sides.index, 1));
+		}
 		const drawn = {
 			top: createMesh(surface, this.#topMaterial),
 			body: createMesh(rest, this.#bodyMaterial),
+			rails: standing && createMesh(standing, this.#railMaterial),
 			bytes: [
 				top.positions,
 				top.normals,
@@ -170,9 +187,11 @@ export class DeckRenderer {
 				sorts,
 				top.index,
 				...Object.values(body),
+				...(sides ? [sides.positions, sides.normals, sides.colours, sides.index] : []),
 			].reduce((total, { byteLength }) => total + byteLength, 0),
 		};
 		this.object.add(drawn.top, drawn.body);
+		if (drawn.rails) this.object.add(drawn.rails);
 		return drawn;
 	}
 
@@ -275,6 +294,17 @@ function createBodyMaterial(): MeshLambertNodeMaterial {
 	// Left where it is, so that the ends, which go down into the road, do not show through it.
 	const material = new MeshLambertNodeMaterial();
 	material.colorNode = vec3(CONCRETE.r, CONCRETE.g, CONCRETE.b);
+	return material;
+}
+
+function createRailMaterial(): MeshLambertNodeMaterial {
+	const material = new MeshLambertNodeMaterial();
+	const at = vec2(positionWorld.x.add(positionWorld.z.mul(0.7)), positionWorld.y);
+	// Weathered, more in some places than in others.
+	const worn = mx_noise_float(at.mul(vec2(1.3, 2.1)))
+		.mul(0.22)
+		.add(mx_noise_float(at.mul(9)).mul(0.12));
+	material.colorNode = varying(attribute<"vec3">("railColour", "vec3")).mul(worn.add(1));
 	return material;
 }
 

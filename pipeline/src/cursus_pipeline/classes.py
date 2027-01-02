@@ -24,7 +24,7 @@ import shapely
 from numpy.typing import NDArray
 
 from cursus_pipeline import decks as decking
-from cursus_pipeline import heights, rasters, tables, way_profiles, way_widths, worn
+from cursus_pipeline import heights, rasters, tables, waters, way_profiles, way_widths, worn
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.authored import Cover, Plan
 from cursus_pipeline.decks import decks_key, slabs_key
@@ -451,7 +451,8 @@ def observed_cover(
     woods: Sequence[Version],
     options: Painting,
 ) -> Codes:
-    """What covers a tile below its ways and buildings, by the rows of each layer there is."""
+    """What covers a tile below its ways and buildings, by the rows of each layer there is. Water is
+    not among it: `waters` says where that is."""
     land = rows.get("landcover", ())
     urban = shapely.union_all([each.geometry for each in land if each.class_ == "cover.built_up"])
     half = options.built_up / 2
@@ -474,7 +475,6 @@ def observed_cover(
         codes = np.where(town == NO_DATA, codes, town)
 
     marks = [
-        *((each.geometry, "water") for each in land if each.class_ == "cover.water"),
         *(
             (each.geometry, "chalk_grassland")
             for each in rows.get("habitat", ())
@@ -485,13 +485,14 @@ def observed_cover(
             (each.geometry, WOODS.get(each.class_, "woodland"))
             for each in rows.get("woods_nfi", ())
         ),
-        *((shape, "water") for shape in water_shapes(rows.get("osm", ()), options)),
     ]
     over = burn(tile, [(shape, CODES[name]) for shape, name in marks])
     return np.where(over == NO_DATA, codes, over)
 
 
 def water_shapes(rows: Iterable[Observation], options: Painting) -> Iterator[shapely.Geometry]:
+    """Water on the map, more or less. It is for telling bare ground from water: what has the class
+    of water is for `waters` to say."""
     for row in rows:
         if row.class_ == "water.area":
             yield row.geometry
@@ -706,13 +707,15 @@ def classes_task(
     widths: Widths = PROFILES.widths,
     options: Painting = PAINTING,
     wear: Wear = WEAR,
+    water: str | None = None,
 ) -> Task:
     """Classify a source tile: the fallback, then what covers it, what is worn bare, then ways,
     then buildings.
 
     `cover` is the cover polygons of a reconstruction whose classes come from those. `observed` is
     for one whose classes come from observations: the key of the `touches` table of each layer.
-    `evidence` is for one that admits observations of bare ground.
+    `evidence` is for one that admits observations of bare ground, and `water`, the samples of the
+    tile's water, for one that admits what maps it.
     """
     edited = Reconstruction(plan.name, edited=True)
     keys = class_keys(plan.name, tile)
@@ -755,6 +758,11 @@ def classes_task(
             lower = [way for way in ways if way.feature not in slab.carries]
             below = paint_ways(cover, tile, lower, *rest)
             codes = paint_beneath(codes, below, tile, slab)
+        if water:
+            # Last of the ground, as it goes under decks and over fords, and nowhere else.
+            codes[waters.wet_samples(tile, waters.read_cells(context.input("water"))[0])] = CODES[
+                "water"
+            ]
         buildings = tables.read(context.input("buildings"), Version)
         codes[burn(tile, [(each.geometry, 1) for each in buildings]) == 1] = CODES["building"]
         valid = rasters.valid_samples(context.input("ground"))
@@ -775,7 +783,7 @@ def classes_task(
 
     return Task(
         name="reconstruct-classes",
-        version="3",
+        version="4",
         scope={"reconstruction": plan.name, "tile": tile.ea_name},
         params={
             "producer": plan.producers["classes"],
@@ -794,10 +802,21 @@ def classes_task(
             **({"woods": feature_key(plan.name, "wood", tile, "touches")} if observed else {}),
             **observed,
             **(evidence.inputs if evidence else {}),
+            **({"water": water} if water else {}),
         },
         outputs=[*keys.values(), *([review_key(plan.name, tile)] if evidence else [])],
         run=run,
-        modules=[decking, heights, rasters, tables, tile_grid, way_profiles, way_widths, worn],
+        modules=[
+            decking,
+            heights,
+            rasters,
+            tables,
+            tile_grid,
+            way_profiles,
+            way_widths,
+            worn,
+            *([waters] if water else []),
+        ],
     )
 
 

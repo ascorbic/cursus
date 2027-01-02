@@ -315,3 +315,69 @@ def test_from_the_command_line(local: LocalStore, product: bytes, built: Layered
 def test_out_of_range_land_is_refused() -> None:
     with pytest.raises(heights.HeightError, match="does not fit"):
         backdrop._encode_land(np.full((len(OFFSETS), 3), -60.0))
+
+
+# A world of only some of the tiles.
+
+# Four tiles in the middle of the area.
+PART = [INNER, Tile(INNER.easting - 5_000, INNER.northing),
+        Tile(INNER.easting, INNER.northing + 5_000),
+        Tile(INNER.easting - 5_000, INNER.northing + 5_000)]  # fmt: skip
+
+
+@pytest.fixture(scope="module")
+def part(tmp_path_factory: pytest.TempPathFactory, product: bytes) -> LayeredStore:
+    store = LayeredStore(LocalStore(tmp_path_factory.mktemp("part")))
+    bake(store, product, PART)
+    return store
+
+
+def sides_of(row: NDArray[np.uint16], frame: backdrop.Frame, spacing: int) -> list[Samples]:
+    counts = [len(backdrop.stops(side.length, spacing)) for side in frame.sides]
+    assert row.shape[-1] == sum(counts)
+    return np.split(row, np.cumsum(counts)[:-1], axis=-1)
+
+
+def test_a_world_of_a_few_tiles_has_land_right_up_to_it(part: LayeredStore) -> None:
+    """All the way round, the edge is the published ground, sample for sample, and the land outside
+    starts from it."""
+    frame = backdrop.Frame.around(PART)
+    assert (frame.width, frame.height) == (9_999, 9_999)
+    edge = sides_of(unpack(files(part)["edge"], 1)[0], frame, backdrop.EDGE_SPACING)
+    rows = unpack(files(part)["land"], len(OFFSETS))
+    rings = sides_of(rows, frame, backdrop.LAND_SPACING)
+    first = OFFSETS.index(backdrop.NEAREST)
+    for side, line, ring in zip(frame.sides, edge, rings, strict=True):
+        i, j = backdrop.positions(side, 0, backdrop.EDGE_SPACING)
+        on_edge = {"south": j == frame.south, "west": i == frame.west}
+        assert on_edge.get(side.name, np.array(True)).all()
+        assert np.array_equal(line, heights.encode(ground(i, j).astype(np.float32))), side.name
+        # By 50 m out it is no further from the edge than the ground can go in that distance.
+        metres = backdrop.LAND_OFFSET + ring * backdrop.LAND_SCALE
+        lidar = ground(*backdrop.positions(side, 0, backdrop.LAND_SPACING))
+        outside = land(*backdrop.positions(side, backdrop.NEAREST, backdrop.LAND_SPACING))
+        gap = lidar - land(*backdrop.positions(side, 0, backdrop.LAND_SPACING))
+        assert np.abs(metres[first] - outside - gap).max() < 6
+        far = land(*backdrop.positions(side, OFFSETS[-1], backdrop.LAND_SPACING))
+        assert np.abs(metres[-1] - far).max() < 0.11
+
+
+def test_the_floor_of_a_part_is_under_its_terrain(part: LayeredStore) -> None:
+    frame = backdrop.Frame.around(PART)
+    rings = sides_of(unpack(files(part)["land"], len(OFFSETS)), frame, backdrop.LAND_SPACING)
+    for side, ring in zip(frame.sides, rings, strict=True):
+        for row, offset in enumerate(OFFSETS[: backdrop.FLOORS]):
+            metres = ground(*backdrop.positions(side, offset, backdrop.LAND_SPACING))
+            assert (backdrop.LAND_OFFSET + ring[row] * backdrop.LAND_SCALE < metres - 0.4).all()
+
+
+def test_only_a_part_says_where_its_edge_is(built: LayeredStore, part: LayeredStore) -> None:
+    def entry(store: LayeredStore, tiles: Sequence[Tile]) -> dict[str, object]:
+        baked = backdrop.baked(BUILD, tiles, store)
+        assert baked
+        return backdrop.describe(BUILD, baked)
+
+    assert "frame" not in entry(built, [SW, INNER, NE]), "so that older clients can read it"
+    assert entry(part, PART)["frame"] == {
+        "west": 20_000, "south": 5_000, "width": 9_999, "height": 9_999
+    }  # fmt: skip

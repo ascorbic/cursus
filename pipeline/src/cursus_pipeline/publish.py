@@ -149,10 +149,10 @@ def blob_path(digest: str, kind: Kind = BLOB) -> str:
 
 
 def plan_release(
-    build: Build, tiles: Mapping[TileId, str], land: Mapping[str, str] | None = None
+    build: Build, tiles: Mapping[TileId, str], land: backdrop.Baked | None = None
 ) -> Release:
     """Lay out a version 0 world, which has only heights, given the hash of each of its tiles, and
-    those of the files of its backdrop, by store key, if it has one."""
+    its backdrop, if it has one."""
     manifest = heights.manifest(
         game=build.game,
         style=build.style,
@@ -162,7 +162,7 @@ def plan_release(
     files = {build.key(tile): each for tile, each in tiles.items()}
     if land:
         manifest["backdrop"] = backdrop.describe(build, land)
-        files |= land
+        files |= land.files
     return lay_out(build, manifest, {BLOB: files})
 
 
@@ -209,13 +209,13 @@ def publish(
     store: LayeredStore,
     destination: Destination,
     *,
-    land: Mapping[str, str] | None = None,
+    land: backdrop.Baked | None = None,
     workers: int = 1,
 ) -> Published:
     """Publish a version 0 world, given what `plan_release` needs."""
     release = plan_release(build, tiles, land)
     return publish_release(
-        release, len(tiles) + len(land or ()), store, destination, workers=workers
+        release, len(tiles) + (len(land.files) if land else 0), store, destination, workers=workers
     )
 
 

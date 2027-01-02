@@ -53,7 +53,7 @@ The table so far:
 | `2`  | `tarmac`          | `110`    | Sealed way in good repair, or of any sort in a world without `worn_tarmac`.       |
 | `3`  | `chalk_track`     | `100`    | Unsealed way: chalk, stone, gravel or earth.                                      |
 | `4`  | `path`            | `90`     | Trodden footpath.                                                                 |
-| `5`  | `water`           | `80`     | Open water.                                                                       |
+| `5`  | `water`           | `80`     | Open water, and its bed where a channel is cut: see [water](#water).              |
 | `6`  | `woodland`        | `70`     | Floor of a wood.                                                                  |
 | `7`  | `chalk_grassland` | `60`     | Lowland calcareous grassland.                                                     |
 | `8`  | `arable`          | `50`     | Farmed land whose crop is not one of those below, or is not known.                |
@@ -98,7 +98,7 @@ JSON for vectors is a phase 2 choice. The plan calls for binary placement record
 
 ### Record types
 
-A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. One that has any [decks](#decks) has a list of them too, `decks`, and one that has any [barriers](#barriers) has `barriers`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
+A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. One that has any [decks](#decks) has a list of them too, `decks`, and one that has any [barriers](#barriers) has `barriers`, and one that has any [water](#water) has `waters`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
 
 Every record has:
 
@@ -196,13 +196,13 @@ A client from before roofs were added ignores them, and draws buildings as it di
 
 ### Decks
 
-A **deck** carries ways over a gap in the ground, such as a bridge over a river. It is a surface of its own, and the ground beneath it is as it was surveyed. A chunk without decks has no `decks` list, so a world without any has the same bytes as before there were decks, and a client must read a missing list as empty.
+A **deck** carries ways over a gap in the ground, such as a bridge over a river. It is a surface of its own, and the ground beneath it is as it was surveyed, apart from the channel of any [water](#water) there. A chunk without decks has no `decks` list, so a world without any has the same bytes as before there were decks, and a client must read a missing list as empty.
 
 Besides the fields that every record has:
 
 | Field          | Value                                                                                                                                                                                                                    |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `outline`      | Polygon without holes. It goes on along the road for `8` m past each end of the gap, and stops at the deck's open sides.                                                                                                 |
+| `outline`      | Polygon without holes. It goes on along the road for `8` m past each end of the gap, or `1.5` m past the water for a bridge that the survey has no gap under, and stops at the deck's open sides.                        |
 | `origin`       | `[i, j]`: position on the global lattice of the south-west sample.                                                                                                                                                       |
 | `columns`      | Samples in each row. There are at least two rows and two columns.                                                                                                                                                        |
 | `heights`      | A whole number for each sample, rows from south to north and west to east in each. The running total from the first is the height as `heights` in the manifest encodes it, with the same `scale`, `offset` and `noData`. |
@@ -223,7 +223,7 @@ Besides the fields that every record has:
 
 **Compatibility.** A client from before decks were added ignores the list and shows the gap, and a player who walks into it falls in. So deploy a client that reads `decks` before publishing a world that has any.
 
-There are no parapets yet. When there are, they will be a new field, and a client must allow for fields that it does not know.
+Nothing is published of what stands along the sides of a deck. The reference client puts a wall, a barrier or rails there, by the class of the deck and whether a way passes beneath: that is a guess, and no record of the real bridge.
 
 ### Barriers
 
@@ -250,6 +250,34 @@ Besides the fields that every record has, with a `class` of `barrier.hedge`, `ba
 **Compatibility.** A client from before barriers were added ignores the list. It shows nothing of them, and a player walks through where they are.
 
 How the client in this repository treats them: hedges and walls stop a player. Fences do not, as they can be climbed, and where the gates are is often not known. Gates are not in the data. The client draws one in each gap of `3.6` m between parts of a hedge or fence that follow on, which is what the pipeline leaves for a mapped gate. It draws low hedges with `heightSource` `measured` up to `0.7` m higher than `heights` says, because lidar flown before there are leaves comes out low.
+
+### Water
+
+A **water** record is the surface of a river, a stream or a pond in one chunk. The ground beneath it is its bed, and has the class `water`. A chunk without water has no `waters` list, and a client must read a missing list as empty. The entry for `water` in the manifest's [class table](#ground-classes) has `"surface": true` in a world whose chunks have its water. Without that, the class is all there is, and a client has to colour it as water.
+
+It has only these fields, as water is not a feature:
+
+| Field      | Value                                                                                                                                                                                   |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | The source's ID for the longest line, or the outline, that it is from. Every chunk that the same water is in has the same one.                                                          |
+| `part`     | Always `0`.                                                                                                                                                                             |
+| `class`    | `water.` and the source's word for it, such as `water.river`, `water.stream` or `water.pond`.                                                                                           |
+| `name`     | Or null.                                                                                                                                                                                |
+| `flow`     | `still`, `steady`, or `seasonal` for a winterbourne, which runs in winter and spring and is dry by late summer.                                                                         |
+| `bounds`   | As for features.                                                                                                                                                                        |
+| `runs`     | `[row, first, count]` for each run of samples side by side: how many rows of the lattice it is north of the chunk's corner, how many columns east the first is, and how many there are. |
+| `levels`   | A whole number for each sample, in the order of `runs`. The running total from the first is the height of the surface, as `heights` in the manifest encodes it.                         |
+| `depths`   | For each, how deep the water is in centimetres, or `0` for a sample on the bank.                                                                                                        |
+| `headings` | For each, which way the water runs, clockwise from north in steps of `2` degrees, as the difference from the one before. Empty if it is still.                                          |
+
+- The samples are those of the lattice, `1` m apart, that are water, and those within `2` samples of them, which are on the bank. Draw a cell where there are all four corners and at least one is water. The ground hides what is under the bank.
+- It is level from side to side, and never rises the way that it runs. The bed is at least `0.12` m below it, and the ground on the bank at least `0.06` m above.
+- Samples on an edge between chunks are in both. A cell belongs to the chunk of its south-west corner.
+- Where a way crosses on a [deck](#decks) the water goes on beneath it. Where it crosses without one there is no water: it is taken to be in a pipe. Where the map has a ford the water goes over the way, `0.1` m deep.
+- `depths` are those that the bed was cut to. Where the survey has it deeper, that was kept.
+- Nothing is done with `flow` yet. A game set in late summer could leave out what is `seasonal`, and show the bed.
+
+**Compatibility.** A client from before there was water ignores the list, and draws the class on the ground of the channel.
 
 ### Redirect table
 

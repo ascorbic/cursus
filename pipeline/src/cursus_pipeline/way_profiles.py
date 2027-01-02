@@ -17,7 +17,7 @@ import shapely
 from numpy.typing import NDArray
 
 from cursus_pipeline import decks as decking
-from cursus_pipeline import heights, rasters, tables
+from cursus_pipeline import heights, rasters, tables, waters
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.decks import Fill, Joined, decks_key, fills, slabs_key
 from cursus_pipeline.rasters import Box, Mosaic, write_raster
@@ -36,6 +36,7 @@ from cursus_pipeline.terrain import Reconstruction, coverage_key, ground_key
 from cursus_pipeline.terrain_edits import shaped_key
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.versions import feature_key
+from cursus_pipeline.water_courses import FLOW
 from cursus_pipeline.way_widths import WIDTHS, Widths
 from cursus_pipeline.waygraph import graph_key
 
@@ -741,9 +742,11 @@ def ground_task(
     owners: Collection[Tile],
     options: Profiles = PROFILES,
     monuments: str | None = None,
+    water: str | None = None,
 ) -> Task:
     """Finish the terrain of a tile. `owners` are the tiles whose ways come near it. `monuments` is
-    the table of the scheduled monuments that touch it, if the reconstruction admits them."""
+    the table of the scheduled monuments that touch it, and `water` has the samples of its water, if
+    the reconstruction admits them. The channels of that are cut last."""
     edited = Reconstruction(reconstruction, edited=True)
     ground, covered = ground_key(edited, tile), coverage_key(edited, tile)
     names = {each: f"ways_{each.ea_name.lower()}" for each in sorted(owners)}
@@ -768,9 +771,11 @@ def ground_task(
         path = context.output(ground)
         with Mosaic({tile: context.input("shaped")}) as shaped:
             shaping = Shaping(shaped, closed, lines, sites, options)
+            cells = waters.read_cells(context.input("water"))[0] if water else None
 
             def finish(box: Box) -> Metres:
-                return shaping.finished(box, slabs, found)
+                ground = shaping.finished(box, slabs, found)
+                return ground if cells is None else waters.carve(ground, box, tile, cells)
 
             write_raster(path, tile, "float32", np.nan, finish)
         coverage = heights.coverage(rasters.valid_samples(path), tile)
@@ -784,18 +789,19 @@ def ground_task(
 
     return Task(
         name="reconstruct-ground",
-        version="3",
+        version="4",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
-        params=options.params(),
+        params={**options.params(), **({"water": FLOW.params()} if water else {})},
         inputs={
             "shaped": shaped_key(reconstruction, tile),
             "decks": decks_key(reconstruction, tile),
             "slabs": slabs_key(reconstruction, tile),
             "sites": feature_key(reconstruction, "site", tile, "touches"),
             **scheduled,
+            **({"water": water} if water else {}),
             **{name: centreline_key(reconstruction, each) for each, name in names.items()},
         },
         outputs=[ground, covered],
         run=run,
-        modules=[decking, heights, rasters, tables, tile_grid],
+        modules=[decking, heights, rasters, tables, tile_grid, *([waters] if water else [])],
     )

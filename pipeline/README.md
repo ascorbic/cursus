@@ -96,14 +96,14 @@ Each object is a response exactly as it arrived. For a source that is fetched by
 
 The output is described in the [terrain format](../docs/formats/terrain.md). Each stage skips what is up to date, and without `--tile` covers every tile whose terrain is mirrored.
 
-| Stage       | One task per              | Reads                                                   | Writes                                                                                       |
-| ----------- | ------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Observe     | Source tile               | The most recent mirrored ZIP                            | `work/terrain/measured/tile=…/year=…/dtm.tif`                                                |
-| Reconstruct | Source tile               | The measured terrain                                    | `ground.tif` and `coverage.json` under `work/terrain/reconstruction=…/tile=…/`               |
-| Bake        | Block: a level 4 tile     | The ground of the source tiles it touches, at most four | Levels 0 to 4 of that block, under `runtime/…/heights/`                                      |
-| Bake        | Whole area, levels 5 to 8 | The level 4 tiles                                       | Levels 5 to 8                                                                                |
-| Bake        | Whole area, the backdrop  | OS Terrain 50, and the ground along the edge            | The [land beyond the area](../docs/formats/terrain.md#backdrop), under `runtime/…/backdrop/` |
-| Publish     | Not a task                | Every baked tile                                        | Blobs, the manifest and then the pointer. Files already there with that content are kept     |
+| Stage       | One task per              | Reads                                                   | Writes                                                                                        |
+| ----------- | ------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Observe     | Source tile               | The most recent mirrored ZIP                            | `work/terrain/measured/tile=…/year=…/dtm.tif`                                                 |
+| Reconstruct | Source tile               | The measured terrain                                    | `ground.tif` and `coverage.json` under `work/terrain/reconstruction=…/tile=…/`                |
+| Bake        | Block: a level 4 tile     | The ground of the source tiles it touches, at most four | Levels 0 to 4 of that block, under `runtime/…/heights/`                                       |
+| Bake        | Whole area, levels 5 to 8 | The level 4 tiles                                       | Levels 5 to 8                                                                                 |
+| Bake        | Whole area, the backdrop  | OS Terrain 50, and the ground along the edge            | The [land beyond the world](../docs/formats/terrain.md#backdrop), under `runtime/…/backdrop/` |
+| Publish     | Not a task                | Every baked tile                                        | Blobs, the manifest and then the pointer. Files already there with that content are kept      |
 
 - **Blocks** nest exactly in the quadtree, so each runtime tile belongs to one. Source tiles do not: a runtime tile can straddle four.
 - **Coverage** lists the runtime tiles that a source tile has data for. Bake reads it to know which files to declare, because a tile without data is not written.

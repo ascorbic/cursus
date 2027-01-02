@@ -341,6 +341,9 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
             "speed_limit": _miles_an_hour(tags.get("maxspeed")),
             "roundabout": True if tags.get("junction") in ("roundabout", "circular") else None,
         }
+        # Few ways go through water, and the rest are as they were before this was asked.
+        if tags.get("ford", "no") != "no":
+            found["ford"] = True
     elif role == "building":
         found |= {
             "levels": _number(tags.get("building:levels")),

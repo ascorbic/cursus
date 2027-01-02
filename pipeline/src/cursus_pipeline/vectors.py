@@ -8,6 +8,7 @@ is at exactly the same place in the chunks on both sides.
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from itertools import pairwise
+from pathlib import Path
 from typing import Any, NamedTuple
 
 import brotli
@@ -15,7 +16,7 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
-from cursus_pipeline import classes, heights, rasters, tables
+from cursus_pipeline import classes, heights, rasters, tables, waters
 from cursus_pipeline.barriers import barriers_key
 from cursus_pipeline.decks import slabs_key
 from cursus_pipeline.errors import CursusError
@@ -38,6 +39,7 @@ from cursus_pipeline.terrain import Build
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.trees import trees_key
 from cursus_pipeline.versions import feature_key
+from cursus_pipeline.water_courses import STILL
 from cursus_pipeline.way_profiles import box_of, centreline_key
 
 CHUNK_LEVEL = 2
@@ -60,8 +62,8 @@ TREE = np.dtype(
 assert TREE.itemsize == 16
 
 type Record = dict[str, Any]
-# The kinds of record that every chunk has a list of, by its name. One with decks or barriers has
-# those too.
+# The kinds of record that every chunk has a list of, by its name. One with decks, barriers or water
+# has those too.
 RECORDS = ("blocks", "buildings", "sites", "ways")
 
 
@@ -499,6 +501,74 @@ def pack_vectors(records: Mapping[str, list[Record]]) -> bytes:
     return packed
 
 
+# Water.
+
+
+def _samples_of(
+    tile: Tile, path: Path
+) -> tuple[Any, NDArray[np.int64], NDArray[np.int64], list[Any]]:
+    """The water of a tile: its samples, where each is on the lattice, and what water it is of."""
+    cells, channels = waters.read_cells(path)
+    cells = cells[cells["what"] != waters.CROSSED]
+    whole = rasters.tile_box(tile)
+    i = cells["column"].astype(np.int64) + whole.west
+    return cells, i, cells["row"].astype(np.int64) + whole.south, channels
+
+
+def water_chunks(tile: Tile, path: Path) -> list[Chunk]:
+    """The chunks that the water of a tile is in."""
+    _, i, j, _ = _samples_of(tile, path)
+    found: set[tuple[int, int]] = set()
+    # A chunk has the samples on both of its edges.
+    for east, north in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        xs, ys = (i - east) // CHUNK_SIZE, (j - north) // CHUNK_SIZE
+        found |= set(zip(xs.tolist(), ys.tolist(), strict=True))
+    return [Chunk(x, y) for x, y in sorted(found) if Chunk(x, y).published]
+
+
+def water_records(chunk: Chunk, tiles: Mapping[Tile, Path]) -> list[Record]:
+    """A chunk's water: a record for each stretch of it, with the samples that it has there."""
+    first = chunk.x * CHUNK_SIZE, chunk.y * CHUNK_SIZE
+    found: dict[str, tuple[Any, list[Any]]] = {}
+    for tile in sorted(tiles):
+        cells, i, j, channels = _samples_of(tile, tiles[tile])
+        here = (i >= first[0]) & (i <= first[0] + CHUNK_SIZE)
+        here &= (j >= first[1]) & (j <= first[1] + CHUNK_SIZE)
+        cells, i, j = cells[here], i[here], j[here]
+        for number in np.unique(cells["channel"]).tolist():
+            mine = cells["channel"] == number
+            what = channels[number]
+            parts = found.setdefault(what["id"], (what, []))[1]
+            parts.append((i[mine], j[mine], cells[mine]))
+    records = []
+    for name, (what, parts) in sorted(found.items()):
+        i, j = (np.concatenate([part[axis] for part in parts]) for axis in (0, 1))
+        cells = np.concatenate([part[2] for part in parts])
+        order = np.lexsort((i, j))
+        i, j, cells = i[order] - first[0], j[order] - first[1], cells[order]
+        begins = np.flatnonzero(np.diff(j, prepend=-9) | (np.diff(i, prepend=-9) != 1))
+        counts = np.diff(begins, append=len(i))
+        level = heights.encode(cells["level"]).astype(np.int64)
+        angle = np.degrees(np.arctan2(cells["east"], cells["north"])) % 360
+        # In steps of 2 degrees.
+        heading = np.rint(angle / 2).astype(np.int64) % 180
+        records.append({
+            "id": name,
+            "part": 0,
+            "class": f"water.{what['kind']}",
+            "name": what["name"],
+            "flow": what["flow"],
+            "bounds": [int(each) * 100 for each in (i.min(), j.min(), i.max(), j.max())],
+            "runs": [[int(j[at]), int(i[at]), int(count)]
+                     for at, count in zip(begins, counts, strict=True)],
+            "levels": np.diff(level, prepend=0).tolist(),
+            "depths": np.rint(cells["depth"] * 100).astype(int).tolist(),
+            "headings": [] if what["flow"] == STILL
+                        else np.diff(heading, prepend=0).tolist(),
+        })  # fmt: skip
+    return records
+
+
 # Trees.
 
 
@@ -589,10 +659,15 @@ def read_records(paths: Iterable[Mapping[str, Any]]) -> dict[Chunk, dict[str, li
 
 
 def vectors_task(
-    build: Build, chunk: Chunk, tiles: Collection[Tile], decked: Collection[Tile] = ()
+    build: Build,
+    chunk: Chunk,
+    tiles: Collection[Tile],
+    decked: Collection[Tile] = (),
+    wet: Collection[Tile] = (),
 ) -> Task:
     """Bake a chunk, given the source tiles that own something in it, and those of the world that
-    its decks are on. A chunk without decks has no list of them."""
+    its decks are on, and that its water is in. A chunk without decks or water has no list of
+    them."""
     name = build.reconstruction.name
     sources = {
         tile: {f"{each}_{tile.ea_name.lower()}": key
@@ -601,6 +676,7 @@ def vectors_task(
     }  # fmt: skip
     slabs = {tile: f"slabs_{tile.ea_name.lower()}" for tile in sorted(decked)}
     grounds = {tile: f"classes_{tile.ea_name.lower()}" for tile in sorted(decked)}
+    pools = {tile: f"waters_{tile.ea_name.lower()}" for tile in sorted(wet)}
 
     def decks(context: TaskContext) -> list[Record]:
         # Every tile that a deck touches has it.
@@ -620,6 +696,9 @@ def vectors_task(
         ).get(chunk, {name: [] for name in RECORDS})
         if slabs:
             records["decks"] = decks(context)
+        if pools:
+            paths = {tile: context.input(each) for tile, each in pools.items()}
+            records["waters"] = water_records(chunk, paths)
         context.output(vector_key(build, chunk)).write_bytes(pack_vectors(records))
 
     return Task(
@@ -631,10 +710,17 @@ def vectors_task(
             **{each: key for names in sources.values() for each, key in names.items()},
             **{each: slabs_key(name, tile) for tile, each in slabs.items()},
             **{each: classes.class_keys(name, tile)["classes"] for tile, each in grounds.items()},
+            **{each: waters.waters_key(name, tile) for tile, each in pools.items()},
         },
         outputs=[vector_key(build, chunk)],
         run=run,
-        modules=[classes, heights, tables, *([rasters] if slabs else [])],
+        modules=[
+            classes,
+            heights,
+            tables,
+            *([rasters] if slabs or pools else []),
+            *([waters] if pools else []),
+        ],
     )
 
 
