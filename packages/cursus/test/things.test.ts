@@ -227,7 +227,9 @@ describe("things in a chunk", () => {
 		const chunk = (await loadVectorChunk(await fixtureWorld(), 29, 7, { fetch: fixtureFetch }))!;
 		expect(chunk.hasThings).toBe(true);
 		for (const each of chunk.things) {
-			expect(each).toMatchObject({ state: "intact", confidence: "mapped", part: 0, height: null });
+			expect(each).toMatchObject({ state: "intact", confidence: "mapped", part: 0 });
+			// Only what holds wires up has a height here.
+			expect(each.height !== null).toBe(each.class === "power_pole");
 			expect(each.bounds).toEqual([each.e, each.n, each.e, each.n]);
 		}
 	});
@@ -281,7 +283,8 @@ describe("ThingRenderer", () => {
 		const far = settle(415_098, 142_400);
 		expect(far.triangles).toBeLessThan(near.triangles);
 		expect(far.draws).toBeLessThanOrEqual(near.draws);
-		expect(settle(415_098, 145_000).things).toBe(0);
+		// Masts are seen from further off than anything else.
+		expect(settle(415_098, 147_000).things).toBe(0);
 		expect(renderer.object).toBeInstanceOf(Group);
 		renderer.dispose();
 		expect(renderer.object.children).toHaveLength(0);
