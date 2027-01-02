@@ -426,6 +426,15 @@
 			},
 			"digest": "ddb61c54e3578d7697c4bdf7d45451150b716c0edb3f8a5736686c48d546435a",
 			"note": "B3083 north of the bridge, Shrewton: a broken line round the bend. Seen in 2026-07, https://www.mapillary.com/app/?pKey=1623707662420179&focus=photo"
+		},
+		{
+			"feature": "f_72438b77c8a649de",
+			"version": "observed",
+			"set": {
+				"attrs.red_bands": "403599.7,147392.6 403592.1,147426.6"
+			},
+			"digest": "f694c185ec4f23d1598302d82ba32465ecd3e47a43998acd913278e0c3313341",
+			"note": "A360 into Tilshead: bands of red surfacing with yellow bars across them, in the lane into the village. Placed by where four photographs were taken from, to about 4 m. Seen in 2026-07, https://www.mapillary.com/app/?pKey=1039521781801073&focus=photo"
 		}
 	]
 }

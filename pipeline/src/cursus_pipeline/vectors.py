@@ -308,6 +308,7 @@ def way_records(
     ends = (("mark_start", lines[0].stations[0]), ("mark_end", lines[-1].stations[-1]))
     marks = {end.node: attrs[name] for name, end in ends if attrs.get(name) and end.node}
     minis = frozenset(str(attrs.get("mini_roundabouts") or "").split())
+    bands = tables.read_places(str(attrs.get("red_bands") or ""))
     for part, (chunk, stations) in enumerate(cut(lines)):
         line = shapely.LineString([(each.easting, each.northing) for each in stations])
         yield (
@@ -347,6 +348,7 @@ def way_records(
                 "centreLine": attrs.get("centre_line"),
                 "marks": {each.node: marks[each.node] for each in stations if each.node in marks},
                 **_minis(stations, minis),
+                **_red_bands(chunk, line, bands),
             },
         )
 
@@ -355,6 +357,19 @@ def _minis(stations: Sequence[Station], minis: Collection[str]) -> Record:
     """The mini-roundabouts on a piece of a way, if there are any."""
     here = list(dict.fromkeys(each.node for each in stations if each.node in minis))
     return {"miniRoundabouts": here} if here else {}
+
+
+def _red_bands(
+    chunk: Chunk, line: shapely.Geometry, bands: Collection[tuple[float, float]]
+) -> Record:
+    """The bands of red surfacing on a piece of a way, if there are any. One is on the piece whose
+    chunk it is in, and no further from it than the side of a road."""
+    here = [
+        list(chunk.place(*band))
+        for band in bands
+        if chunk.outline.covers(shapely.Point(band)) and line.dwithin(shapely.Point(band), 10)
+    ]
+    return {"redBands": here} if here else {}
 
 
 def _highway(value: object) -> str | None:

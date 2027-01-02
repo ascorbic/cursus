@@ -157,6 +157,9 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "centre_line": str,
     # The nodes along it that are mini-roundabouts, which are only paint, with spaces between.
     "mini_roundabouts": str,
+    # Middles of bands of red surfacing with bars across them, as at the gateway of a village: an
+    # easting and a northing for each, `403600.5,147392`, with spaces between.
+    "red_bands": str,
     "value": str,
     "reliability": str,
     "probability": (int, float),
@@ -1055,6 +1058,13 @@ def touches(geometry: BaseGeometry, tile: Tile, margin: float = MARGIN) -> bool:
     return bool(around.intersects(geometry))
 
 
+def read_places(text: str) -> list[tuple[float, float]]:
+    """Places that are written as an easting and a northing each, with spaces between."""
+    return [
+        (float(east), float(north)) for east, north in (each.split(",") for each in text.split())
+    ]
+
+
 def check_attributes(attrs: Mapping[str, object], where: str) -> None:
     for name, value in attrs.items():
         if name not in ATTRIBUTES:
@@ -1076,6 +1086,11 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
     for name, known in PAINTED.items():
         if (mark := attrs.get(name)) is not None and mark not in known:
             raise TableError(f"{where}: {name} cannot be {mark!r}: see tables.PAINTED")
+    if (bands := attrs.get("red_bands")) is not None:
+        try:
+            read_places(str(bands))
+        except ValueError:
+            raise TableError(f"{where}: red_bands cannot be {bands!r}") from None
     if (colour := attrs.get("wall_colour")) is not None and colour not in WALL_COLOURS:
         raise TableError(f"{where}: {colour!r} is not a colour: see tables.WALL_COLOURS")
     for each in str(attrs.get("details") or "").split(","):
