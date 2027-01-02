@@ -11,7 +11,6 @@ export const PLANTS = [
 	"tuft",
 	"tuftOpen",
 	"cereal",
-	"rape",
 	"daisy",
 	"buttercup",
 	"cowslip",
@@ -19,7 +18,6 @@ export const PLANTS = [
 	"sward",
 	"tussock",
 	"seeding",
-	"umbel",
 	"oxeye",
 	"herb",
 	"anthill",
@@ -34,6 +32,22 @@ export const PLANTS = [
 ] as const;
 
 export type Plant = (typeof PLANTS)[number];
+
+/**
+ * Plants that are cards with a picture on them, as they are made of more small things than there
+ * can be shapes for. They are a layer of their own, and the renderer has a model for each, in this order.
+ */
+export const PICTURED = ["rape", "parsley"] as const;
+export type Pictured = (typeof PICTURED)[number];
+
+export interface PicturedRule {
+	plant: Pictured;
+	/** Of them per square metre, up to `MOST_PICTURED`. */
+	density: number;
+	height: readonly [low: number, high: number];
+	/** Metres across the drifts that it comes in, if it does. */
+	drifts?: number;
+}
 
 /** Plants that come in drifts, which the ground is coloured for as well: see `DRIFTS`. */
 export interface FlowerRule {
@@ -74,6 +88,7 @@ export interface CoverRule extends Growth {
 	tramlines?: boolean;
 	flowers: readonly FlowerRule[];
 	clumps: readonly ClumpRule[];
+	pictured?: readonly PicturedRule[];
 	/** Bushes and saplings, which are made of leaves as hedges are. */
 	shrubs?: readonly ShrubRule[];
 }
@@ -82,6 +97,8 @@ export interface CoverRule extends Growth {
 export const MOST_PLANTS = 64;
 /** The same for clumps, for all the sorts that a rule has together. */
 export const MOST_CLUMPS = 1.5625;
+/** And for plants with pictures. */
+export const MOST_PICTURED = 4;
 
 /** Spring on chalk downland. A class that is not here has nothing growing on it. */
 export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
@@ -142,7 +159,6 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 		clumps: [
 			{ plant: "seeding", density: 0.5, height: [0.6, 0.95], where: "tall" },
 			{ plant: "tussock", density: 0.3, height: [0.4, 0.65], where: "tall" },
-			{ plant: "umbel", density: 0.05, height: [0.6, 1], where: "tall" },
 			{ plant: "dock", density: 0.02, height: [0.4, 0.7] },
 		],
 		shrubs: [
@@ -182,13 +198,15 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 		clumps: [],
 	},
 	oilseed_rape: {
-		plants: ["rape"],
-		density: 34,
-		height: [1.16, 1.3],
+		// Nothing grows beneath it, and it is all cards.
+		plants: ["cereal"],
+		density: 0,
+		height: [0.1, 0.2],
 		dry: 0,
 		tramlines: true,
 		flowers: [],
-		clumps: [{ plant: "rape", density: 0.6, height: [1.16, 1.3] }],
+		clumps: [],
+		pictured: [{ plant: "rape", density: 3.6, height: [1.22, 1.5] }],
 	},
 	scrub: {
 		plants: ["tuftOpen", "tuft"],
@@ -326,23 +344,56 @@ export const VERGE: CoverRule = {
 		{ plant: "cowslip", density: 2, height: [0.18, 0.28] },
 	],
 	clumps: [
-		{ plant: "umbel", density: 0.75, height: [0.65, 1.05] },
 		{ plant: "seeding", density: 0.4, height: [0.6, 0.95] },
-		{ plant: "herb", density: 0.25, height: [0.25, 0.42] },
+		{ plant: "herb", density: 0.12, height: [0.25, 0.42] },
 	],
+	pictured: [{ plant: "parsley", density: 1.5, height: [0.75, 1.15], drifts: 6 }],
 };
 
 /** Grass in the ditch of an old earthwork, where it is damp and nothing cuts it. */
 export const DITCH: CoverRule = {
 	plants: ["tuft", "tuftOpen"],
 	density: 44,
-	height: [0.2, 0.36],
-	tall: { plants: ["sward", "tuft", "tuft"], density: 44, height: [0.34, 0.56] },
-	dry: 0.05,
-	flowers: [{ plant: "buttercup", density: 2, height: [0.28, 0.42] }],
+	height: [0.14, 0.26],
+	tall: { plants: ["tuft", "tuftOpen", "sward"], density: 42, height: [0.22, 0.4] },
+	dry: 0.2,
+	flowers: [{ plant: "buttercup", density: 2, height: [0.22, 0.34] }],
 	clumps: [
-		{ plant: "tussock", density: 0.5, height: [0.3, 0.5] },
-		{ plant: "nettle", density: 0.08, height: [0.4, 0.7] },
+		{ plant: "tussock", density: 0.35, height: [0.24, 0.42] },
+		{ plant: "nettle", density: 0.03, height: [0.4, 0.6] },
+	],
+};
+
+/** Long grass on the sides and the top of an old mound, which nothing has ploughed. */
+export const MOUND: CoverRule = {
+	plants: ["tuft", "tuftOpen", "turfOpen"],
+	density: 52,
+	height: [0.14, 0.28],
+	tall: { plants: ["sward", "tuftOpen", "tussock", "seeding"], density: 46, height: [0.34, 0.58] },
+	dry: 0.5,
+	flowers: [
+		{ plant: "cowslip", density: 4, height: [0.16, 0.26] },
+		{ plant: "daisy", density: 4, height: [0.08, 0.12] },
+		{ plant: "buttercup", density: 2, height: [0.2, 0.36] },
+	],
+	clumps: [
+		{ plant: "seeding", density: 0.35, height: [0.45, 0.75], where: "tall" },
+		{ plant: "tussock", density: 0.35, height: [0.3, 0.5] },
+	],
+};
+
+/** What comes up on earth that was tipped and left. */
+export const HEAP: CoverRule = {
+	plants: ["nettle", "tuftOpen", "herb", "tuft"],
+	density: 30,
+	height: [0.25, 0.5],
+	tall: { plants: ["nettle", "nettle", "sward", "tuftOpen"], density: 34, height: [0.45, 0.85] },
+	dry: 0.15,
+	flowers: [],
+	clumps: [
+		{ plant: "nettle", density: 0.8, height: [0.6, 1] },
+		{ plant: "dock", density: 0.35, height: [0.5, 0.9] },
+		{ plant: "thistle", density: 0.2, height: [0.4, 0.8] },
 	],
 };
 
@@ -365,6 +416,8 @@ export interface CoverTable {
 	traits: TraitTable;
 	verge: CoverRule;
 	ditch: CoverRule;
+	mound: CoverRule;
+	heap: CoverRule;
 	hasVerge: readonly boolean[];
 	way: readonly boolean[];
 	/** Classes that are sealed ways. */
@@ -391,6 +444,8 @@ export function coverTable(table: Readonly<Record<string, GroundClass>>): CoverT
 		traits: traitTable(table),
 		verge: VERGE,
 		ditch: DITCH,
+		mound: MOUND,
+		heap: HEAP,
 		hasVerge: names.map((name) => HAS_VERGES.has(name)),
 		way: names.map((name) => WAYS.has(name)),
 		sealed: names.map((name) => name === "tarmac"),

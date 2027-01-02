@@ -38,8 +38,6 @@ const STALK = "#7d9a4a";
 /** Seed heads of grasses, and the stems beneath them. */
 const SEEDS = ["#cfc096", "#c2b083", "#d9cda6"] as const;
 const SEED_STEM = "#a5a266";
-/** Flowers of cow parsley. */
-const WHITE = ["#f1f0e4", "#e6e8d6"] as const;
 /** Last year's blades, which are left standing among the new ones. */
 const DEAD: Vector = [1.7, 1.45, 1.35];
 /** How much lighter and darker the two halves of a blade are, which is folded along its middle. */
@@ -51,10 +49,6 @@ const FERN = ["#55793a", "#618743", "#4b6d33"] as const;
 const NETTLE = ["#3f5f2c", "#4a6c33", "#365526"] as const;
 const THISTLE = ["#6d8266", "#5f7659", "#788c70"] as const;
 const DOCK = ["#4c6b2f", "#5a7a38", "#6b6a35"] as const;
-const RAPE = {
-	leaf: ["#4a6434", "#435c30", "#54703b"],
-	flower: ["#e2ca20", "#d8bf1c", "#e8d22c", "#d2bd22"],
-} as const;
 const DEADWOOD = ["#5d5346", "#6a6052", "#4d453a"] as const;
 
 /** Plants are one unit high. */
@@ -159,49 +153,6 @@ function seedHeads(count: number, seed: number, spread: number): Kite[] {
 		const head = stalk(neck, tip, 0.0095, SEEDS[k % SEEDS.length]!);
 		return [stalk([0, 0, 0], neck, 0.0045, SEED_STEM), head];
 	}).flat();
-}
-
-/** Flat heads of tiny white flowers on rays from a branching stem. */
-function umbels(): Kite[] {
-	const heads: readonly Vector[] = [
-		[0.02, 0.97, 0.02],
-		[0.2, 0.84, 0.08],
-		[-0.15, 0.8, 0.13],
-	];
-	return [
-		stalk([0, 0, 0], heads[0]!, 0.01),
-		stalk([0.01, 0.45, 0], heads[1]!, 0.007),
-		stalk([0.01, 0.38, 0], heads[2]!, 0.007),
-		// Small heads apart from each other, as the rays hold them.
-		...heads.flatMap((at, n) =>
-			Array.from({ length: n === 0 ? 3 : 2 }, (_, k): Kite => {
-				const turn = k * 2.4 + n;
-				const [east, south] = [Math.cos(turn), Math.sin(turn)];
-				const from = (out: number, up: number): Vector => [
-					at[0] + east * out,
-					at[1] + up,
-					at[2] + south * out,
-				];
-				return {
-					base: from(-0.008, -0.012),
-					middle: from(0.032, 0.012),
-					tip: from(0.07, 0.006),
-					side: [-south * 0.03, 0, east * 0.03],
-					colour: WHITE[k % 2]!,
-				};
-			}),
-		),
-		...[0.3, 0.5].map((y, k): Kite => {
-			const way = k === 0 ? 1 : -1;
-			return {
-				base: [0, y * 0.5, 0],
-				middle: [0.15 * way, y * 0.9, 0.08],
-				tip: [0.28 * way, y * 0.8, 0.14],
-				side: [-0.05, 0, 0.09],
-				colour: HERB[k]!,
-			};
-		}),
-	];
 }
 
 /** Broad leaves held out around a few stems. */
@@ -375,41 +326,6 @@ function bluebell(): Kite[] {
 	];
 }
 
-/** A few leafy stems, and above them many small heads of flowers that all end at one height. */
-function rape(): Kite[] {
-	const stems = 3;
-	return Array.from({ length: KITES }, (_, k): Kite => {
-		const random = (n: number) => scatter(k, n, 6);
-		const turn = k * 2.4 + random(0);
-		const [east, south] = [Math.cos(turn), Math.sin(turn)];
-		if (k < stems) {
-			const at = (out: number, y: number): Vector => [east * out, y, south * out];
-			return {
-				base: at(0.01, 0.05),
-				middle: at(0.07, 0.5),
-				tip: at(0.1, 0.86),
-				side: [-south * 0.045, 0, east * 0.045],
-				colour: RAPE.leaf[k]!,
-			};
-		}
-		const out = 0.19 * Math.sqrt((k - stems + 0.5) / (KITES - stems));
-		const top = 0.9 + 0.1 * random(1);
-		const way = random(2) * 2 * Math.PI;
-		const at = (along: number, y: number): Vector => [
-			east * out + Math.cos(way) * along,
-			y,
-			south * out + Math.sin(way) * along,
-		];
-		return {
-			base: at(-0.008, top - 0.09),
-			middle: at(0, top - 0.03),
-			tip: at(0.01, top),
-			side: [-Math.sin(way) * 0.016, 0.005, Math.cos(way) * 0.016],
-			colour: RAPE.flower[k % RAPE.flower.length]!,
-		};
-	});
-}
-
 /** A mound of yellow meadow ants, grown over with the turf around it. */
 function anthill(): Kite[] {
 	return Array.from({ length: KITES }, (_, k) => {
@@ -467,7 +383,6 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 	tuft: () => grass(3, { spread: 0.45, lean: 0.4, width: 0.02, droop: 0.2, dead: 0.06 }),
 	tuftOpen: () => grass(4, { spread: 0.3, lean: 0.75, width: 0.015, droop: 0.45, dead: 0.2 }),
 	cereal: () => grass(5, { spread: 0.12, lean: 0.17, width: 0.015, droop: 0.25 }),
-	rape,
 	daisy: () => [
 		stalk([0, 0, 0], [0.05, 0.96, 0], 0.018),
 		...petals([0.05, 0.96, 0], 8, 0.19, 0.06, 0.12, ["#f7f5ef", "#efeaea"]),
@@ -528,7 +443,6 @@ const MODELS: Readonly<Record<Plant, () => Kite[]>> = {
 		...seedHeads(4, 14, 0.24),
 		...grass(13, { spread: 0.18, lean: 0.5, width: 0.01, droop: 0.45 }, 4).map(lower),
 	],
-	umbel: umbels,
 	oxeye: () => [
 		stalk([0, 0, 0], [0.03, 0.96, 0.01], 0.008),
 		...petals([0.03, 0.96, 0.01], 7, 0.075, 0.026, 0.1, ["#f7f5ef", "#efeee6"]),

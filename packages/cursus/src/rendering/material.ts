@@ -292,7 +292,13 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 			const normal = pixelNormal();
 			const surface = detail.ground((offset, separate, noise) => {
 				const ground = picture(offset).toVar();
-				return groundShade(separate(ground.rgb), ground.a, place(), normal.y, noise ?? true);
+				return groundShade(
+					separate(ground.rgb, ground.a),
+					ground.a,
+					place(),
+					normal.y,
+					noise ?? true,
+				);
 			}, normal);
 			surface.light(material);
 			return;

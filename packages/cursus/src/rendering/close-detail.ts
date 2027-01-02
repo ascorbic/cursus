@@ -1,4 +1,4 @@
-import { Group, type PerspectiveCamera } from "three/webgpu";
+import { type DataArrayTexture, Group, type PerspectiveCamera } from "three/webgpu";
 import { fullManifest } from "../data/chunks.ts";
 import type { LandBeyond } from "../data/land-beyond.ts";
 import { tileLayout } from "../data/tile.ts";
@@ -20,6 +20,7 @@ import type { JobRunner } from "../streaming/job-runner.ts";
 import type { TileStreamer } from "../streaming/tile-streamer.ts";
 import type { BarrierStats } from "./barrier-renderer.ts";
 import { CoverRenderer, type CoverStats } from "./cover-renderer.ts";
+import { createPictures } from "./pictured-plants.ts";
 import { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./detail-tiers.ts";
 import { CONTACT, DetailSurfaces, TRAIT_PICTURE, WINDOW } from "./detail-surfaces.ts";
 import type { Daylight } from "./daylight.ts";
@@ -87,8 +88,10 @@ interface Plants {
 
 /** Everything that is made for one level of detail. */
 interface Made {
-	/** Grass and flowers, and then what stands out of them. */
+	/** Grass and flowers, then what stands out of them, and then the plants with pictures. */
 	layers: readonly Plants[];
+	/** Those pictures. */
+	pictures: DataArrayTexture;
 	/** Bushes, whose leaves are the trees'. Undefined in a world without features. */
 	shrubs: { cover: CoverStreamer; plants: ShrubRenderer } | undefined;
 	traits: { table: TraitTable; at: { i: number; j: number } | undefined; busy: boolean };
@@ -367,8 +370,11 @@ export class CloseDetail {
 			}),
 		});
 		const clumps = new CoverStreamer({ ...common, ...tier.clumps, layer: "clumps" });
+		const pictured = new CoverStreamer({ ...common, ...tier.pictured, layer: "pictured" });
+		const pictures = createPictures(tier.pictured.textureSize);
 		const { spacing } = streamer.grid;
 		const surfaces = new DetailSurfaces({
+			plants: { reach, density },
 			textureSize,
 			range: surfaceRange,
 			anisotropy: tier.anisotropy,
@@ -376,9 +382,14 @@ export class CloseDetail {
 			pattern: tier.pattern,
 			light: this.#options.light,
 		});
-		const layers = [grass, clumps].map((cover) => ({
+		const layers = [grass, clumps, pictured].map((cover) => ({
 			cover,
-			plants: new CoverRenderer(cover, terrain, surfaces),
+			plants: new CoverRenderer(
+				cover,
+				terrain,
+				surfaces,
+				cover === pictured ? pictures : undefined,
+			),
 		}));
 		for (const { plants } of layers) this.object.add(plants.object);
 		const bushes =
@@ -396,6 +407,7 @@ export class CloseDetail {
 		if (pavements) this.object.add(pavements.object);
 		const made: Made = {
 			layers,
+			pictures,
 			shrubs,
 			traits: {
 				table: traitTable(fullManifest(streamer.world)!.classes.table),
@@ -421,6 +433,14 @@ export class CloseDetail {
 				(error: unknown) => (this.#lastError = error),
 			)
 			.finally(() => (made.textured = true));
+		jobs.run("plant-pictures", { size: tier.pictured.textureSize }).then(
+			(pixels) => {
+				if (this.#made !== made) return;
+				pictures.image.data = pixels;
+				pictures.needsUpdate = true;
+			},
+			(error: unknown) => (this.#lastError = error),
+		);
 		jobs.run("sward-sheet", undefined).then(
 			(pixels) => this.#made === made && surfaces.setSheet(pixels),
 			(error: unknown) => (this.#lastError = error),
@@ -587,6 +607,7 @@ export class CloseDetail {
 			plants.dispose();
 			cover.dispose();
 		}
+		made.pictures.dispose();
 		if (made.shrubs) {
 			this.object.remove(made.shrubs.plants.object);
 			made.shrubs.plants.dispose();

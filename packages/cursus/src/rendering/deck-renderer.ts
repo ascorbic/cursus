@@ -273,7 +273,8 @@ export class DeckRenderer {
 			const shares = varying(attribute<"vec4">("deckShares", "vec4"));
 			const sorts = varying(attribute<"vec4">("deckSorts", "vec4"));
 			const surface = detail.ground(
-				(_, separate) => groundShade(separate(ground.rgb), ground.a, place, normal.y, true),
+				(_, separate) =>
+					groundShade(separate(ground.rgb, ground.a), ground.a, place, normal.y, true),
 				normal,
 				{ shares, sorts },
 			);

@@ -124,12 +124,16 @@ const MOWN_RELIEF = 0.4;
 /** Long grass on thin soil where the ground is a mound or a bank, and lush where it is a ditch. */
 function shaped(flat: Traits<number>, relief: Relief, much: number): Traits<number> {
 	const [mound, ditch] = [relief.mound * much, relief.ditch * much];
-	if (mound === 0 && ditch === 0) return flat;
-	const thin = Math.max(flat.chalky, NUMBERS.mix(flat.chalky, 0.5, mound));
+	if (mound === 0 && ditch === 0 && relief.heap === 0) return flat;
+	const thin = Math.max(flat.chalky, NUMBERS.mix(flat.chalky, 0.4, mound));
+	const rough = NUMBERS.mix(flat.rough, 0.95, Math.max(mound, ditch * 0.7));
+	// Nettles and docks come up on earth that was tipped, and not the flowers of old turf.
 	return {
 		...flat,
-		rough: Math.max(flat.rough, NUMBERS.mix(flat.rough, 0.95, Math.max(mound, ditch))),
-		chalky: thin * (1 - ditch),
+		rough: NUMBERS.mix(Math.max(flat.rough, rough), 1, relief.heap),
+		// A ditch is a little greener than what is around it, and no moat.
+		chalky: NUMBERS.mix(thin * (1 - 0.6 * ditch), 0.12, relief.heap),
+		flowers: flat.flowers * (1 - relief.heap),
 	};
 }
 

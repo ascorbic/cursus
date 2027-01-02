@@ -6,7 +6,10 @@ import {
 	type CoverRule,
 	type CoverTable,
 	MOST_CLUMPS,
+	MOST_PICTURED,
 	MOST_PLANTS,
+	PICTURED,
+	type Pictured,
 	type Plant,
 	PLANTS,
 } from "./cover-rules.ts";
@@ -46,11 +49,14 @@ export const PATCH = 16;
 export const CLUMP_PATCH = 64;
 /** And for one of bushes, each of which is many leaves. */
 export const SHRUB_PATCH = 32;
+/** And for one of plants with pictures. */
+export const PICTURED_PATCH = 32;
 /**
  * What a patch has: the grass and the flowers among it, or what stands out of
- * that, such as tussocks, seed heads and anthills, or bushes and saplings.
+ * that, such as tussocks, seed heads and anthills, or plants that are cards with a picture, or bushes
+ * and saplings.
  */
-export type CoverLayer = "grass" | "clumps" | "shrubs";
+export type CoverLayer = "grass" | "clumps" | "pictured" | "shrubs";
 /** Samples that are read around a patch: how far a road makes the grass beside it a verge. */
 export const PATCH_MARGIN = 4;
 /** Entries in `CoverData.counts`. */
@@ -117,7 +123,7 @@ export interface CoverData {
 	feet: Float32Array<ArrayBuffer>;
 	/** Per plant: square roots of the red, green and blue of its ground, and how much that varies. */
 	ground: Uint8Array<ArrayBuffer>;
-	/** Per plant: which way it faces, its reach, its number in `PLANTS`, and how dry it is. */
+	/** Per plant: which way it faces, its reach, its number in `PLANTS` or `PICTURED`, and how dry it is. */
 	kinds: Uint8Array<ArrayBuffer>;
 	/** Per plant: x and z of the ground's normal, signed, and two random numbers. */
 	slopes: Int8Array<ArrayBuffer>;
@@ -166,7 +172,7 @@ interface Sown {
 	y: number;
 	z: number;
 	height: number;
-	plant: Plant;
+	plant: Plant | Pictured;
 	reach: number;
 	sample: number;
 	dry: number;
@@ -350,7 +356,7 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		x: number,
 		y: number,
 		height: readonly [low: number, high: number],
-		plant: Plant,
+		plant: Plant | Pictured,
 		look: {
 			traits: Traits<number>;
 			pattern: Pattern<number>;
@@ -376,15 +382,17 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		const [low, high] = height;
 		const plain =
 			look.plain ?? [0, 1, 2].map((channel) => linear(between(picture, x, y, 4, channel) / 255));
+		const varies = look.plain ? 1 : between(picture, x, y, 4, 3) / 255;
 		const colour: number[] = swardColour(
 			NUMBERS,
 			plain as [number, number, number],
 			look.traits,
 			look.pattern,
 			look.steep,
-			swathAt(acrossRows((west + x) * spacing, (south + y) * spacing)),
+			swathAt(acrossRows((west + x) * spacing, (south + y) * spacing), look.pattern.sweep),
+			varies,
 		);
-		colour.push(look.plain ? 1 : between(picture, x, y, 4, 3) / 255);
+		colour.push(varies);
 		const inside = setting ? between(setting.woods, x, y) : 1;
 		// What grows on the floor of a wood is green, whatever that is covered with.
 		if (canopy && !look.woody) underCanopy(colour, between(canopy, x, y), inside);
@@ -453,26 +461,33 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 		const isSown = table.traits.shaped[codes[k]!] === SHAPED.sown;
 		const ditch = isSown ? 0 : (shape?.ditch ?? 0);
 		const mound = (isSown ? shape?.bank : shape?.mound) ?? 0;
+		const isHeap = !isSown && !verge && scatter(cellX, cellY, 100) < (shape?.heap ?? 0);
 		const isDitch = !kept && !verge && scatter(cellX, cellY, 94) < ditch;
+		const isMound = !kept && !verge && scatter(cellX, cellY, 95) < mound;
 		const isOpen =
-			(!kept && scatter(cellX, cellY, 95) < mound) ||
-			(!kept &&
-				table.traits.down[codes[k]!]! > 0 &&
-				scatter(cellX, cellY, 92) <
-					openRangeAt(range, window.i + (k % size), window.j + Math.floor(k / size)));
+			!kept &&
+			table.traits.down[codes[k]!]! > 0 &&
+			scatter(cellX, cellY, 92) <
+				openRangeAt(range, window.i + (k % size), window.j + Math.floor(k / size));
+		const rough = isHeap
+			? table.heap
+			: isDitch
+				? table.ditch
+				: verge
+					? table.verge
+					: isOpen
+						? table.openRange
+						: isMound
+							? isSown
+								? table.openRange
+								: table.mound
+							: rule;
 		const pattern = swardAt((west + x) * spacing, (south + y) * spacing);
 		const steep = steepness(k);
 		const scraped = scrapedShare(NUMBERS, traits, pattern.scraped, steep);
 		return {
 			mound,
-			rule:
-				onTrack || (!isDitch && !verge && !isOpen)
-					? rule
-					: isDitch
-						? table.ditch
-						: verge
-							? table.verge
-							: table.openRange,
+			rule: onTrack ? rule : rough,
 			onTrack,
 			code: codes[k]!,
 			sample: k,
@@ -547,10 +562,15 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			},
 		};
 	}
-	const inTramline = (x: number, y: number) =>
-		fromTramline(acrossRows((west + x) * spacing, (south + y) * spacing)) < TRAMLINES.width / 2;
+	const inTramline = (x: number, y: number, more = 0) =>
+		fromTramline(acrossRows((west + x) * spacing, (south + y) * spacing)) <
+		TRAMLINES.width / 2 + more;
 	if (layer === "clumps") {
 		sowClumps();
+		return { sown, shrubs };
+	}
+	if (layer === "pictured") {
+		sowPictured();
 		return { sown, shrubs };
 	}
 	if (layer === "shrubs") {
@@ -687,6 +707,37 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			if (Math.hypot(crowns[k]! - x, crowns[k + 1]! - y) * spacing < TRUNK) return true;
 		}
 		return false;
+	}
+
+	/** They go by the classes alone too. */
+	function sowPictured(): void {
+		const cells = Math.round(patch * spacing * Math.sqrt(MOST_PICTURED));
+		const cell = patch / cells;
+		const [cellWest, cellSouth] = [Math.round(west / cell), Math.round(south / cell)];
+		for (let b = 0; b < cells; b++) {
+			for (let a = 0; a < cells; a++) {
+				const [cellX, cellY] = [cellWest + a, cellSouth + b];
+				const rank = scatter(cellX, cellY, 80);
+				if (rank >= density) continue;
+				const x = (a + scatter(cellX, cellY, 81)) * cell;
+				const y = (b + scatter(cellX, cellY, 82)) * cell;
+				const found = growing(x, y, cellX, cellY);
+				if (!found?.rule.pictured || found.kept || found.onTrack) continue;
+				const { rule, open, look, fromWay } = found;
+				if (rule.tramlines ? inTramline(x, y, 0.32) : fromWay < CLUMPS_OFF) continue;
+				let chance = scatter(cellX, cellY, 83) * MOST_PICTURED;
+				for (const { plant, density: most, height, drifts } of rule.pictured!) {
+					const [u, v] = [(west + x) * spacing, (south + y) * spacing];
+					const here = drifts
+						? 1.8 * NUMBERS.ramp(0.42, 0.72, smoothScatter(u / drifts, v / drifts, 84))
+						: 1;
+					chance -= most * here * open * open;
+					if (chance >= 0) continue;
+					add(x, y, height, plant, look, 0, 1 - rank ** (1 / 1.3), cellX, cellY, 85, 1);
+					break;
+				}
+			}
+		}
 	}
 
 	/** They go by the classes alone, as roads' own lines are only known close to the viewer. */
@@ -845,7 +896,8 @@ function pack(sown: Sown[], input: CoverInput): CoverData {
 	const counts = new Uint32Array(COUNT_STEPS + 1);
 	let low = Infinity;
 	let high = -Infinity;
-	const numbers = new Map(PLANTS.map((plant, number) => [plant, number]));
+	const plants: readonly (Plant | Pictured)[] = input.layer === "pictured" ? PICTURED : PLANTS;
+	const numbers = new Map(plants.map((plant, number) => [plant, number]));
 	// Value by value, as there are thousands of them and a list for each would be slow.
 	for (let n = 0; n < count; n++) {
 		const plant = sown[n]!;

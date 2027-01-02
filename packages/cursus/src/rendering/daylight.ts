@@ -278,7 +278,10 @@ class CloudedSunNode extends SunLightNode {
 		const { clouds, amongLeaves } = (this as unknown as { light: CloudedSun }).light;
 		const clear = clouds.sunlight(positionWorld);
 		// Leaves and grass lie many deep and are small beside a cloud's edge, so their corners will do.
-		const sunlight = direct.lightColor.mul(isSmall(builder) ? vertexStage(clear) : clear);
+		const sunlight = clouds.beneath(
+			direct.lightColor,
+			isSmall(builder) ? vertexStage(clear) : clear,
+		);
 		const isLeaves = builder?.material instanceof FoliageMaterial;
 		return { ...direct, lightColor: isLeaves ? sunlight.mul(amongLeaves) : sunlight };
 	}

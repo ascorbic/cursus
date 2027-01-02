@@ -94,6 +94,8 @@ export const CONTACT = { size: 512, spacing: 0.25 } as const;
  */
 export const TRAIT_PICTURE = { size: 512, level: 1 } as const;
 /** Metres to which there are streaks of grass on the ground, which are read from the sheet at its close size. */
+/** Metres from the viewer at which tufts of rank grass in a pasture are all there, and are only a faint mottling. */
+const TUFTS = { near: 12, far: 55 } as const;
 const STREAKS = { near: 140, far: 320, much: 0.5 } as const;
 
 /**
@@ -132,6 +134,8 @@ const CHALK_BIT = colour("#aeaa99");
 /** Young corn in its rows, and tilled earth between them that is still a little damp. */
 const SEEDLING = colour("#4f6a2c");
 const TILTH = vec3(...SWARD_COLOURS.tilth);
+/** Leaves and shade beneath a crop that is in flower. */
+const UNDER_FLOWERS = vec3(0.034, 0.05, 0.022);
 /** Leaves that fell last autumn, among those that have turned to mould. */
 const DEAD_LEAF = colour("#6e5a43");
 const SARSEN = colour("#847f76");
@@ -231,7 +235,7 @@ const UNDER_LEAVES = { outside: 0.25, woods: 0.5 } as const;
  * in the units of `DAYLIGHT`, beneath a closed canopy in the middle of a wood. At the edge of one, and
  * in an avenue, there is less, and in a gap between crowns too, as the shares that are given.
  */
-export const LEAF_LIGHT = { colour: [1.9, 2.5, 0.85], outside: 0.25, gaps: 0.7 } as const;
+export const LEAF_LIGHT = { colour: [2.05, 2.3, 1.1], outside: 0.25, gaps: 0.7 } as const;
 
 /** Share of the sun's that is lost there, for where it is too far away for shadows. */
 const FAR_SHADE = { outside: 0.6, woods: 0.88 } as const;
@@ -270,6 +274,7 @@ export class DetailSurfaces {
 	readonly #corner = uniform(new Vector2());
 	readonly #light: Daylight | undefined;
 	readonly #range: number;
+	readonly #plants: { reach: number; density: number };
 	readonly #pattern: DetailTier["pattern"];
 	readonly #spacing: number;
 	readonly #windowAt = new Vector2();
@@ -280,11 +285,14 @@ export class DetailSurfaces {
 		textureSize: number;
 		anisotropy: number;
 		range: number;
+		/** Metres to the furthest plant of a crop, and share of them that there are. */
+		plants: { reach: number; density: number };
 		spacing: number;
 		pattern: DetailTier["pattern"];
 		light?: Daylight | undefined;
 	}) {
 		this.#light = options.light;
+		this.#plants = options.plants;
 		this.#pattern = options.pattern;
 		const { textureSize: size, range, spacing } = options;
 		this.#range = range;
@@ -472,14 +480,17 @@ export class DetailSurfaces {
 		const lush = float(0).toVar();
 		const line = float(0).toVar();
 		const whole = vec4(0).toVar();
-		const rest = vec2(0).toVar();
+		const rest = vec4(0).toVar();
 		const pattern = {
 			tall: whole.x,
 			dry: whole.y,
 			drift: whole.z,
 			scraped: whole.w,
 			other: rest.x,
-			tufts: rest.y,
+			// Where it is not seen that they are tufts, they would only be spots.
+			tufts: rest.y.mul(smoothstep(TUFTS.far, TUFTS.near, distance).mul(0.7).add(0.3)),
+			sweep: rest.z,
+			mown: rest.w,
 		};
 		const traits = { rough: found.x, chalky: found.y, flowers: found.z, crop: found.w };
 		If(isThere, () => {
@@ -487,7 +498,7 @@ export class DetailSurfaces {
 			found.assign(mix(found, vec4(rough, chalky, flowers, crop), verge));
 			const made = patternOf(NODES, channels(close), channels(fine), channels(broad));
 			whole.assign(vec4(made.tall, made.dry, made.drift, made.scraped));
-			rest.assign(vec2(made.other, made.tufts));
+			rest.assign(vec4(made.other, made.tufts, made.sweep, made.mown));
 			scraped.assign(scrapedShare(NODES, traits, pattern.scraped, steep).mul(much));
 			lush.assign(lushness(NODES, traits).mul(much));
 		});
@@ -505,7 +516,9 @@ export class DetailSurfaces {
 			/** How much of it is beneath grass that stands tall. */
 			tall: whole.x.mul(found.x).mul(found.w.oneMinus()).mul(much),
 			noise: noiseOf(fine, broad),
-			colour(ground: Node<"vec3">): Node<"vec3"> {
+			/** How far it is a crop in flower. */
+			flowering: found.w.mul(found.z).mul(much),
+			colour(ground: Node<"vec3">, varies: Node<"float">): Node<"vec3"> {
 				const colour = ground.toVar();
 				If(isThere, () => {
 					const { apart, pair, width, edge: soft } = TRAMLINES;
@@ -524,7 +537,7 @@ export class DetailSurfaces {
 							.mul(smoothstep(0.6, 1, traits.crop)),
 					);
 					// As `swathAt` has it, but never finer than a pixel.
-					const way = abs(rows.div(SWATH).fract().sub(0.5)).mul(2);
+					const way = abs(rows.add(pattern.sweep).div(SWATH).fract().sub(0.5)).mul(2);
 					const edge = pixel.div(SWATH).add(0.05).toVar();
 					const swath = smoothstep(edge.negate().add(0.5), edge.add(0.5), way);
 					const streaks = !hasStreaks
@@ -535,9 +548,9 @@ export class DetailSurfaces {
 								.mul(STREAKS.much)
 								.add(1);
 					const plain = [colour.x, colour.y, colour.z] as const;
-					const made = vec3(...swardColour(NODES, plain, traits, pattern, steep, swath)).mul(
-						streaks,
-					);
+					const made = vec3(
+						...swardColour(NODES, plain, traits, pattern, steep, swath, varies),
+					).mul(streaks);
 					const lined = mix(made, vec3(...SWARD_COLOURS.tramline), line.mul(0.72));
 					colour.assign(mix(colour, lined, much));
 				});
@@ -806,7 +819,7 @@ export class DetailSurfaces {
 	ground(
 		base: (
 			offset: Node<"vec2">,
-			separate: (blended: Node<"vec3">) => Node<"vec3">,
+			separate: (blended: Node<"vec3">, varies: Node<"float">) => Node<"vec3">,
 			noise?: GroundNoise,
 		) => Node<"vec3">,
 		normal: Node<"vec3">,
@@ -835,23 +848,30 @@ export class DetailSurfaces {
 				.mul(2)
 				.toVar();
 			const [right, up] = [dFdx(local).toVar(), dFdy(local).toVar()];
-			const around = this.#windowAtLayer(square, 1).toVar();
+			/**
+			 * How far it is inside the square around the viewer. Nothing that is read from that counts
+			 * beyond it, where the GPU goes on giving the last row, drawn out to the horizon.
+			 */
+			const inWindow = smoothstep(0.5, 0.42, edge.x.max(edge.y)).mul(this.#strength).toVar();
+			const around = this.#windowAtLayer(square, 1).mul(inWindow).toVar();
 			/** Share of the ground that vehicles run on, as tarmac is shared out at an edge. */
 			const driven = (own?.shares.z ?? around.z).toVar();
 			// A road has a clean edge, and a good one cleaner, where tracks and crops do not.
-			const plain = this.#windowAtLayer(square, 2).toVar();
+			const plain = this.#windowAtLayer(square, 2).mul(inWindow).toVar();
 			const clean = smoothstep(0.1, 0.4, (own?.sorts ?? plain).x)
 				.mul(0.8)
 				.max(smoothstep(0.1, 0.4, driven).mul(0.65))
 				.toVar();
 			const ragged = noise.xy.mul(0.5).mul(near).mul(clean.oneMinus()).toVar();
 			const at = square.add(ragged.div(this.#spacing * WINDOW)).toVar();
-			const shares = (own?.shares ?? this.#windowAtLayer(at, 0)).toVar();
+			// Beyond it all is turf, as far as this goes: what colour it has is for the picture to say.
+			const shares = (
+				own?.shares ?? mix(vec4(1, 0, 0, 0), this.#windowAtLayer(at, 0), inWindow)
+			).toVar();
 
 			const wayShare = shares.y.add(shares.z).toVar();
-			const inWindow = smoothstep(0.5, 0.42, edge.x.max(edge.y)).mul(this.#strength).toVar();
-			const last = this.#windowAtLayer(square, 3).toVar();
-			const verge = last.x.mul(inWindow).toVar();
+			const last = this.#windowAtLayer(square, 3).mul(inWindow).toVar();
+			const verge = last.x;
 			/** How much grass the nearest track has on it, and how far what it is made of is earth. */
 			const grassy = (own ? none : last.y).toVar();
 			const earthy = (own ? uniform(0.4) : plain.z).toVar();
@@ -860,15 +880,9 @@ export class DetailSurfaces {
 			const yard = own ? undefined : this.#yard(local, inWindow);
 			const sward = own
 				? undefined
-				: this.#sward(
-						normal,
-						smoothstep(0.3, 0.6, wayShare)
-							.mul(inWindow)
-							.max(yard?.much ?? none),
-						verge,
-					);
+				: this.#sward(normal, smoothstep(0.3, 0.6, wayShare).max(yard?.much ?? none), verge);
 			/** Of the soil here, and where turf is scraped away, how much has the chalk showing. */
-			const sorts = (own?.sorts ?? this.#windowAtLayer(at, 2)).toVar();
+			const sorts = (own?.sorts ?? this.#windowAtLayer(at, 2).mul(inWindow)).toVar();
 			if (sward) {
 				const bare = sward.scraped.mul(shares.x).mul(1.45).toVar();
 				// What is sown stops at a verge.
@@ -932,9 +946,9 @@ export class DetailSurfaces {
 				.greaterThan(0.5)
 				.and(offRoad.add(noise.y.mul(0.5)).lessThan(-0.55))
 				.and(noise.w.lessThan(0.3));
-			const closed = around.y.mul(inWindow).toVar();
+			const closed = around.y;
 			/** How far inside a wood it is. */
-			const woods = around.w.toVar();
+			const woods = around.w;
 			const natural = shares.y.add(shares.z).oneMinus().clamp().toVar();
 			/** How much of it is dead leaves: as `underCanopy` has it, or the floor of what is mapped as a wood. */
 			const litter = smoothstep(CANOPY.litterFrom, CANOPY.litterTo, closed)
@@ -943,10 +957,7 @@ export class DetailSurfaces {
 				.max(
 					own
 						? none
-						: last.w
-								.mul(inWindow)
-								.mul(noise.w.mul(0.3).add(0.72))
-								.mul(closed.mul(0.75).add(0.35).min(1)),
+						: last.w.mul(noise.w.mul(0.3).add(0.72)).mul(closed.mul(0.75).add(0.35).min(1)),
 				)
 				.mul(natural)
 				.mul(yards.mul(0.85).oneMinus())
@@ -1028,9 +1039,9 @@ export class DetailSurfaces {
 				.div(shares.y.add(shares.z).max(0.01));
 			const shown = base(
 				ragged,
-				(blended) => {
+				(blended, varies) => {
 					const ground = blended.sub(ways.mul(spread)).div(spread.oneMinus()).max(blended.mul(0.5));
-					return sward ? sward.colour(ground) : ground;
+					return sward ? sward.colour(ground, varies) : ground;
 				},
 				sward?.noise,
 			).toVar();
@@ -1317,12 +1328,9 @@ export class DetailSurfaces {
 						const drilled = mix(flinted, SEEDLING.mul(light.mul(0.5).add(1)), green);
 						// Beneath a thick crop hardly any light comes down to it.
 						const sown = mix(flinted.mul(0.55), drilled, sward?.thin ?? none);
-						const line = sward?.line ?? none;
-						const soil = mix(
-							earthy,
-							mix(sown, flinted.mul(0.9), line),
-							(sward?.crop ?? none).mul(0.8),
-						);
+						const soil = sward
+							? mix(earthy, ...this.#cropped(sward, { picture, sown, flinted, green, light }))
+							: earthy;
 						// Broken chalk and flints trodden into a pale ground, with more earth in some places.
 						const earth = smoothstep(-0.1, 0.5, noise.w.add(noise.x.mul(0.6)));
 						const trodden = mix(
@@ -1420,6 +1428,31 @@ export class DetailSurfaces {
 		return { colour, normal: leaning, light };
 	}
 
+	/**
+	 * The ground that a crop stands in, and how much of the ground there is that. Plants thin out with
+	 * distance, and it takes on the colour of the crop as fast as they do. Were it slower there would be a
+	 * ring of bare soil around the viewer.
+	 */
+	#cropped(
+		sward: Record<"crop" | "thin" | "line" | "flowering", Node<"float">>,
+		of: Record<"picture" | "sown" | "flinted", Node<"vec3">> &
+			Record<"green" | "light", Node<"float">>,
+	): [ground: Node<"vec3">, much: Node<"float">] {
+		const { reach, density } = this.#plants;
+		const left = positionView
+			.length()
+			.div(reach * 0.55)
+			.oneMinus()
+			.clamp();
+		const standing = left.mul(left).mul(Math.sqrt(density));
+		const covered = sward.thin.oneMinus().mul(standing.oneMinus());
+		// Its rows still show faintly in it.
+		const crop = of.picture.mul(of.light.mul(0.5).add(1)).mul(of.green.mul(0.4).add(0.8));
+		const beneath = mix(of.sown, UNDER_FLOWERS.mul(of.light.mul(0.6).add(1)), sward.flowering);
+		const ground = mix(mix(beneath, crop, covered), of.flinted.mul(0.9), sward.line);
+		return [ground, sward.crop.mul(covered.max(sward.flowering).mul(0.2).add(0.8))];
+	}
+
 	/** How much a stone keeps the light of the sky from the ground beside it. The picture has none at its edge. */
 	#besideStone(at: Node<"vec3">): Node<"float"> {
 		const under = vec2(at.x.add(this.#contactCorner.x), this.#contactCorner.y.sub(at.z)).div(
@@ -1475,12 +1508,11 @@ export class DetailSurfaces {
 	#above(at: Node<"vec3">): Node<"vec3"> {
 		const local = vec2(at.x.add(this.#corner.x), this.#corner.y.sub(at.z));
 		const square = local.div(this.#spacing).add(0.5).div(WINDOW);
-		const around = this.#windowAtLayer(square, 1);
 		// The picture says nothing of what is beyond its edge, where some plants are.
 		const edge = abs(square.sub(0.5));
-		const inside = smoothstep(0.5, 0.42, edge.x.max(edge.y));
-		const closed = around.y.mul(this.#strength).mul(inside);
-		return this.#openTo(closed, around.w, this.#besideStone(at));
+		const inside = smoothstep(0.5, 0.42, edge.x.max(edge.y)).mul(this.#strength);
+		const around = this.#windowAtLayer(square, 1).mul(inside);
+		return this.#openTo(around.y, around.w, this.#besideStone(at));
 	}
 
 	/**

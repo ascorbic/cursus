@@ -10,7 +10,7 @@ import {
 	Vector2,
 	type Vector3,
 } from "three/webgpu";
-import { float, texture, uniform, vec2 } from "three/tsl";
+import { float, mix, texture, uniform, vec2, vec3 } from "three/tsl";
 import {
 	buildCloudField,
 	buildCloudShade,
@@ -25,6 +25,12 @@ import { WIND } from "./wind.ts";
 
 /** Share of the sun's light that comes through the thickest cloud, and from around it. */
 const LEFT = 0.13;
+/**
+ * What a cloud throws down in place of the sunlight that it takes, in the units of `DAYLIGHT`'s sun: light
+ * of its own pale underside, and from the bright sides of those around it. It is as if it came from where
+ * the sun is, which is near enough, and is cooler than the sun.
+ */
+const FROM_CLOUDS = [1.75, 1.95, 2.35] as const;
 /** How far the sun can move, as a distance between unit vectors, before its shadows are worked out again. */
 const MOVED = 0.01;
 
@@ -121,6 +127,11 @@ export class CloudShade {
 			.level(float(0))
 			.g.mul(LEFT - 1)
 			.add(1);
+	}
+
+	/** The sun's light where `clear` of it, as `sunlight` has it, gets past the clouds, and theirs in place of the rest. */
+	beneath(sun: Node<"vec3">, clear: Node<"float">): Node<"vec3"> {
+		return mix(vec3(...FROM_CLOUDS), sun, clear);
 	}
 
 	/** How deep in a cloud a place is, 0 to 1, by metres east, north and above datum. */

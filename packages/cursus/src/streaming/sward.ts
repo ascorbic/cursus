@@ -66,6 +66,9 @@ export interface Pattern<T> {
 	scraped: T;
 	/** Rank tufts a metre or less across, such as cattle leave around their dung. */
 	tufts: T;
+	/** Metres that the stripes of a mower are off a straight line, and how far a ley has any, 0 to 1. */
+	sweep: T;
+	mown: T;
 }
 
 /** What the channels of the sheet are for, and how much of each is from the fine reading. */
@@ -95,7 +98,10 @@ export function patternOf<T>(
 		drift: m.keep(both(2, FINE_SHARE.drift)),
 		other: m.keep(both(3, FINE_SHARE.other)),
 		scraped: m.keep(m.add(worn, m.mul(m.mul(run, 0.7), m.add(m.mul(worn, -1), 1)))),
-		tufts: m.keep(m.mul(m.ramp(0.74, 0.9, close[3]), m.ramp(0.25, 0.6, fine[1]))),
+		// With no edge of their own: from the air a sharp one is a spot of paint.
+		tufts: m.keep(m.mul(m.ramp(0.62, 1, close[3]), m.ramp(0.25, 0.6, fine[1]))),
+		sweep: m.keep(m.add(m.mul(m.add(broad[0], -0.5), 16), m.mul(m.add(fine[1], -0.5), 4))),
+		mown: m.keep(m.ramp(0.6, 0.78, broad[1])),
 	};
 }
 
@@ -173,8 +179,8 @@ export const SWARD_COLOURS = {
 	/** Shift of the rank tufts in a pasture. */
 	rank: [0.6, 0.74, 0.55],
 	/** Shifts of a ley where the mower went one way and where it came back. */
-	swath: [1.13, 1.1, 1.08],
-	swathBack: [0.88, 0.91, 0.9],
+	swath: [1.055, 1.045, 1.035],
+	swathBack: [0.94, 0.958, 0.95],
 	/** Shift of a cereal, which is bluer than grass in May. */
 	cereal: [0.9, 0.95, 1.16],
 	/** Tilled soil on the chalk, which is pale and full of flints. */
@@ -189,7 +195,7 @@ const SHOWS = {
 	cowslip: 0.08,
 	buttercup: 0.07,
 	daisy: 0.07,
-	rank: 0.85,
+	rank: 0.62,
 	tilth: 0.45,
 } as const;
 
@@ -202,6 +208,8 @@ export function swardColour<T>(
 	steep: T,
 	/** Which way the mower went over it, 0 or 1, from `swathAt`. */
 	swath: T,
+	/** How far it is turf, and not a track or a field beside it, by how much its class varies. */
+	turfy: T,
 ): [T, T, T] {
 	const { rough, chalky, flowers, crop } = traits;
 	const C = SWARD_COLOURS;
@@ -225,7 +233,10 @@ export function swardColour<T>(
 	const cereal = m.keep(m.mul(crop, not(flowers)));
 	const rank = m.keep(m.mul(m.mul(pattern.tufts, pastured(m, traits)), SHOWS.rank));
 	// Only a ley is as short as this, and not quite nothing.
-	const ley = m.mul(m.mul(m.ramp(0.02, 0.045, rough), not(m.ramp(0.06, 0.09, rough))), grassy);
+	const ley = m.mul(
+		m.mul(m.ramp(0.02, 0.045, rough), not(m.ramp(0.06, 0.09, rough))),
+		m.mul(grassy, pattern.mown),
+	);
 	const there = m.keep(m.mul(ley, swath));
 	const back = m.keep(m.mul(ley, not(swath)));
 	/** Spring-sown crops have hardly covered the soil, and less in some places than in others. */
@@ -233,7 +244,11 @@ export function swardColour<T>(
 	/** Crops come up a little better in some places than in others. */
 	const stand = m.keep(m.add(m.mul(m.mul(m.add(pattern.tall, -0.5), crop), -0.16), 1));
 	// The map's colours change along a ruled line from one sort of grassland to another, and traits do not.
-	const grassland = m.keep(m.mul(m.ramp(0.12, 0.19, rough), not(m.ramp(0, 0.3, crop))));
+	// Traits are a sample every 2 m, and where they end would be a staircase along the edge of a track,
+	// so how much of it is turf goes by what the map's own colours blend there.
+	const grassland = m.keep(
+		m.mul(m.mul(m.ramp(0.02, 0.14, rough), turfShare(m, turfy)), not(m.ramp(0, 0.3, crop))),
+	);
 	const onChalk = m.keep(m.ramp(0, 0.36, chalky));
 	return ([0, 1, 2] as const).map((n) => {
 		const shift = (colour: Rgb, much: T) => m.mix(m.value(1), m.value(colour[n]), much);
@@ -254,6 +269,11 @@ export function swardColour<T>(
 		c = blend(c, C.tilth, thin);
 		return blend(c, C.scrape, bare);
 	}) as [T, T, T];
+}
+
+/** How much of a place is turf, from how much the ground varies there, as `GROUND_COLOURS` has it. */
+export function turfShare<T>(m: Maths<T>, varies: T): T {
+	return m.ramp(0.45, 1, varies);
 }
 
 /** Which way crops are drilled, as a whole-number direction so that it is exact: about 23 degrees. */
@@ -280,9 +300,10 @@ export function fromTramline(across: number): number {
 	return Math.abs(from - pair / 2);
 }
 
-/** Which way a mower went over a place from `acrossRows`, 0 or 1, and a blurred edge between. */
-export function swathAt(across: number): number {
-	const along = Math.abs(across / SWATH - Math.floor(across / SWATH) - 0.5) * 2;
+/** Which way a mower went over a place from `acrossRows`, 0 or 1, and a blurred edge between. `sweep` is the pattern's. */
+export function swathAt(across: number, sweep = 0): number {
+	const at = (across + sweep) / SWATH;
+	const along = Math.abs(at - Math.floor(at) - 0.5) * 2;
 	return NUMBERS.ramp(0.45, 0.55, along);
 }
 

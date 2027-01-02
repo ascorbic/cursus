@@ -1,6 +1,7 @@
 import {
 	BufferAttribute,
 	BufferGeometry,
+	type DataArrayTexture,
 	DataTexture,
 	DoubleSide,
 	Group,
@@ -40,9 +41,16 @@ import { type CoverData, countWithin, FADE_START } from "../streaming/ground-cov
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { DRAW_ORDER } from "./draw-order.ts";
 import { groundShade } from "./material.ts";
+import {
+	CARD_HALVES,
+	CARDS,
+	createPicturedMaterials,
+	createPicturedModels,
+} from "./pictured-plants.ts";
 import { CORNER_PIXELS, createPlantModels, KITES, SOLID, STIFF } from "./plant-models.ts";
 import { releaseValues } from "./release.ts";
 import { quickShadows } from "./shadow-filters.ts";
+import { lightAfter, type TwoSteps } from "./two-steps.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 import { gustAt, gustFront } from "./wind.ts";
 
@@ -78,9 +86,14 @@ export class CoverRenderer {
 	readonly object = new Group();
 	readonly #cover: CoverStreamer;
 	readonly #terrain: TerrainRenderer;
-	readonly #models: DataTexture = createPlantModels();
+	readonly #models: DataTexture;
 	readonly #origin = uniform(new Vector2());
 	readonly #material: MeshLambertNodeMaterial;
+	/** Lights what `#material` finds to be in front, for plants with pictures. */
+	readonly #lit: MeshLambertNodeMaterial | undefined;
+	/** Pieces that each plant is made of, and the share of the reach beyond which it has half of them. */
+	readonly #pieces: number;
+	readonly #halved: number;
 	readonly #corners: BufferAttribute;
 	readonly #index: BufferAttribute;
 	readonly #meshes = new Map<CoverPatch, PatchMesh>();
@@ -96,21 +109,28 @@ export class CoverRenderer {
 		waiting: 0,
 	};
 
-	constructor(cover: CoverStreamer, terrain: TerrainRenderer, surfaces: DetailSurfaces) {
+	/** Without `pictures`, which are from `buildPlantPictures`, its plants are those of `PLANTS`. */
+	constructor(
+		cover: CoverStreamer,
+		terrain: TerrainRenderer,
+		surfaces: DetailSurfaces,
+		pictures?: DataArrayTexture,
+	) {
 		this.#cover = cover;
 		this.#terrain = terrain;
-		this.#material = createCoverMaterial(
-			this.#models,
-			this.#origin,
-			cover.reach,
-			terrain.viewer,
-			surfaces,
-		);
+		this.#models = pictures ? createPicturedModels() : createPlantModels();
+		const around = [this.#origin, cover.reach, terrain.viewer, surfaces] as const;
+		const made: TwoSteps | undefined =
+			pictures && createPicturedMaterials(this.#models, pictures, ...around);
+		this.#material = made?.depths ?? createCoverMaterial(this.#models, ...around);
+		this.#lit = made?.lit;
+		const pieces = (this.#pieces = pictures ? CARDS : KITES);
+		this.#halved = pictures ? CARD_HALVES.to : HALVES.to;
 		// The place of a corner is looked up by its number.
-		const corners = new Float32Array(KITES * 4 * 3);
+		const corners = new Float32Array(pieces * 4 * 3);
 		const index: number[] = [];
-		for (let k = 0; k < KITES * 4; k++) corners[k * 3] = k;
-		for (let k = 0; k < KITES * 4; k += 4) index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+		for (let k = 0; k < pieces * 4; k++) corners[k * 3] = k;
+		for (let k = 0; k < pieces * 4; k += 4) index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
 		this.#corners = new BufferAttribute(corners, 3);
 		this.#index = new BufferAttribute(new Uint16Array(index), 1);
 		this.object.name = "ground cover";
@@ -126,6 +146,7 @@ export class CoverRenderer {
 		this.#origin.value.set(originEast, originNorth);
 		for (const mesh of this.#fresh) {
 			mesh.frustumCulled = true;
+			for (const lit of mesh.children) lit.frustumCulled = true;
 			// The GPU has a copy now.
 			for (const name of NAMES) {
 				releaseValues(mesh.geometry.getAttribute(name) as BufferAttribute);
@@ -165,17 +186,18 @@ export class CoverRenderer {
 			const { spacing } = this.#terrain;
 			position.set(patch.i * spacing - originEast, 0, originNorth - patch.j * spacing);
 			if (!mesh.visible) continue;
-			const kites = away >= HALVES.to ? KITES / 2 : KITES;
-			geometry.setDrawRange(0, kites * 6);
+			const pieces = away >= this.#halved ? this.#pieces / 2 : this.#pieces;
+			geometry.setDrawRange(0, pieces * 6);
 			stats.shown++;
 			stats.submitted += geometry.instanceCount;
-			stats.triangles += geometry.instanceCount * kites * 2;
+			stats.triangles += geometry.instanceCount * pieces * 2;
 		}
 	}
 
 	dispose(): void {
 		for (const [patch, mesh] of this.#meshes) this.#drop(patch, mesh);
 		this.#material.dispose();
+		this.#lit?.dispose();
 		this.#models.dispose();
 	}
 
@@ -201,7 +223,13 @@ export class CoverRenderer {
 		mesh.frustumCulled = false;
 		// They cast none: there are too many, and the ground has their shade in its texture.
 		mesh.receiveShadow = true;
-		mesh.renderOrder = DRAW_ORDER.plants;
+		mesh.renderOrder = this.#lit ? DRAW_ORDER.bushes : DRAW_ORDER.plants;
+		if (this.#lit) {
+			const lit = lightAfter(mesh, this.#lit);
+			lit.userData = mesh.userData;
+			// It uses more of the values than `mesh` does, and has to send those before they are let go.
+			lit.frustumCulled = false;
+		}
 		this.#fresh.push(mesh);
 		this.object.add(mesh);
 		this.#count(mesh, 1);

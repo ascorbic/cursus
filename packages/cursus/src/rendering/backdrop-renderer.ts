@@ -297,7 +297,13 @@ export class BackdropRenderer {
 			detail
 				.ground((offset, separate, noise) => {
 					const ground = cover(shape, offset).toVar();
-					return groundShade(separate(ground.rgb), ground.a, place, normal.y, noise ?? true);
+					return groundShade(
+						separate(ground.rgb, ground.a),
+						ground.a,
+						place,
+						normal.y,
+						noise ?? true,
+					);
 				}, normal)
 				.light(material);
 		} else {

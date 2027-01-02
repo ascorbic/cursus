@@ -11,6 +11,7 @@ import {
 	type CoverLayer,
 	PATCH,
 	PATCH_MARGIN,
+	PICTURED_PATCH,
 	type Setting,
 	SHRUB_PATCH,
 } from "./ground-cover.ts";
@@ -100,7 +101,12 @@ export class CoverStreamer {
 		this.#options = options;
 		this.reach = options.reach;
 		const { layer = "grass" } = options;
-		this.patch = { grass: PATCH, clumps: CLUMP_PATCH, shrubs: SHRUB_PATCH }[layer];
+		this.patch = {
+			grass: PATCH,
+			clumps: CLUMP_PATCH,
+			pictured: PICTURED_PATCH,
+			shrubs: SHRUB_PATCH,
+		}[layer];
 		this.#table = coverTable(fullManifest(options.streamer.world)?.classes.table ?? {});
 	}
 

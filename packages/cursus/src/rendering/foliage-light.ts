@@ -4,7 +4,7 @@ import {
 	type NodeBuilder,
 	PhongLightingModel,
 } from "three/webgpu";
-import { diffuseColor, normalView, vec3 } from "three/tsl";
+import { diffuseColor, mix, normalView, vec3 } from "three/tsl";
 import { quickShadows } from "./shadow-filters.ts";
 
 /** Share of the sun's light that leaves let through, which comes out yellower than what they throw back. */
@@ -15,6 +15,11 @@ const THROUGH = vec3(0.34, 0.33, 0.1);
  * green. A bush has some, and a tree's crown, which is leaves all the way through, has more.
  */
 const AMONG = { bush: vec3(1.45, 1.75, 1.1), tree: vec3(2.15, 2.75, 1.45) } as const;
+/**
+ * The same for the bark in there. It has as much of it, but far less of its colour: most of what gets
+ * down to a trunk comes between the leaves, and off the brown floor.
+ */
+const ON_BARK = vec3(2.25, 2.05, 1.5);
 
 interface DirectLight {
 	lightDirection: Node<"vec3">;
@@ -52,8 +57,11 @@ export class FoliageMaterial extends MeshLambertNodeMaterial {
 	override contextNode = quickShadows();
 	/** What its leaves are on. */
 	on: keyof typeof AMONG = "bush";
+	/** How far a pixel is bark and not a leaf, 0 to 1. */
+	barkNode: Node<"float"> | undefined;
 
 	override setupLightingModel(): PhongLightingModel {
-		return new FoliageLighting(AMONG[this.on]);
+		const among = AMONG[this.on];
+		return new FoliageLighting(this.barkNode ? mix(among, ON_BARK, this.barkNode) : among);
 	}
 }

@@ -36,6 +36,7 @@ import { type BarrierPlan, isGarden, planBarriers } from "./hedge-styles.ts";
 import { buildHouseMesh, type HouseMeshData } from "./house-mesh.ts";
 import { buildHouseTextures } from "./house-textures.ts";
 import { buildPlainRoads, type PlainRoadInput, type RoadMeshData } from "./road-mesh.ts";
+import { buildPlantPictures } from "./plant-pictures.ts";
 import { buildSoftStones, type SoftStoneData } from "./soft-stones.ts";
 import { buildSolidMesh, type SolidMeshData } from "./solid-mesh.ts";
 import { buildContact, type ContactInput } from "./stone-contact.ts";
@@ -101,6 +102,7 @@ export interface TerrainJobs {
 	contact: { input: ContactInput; output: Uint8Array<ArrayBuffer> };
 	"detail-textures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
 	traits: { input: TraitPictureInput; output: Uint8Array<ArrayBuffer> };
+	"plant-pictures": { input: { size: number }; output: Uint8Array<ArrayBuffer> };
 	"sward-sheet": { input: undefined; output: Uint8Array<ArrayBuffer> };
 	"tree-kit": { input: TreeKitInput; output: TreeKit };
 	"tree-layout": { input: TreeLayoutInput; output: TreeLayout | undefined };
@@ -233,6 +235,10 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		}
 		case "detail-textures": {
 			const output = buildDetailTextures(job.input.size);
+			return { output, transfer: [output.buffer] };
+		}
+		case "plant-pictures": {
+			const output = buildPlantPictures(job.input.size);
 			return { output, transfer: [output.buffer] };
 		}
 		case "traits": {

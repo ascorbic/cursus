@@ -225,7 +225,7 @@ function relief(
 	})();
 }
 
-function createMaterial(): MeshLambertNodeMaterial {
+function createMaterial(): FoliageMaterial {
 	const material = new FoliageMaterial({ side: DoubleSide });
 	material.on = "tree";
 	// Soft edges to leaves, from the samples that there are at every pixel anyway.
@@ -447,6 +447,7 @@ function createTreeMeshMaterial(
 	// A spray seen from its edge would be a streak of stretched leaves.
 	const flat = cross(dFdx(positionView), dFdy(positionView)).normalize();
 	const turnedAway = abs(flat.dot(positionView.normalize()));
+	material.barkNode = select(isBark, float(1), seen.z);
 	material.opacityNode = select(isBark, 1, seen.w.mul(smoothstep(0.18, 0.5, turnedAway)));
 	const round = varying(transformNormalToView(outward));
 	material.normalNode = relief(round, isBark, at.xy, seen);
@@ -611,6 +612,7 @@ export function createTreeCardMaterial(
 		const covered = mix(bark.xyz, IVY, climbed);
 		return treeColour(seen.xyz, tint.xyz, flowering(at, tint.w), covered);
 	})();
+	material.barkNode = seen.z;
 	material.opacityNode = seen.w;
 	material.alphaTestNode = float(0.22);
 	const bent = sample(normals).xyz.mul(2).sub(1).toVar();

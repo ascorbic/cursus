@@ -14,6 +14,15 @@ export interface DetailTier {
 		/** Share of them to have, 0 to 1. */
 		density: number;
 	};
+	/** Plants that are cards with a picture, such as rape: see `PICTURED`. */
+	pictured: {
+		/** Metres to the furthest. They thin out all the way. */
+		reach: number;
+		/** Share of them to have, 0 to 1. */
+		density: number;
+		/** Pixels along a side of each picture. */
+		textureSize: number;
+	};
 	/** Bushes, and what grows beneath trees. */
 	shrubs: {
 		/** Metres to the furthest. They thin out from a seventh of that. */
@@ -74,6 +83,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		reach: 20,
 		density: 0.27,
 		clumps: { reach: 90, density: 0.26 },
+		pictured: { reach: 50, density: 0.6, textureSize: 256 },
 		shrubs: { reach: 45, density: 0.4 },
 		textureSize: 256,
 		anisotropy: 2,
@@ -89,6 +99,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		reach: 45,
 		density: 1,
 		clumps: { reach: 200, density: 1 },
+		pictured: { reach: 110, density: 1, textureSize: 512 },
 		shrubs: { reach: 95, density: 0.9 },
 		textureSize: 512,
 		anisotropy: 8,

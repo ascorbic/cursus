@@ -1,5 +1,6 @@
 import { tileLayout } from "../data/tile.ts";
 import { readGroundWindow } from "./ground-window.ts";
+import { smoothScatter } from "./scatter.ts";
 import { NUMBERS } from "./sward.ts";
 import type { TileStreamer } from "./tile-streamer.ts";
 
@@ -13,6 +14,8 @@ export interface Relief {
 	mound: number;
 	/** How far it is a ditch or the foot of a bank, 0 to 1. */
 	ditch: number;
+	/** How far it is the sharp top or the side of a heap a few metres across, such as of spoil, 0 to 1. */
+	heap: number;
 	/** How far it is too steep to plough, whatever the crop map says is grown there, 0 to 1. */
 	bank: number;
 }
@@ -22,7 +25,11 @@ export const RELIEF_LEVEL = 1;
 /** Samples of that level from a place to those that it is compared with, and so how many are needed around one. */
 export const RELIEF_REACH = 5;
 /** Metres that a place is above or below those around it, where it starts to count and where it is all there is. */
-const STANDS = { mound: [0.1, 0.5], ditch: [0.08, 0.4] } as const;
+const STANDS = { mound: [0.1, 0.5], ditch: [0.12, 0.6] } as const;
+/** The same for a heap, against a ring of fewer samples. No barrow is as sharp: 2.5 m of one over 12 m is 0.3 m here. */
+const HEAP = { reach: 2, stands: [0.4, 0.75] } as const;
+/** Metres across the breaks in the lush grass of a ditch, which has silted up unevenly, and how much is left in one. */
+const BREAKS = { across: 7, left: 0.15 } as const;
 /** Rise over run of a bank that is too steep to cut. Little natural ground here is as steep. */
 const BANK = [0.2, 0.42] as const;
 const UNPLOUGHED = [0.34, 0.5] as const;
@@ -69,7 +76,7 @@ export function reliefWindow(
 	return { i, j, size, samples, scale, noData, metres: grid.step(RELIEF_LEVEL) * grid.spacing };
 }
 
-const LEVEL_GROUND: Relief = { mound: 0, ditch: 0, bank: 0 };
+const LEVEL_GROUND: Relief = { mound: 0, ditch: 0, heap: 0, bank: 0 };
 
 /** The relief at a sample of a window. At its edges the nearest samples stand in for those beyond. */
 export function reliefAt(window: ReliefWindow, x: number, y: number): Relief {
@@ -88,12 +95,31 @@ export function reliefAt(window: ReliefWindow, x: number, y: number): Relief {
 	if (beside.includes(noData)) return LEVEL_GROUND;
 	const above = (here - around / (AROUND.length * 2)) * scale;
 	const steep = (Math.hypot(beside[0] - beside[1], beside[2] - beside[3]) * scale) / (2 * metres);
-	const ditch = NUMBERS.ramp(...STANDS.ditch, -above);
+	const [u, v] = [
+		((window.i + x) * metres) / BREAKS.across,
+		((window.j + y) * metres) / BREAKS.across,
+	];
+	const whole = NUMBERS.ramp(0.3, 0.7, smoothScatter(u, v, 110));
+	const ditch = NUMBERS.ramp(...STANDS.ditch, -above) * (BREAKS.left + (1 - BREAKS.left) * whole);
+	const near = [
+		read(x + HEAP.reach, y),
+		read(x - HEAP.reach, y),
+		read(x, y + HEAP.reach),
+		read(x, y - HEAP.reach),
+	];
+	const sharp = near.includes(noData)
+		? 0
+		: (here - near.reduce((sum, each) => sum + each, 0) / near.length) * scale;
 	const mound = Math.max(
 		NUMBERS.ramp(...STANDS.mound, above),
 		NUMBERS.ramp(...BANK, steep) * (1 - ditch),
 	);
-	return { mound, ditch, bank: NUMBERS.ramp(...UNPLOUGHED, steep) };
+	return {
+		mound,
+		ditch,
+		heap: NUMBERS.ramp(...HEAP.stands, sharp),
+		bank: NUMBERS.ramp(...UNPLOUGHED, steep),
+	};
 }
 
 /** The relief anywhere on the lattice, blended between the samples of a window. */
@@ -108,11 +134,12 @@ export function reliefBetween(window: ReliefWindow, east: number, north: number)
 		[reliefAt(window, a, b + 1), (1 - u) * v],
 		[reliefAt(window, a + 1, b + 1), u * v],
 	] as const;
-	let [mound, ditch, bank] = [0, 0, 0];
+	let [mound, ditch, heap, bank] = [0, 0, 0, 0];
 	for (const [relief, share] of corners) {
 		mound += relief.mound * share;
 		ditch += relief.ditch * share;
+		heap += relief.heap * share;
 		bank += relief.bank * share;
 	}
-	return { mound, ditch, bank };
+	return { mound, ditch, heap, bank };
 }
