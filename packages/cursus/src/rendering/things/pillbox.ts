@@ -35,6 +35,7 @@ export const pillbox = defineForm<PillboxModel>({
 	classes: ["bunker"],
 	near: 110,
 	reach: 1800,
+	material: "concrete",
 	model: (thing) => ({
 		wide: Math.round(halfOf(thing) * 20),
 		high: Math.round(highOf(thing) * 10),

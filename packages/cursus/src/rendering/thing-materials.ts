@@ -18,8 +18,12 @@ import {
 	vec3,
 	vec4,
 } from "three/tsl";
+import {
+	createConcreteMaterial,
+	createFlagMaterial,
+	createHulkMaterial,
+} from "./range-materials.ts";
 import { seeThrough } from "./see-through.ts";
-import { createFlagMaterial, createHulkMaterial } from "./range-materials.ts";
 import { FINISH, type Finish, THICKNESS } from "./things/shape.ts";
 
 export interface ThingUniforms {
@@ -214,6 +218,7 @@ export function createThingMaterials(
 		solid: createThingMaterial(uniforms),
 		lattice: createLatticeMaterial(uniforms),
 		hulk: createHulkMaterial(uniforms),
+		concrete: createConcreteMaterial(uniforms),
 		flag: createFlagMaterial(uniforms),
 	};
 }

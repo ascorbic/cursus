@@ -108,6 +108,19 @@ export function createHulkMaterial(uniforms: ThingUniforms): MeshLambertNodeMate
 	return material;
 }
 
+/** Concrete for what is metres across, on which the marks of a post would be far too small. */
+export function createConcreteMaterial(uniforms: ThingUniforms): MeshLambertNodeMaterial {
+	const { material, tint, own, at, distance } = startThing(uniforms);
+	const close = smoothstep(60, 12, distance);
+	// Streaks down its sides, and the broad stains of years.
+	const streaks = noise(vec3(at.x.mul(5), at.y.mul(0.6), at.z.mul(5)).add(own));
+	const stains = noise(at.mul(0.7).add(own));
+	material.colorNode = concrete(tint, at.mul(0.55), own, close)
+		.mul(streaks.mul(0.3).add(0.82))
+		.mul(stains.mul(0.35).add(0.8));
+	return material;
+}
+
 /** Metres from one wave along a flag to the next, and waves a second. */
 const WAVE = { long: 1.05, rate: 1.35 } as const;
 
@@ -128,7 +141,7 @@ export function createFlagMaterial(uniforms: ThingUniforms): MeshLambertNodeMate
 		.add(placed.own)
 		.mul(2 * Math.PI);
 	// It is held along the pole, and swings further the further out it is.
-	const swing = smoothstep(0, 1.4, out).mul(0.15).mul(wind);
+	const swing = smoothstep(0, 1.2, out).mul(0.19).mul(wind);
 	const wave = sin(phase)
 		.add(sin(phase.mul(1.83).add(1.3)).mul(0.35))
 		.mul(swing);
