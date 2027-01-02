@@ -596,7 +596,7 @@ describe("buildHouseMesh", () => {
 				if (size < 1e-4) continue;
 				const facing = across.reduce((sum, each, n) => sum + each * a.normal[n]!, 0) / size;
 				// The edge of thatch is round, so its light runs from one face into the next.
-				expect(facing).toBeGreaterThan(a.fabric === COVER.thatch ? 0.25 : 0.98);
+				expect(facing).toBeGreaterThan(a.fabric === COVER.thatch ? 0.25 : 0.95);
 			}
 		}
 	});

@@ -343,6 +343,8 @@ export function addChimneys(
 	part: RoofPart,
 	/** Where one home ends and the next starts, along the ridge from the middle of the part. */
 	parties: readonly number[],
+	/** How high the roof is over a place, where that is not what its slopes say. */
+	surface?: (at: Position) => number,
 ): void {
 	if (!dress.chimney || (part.form !== "gabled" && part.form !== "hipped")) return;
 	const [x, y] = part.along;
@@ -361,7 +363,11 @@ export function addChimneys(
 	const at = (salt: number) => chance(building.id, salt);
 	const side = at(7) < 0.5 ? -1 : 1;
 	let places: number[];
-	if (parties.length > 0) {
+	const isCentral =
+		building.details.includes("central_chimney") ||
+		(dress.cover === "thatch" && !building.details.includes("gable_chimney") && at(14) < 0.45);
+	if (isCentral && parties.length === 0) places = [side * reach * 0.12];
+	else if (parties.length > 0) {
 		places = parties.filter((each) => Math.abs(each) <= reach);
 		if (dress.age === "old" && parties.length % 2 === 0) places.push(side * reach);
 	} else if (dress.age !== "old") {
@@ -381,13 +387,16 @@ export function addChimneys(
 		if (!ends.every(([a, b]) => inPolygon(outline, a, b))) continue;
 		const frame = frameAt(centre, [-y, x], building.base);
 		const [a, b] = [size.along / 2, size.across / 2];
-		const top = part.ridge + size.above + Math.round(at(11) * 20);
+		// Well clear of straw, which a spark would set alight.
+		const clear = dress.cover === "thatch" ? 38 : 0;
+		const under = surface ? Math.min(surface(centre), ...ends.map(surface)) : part.ridge;
+		const top = (surface?.(centre) ?? part.ridge) + size.above + clear + Math.round(at(11) * 20);
 		into.set(
 			WALL.brick,
 			dress.wall === "brick" ? dress.wallTint : tintOf("brick", "red")!,
 			TIMBER.pale,
 		);
-		addBox(into, frame, [-a, -b, part.ridge - BELOW], [a, b, top - 22], { back: true });
+		addBox(into, frame, [-a, -b, under - BELOW], [a, b, top - 22], { back: true });
 		// Two courses that stand out, which every stack of brick has.
 		addBox(into, frame, [-a - 5, -b - 5, top - 24], [a + 5, b + 5, top], {
 			back: true,

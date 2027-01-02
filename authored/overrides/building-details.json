@@ -76,7 +76,7 @@
 			"feature": "f_070e8de37b8d6e47",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney,porch"
+				"attrs.details": "chimney,gable_chimney,half_hipped,porch"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 1111549277653506, 1001972111430573 (2025-03-26)."
@@ -121,7 +121,7 @@
 			"feature": "f_0ce8d38c526a0ebc",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "central_chimney,chimney,dark_thatch,gothic_windows,hipped,hood"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 29885452394387375, 1051796850091853 (2025-02-22, 2025-03-26)."
@@ -211,7 +211,7 @@
 			"feature": "f_1a60860b82be7516",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "chimney,dark_thatch,hipped"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 923904475123437 (2020-01-22)."
@@ -445,7 +445,7 @@
 			"feature": "f_3a26eca972113b6d",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "chimney,gable_chimney,half_hipped"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 1934917517181948, 969175862078740 (2025-10-12, 2026-07-04)."
@@ -463,7 +463,7 @@
 			"feature": "f_3b28c49eb532a2b2",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney,porch"
+				"attrs.details": "chimney,gable_chimney,gabled,porch"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 569515312817860, 24030745473181728 (2025-02-22, 2025-03-26)."
@@ -575,6 +575,15 @@
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 462957621674002, 1330102547495870 (2020-09-05, 2022-04-03)."
+		},
+		{
+			"feature": "f_47dc3ab9b1c72536",
+			"version": "observed",
+			"set": {
+				"attrs.details": "half_hipped"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 645816331156523, 1161015849313673 (2025-02-22, 2025-10-12)."
 		},
 		{
 			"feature": "f_481e923906e45ab3",
@@ -733,7 +742,7 @@
 			"feature": "f_5865a17cec04fb2e",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "chimney,half_hipped"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 507243982068500, 493363687155921 (2025-02-22)."
@@ -913,7 +922,7 @@
 			"feature": "f_79be71932bb06e3a",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "chimney,gabled"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 958497209702773, 650620824231988 (2025-03-26)."
@@ -1066,7 +1075,7 @@
 			"feature": "f_93199f3a01461558",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "chimney,half_hipped"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 2345066446026476, 1187251426255195 (2025-03-26, 2026-07-04)."
@@ -1093,7 +1102,7 @@
 			"feature": "f_967e0d550fb045c7",
 			"version": "observed",
 			"set": {
-				"attrs.details": "bay_window,chimney"
+				"attrs.details": "bay_window,chimney,dark_thatch,half_hipped"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 535620829644752, 3928058027329734 (2025-03-26, 2026-07-04)."
@@ -1156,7 +1165,7 @@
 			"feature": "f_9c8073d03575e18c",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney,porch"
+				"attrs.details": "chimney,gabled,porch"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 680858024515937, 1164246798211787 (2025-03-26)."
@@ -1450,6 +1459,15 @@
 			"note": "Seen in Mapillary 1964449544083841, 1859436538212303 (2025-03-26)."
 		},
 		{
+			"feature": "f_bf8790ce547a0aa7",
+			"version": "observed",
+			"set": {
+				"attrs.details": "hipped"
+			},
+			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
+			"note": "Seen in Mapillary 1404887470502111 (2025-02-22)."
+		},
+		{
 			"feature": "f_c07f97d3b4a28d36",
 			"version": "observed",
 			"set": {
@@ -1462,7 +1480,7 @@
 			"feature": "f_c0a245e90f6588d5",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "chimney,dark_thatch,half_hipped"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 1177179171079253, 1341254887058743 (2025-02-22)."
@@ -1660,7 +1678,7 @@
 			"feature": "f_d90b756592c72195",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "chimney,dark_thatch,gable_chimney,gabled"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 1013208384110313, 966056272305326 (2025-03-26)."
@@ -1741,7 +1759,7 @@
 			"feature": "f_e26b52d3917e427b",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "chimney,half_hipped"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 938582290235735, 1157617874666394 (2020-01-22, 2020-01-25)."
@@ -1822,7 +1840,7 @@
 			"feature": "f_ec13d601bf324d14",
 			"version": "observed",
 			"set": {
-				"attrs.details": "chimney"
+				"attrs.details": "chimney,gabled"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 509946615518315 (2025-03-26)."
@@ -1921,7 +1939,7 @@
 			"feature": "f_f2d8679a3505652e",
 			"version": "observed",
 			"set": {
-				"attrs.details": "bay_window,chimney"
+				"attrs.details": "bay_window,chimney,gabled"
 			},
 			"digest": "5b5c8e9c947e7cdaafe9ec566bb3f2c461d5309b4f9375e01d14cca212dac13f",
 			"note": "Seen in Mapillary 1798179061229761, 1592838395834609 (2026-09-12)."

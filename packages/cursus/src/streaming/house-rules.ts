@@ -93,6 +93,8 @@ export const OPENING = {
 	steel: 13,
 	/** Slats at the top of a tower. */
 	belfry: 14,
+	/** Narrow and pointed, with a lattice, as on a lodge. */
+	gothic: 15,
 } as const;
 
 export type HouseKind =
@@ -623,12 +625,21 @@ function adorn(building: BuildingRecord, kind: HouseKind, dress: Dress): Partial
 	if (kind !== "house" || useSource === "seen" || wallSource === "seen") return some;
 	// Nobody has looked, so anything that is likely may be there.
 	const old = dress.age === "old";
-	if (at(21) < (old ? 0.24 : 0.2)) {
+	if (at(21) < (dress.cover === "thatch" ? 0.45 : old ? 0.24 : 0.2)) {
 		some.porch = at(22) < (old ? 0.45 : 0.6) ? "hood" : at(22) < 0.8 ? "gabled" : "enclosed";
 	}
 	if (at(23) < (dress.age === "recent" ? 0.1 : 0.06)) some.bayWindow = true;
 	if (old && at(24) < 0.1) some.dormers = true;
 	return some;
+}
+
+/** How old the straw of a roof is, as the tint that the material has for it: new, grey or dark. */
+function strawOf({ id, details }: BuildingRecord): number {
+	const within = chance(id, 53);
+	if (details.includes("new_thatch")) return 0.1 * within;
+	if (details.includes("dark_thatch")) return 0.86 + 0.13 * within;
+	// It is golden for a few years out of the thirty that it lasts.
+	return within < 0.1 ? within : 0.2 + 0.75 * chance(id, 54);
 }
 
 /** Says how each building of a chunk is to look, in the same order. */
@@ -753,8 +764,17 @@ export function dressBuildings(
 			};
 			// Boards that somebody saw are as little painted as those of a guess.
 			if (kind === "outbuilding" && wall === "weatherboard") whole.paleTrim = false;
+			if (whole.cover === "thatch" && kind === "house") {
+				// Under that much roof there is a second floor, if anybody could stand up in it.
+				if (building.storeys === null && own.ridge > 5.8) whole.storeys = 2;
+				whole.roomsInRoof = false;
+				whole.age = "old";
+				whole.estate = false;
+				whole.chimney = true;
+			}
 			Object.assign(whole, adorn(building, kind, whole));
 			whole.homes = homesOf(building, kind, own, whole);
+			if (whole.cover === "thatch") whole.coverTint = strawOf(building);
 			dresses[k] = whole;
 		}
 	}

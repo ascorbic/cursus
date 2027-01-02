@@ -326,12 +326,27 @@ export function createHouseMaterial(
 				bump.assign(0.8);
 				If(is(COVER.thatch), () => {
 					// It goes grey in a few years, unevenly.
-					const straw = among(tint, "#756a55", "#6a6254", "#80735a", "#6e6657");
+					const straw = among(tint, "#93825c", "#7d725c", "#6b6253", "#585145", "#48423a");
 					face.assign(
 						mix(straw, MOSS, near.w.mul(0.22).mul(away))
 							.mul(light.mul(0.8).add(1))
 							.mul(stain.mul(0.35).add(1)),
 					);
+					// Wire netting, which only shows from close to.
+					const knot = smoothstep(0.02, 0.006, fwidth(v)).mul(0.1);
+					const wire = (sign: number) =>
+						smoothstep(
+							0.004,
+							0,
+							abs(
+								fract(u.mul(0.7).add(v.mul(sign)).div(0.045))
+									.sub(0.5)
+									.mul(0.045),
+							),
+						);
+					face.mulAssign(wire(1).max(wire(-1)).mul(knot).oneMinus());
+					// The cut ends beneath are in their own shadow, and damp.
+					face.mulAssign(smoothstep(0.35, -0.5, normal.y).mul(0.55).oneMinus());
 					bump.assign(0.5);
 				})
 					.ElseIf(is(COVER.metal), () => {
@@ -412,6 +427,7 @@ export function createHouseMaterial(
 				const isCaravan = isKind(OPENING.caravan).toVar();
 				const isBelfry = isKind(OPENING.belfry).toVar();
 				const isSteel = isKind(OPENING.steel).toVar();
+				const isGothic = isKind(OPENING.gothic).toVar();
 				/** The only one in its wall, which for a church is the great one over the altar. */
 				const isAlone = bays.lessThan(1.5).toVar();
 				// Only the ground floor of a shop has shop windows.
@@ -446,7 +462,11 @@ export function createHouseMaterial(
 										select(
 											isBelfry.or(isSash).or(isRound),
 											float(0.46),
-											select(isKind(OPENING.small), float(0.34), float(0.5)),
+											select(
+												isGothic,
+												float(0.31),
+												select(isKind(OPENING.small), float(0.34), float(0.5)),
+											),
 										),
 									),
 								),
@@ -506,7 +526,7 @@ export function createHouseMaterial(
 					.and(isPlain.or(isSteel).and(isDoor.not()).not())
 					// A small window at the end of a house lights the stairs, at the top of them.
 					.and(isKind(OPENING.small).and(opening.z.greaterThan(1.5)).and(level.lessThan(0.5)).not())
-					.and(isKind(OPENING.cottage).and(isDoor.not()).and(random.lessThan(0.13)).not());
+					.and(isKind(OPENING.cottage).and(isDoor.not()).and(random.lessThan(0.07)).not());
 				// A church's come to a point.
 				const point = y
 					.sub(head.sub(half.mul(1.7)))
@@ -514,7 +534,7 @@ export function createHouseMaterial(
 					.mul(0.55);
 				const aside = abs(x)
 					.sub(half)
-					.add(select(isChurch.or(isBelfry).and(isDoor.not()), point, float(0)))
+					.add(select(isChurch.or(isBelfry).or(isGothic).and(isDoor.not()), point, float(0)))
 					.add(
 						// The head of a round one is half a circle.
 						select(
@@ -589,6 +609,15 @@ export function createHouseMaterial(
 				const casement = bar(x, 0.045).max(
 					bar(up.sub(0.62).mul(tall), 0.013).mul(select(shade.lessThan(0.5), float(1), float(0))),
 				);
+				// Small panes set cornerwise in lead, either side of a bar.
+				const lead = (sign: number) =>
+					bar(
+						fract(x.add(y.mul(0.62 * sign)).div(0.15))
+							.sub(0.5)
+							.mul(0.15),
+						0.006,
+					).mul(0.55);
+				const lattice = bar(x, 0.026).max(lead(1)).max(lead(-1));
 				const panes = select(
 					isShop,
 					bar(fract(x.div(half)).sub(0.5).mul(half), 0.022).max(bar(y.sub(head.sub(0.42)), 0.022)),
@@ -599,8 +628,8 @@ export function createHouseMaterial(
 							isChurch,
 							mullions,
 							select(
-								isSash.or(isRound),
-								grid,
+								isSash.or(isRound).or(isGothic),
+								select(isGothic, lattice, grid),
 								select(
 									shade.lessThan(0.62),
 									casement,

@@ -16,6 +16,18 @@ import {
 import { postCorners, postsOf } from "./canopy-posts.ts";
 import { polygonDistance, ringArea, segmentDistance } from "./polygon.ts";
 import { Builder, frameAt } from "./house-builder.ts";
+import {
+	addThatch,
+	addThatchHood,
+	DEEP,
+	endOf,
+	makeThatch,
+	thatchedParts,
+	thatchOver,
+	type Thatch,
+	type ThatchSide,
+	UPPER,
+} from "./thatch.ts";
 import { BLANK, type Openings } from "./house-openings.ts";
 import {
 	addBattlements,
@@ -226,6 +238,194 @@ function hasLowEaves(house: House, part: RoofPart): boolean {
 	);
 }
 
+/** Whether a part of a building is under thatch. Low wings of a cottage mostly are not. */
+function isThatched({ dress, building }: House, part: RoofPart, which: number): boolean {
+	if (dress.cover !== "thatch" || building.open || part.rings.length !== 1) return false;
+	return which === 0 || (part.form !== "flat" && part.ridge - part.eaves >= 0.7 * part.reach);
+}
+
+/** How a wing that is not under the thatch of its house is covered. */
+const wingOf = (house: House, part: RoofPart): House =>
+	house.dress.cover !== "thatch"
+		? house
+		: {
+				...house,
+				dress: { ...house.dress, cover: part.form === "flat" ? "felt" : "brown_tile" },
+			};
+
+/** Centimetres that the corners of old rendered walls are rounded by. */
+const ROUND = 34;
+
+/** The thatch over a part, and the stretches of wall beneath it with their windows. */
+function thatchOf(
+	house: House,
+	part: RoofPart,
+	which: number,
+	edges: readonly Edge[],
+	front?: Edge,
+) {
+	const { building, dress } = house;
+	const isHut = dress.kind === "hut";
+	const isSoft = dress.wall === "render" || dress.wall === "daub";
+	const end = isHut ? "hip" : endOf(building, part, part.form === "hipped");
+	const under = part.eaves - DEEP;
+	const upper = which === 0 && dress.kind !== "hut" && dress.storeys > 1;
+	// How far the thatch has to lift for a window beneath it, and a little even where it need not.
+	const high = upper ? Math.min(175, Math.max(7, UPPER - under)) : 0;
+	const lift = { high, half: 96 + high * 0.4 };
+	const sides: ThatchSide[] = [];
+	const walls: { stretch: Stretch; openings: Openings }[] = [];
+	for (const [k, edge] of edges.entries()) {
+		if (edge.length < 2) continue;
+		const beside = edges[(k || edges.length) - 1]!;
+		const next = edges[(k + 1) % edges.length]!;
+		const isCorner = (one: Edge, other: Edge) =>
+			isSoft &&
+			one.beside === "open" &&
+			other.beside === "open" &&
+			one.length > 150 &&
+			other.length > 150 &&
+			one.out[0] * other.out[1] - one.out[1] * other.out[0] > 0.5;
+		const [cutFrom, cutTo] = [isCorner(beside, edge) ? ROUND : 0, isCorner(edge, next) ? ROUND : 0];
+		const wall: Edge = {
+			...edge,
+			from: between(edge.from, edge.to, cutFrom / edge.length),
+			to: between(edge.from, edge.to, 1 - cutTo / edge.length),
+			length: edge.length - cutFrom - cutTo,
+		};
+		const lifts: number[] = [];
+		for (const stretch of stretchesOf(house, part, wall, edge === front)) {
+			let openings = openingsOf(house, part, stretch);
+			if (upper && openings.bays > 0) {
+				// The floor above is as high as the top of the thatch's lift, less what the thatch takes.
+				const storey = Math.min(300, (under + high) / 2);
+				openings = {
+					...openings,
+					storeys: edge.end && end !== "hip" ? 2 : openings.storeys,
+					storey,
+				};
+				const first = Math.hypot(stretch.from[0] - edge.from[0], stretch.from[1] - edge.from[1]);
+				if (openings.storeys > 1 && (!edge.end || end === "hip")) {
+					for (let n = 0; n < openings.bays; n++) {
+						lifts.push(first + ((n + 0.5) * stretch.length) / openings.bays);
+					}
+				}
+			}
+			walls.push({ stretch, openings });
+		}
+		const isOpen = edge.beside === "open";
+		// A house next door, or the rest of this one, has the roof go on level to it.
+		const start =
+			!edge.end || part.form === "conical" ? 0 : isOpen ? STARTS[end] * part.reach : 1e5;
+		const last = sides.at(-1);
+		const over = isOpen ? (isHut ? 62 : thatchOver(edge.end ? end : undefined)) : edge.over;
+		const side = {
+			from: edge.from,
+			to: edge.to,
+			out: edge.out,
+			length: edge.length,
+			start,
+			over,
+			lifts,
+		};
+		const isStraight =
+			last &&
+			last.out[0] * edge.out[0] + last.out[1] * edge.out[1] > 0.996 &&
+			last.over === over &&
+			last.start === start;
+		if (isStraight) {
+			// One wall, drawn with a vertex in the middle of it.
+			last.lifts = [...last.lifts, ...lifts.map((each) => each + last.length)];
+			last.to = edge.to;
+			last.length = Math.hypot(edge.to[0] - last.from[0], edge.to[1] - last.from[1]);
+		} else sides.push(side);
+	}
+	return { thatch: makeThatch(part, sides, lift, building.id), walls, isSoft };
+}
+
+/** How much of the way up the roof an end starts, as a share of what it is from wall to ridge. */
+const STARTS = { hip: 0, half: 0.52, gable: 1e4 } as const;
+
+/** Walls that go up to the underside of thatch, with their corners rounded if they are rendered. */
+function addThatchedWalls(
+	into: Builder,
+	house: House,
+	part: RoofPart,
+	{ thatch, walls, isSoft }: ReturnType<typeof thatchOf>,
+): void {
+	const { building } = house;
+	// A little way into the thatch, so that no light shows between them.
+	const topOver = (at: Position) => thatch.top(at) - DEEP + 8;
+	const strip = (
+		points: readonly Position[],
+		normals: readonly (readonly number[])[],
+		long: number,
+		first = 0,
+	) => {
+		let along = first;
+		let last: [number, number] | undefined;
+		for (const [k, at] of points.entries()) {
+			if (k > 0) along += Math.hypot(at[0] - points[k - 1]![0], at[1] - points[k - 1]![1]) / 100;
+			const top = topOver(at);
+			const low = into.add(at, building.base - FOOTING, normals[k]!, [
+				along,
+				-FOOTING / 100,
+				long,
+				(top + FOOTING) / 100,
+			]);
+			const high = into.add(at, building.base + top, normals[k]!, [along, top / 100, long, 0]);
+			if (last) into.index.push(last[0], low, high, last[0], high, last[1]);
+			last = [low, high];
+		}
+	};
+	for (const [k, { stretch, openings }] of walls.entries()) {
+		const dress = dressOf(house, stretch.home);
+		const plinth = hasPlinth(house) ? 0 : 1;
+		into.set(WALL[dress.wall], dress.wallTint, plinth, openings);
+		const normal = [stretch.out[0], 0, -stretch.out[1]];
+		const count = Math.max(1, Math.round(stretch.length / 55));
+		const points = Array.from({ length: count + 1 }, (_, n) =>
+			between(stretch.from, stretch.to, n / count),
+		);
+		strip(
+			points,
+			points.map(() => normal),
+			stretch.length / 100,
+		);
+		if (stretch.beside === "open") addToWall(into, house, part, stretch, openings);
+		// Where this stops short of the next, the corner between them is round.
+		const next = walls[(k + 1) % walls.length]!.stretch;
+		const gap = Math.hypot(next.from[0] - stretch.to[0], next.from[1] - stretch.to[1]);
+		if (!isSoft || gap < 5 || gap > 2 * ROUND) continue;
+		into.set(WALL[dress.wall], dress.wallTint, plinth);
+		const turn = stretch.out[0] * next.out[1] - stretch.out[1] * next.out[0];
+		const reach = ROUND * Math.abs(turn);
+		const middle: Position = [
+			stretch.to[0] - stretch.out[0] * reach,
+			stretch.to[1] - stretch.out[1] * reach,
+		];
+		const arc = [0, 1, 2, 3].map((n) => {
+			const x = stretch.out[0] * (1 - n / 3) + next.out[0] * (n / 3);
+			const y = stretch.out[1] * (1 - n / 3) + next.out[1] * (n / 3);
+			const size = Math.hypot(x, y) || 1;
+			const out: Position = [x / size, y / size];
+			const at: Position =
+				n === 0
+					? stretch.to
+					: n === 3
+						? next.from
+						: [middle[0] + out[0] * reach, middle[1] + out[1] * reach];
+			return { at, normal: [out[0], 0, -out[1]] };
+		});
+		strip(
+			arc.map(({ at }) => at),
+			arc.map((each) => each.normal),
+			9,
+			3,
+		);
+	}
+}
+
 /** What windows and doors a wall has. */
 function openingsOf(house: House, part: RoofPart, edge: Stretch): Openings {
 	const { dress, building } = house;
@@ -248,11 +448,16 @@ function openingsOf(house: House, part: RoofPart, edge: Stretch): Openings {
 		bays > 0 ? { kind, bays: Math.min(bays, 255), storeys, door, storey } : BLANK;
 	const old = dress.age === "old";
 	// Each home has windows of its own, and most old ones have bars.
-	const style = old
-		? building.details.includes("sash_windows") || at(6) < 0.45
-			? OPENING.sash
-			: OPENING.cottage
-		: OPENING.modern;
+	const thatched = dress.cover === "thatch" && main;
+	const style = building.details.includes("gothic_windows")
+		? OPENING.gothic
+		: thatched && !building.details.includes("sash_windows")
+			? OPENING.cottage
+			: old
+				? building.details.includes("sash_windows") || at(6) < 0.45
+					? OPENING.sash
+					: OPENING.cottage
+				: OPENING.modern;
 	switch (dress.kind) {
 		case "garage":
 			if (!front || metres < 2.2) return BLANK;
@@ -327,7 +532,12 @@ function openingsOf(house: House, part: RoofPart, edge: Stretch): Openings {
 			if (metres < 1.7) return BLANK;
 			if (edge.end && !front) {
 				// Most have a chimney behind them, or stairs.
-				const one = some(OPENING.small, at(2) < 0.35 && metres > 4 ? 1 : 0);
+				const gothic = style === OPENING.gothic;
+				const likely = thatched ? 0.55 : 0.35;
+				const one = some(
+					gothic ? style : OPENING.small,
+					gothic || (at(2) < likely && metres > 4) ? 1 : 0,
+				);
 				return one;
 			}
 			if (house.dress.homes > 1 && main) {
@@ -335,7 +545,9 @@ function openingsOf(house: House, part: RoofPart, edge: Stretch): Openings {
 				// Doors of two homes are mostly side by side.
 				return some(style, bays, front ? (edge.home % 2 ? 1 : bays) : 0);
 			}
-			const bays = Math.max(1, Math.round(metres / ((old ? 2.7 : 3.1) + 0.7 * at(4))));
+			// A cottage has few windows, and small ones.
+			const apart = thatched ? 3.2 : old ? 2.7 : 3.1;
+			const bays = Math.max(1, Math.round(metres / (apart + 0.7 * at(4))));
 			// An old house with three or five windows across has its door in the middle.
 			const middle = front && old && bays % 2 === 1 && at(5) < 0.7;
 			return middle ? some(style, bays, (bays + 1) / 2) : some(style, bays);
@@ -532,14 +744,19 @@ function addToWall(
 		return;
 	}
 	if (dress.kind !== "house") return;
-	if (main && (edge.front || !edge.end) && part.eaves > 220) {
+	const thatched = dress.cover === "thatch" && main;
+	if (main && !thatched && (edge.front || !edge.end) && part.eaves > 220) {
 		// The roof hides the top of it.
 		const inset = 14 / Math.max(edge.length, 1);
 		if (edge.home % 2 === 0 && edge.length > 400)
 			addDownpipe(into, frame(inset), dress, part.eaves);
 	}
 	if (!edge.front || !bays || !door) return;
-	if (room && part.eaves > 265) addPorch(into, frame((door - 0.5) / bays), dress, id);
+	if (room && part.eaves > 265) {
+		const at = frame((door - 0.5) / bays);
+		if (thatched && dress.porch !== "none") addThatchHood(into, at, dress);
+		else addPorch(into, at, dress, id);
+	}
 	const wide = edge.length / bays;
 	if (dress.bayWindow && bays > 1 && wide > 185 && part.eaves > 285) {
 		const at = door === bays ? 1 : bays;
@@ -612,7 +829,6 @@ function addRoof(into: Builder, house: House, part: RoofPart, edges: readonly Ed
 		);
 		for (let n = triangles.length - 1; n >= 0; n--) into.index.push(under[triangles[n]!]!);
 	}
-	if (thatched) return addThatchEdge(into, house, part, edges, thick);
 	const edging = building.open ? FASCIA : dress.cover === "thatch" ? fabric : TRIM;
 	// Only a petrol station paints the edge of its canopy. Any other is grey.
 	into.set(edging, building.open && !house.pumps ? 3.5 / 6 : dress.coverTint, trim);
@@ -632,62 +848,6 @@ function addRoof(into: Builder, house: House, part: RoofPart, edges: readonly Ed
 		for (let n = 1; n < pairs.length; n++) {
 			const [[a, b], [c, d]] = [pairs[n - 1]!, pairs[n]!];
 			into.index.push(a, c, d, a, d, b);
-		}
-	}
-}
-
-/** How far out and down from the top of its edge thatch goes, in centimetres, as it turns under. */
-const ROUNDED = [
-	[0, 0],
-	[9, 7],
-	[13, 19],
-	[7, 33],
-	[-4, 38],
-] as const;
-
-/** The edge of a thatched roof, which is cut round and not square. */
-function addThatchEdge(
-	into: Builder,
-	house: House,
-	part: RoofPart,
-	edges: readonly Edge[],
-	thick: number,
-): void {
-	const { building, dress } = house;
-	const rings = ROUNDED.map(([out]) =>
-		spread(edges.map((edge) => (edge.over ? { ...edge, over: edge.over + out } : edge))),
-	);
-	const plain = spread(edges);
-	into.set(COVER.thatch, dress.coverTint, TIMBER.dark);
-	for (const [k, edge] of edges.entries()) {
-		if (edge.over === 0) continue;
-		const next = (k + 1) % edges.length;
-		const turns = wallTop(part, plain[k]!, plain[next]!);
-		const length = Math.hypot(plain[next]![0] - plain[k]![0], plain[next]![1] - plain[k]![1]) || 1;
-		const shares = turns.map(
-			(at) => Math.hypot(at[0] - plain[k]![0], at[1] - plain[k]![1]) / length,
-		);
-		const line = ROUNDED.map(([, down], n) => {
-			const [from, to] = [rings[n]![k]!, rings[n]![next]!];
-			// From facing up to facing down, as it goes round.
-			const lift = 0.75 - (1.5 * n) / (ROUNDED.length - 1);
-			const flat = Math.sqrt(1 - lift * lift);
-			const normal = [edge.out[0] * flat, lift, -edge.out[1] * flat];
-			return turns.map((at, m) =>
-				into.add(
-					between(from, to, shares[m]!),
-					building.base + roofHeight(part, at) - (down * thick) / 38,
-					normal,
-					[(shares[m]! * length) / 100, -3 - down / 60, 0, 0],
-				),
-			);
-		});
-		for (let n = 1; n < line.length; n++) {
-			for (let m = 1; m < turns.length; m++) {
-				const [a, b] = [line[n]![m - 1]!, line[n]![m]!];
-				const [c, d] = [line[n - 1]![m]!, line[n - 1]![m - 1]!];
-				into.index.push(a, b, c, a, c, d);
-			}
 		}
 	}
 }
@@ -828,8 +988,13 @@ export function buildHouseMesh(
 ): HouseMeshData | undefined {
 	const into = new Builder();
 	let count = 0;
-	for (const house of dressBuildings(buildings, ways)) {
+	for (const dressed of dressBuildings(buildings, ways)) {
+		const isOld = dressed.dress.cover === "thatch" && !dressed.building.open;
+		const house = isOld
+			? { ...dressed, parts: thatchedParts(dressed.building, dressed.dress.storeys) }
+			: dressed;
 		const { building, parts, dress } = house;
+		let thatched: Thatch | undefined;
 		const shape = triangulate(building.footprint);
 		if (!belongs(shape, chunkSize)) continue;
 		count++;
@@ -837,18 +1002,25 @@ export function buildHouseMesh(
 		const front = frontOf(house, rings.map(([outer]) => outer!).flat());
 		for (const [k, part] of parts.entries()) {
 			if (!building.open) {
+				if (isThatched(house, part, k)) {
+					const made = thatchOf(house, part, k, rings[k]![0]!, front);
+					addThatchedWalls(into, house, part, made);
+					addThatch(into, made.thatch, building.base, dress);
+					if (k === 0) thatched = made.thatch;
+					continue;
+				}
 				for (const edges of rings[k]!) addWalls(into, house, part, edges, front);
 				addRoofWindows(into, house, part, rings[k]![0]!, front);
 				if (isTower(house, part) && part.form === "flat") addBattlements(into, house, part);
 			}
 			// A yard in the middle would be roofed over, so what has one keeps its plain top.
-			if (part.rings.length === 1) addRoof(into, house, part, rings[k]![0]!);
+			if (part.rings.length === 1) addRoof(into, wingOf(house, part), part, rings[k]![0]!);
 			else addTop(into, house, shape);
 		}
 		if (building.open) addPosts(into, house);
 		if (house.pumps) addForecourt(into, house);
 		if (dress.kind === "church") addChurchPorch(into, house, rings);
-		addChimneys(into, house, parts[0]!, partiesOf(house).at);
+		addChimneys(into, house, parts[0]!, partiesOf(house).at, thatched?.top);
 	}
 	if (count === 0) return undefined;
 	const positions = new Float32Array(into.positions);
