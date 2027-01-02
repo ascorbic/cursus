@@ -845,9 +845,11 @@ Left out are buildings, what is within `1.2` m of the middle of a road, the insi
 
 `barriers.py` then puts each line on the finished ground:
 
-- **Gaps.** It is open where a way crosses it at `25` degrees or more, by the width of the way and `0.5` m on each side, and at each mapped gate within `3` m: `3.6` m, or `1.2` m for a stile or a kissing gate. A way on a bridge or in a tunnel opens nothing.
+- **Gaps.** It is open where a way crosses it at `25` degrees or more, by the width of the way and `0.5` m on each side, and at each mapped gate within `3` m: `3.6` m, or `1.2` m for a stile or a kissing gate. This opens nothing for a way on a bridge or in a tunnel; see **Surfaces** for bridges.
 - **Roads.** Lidar shows the branches that hang over a road, and the map can be a metre or two out. So a line that stands beside a road is moved away from it, by up to `3` m, until there is `0.3` m of verge, and then made narrower, to no less than `0.8` m. What is still on the road is left out.
 - **Tracks.** They are drawn roughly, often along the hedge itself, on one side of it and then the other. So where a track runs along a barrier (within `25` degrees), that stretch is moved to the side that most of it is on already, by up to `4.5` m, and is then narrowed in the same way. It is the track that is more often out of place, so this keeps the track clear at the cost of the hedge's own position. An authored barrier stays where it was drawn.
+- **Paths.** A barrier is kept off a path that runs along it in the same way as off a track.
+- **Surfaces.** Whatever is still on the surface of a way after all that is cut out, bridges too, so that the only things across a way are its own gates. Lidar sees just the top of a bridge, with its parapets and the growth on the banks beside it, so a hedge that was found in lidar also ends `3` m before one. What is in a tunnel cuts nothing, and nor does the last `2` m of a track or path that ends at the barrier.
 - **Heights.** A hedge is as high at each vertex as the middle of the highest samples across it for `12` m each way, which passes over trees that stand in it. Where lidar shows no vegetation along half of a hedge or more, its height is what the map says, or `1.8` m. Fences are `1.2` m and walls `1.5` m unless the map says, and fences of mesh or boards `1.8` m.
 - **Widths.** Measured for a hedge, from `1` to `4` m. Otherwise `1.6` m for a hedge, `0.1` m for a fence and `0.4` m for a wall, if the map does not say.
 

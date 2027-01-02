@@ -80,8 +80,68 @@ def test_openings() -> None:
     along = version("way.track", [(0, 49.4), (60, 50.4), (100, 49.4), (160, 50)])
     ((start, end),) = spans(stretches(fence, along))
     assert (start, end) == pytest.approx((20, 120), abs=0.2)
-    # Nor does what passes over it.
-    assert spans(stretches(fence, replace(road, attrs={"bridge": True}))) == [(20, 120)]
+    # What goes through a tunnel is under it.
+    assert spans(stretches(fence, replace(road, attrs={"tunnel": True}))) == [(20, 120)]
+
+
+def overlap(found: list[Barrier], way: Version, width: float) -> float:
+    """Square metres of barrier on the surface of a way."""
+    surface = way.geometry.buffer(width / 2, cap_style="flat")
+    bodies = [
+        shapely.LineString([a, b]).buffer(min(wide) / 2, cap_style="flat")
+        for each in found
+        for a, b, *wide in zip(
+            each.geometry.coords,
+            each.geometry.coords[1:],
+            each.widths,
+            each.widths[1:],
+            strict=False,
+        )
+    ]
+    return float(sum(body.intersection(surface).area for body in bodies))
+
+
+def test_nothing_crosses_a_bridge() -> None:
+    """Lidar takes the parapets of a bridge, and what grows beside it, for a hedge across it."""
+    bridge = version("way.road.major", [(70, 42), (70, 58)], bridge=True)
+    found = replace(version("barrier.hedge", LINE, width=2.0), confidence="inferred")
+    hedge = stretches(found, bridge)
+    ((_, start), (end, _)) = spans(hedge)
+    # The road is 7.5 m wide, with 3 m beside it where nothing that was found is a hedge.
+    assert start <= 70 - 3.75 - 3 and end >= 70 + 3.75 + 3
+    assert end - start < 17
+    # One that is mapped goes up to the edge of it.
+    mapped = stretches(version("barrier.fence", LINE), bridge)
+    ((_, start), (end, _)) = spans(mapped)
+    assert (start, end) == pytest.approx((66.2, 73.8), abs=0.4)
+    # And one that runs beside it, on the bank, goes too.
+    along = version("way.road.major", [(40, 45), (100, 45)], bridge=True)
+    assert all(east <= 41 or west >= 99 for west, east in spans(stretches(found, along)))
+
+
+@pytest.mark.parametrize(
+    ("class_", "width"), [("way.path", 1.5), ("way.track", 3), ("way.road.service", 4)]
+)
+def test_nothing_is_on_a_way_that_runs_into_it_at_a_sharp_angle(class_: str, width: float) -> None:
+    """Too sharp to be let through as one that crosses, so what is on it has to be cut."""
+    way = version(class_, [(0, 42), (70, 50), (150, 59)])
+    for barrier in (version("barrier.hedge", LINE, width=3.0), version("barrier.fence", LINE)):
+        found = stretches(barrier, way)
+        assert overlap(found, way, width) < 0.3
+        # Most of it is still there.
+        assert sum(each.geometry.length for each in found) > 55
+        for each in found:
+            count = len(each.geometry.coords)
+            assert len(each.widths) == len(each.heights) == len(each.grounds) == count
+        assert [each.part for each in found] == list(range(len(found)))
+
+
+def test_a_path_along_a_hedge_is_not_inside_it() -> None:
+    hedge = version("barrier.hedge", LINE, width=4.0)
+    path = version("way.path", [(0, 49.5), (160, 49.6)])
+    (moved,) = stretches(hedge, path)
+    assert overlap([moved], path, 1.5) < 0.1
+    assert moved.geometry.length == pytest.approx(100, abs=1)
 
 
 def test_nothing_stands_on_a_road() -> None:
@@ -100,11 +160,12 @@ def test_nothing_stands_on_a_road() -> None:
     assert narrow.widths == pytest.approx([2 * (53 - 49 - 2.75 - 0.3)] * len(narrow.widths))
     # In the middle of it there is no room.
     assert stretches(hedge, version("way.road.major", [(0, 49.9), (160, 49.9)])) == []
-    # A fence has to be off it too, but a path can go right beside one.
+    # A fence has to be off it too, and off a path.
     fence = version("barrier.fence", LINE)
     assert shapely.get_coordinates(stretches(fence, nearer)[0].geometry)[:, 1].min() > 140_052
     path = version("way.path", [(0, 49.8), (160, 49.8)])
-    assert set(shapely.get_coordinates(stretches(fence, path)[0].geometry)[:, 1]) == {140_050}
+    beside = shapely.get_coordinates(stretches(fence, path)[0].geometry)[:, 1] - CORNER[1]
+    assert beside == pytest.approx(49.8 + 0.75 + 0.3 + 0.05)
 
 
 def test_a_hedge_is_kept_off_a_track_that_is_drawn_along_it() -> None:

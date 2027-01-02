@@ -1,7 +1,8 @@
 """Hedges, fences and walls on the finished ground, with their heights and the gaps in them.
 
 Each is a line that someone mapped or that was found in lidar. It is opened where a way crosses it
-and where a gate is mapped, so that nothing stands across a road.
+and where a gate is mapped, so that nothing stands across a road. What is left of it is then cut
+wherever it is on the surface of a way, which no rule before that can promise.
 """
 
 from collections import Counter
@@ -11,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import shapely
+import shapely.ops
 from numpy.typing import NDArray
 
 from cursus_pipeline import hedges, rasters, tables, way_widths
@@ -56,6 +58,12 @@ class Openings:
     # is on already. Stretches beside a track that are this many vertices apart are one.
     moved_off_track: float = 4.5
     apart: int = 5
+    # Lidar sees only what is on top of a bridge, such as its parapets and the growth on the banks
+    # beside it. So a hedge that was found there, or this near to the edge of one, is no hedge.
+    parapet: float = 3.0
+    # How closely a barrier is looked at for being on a way, and by how much they may overlap.
+    step: float = 0.25
+    touching: float = 0.05
     # The body of an overgrown hedge, without its longest branches.
     widest: float = 4.0
     # Anything shorter between two gaps is a post.
@@ -75,7 +83,12 @@ class Openings:
 
     def reach(self) -> float:
         """How far from a barrier a way can matter to it."""
-        return widest() / 2 + self.verge + self.widest / 2
+        return (
+            widest() / 2
+            + self.verge
+            + self.widest / 2
+            + max(self.moved_off_track, self.moved, self.parapet)
+        )
 
 
 OPENINGS = Openings()
@@ -119,7 +132,7 @@ def beside_roads(
     points, halves = points.copy(), halves.copy()
     least = np.minimum(halves, options.least / 2)
     for way in ways:
-        # Tracks are for `beside_tracks`, and a path can go right beside anything.
+        # Tracks and paths are for `beside_tracks`.
         if not way.class_.startswith("way.road.") or any(
             way.attrs.get(each) for each in ("bridge", "tunnel", "layer")
         ):
@@ -147,16 +160,18 @@ def beside_tracks(
     widths: Widths,
     options: Openings,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """The same for the tracks that a barrier runs along, all together, as one that goes on past a
-    junction is another way."""
-    tracks = [
-        each.geometry
+    """The same for the tracks and paths that a barrier runs along, all together, as one that goes
+    on past a junction is another way."""
+    alongside = [
+        each
         for each in ways
-        if each.class_ == "way.track"
+        if each.class_ in ("way.track", "way.path")
         and not any(each.attrs.get(name) for name in ("bridge", "tunnel", "layer"))
     ]
-    if not tracks:
+    if not alongside:
         return points, halves
+    tracks = [each.geometry for each in alongside]
+    edges = np.array([width_of(each, widths) / 2 + options.verge for each in alongside])
     points, halves = points.copy(), halves.copy()
     least = np.minimum(halves, options.least / 2)
     ahead = np.gradient(points, axis=0)
@@ -164,7 +179,7 @@ def beside_tracks(
     left = np.stack([-ahead[:, 1], ahead[:, 0]], axis=1)
     places = shapely.points(points)
     away = np.array([shapely.distance(each, places) for each in tracks])
-    nearest = away.argmin(axis=0)
+    nearest = (away - edges[:, None]).argmin(axis=0)
     # How far the nearest track is to the left, where there is one alongside.
     offset = np.full(len(points), np.nan)
     for index, track in enumerate(tracks):
@@ -183,16 +198,80 @@ def beside_tracks(
         beside = parallel & (along > 0) & (along < track.length)
         across = ((here - points[mine]) * left[mine]).sum(axis=1)
         offset[mine[beside]] = across[beside]
-    edge = widths["way.track"] / 2 + options.verge
+    edge = edges[nearest]
     close = np.flatnonzero(np.abs(offset) < edge + halves)
     for run in np.split(close, np.flatnonzero(np.diff(close) > options.apart) + 1):
         if not run.size:
             continue
         side = 1.0 if offset[run].sum() >= 0 else -1.0
-        short = np.clip(edge + halves[run] - side * offset[run], 0, options.moved_off_track)
+        short = np.clip(edge[run] + halves[run] - side * offset[run], 0, options.moved_off_track)
         points[run] -= side * short[:, None] * left[run]
-        halves[run] = np.minimum(halves[run], side * offset[run] + short - edge)
+        halves[run] = np.minimum(halves[run], side * offset[run] + short - edge[run])
     return points, np.where(halves < least - 1e-6, 0, halves)
+
+
+def surfaces(
+    ways: Sequence[Version], inferred: bool, widths: Widths, options: Openings
+) -> shapely.Geometry:
+    """Where a barrier may not stand: all ways, and bridges too, but not what is in a tunnel.
+    One that was found in lidar may not stand close to a bridge either.
+
+    A track or path that ends at a barrier is often drawn up to the middle of it. So the last of one
+    does not count, unless another goes on from there. `openings` has seen to those that cross."""
+    ends = Counter(
+        point for way in ways for point in (way.geometry.coords[0], way.geometry.coords[-1])
+    )
+    found = []
+    for way in ways:
+        if way.attrs.get("tunnel"):
+            continue
+        line, half = way.geometry, width_of(way, widths) / 2
+        rough = not way.class_.startswith("way.road.")
+        if inferred and way.attrs.get("bridge"):
+            found.append(line.buffer(half + options.parapet))
+            continue
+        start, end = (
+            options.widest / 2 if ends[point] == 1 and rough else 0
+            for point in (line.coords[0], line.coords[-1])
+        )
+        if line.length > start + end:
+            line = shapely.ops.substring(line, start, line.length - end)
+            found.append(line.buffer(half, cap_style="flat"))
+    return shapely.union_all(found)
+
+
+def off_surfaces(
+    points: NDArray[np.float64],
+    columns: NDArray[np.float64],
+    surface: shapely.Geometry,
+    options: Openings,
+) -> list[tuple[NDArray[np.float64], NDArray[np.float64]]]:
+    """The pieces of a barrier that are clear of a surface. Each of `columns` has a value for each
+    point, of which the first is half the width."""
+    if surface.is_empty or len(points) < 2:
+        return [(points, columns)]
+    steps = np.hypot(*np.diff(points, axis=0).T)
+    along = np.concatenate([[0], np.cumsum(steps)])
+    count = max(int(np.ceil(along[-1] / options.step)), 1) + 1
+    places = np.linspace(0, along[-1], count)
+    fine = np.stack([np.interp(places, along, each) for each in points.T], axis=1)
+    halves = np.interp(places, along, columns[0])
+    away = shapely.distance(shapely.points(fine), surface)
+    clear = np.where(away > 0, away >= halves - options.touching, False)
+    if clear.all():
+        return [(points, columns)]
+    pieces = []
+    for run in _runs(clear):
+        start, end = places[run.start], places[run.stop - 1]
+        between = along[(along > start + 1e-6) & (along < end - 1e-6)]
+        kept = np.concatenate([[start], between, [end]])
+        pieces.append(
+            (
+                np.stack([np.interp(kept, along, each) for each in points.T], axis=1),
+                np.stack([np.interp(kept, along, each) for each in columns]),
+            )
+        )
+    return pieces
 
 
 def _runs(kept: NDArray[np.bool_]) -> list[slice]:
@@ -271,6 +350,7 @@ def raised(
         key=lambda each: line.project(each.interpolate(0.5, normalized=True)),
     )
     attrs, form, material = version.attrs, version.attrs.get("form"), version.attrs.get("material")
+    surface = surfaces(ways, version.confidence == "inferred", widths, options)
     part = 0
     for stretch in stretches:
         stretch = shapely.segmentize(stretch, options.spacing)
@@ -295,34 +375,38 @@ def raised(
             np.full(len(points), float(width)),
         )
         # Whoever drew it by hand put it where it is meant to be.
+        halves = wide / 2
         if version.basis != "asserted":
-            points, halves = beside_tracks(points, wide / 2, ways, widths, options)
+            points, halves = beside_tracks(points, halves, ways, widths, options)
             points, halves = beside_roads(points, halves, ways, widths, options)
-            wide = halves * 2
-        grounds = _samples(ground, points)
-        kept = np.logical_and(np.isfinite(grounds), wide > 0)
-        for run in _runs(kept):
-            line = shapely.LineString(points[run])
-            if line.length < options.shortest:
-                continue
-            yield Barrier(
-                feature=version.feature,
-                part=part,
-                class_=version.class_,
-                name=None if attrs.get("name") is None else str(attrs["name"]),
-                state=version.state,
-                version=version.version,
-                confidence=version.confidence,
-                form=None if form is None else str(form),
-                material=None if material is None else str(material),
-                height_source=source,
-                grounds=tuple(grounds[run].tolist()),
-                heights=tuple(heights[run].tolist()),
-                widths=tuple(wide[run].tolist()),
-                geometry=line,
-                owner_tile=version.owner_tile,
+        for run in _runs(halves > 0):
+            pieces = off_surfaces(
+                points[run], np.stack([halves[run], heights[run]]), surface, options
             )
-            part += 1
+            for places, (half, high) in pieces:
+                grounds = _samples(ground, places)
+                for known in _runs(np.isfinite(grounds)):
+                    line = shapely.LineString(places[known])
+                    if line.length < options.shortest:
+                        continue
+                    yield Barrier(
+                        feature=version.feature,
+                        part=part,
+                        class_=version.class_,
+                        name=None if attrs.get("name") is None else str(attrs["name"]),
+                        state=version.state,
+                        version=version.version,
+                        confidence=version.confidence,
+                        form=None if form is None else str(form),
+                        material=None if material is None else str(material),
+                        height_source=source,
+                        grounds=tuple(grounds[known].tolist()),
+                        heights=tuple(high[known].tolist()),
+                        widths=tuple((half[known] * 2).tolist()),
+                        geometry=line,
+                        owner_tile=version.owner_tile,
+                    )
+                    part += 1
 
 
 def barriers_key(reconstruction: str, tile: Tile) -> str:
@@ -391,7 +475,7 @@ def barriers_task(
 
     return Task(
         name="reconstruct-barriers",
-        version="1",
+        version="2",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params={**asdict(options), "class_widths": dict(widths)},
         inputs={
