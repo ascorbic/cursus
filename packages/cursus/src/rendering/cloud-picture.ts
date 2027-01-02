@@ -394,7 +394,7 @@ export class CloudPicture {
 			// the clouds get longer as it goes.
 			const long = far.sub(near).div(steps * 0.6);
 			const clearStride = (away: Node<"float">) =>
-				select(among, away.mul(0.045).clamp(50, 600).min(long.max(50)), long);
+				select(among, away.mul(7.2 / steps).max(5800 / steps), long);
 			const start = startAt(vec2(spot.x.mul(pixels), screenCoordinate.y), this.#turn).toVar();
 			const light = vec3(0).toVar();
 			const left = float(1).toVar();

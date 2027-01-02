@@ -208,9 +208,9 @@ const UNDER_LEAVES = { outside: 0.25, woods: 0.5 } as const;
 /**
  * Light of the sun that comes through the leaves and off the ground between trees, which is green:
  * in the units of `DAYLIGHT`, beneath a closed canopy in the middle of a wood. At the edge of one, and
- * in an avenue, there is less, as the share that is given.
+ * in an avenue, there is less, and in a gap between crowns too, as the shares that are given.
  */
-export const LEAF_LIGHT = { colour: [1.9, 2.5, 0.85], outside: 0.25 } as const;
+export const LEAF_LIGHT = { colour: [1.9, 2.5, 0.85], outside: 0.25, gaps: 0.7 } as const;
 
 /** Share of the sun's that is lost there, for where it is too far away for shadows. */
 const FAR_SHADE = { outside: 0.6, woods: 0.88 } as const;
@@ -1127,7 +1127,9 @@ export class DetailSurfaces {
 		const lost = (by: { outside: number; woods: number }) =>
 			closed.mul(mix(by.outside, by.woods, woods)).oneMinus();
 		// Each keeps its share of what light the other leaves.
-		const green = closed.mul(mix(float(LEAF_LIGHT.outside), float(1), woods));
+		const green = closed
+			.mul(mix(float(LEAF_LIGHT.outside), float(1), woods))
+			.max(woods.mul(LEAF_LIGHT.gaps));
 		return vec3(lost(UNDER_LEAVES), lost(FAR_SHADE), green).mul(
 			beside.mul(CONTACT_SHADE).oneMinus(),
 		);

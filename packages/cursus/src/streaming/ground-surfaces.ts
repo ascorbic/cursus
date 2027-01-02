@@ -1,4 +1,4 @@
-import { buildCanopy, buildWoods } from "./canopy.ts";
+import { buildCanopy, buildLeafLight, buildWoods } from "./canopy.ts";
 import { buildSurfaces, type Setting, type SurfaceInput } from "./ground-cover.ts";
 import { buildRoadField, FAR } from "./road-field.ts";
 import { buildLines, packStrokes, STROKE_PICTURE } from "./road-lines.ts";
@@ -37,10 +37,13 @@ export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
 	const woods = closed
 		? buildWoods(closed, size, spacing, (k) => sorts[codes[k]!] === SORT.woodland)
 		: new Float32Array(size * size);
-	const canopy = closed && { closed, woods };
+	const lit = () => closed && buildLeafLight(closed, woods, size, spacing);
 	if (!ways || ways.ways.length === 0) {
 		return {
-			pictures: buildSurfaces({ ...input, canopy }),
+			pictures: buildSurfaces({
+				...input,
+				canopy: closed && { closed, woods, leafLight: lit() },
+			}),
 			strokes: new Float32Array(STROKE_PICTURE.width * STROKE_PICTURE.height * 4),
 			setting: { edge: new Float32Array(size * size).fill(FAR), woods },
 		};
@@ -57,10 +60,10 @@ export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
 	});
 	const metres = (size - 1) * spacing;
 	const strokes = packStrokes(buildLines({ roads: all, decks, metres, spacing }), metres);
-	// Dead leaves do not lie on or beside a road, even one through a wood.
-	for (let k = 0; k < woods.length; k++) {
-		woods[k]! *= Math.min(1, Math.max(0, (roads.edge[k]! - 2) / 4));
-	}
+	// Dead leaves do not lie on or beside a road, even one through a wood, and it has open shade.
+	const offRoad = (k: number) => Math.min(1, Math.max(0, (roads.edge[k]! - 2) / 4));
+	for (let k = 0; k < woods.length; k++) woods[k]! *= offRoad(k);
+	const leafLight = lit()?.map((each, k) => each * offRoad(k));
 	const verge = new Float32Array(size * size);
 	for (let k = 0; k < verge.length; k++) {
 		const edge = roads.edge[k]!;
@@ -82,7 +85,12 @@ export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
 		verge[k] = (1 - NUMBERS.ramp(VERGE_REACH - 1, VERGE_REACH + 1, edge)) * (1 - mown);
 	}
 	return {
-		pictures: buildSurfaces({ ...input, roads, canopy, verge }),
+		pictures: buildSurfaces({
+			...input,
+			roads,
+			canopy: closed && { closed, woods, leafLight },
+			verge,
+		}),
 		strokes,
 		setting: { edge: roads.edge, woods },
 	};

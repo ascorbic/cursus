@@ -125,6 +125,41 @@ export function buildWoods(
 	return woods;
 }
 
+/** Metres from a gap in a wood over which the leaves around it light it, and how much they make up for it. */
+const AROUND = 7;
+const MAKES_UP = 1.5;
+
+/**
+ * How much of the green light of a wood there is at each sample, 0 to 1, given how far inside
+ * one it is: as much as that, and some in a gap between crowns too, where no leaves are overhead.
+ */
+export function buildLeafLight(
+	canopy: Float32Array,
+	woods: Float32Array,
+	size: number,
+	spacing: number,
+): Float32Array<ArrayBuffer> {
+	const reach = Math.round(AROUND / spacing);
+	const pass = (from: Float32Array, step: number, next: number) => {
+		const to = new Float32Array(from.length);
+		for (let line = 0; line < size; line++) {
+			const at = (n: number) => line * next + Math.min(size - 1, Math.max(0, n)) * step;
+			let sum = 0;
+			for (let n = -reach; n <= reach; n++) sum += from[at(n)]!;
+			for (let n = 0; n < size; n++) {
+				to[at(n)] = sum / (2 * reach + 1);
+				sum += from[at(n + reach + 1)]! - from[at(n - reach)]!;
+			}
+		}
+		return to;
+	};
+	const around = pass(pass(woods, 1, size), size, 1);
+	return around.map((each, k) => {
+		const gap = Math.max(0, 1 - canopy[k]! / 0.4);
+		return Math.max(woods[k]!, Math.min(1, each * MAKES_UP) * gap);
+	});
+}
+
 /** How much of the ground in a wood is dead leaves. The ground's material agrees. */
 export const CANOPY = {
 	litterFrom: 0.58,

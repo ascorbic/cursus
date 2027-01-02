@@ -3,7 +3,7 @@ import type { WayMark } from "../src/data/vectors.ts";
 import checks from "./fixtures/road-checks.json" with { type: "json" };
 import pavements from "./fixtures/pavement-checks.json" with { type: "json" };
 import junctions from "./fixtures/junction-checks.json" with { type: "json" };
-import { buildCanopy, buildWoods } from "../src/streaming/canopy.ts";
+import { buildCanopy, buildLeafLight, buildWoods } from "../src/streaming/canopy.ts";
 import { coverTable } from "../src/streaming/cover-rules.ts";
 import { buildGroundCover, buildSurfaces, surfaceTable } from "../src/streaming/ground-cover.ts";
 import {
@@ -1250,5 +1250,25 @@ describe("buildWoods", () => {
 		// Two rows on each side of a road.
 		const avenue = trees((x) => (x > 30 && x < 42) || (x > 54 && x < 66));
 		for (let x = 30; x < 70; x++) expect(avenue[50 * 100 + x]).toBeLessThan(0.3);
+	});
+
+	it("lights a gap in a wood by the leaves around it, but not an avenue or open ground", () => {
+		const lit = (test: (x: number, y: number) => boolean) => {
+			const crowns: number[] = [];
+			for (let y = 3; y < 100; y += 6) {
+				for (let x = 3; x < 100; x += 6) if (test(x, y)) crowns.push(x, y, 4.5);
+			}
+			const canopy = buildCanopy(new Float32Array(crowns), 100);
+			return { canopy, light: buildLeafLight(canopy, buildWoods(canopy, 100, 1), 100, 1) };
+		};
+		const middle = 51 * 100 + 51;
+		const gap = lit((x, y) => x !== 51 || y !== 51);
+		expect(gap.canopy[middle]).toBeLessThan(0.2);
+		expect(gap.light[middle]).toBeGreaterThan(0.4);
+		const avenue = lit((x) => (x > 30 && x < 42) || (x > 54 && x < 66));
+		for (let x = 0; x < 100; x++) expect(avenue.light[50 * 100 + x]).toBeLessThan(0.3);
+		// Well away from the edge of a wood there is none.
+		const beside = lit((x) => x < 50);
+		for (let x = 66; x < 100; x++) expect(beside.light[50 * 100 + x]).toBe(0);
 	});
 });

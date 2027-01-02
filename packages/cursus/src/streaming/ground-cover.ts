@@ -851,7 +851,9 @@ export interface SurfaceInput {
 	/** How far each sample is a verge beside a road, 0 to 1. */
 	verge?: Float32Array | undefined;
 	/** From `buildCanopy` and `buildWoods`, if they have been made already. */
-	canopy?: { closed: Float32Array; woods: Float32Array } | undefined;
+	canopy?:
+		| { closed: Float32Array; woods: Float32Array; leafLight?: Float32Array | undefined }
+		| undefined;
 }
 
 /** Metres from the middle of a track that the second layer's red channel can hold. */
@@ -944,7 +946,9 @@ export function buildSurfaces({
 			if (canopy) pictures[second + 1] = Math.round(canopy[sample]! * 255);
 			const driven = known ? edgeShare(roads.carriageway[sample]!) : sum[TARMAC]!;
 			pictures[second + 2] = Math.round(driven * 255);
-			if (woods) pictures[second + 3] = Math.round(woods[sample]! * 255);
+			// Where nothing is overhead this only says how much light there is from the leaves around.
+			const lit = made?.leafLight ?? woods;
+			if (lit) pictures[second + 3] = Math.round(lit[sample]! * 255);
 			const road = size * size * 8 + k;
 			pictures[road] = Math.round(sum[GOOD]! * 255);
 			pictures[road + 3] = Math.round(sum[CHALKY]! * 255);
