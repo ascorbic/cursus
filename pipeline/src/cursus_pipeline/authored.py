@@ -561,7 +561,7 @@ def check_shift_areas(areas: Iterable[ShiftArea]) -> list[ShiftArea]:
 
 @dataclass(frozen=True)
 class BuildingShift:
-    """How far a source has drawn one building out of place, where that is not what its area says."""
+    """How far a source has drawn one building out of place, where its area does not say."""
 
     feature: str
     layer: str

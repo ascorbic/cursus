@@ -774,6 +774,7 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "height": pa.float64(),
         "min_height": pa.float64(),
         **{name: pa.float64() for name in SHAPE},
+        "details": _TEXTS,
         "storeys": pa.float64(),
         "open": pa.bool_(),
         "roofs": _ROOFS,
