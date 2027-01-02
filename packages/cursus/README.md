@@ -329,6 +329,17 @@ The query string can also set the start (`e`, `n`, `bearing`; the default is nea
 
 On a touchscreen, the left thumb moves a stick that appears where it lands in the lower left: push to walk, and past the outer ring to run, or to fly four times faster. Dragging anywhere else turns the view. Buttons in the lower right jump, fly and walk on by itself, and set the speed of the last two. On small screens the readout is one line, with the position and the median, 95th percentile and worst frame times since the last reset; tap it for the rest.
 
+### Checking it in every browser
+
+Browsers differ in what shader code they accept, and a material that one of them refuses is simply not drawn there. So a change to any shader or material must pass this before it is deployed:
+
+```sh
+pnpm --filter @demo/viewer check-browsers                                # the live site
+pnpm --filter @demo/viewer check-browsers --site http://localhost:4173   # a build
+```
+
+It looks from eight places in Firefox with WebGPU, in Chromium with WebGPU and in Chromium with WebGL 2, at each level of detail, and fails on any error that is logged. It takes about ten minutes; `--in`, `--detail` and `--views` choose less. It needs a Firefox with WebGPU, and the Chromium that Playwright installs. Firefox is the strictest: it refuses a call such as `mix` or `smoothstep` with nothing but numbers in it, which three.js's nodes come out as if everything that goes into them is a constant. Where a material has none of something, give it a `uniform(0)` and not a `float(0)`.
+
 ### As a Cloudflare Worker
 
 `demos/viewer` also builds into a Worker, `cursus-viewer`, which serves the viewer and, under `/world/`, the published files in the `public/` part of the `cursus-data` bucket. To try the Worker locally with a simulated bucket, which needs no Cloudflare account:

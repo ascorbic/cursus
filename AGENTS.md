@@ -54,6 +54,7 @@ Package level (within `packages/`):
 - The local runtime has no Workers Cache, so tests use a stand-in. Check the real one after a deployment: `cf-cache-status` should be `HIT` on a repeated request.
 - Types for the bindings and the runtime are generated into `demos/viewer/.cloudflare/types/` on install. Run `pnpm --filter @demo/viewer types` after changing the configuration. The Worker has its own `tsconfig.json`, because its global types conflict with the browser's.
 - `pnpm test` runs two Vitest projects, both listed in the root `vite.config.ts`: `node` for everything else, and `worker` (`demos/viewer/worker/vite.config.ts`), which runs inside workerd with a simulated bucket. Neither needs Cloudflare credentials. Run one with `vp test --project worker`.
+- **A change to any shader or material must pass `pnpm --filter @demo/viewer check-browsers` before it is deployed.** It opens the viewer in Firefox with WebGPU, Chromium with WebGPU and Chromium with WebGL 2, at every level of detail, and fails on any error. Browsers differ in what shader code they accept, and what one refuses is simply not drawn: a bridge lost its road in Firefox while Chromium showed nothing wrong, and no test in `vp test` compiles a shader. Point it at a local build with `--site http://localhost:<port>`, and run it again on the live site after a deployment.
 - From `demos/viewer`: `dev` and `preview` serve world data from a local directory. `dev:worker` and `preview:worker` serve it through the Worker from a simulated bucket, which `seed` fills.
 
 ## TypeScript configuration

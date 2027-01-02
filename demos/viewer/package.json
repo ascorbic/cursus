@@ -14,6 +14,7 @@
 		"preview": "vp preview",
 		"preview:worker": "vp preview --mode worker",
 		"deploy": "pnpm --filter @ascorbic/cursus build && cf deploy --no-provision",
+		"check-browsers": "node scripts/check-browsers.ts",
 		"time-views": "node scripts/time-views.ts",
 		"types": "cf workers types"
 	},
