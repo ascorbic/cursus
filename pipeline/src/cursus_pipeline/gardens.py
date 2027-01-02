@@ -38,7 +38,9 @@ class Clearance:
     # How near to each other two boundaries of different plots may run.
     another: float = 0.45
     # Anything shorter is a post.
-    shortest: float = 0.7
+    shortest: float = 1.2
+    # A gate hangs from something that is this near to one of its ends.
+    hung: float = 0.6
     # The longest stretch without a vertex, so that it follows the ground.
     spacing: float = 3.0
 
@@ -90,7 +92,8 @@ def raised(
     parts: Counter[str] = Counter()
     before: list[shapely.Geometry] = []
     owners: list[str] = []
-    for hem in hems:
+    # Gates last, when it is known what is left to hang them from.
+    for hem in sorted(hems, key=lambda each: each.class_ == "barrier.gate"):
         gate = hem.class_ == "barrier.gate"
         rest = solid.cut(hem.geometry)
         if not gate:
@@ -105,7 +108,12 @@ def raised(
                 ]
                 rest = rest.difference(shapely.union_all(others)) if others else rest
         for line in lines_of(rest):
-            if line.length < options.shortest:
+            if line.length < (options.hung if gate else options.shortest):
+                continue
+            if gate and not any(
+                owner == hem.building and line.distance(other) < options.hung
+                for other, owner in zip(before, owners, strict=True)
+            ):
                 continue
             stretch = line if gate else shapely.segmentize(line, options.spacing)
             points = shapely.get_coordinates(stretch)

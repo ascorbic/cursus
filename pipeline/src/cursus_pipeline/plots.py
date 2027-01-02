@@ -83,6 +83,8 @@ class Plotting:
     bed: float = 0.9
     # A gap for a drive in lidar is no wider than this.
     widest_gap: float = 6.0
+    # Hard ground that stops this far short of the front still comes in from the road.
+    short_of: float = 2.6
     churchyard: float = 24.0
     forecourt: float = 11.0
     farmyard: float = 9.0
@@ -827,7 +829,7 @@ def _drive(
             laid.counts["drives mapped"] += 1
             return [], shapely.Polygon()
     # One that lidar shows: hard ground that comes up to the front.
-    close = plot.front.buffer(1.3, cap_style="flat").intersection(hard)
+    close = plot.front.buffer(options.short_of, cap_style="flat").intersection(hard)
     gaps = []
     for piece in polygons(close):
         a, _, b, _ = _reach(piece, frame)
@@ -837,12 +839,12 @@ def _drive(
             # All of the front is hard. The way in is at the end away from the middle of the house.
             centre = (home.left + home.right) / 2
             a, b = (a, a + 4.2) if centre - a > b - centre else (b - 4.2, b)
-        gaps.append(frame.box(a - 0.1, 0, b + 0.1, far + 1.4))
+        gaps.append(frame.box(a - 0.1, 0, b + 0.1, far + options.short_of + 0.1))
     if gaps:
         laid.counts["drives measured"] += 1
         joined = shapely.union_all(gaps)
-        over = frame.box(left - 5, 0, right + 5, far + 1.4).intersection(joined.difference(hard))
-        kind = _of_hard(home, hard, ground)
+        over = ground_clear(joined.difference(hard), ground)
+        kind = _of_hard(home, close.intersection(joined), ground)
         laid.yard(f"{home.id}:way in", f"yard.{kind}", over, "measured", home.id)
         return gaps, shapely.union(joined, hard.intersection(plot.shape))
     setback = home.near - far

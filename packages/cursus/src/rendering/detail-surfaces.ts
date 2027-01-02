@@ -159,7 +159,7 @@ const YARD_CONCRETE = colour(GROUND_COLOURS.yard_concrete!.colour);
 const YARD_GRAVEL = colour(GROUND_COLOURS.yard_gravel!.colour);
 const YARD_PAVING = colour(GROUND_COLOURS.yard_paving!.colour);
 /** What it has along its edge, and how wide that is in metres. */
-const YARD_EDGING = colour("#8f8a80");
+const YARD_EDGING = colour("#827e75");
 const EDGING = 0.1;
 /** Metres between the joints of concrete, and along and across a block. */
 const SLAB = 4.25;
@@ -1023,8 +1023,9 @@ export class DetailSurfaces {
 				const stain = noise.w.mul(0.2).add(noise.z.mul(0.12)).add(1);
 				const edging = smoothstep(EDGING + 0.02, EDGING - 0.01, inside)
 					.mul(gravel.oneMinus())
+					.mul(mix(float(0.3), float(1), paving.max(concrete.mul(0.5))))
 					.mul(smoothstep(60, 25, positionView.length()));
-				picture.assign(mix(picture, mix(made.mul(stain), YARD_EDGING, edging.mul(0.75)), yards));
+				picture.assign(mix(picture, mix(made.mul(stain), YARD_EDGING, edging.mul(0.6)), yards));
 			}
 
 			const lined = smoothstep(LINES_FADE[1], LINES_FADE[0], positionView.length())

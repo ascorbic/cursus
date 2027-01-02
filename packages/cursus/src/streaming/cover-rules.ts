@@ -280,7 +280,7 @@ export const COVER_RULES: Readonly<Record<string, CoverRule>> = {
 			{ plant: "buttercup", density: 3, height: [0.14, 0.26] },
 		],
 		clumps: [
-			{ plant: "headstone", density: 0.085, height: [0.55, 1.15] },
+			{ plant: "headstone", density: 0.045, height: [0.55, 1.15] },
 			{ plant: "tussock", density: 0.06, height: [0.16, 0.28], where: "tall" },
 		],
 	},

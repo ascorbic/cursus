@@ -52,7 +52,8 @@ class Hardness:
     # The smallest piece in square metres, and the narrowest.
     least: float = 14.0
     # How far corners are cut.
-    smooth: float = 0.35
+    smooth: float = 0.55
+    bend: float = 0.9
 
 
 HARDNESS = Hardness()
@@ -137,7 +138,10 @@ def hard_ground(
         if polygon.area < options.least:
             continue
         # Without the steps of the raster, and without threads that join one piece to another.
-        rounded = polygon.buffer(0.9).buffer(-1.7).buffer(0.8).simplify(options.smooth)
+        plain = polygon.buffer(0.9).buffer(-1.7).buffer(0.8).simplify(options.smooth)
+        bend = options.bend
+        rounded = plain.buffer(-bend).buffer(2 * bend, quad_segs=3).buffer(-bend, quad_segs=3)
+        rounded = rounded.simplify(0.05)
         found += [each for each in tables.polygons(rounded) if each.area >= options.least]
     for polygon in sorted(found, key=lambda each: (each.bounds, each.wkb)):
         left, low, right, top = (round(each) for each in polygon.bounds)

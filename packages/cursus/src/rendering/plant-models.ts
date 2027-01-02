@@ -442,15 +442,15 @@ function headstone(): Kite[] {
 	];
 	const edge = (x: number, colour: string) =>
 		quad([x, -0.15, -thick], [x, -0.15, thick], [x, shoulder, thick], colour);
-	const [front, back] = [face(thick, "#8f8c7e"), face(-thick, "#7f7d70")];
+	const [front, back] = [face(thick, "#6f6d60"), face(-thick, "#625f54")];
 	return [
 		...front,
 		...back,
-		edge(-half, "#716f63"),
-		edge(half, "#98958a"),
-		quad([-half, shoulder, -thick], [-half, shoulder, thick], [0, 1.0, thick], "#9c9a8d"),
-		quad([half, shoulder, -thick], [half, shoulder, thick], [0, 1.0, thick], "#9c9a8d"),
-		...Array.from({ length: KITES - 8 }, () => edge(-half, "#716f63")),
+		edge(-half, "#57554b"),
+		edge(half, "#77756a"),
+		quad([-half, shoulder, -thick], [-half, shoulder, thick], [0, 1.0, thick], "#78766a"),
+		quad([half, shoulder, -thick], [half, shoulder, thick], [0, 1.0, thick], "#78766a"),
+		...Array.from({ length: KITES - 8 }, () => edge(-half, "#57554b")),
 	];
 }
 
