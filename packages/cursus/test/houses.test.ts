@@ -21,6 +21,7 @@ import {
 } from "../src/streaming/house-rules.ts";
 import { postsOf } from "../src/streaming/canopy-posts.ts";
 import { castToSolid } from "../src/streaming/pick.ts";
+import { polygonDistance } from "../src/streaming/polygon.ts";
 import { roofHeight, roofParts, topOf } from "../src/streaming/roof-shape.ts";
 import { solidDistance } from "../src/streaming/solid-shape.ts";
 
@@ -604,34 +605,7 @@ describe("buildHouseMesh", () => {
 		const pair = [0, 1].map((k) =>
 			building(box(1000 + k * 700, 1000, 700, 800), [roof()], { id: `f_${k}` }),
 		);
-		const road: WayRecord = {
-			...building(HOUSE),
-			class: "way.road.minor",
-			bounds: [0, 3000, 5000, 3000],
-			line: [
-				[0, 3000, 100],
-				[5000, 3000, 100],
-			],
-			nodes: [null, null],
-			width: 500,
-			reference: null,
-			surface: null,
-			access: null,
-			oneWay: "no",
-			bridge: false,
-			tunnel: false,
-			layer: 0,
-			ground: null,
-			highway: null,
-			lanes: null,
-			laneMarkings: true,
-			sidewalk: null,
-			speedLimit: null,
-			roundabout: false,
-			miniRoundabouts: [],
-			centreLine: null,
-			marks: {},
-		};
+		const road = roadAt(3000);
 		const made = vertices(buildHouseMesh(pair, [road], 1024)!);
 		const doors = made.filter(({ opening }) => opening[3]! > 0);
 		expect(doors.length).toBeGreaterThan(0);
@@ -732,6 +706,100 @@ describe("buildHouseMesh", () => {
 		expect(kinds).toContain(OPENING.church);
 		expect(kinds).toContain(OPENING.belfry);
 		expect(kinds).not.toContain(OPENING.modern);
+	});
+
+	const roadAt = (north: number): WayRecord => ({
+		...building(HOUSE),
+		class: "way.road.minor",
+		bounds: [0, north, 5000, north],
+		line: [
+			[0, north, 100],
+			[5000, north, 100],
+		],
+		nodes: [null, null],
+		width: 500,
+		reference: null,
+		surface: null,
+		access: null,
+		oneWay: "no",
+		bridge: false,
+		tunnel: false,
+		layer: 0,
+		ground: null,
+		highway: null,
+		lanes: null,
+		laneMarkings: true,
+		sidewalk: null,
+		speedLimit: null,
+		roundabout: false,
+		miniRoundabouts: [],
+		centreLine: null,
+		marks: {},
+	});
+
+	/** How far the roof of a building, or anything on it, comes out of its footprint. */
+	const furthest = (each: BuildingRecord, ways: WayRecord[] = []) => {
+		const mesh = buildHouseMesh([each], ways, 1024)!;
+		let far = 0;
+		for (const { at, fabric } of vertices(mesh)) {
+			if (fabric < COVER.red_tile) continue;
+			far = Math.max(far, polygonDistance(each.footprint, at[0]! * 100, at[2]! * -100));
+		}
+		return far;
+	};
+
+	it("keeps its roof over its footprint, but for the eaves", () => {
+		// Two walls that hardly turn, and a wing: where their eaves cross is a long way off.
+		const bent: Position[] = [
+			[1000, 1000],
+			[1900, 1000],
+			[2800, 1230],
+			[2800, 1900],
+			[1000, 1800],
+		];
+		for (let n = 0; n < 20; n++) {
+			for (const cover of ["brown_tile", "slate", "metal"]) {
+				const each = building(bent, [roof()], { ...BARE, id: `f_${n}`, cover, details: [] });
+				expect(furthest(each)).toBeLessThan(50);
+			}
+		}
+		// And a chimney is never beside the house.
+		const ell: Position[] = [
+			[1000, 1000],
+			[3000, 1000],
+			[3000, 1300],
+			[1700, 1300],
+			[1700, 2400],
+			[1000, 2400],
+		];
+		for (let n = 0; n < 20; n++) {
+			const each = building(ell, [roof()], { ...BARE, id: `f_${n}`, details: ["chimney"] });
+			expect(furthest(each)).toBeLessThan(50);
+		}
+	});
+
+	it("puts no porch over a road, or where the ground is well over the floor", () => {
+		const chapel = building(HOUSE, [roof()], { ...BARE, use: "chapel" });
+		const church = building(HOUSE, [roof()], { ...BARE, use: "church" });
+		const near = (north: number, height: number) => [
+			{
+				...roadAt(north),
+				line: [
+					[0, north, height],
+					[5000, north, height],
+				],
+			} as WayRecord,
+		];
+		for (const north of [650, 2150]) {
+			expect(furthest(chapel, near(north, 10_000))).toBeLessThan(160);
+		}
+		// That of a church is to the south of it, whichever side the road is on.
+		expect(furthest(church, near(650, 10_000))).toBeLessThan(160);
+		expect(furthest(church)).toBeGreaterThan(200);
+		const house = building(HOUSE, [roof()], { ...BARE, use: "house", details: ["porch"] });
+		const count = (ways: WayRecord[]) => buildHouseMesh([house], ways, 1024)!.index.length;
+		// On the level there is room between the two.
+		expect(count(near(450, 10_000))).toBeGreaterThan(count(near(450, 10_200)));
 	});
 
 	it("draws a building once, whichever chunks it is in", () => {

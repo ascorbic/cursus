@@ -13,7 +13,7 @@ import {
 	WALL,
 } from "./house-rules.ts";
 import { postCorners, postsOf } from "./canopy-posts.ts";
-import { polygonDistance, ringArea } from "./polygon.ts";
+import { polygonDistance, ringArea, segmentDistance } from "./polygon.ts";
 import { Builder, frameAt } from "./house-builder.ts";
 import { BLANK, type Openings } from "./house-openings.ts";
 import {
@@ -188,11 +188,14 @@ function spread(edges: readonly Edge[]): Position[] {
 			const over = Math.min(before.over, edge.over);
 			return [x + b[0] * over, y + b[1] * over];
 		}
-		// Where the two lines cross, once moved.
-		return [
-			x + (before.over * b[1] - edge.over * a[1]) / turn,
-			y + (edge.over * a[0] - before.over * b[0]) / turn,
-		];
+		// Where the two lines cross, once moved. Walls that hardly turn cross a long way off, so a
+		// corner goes no further out than it would if they were square to each other.
+		const east = (before.over * b[1] - edge.over * a[1]) / turn;
+		const north = (edge.over * a[0] - before.over * b[0]) / turn;
+		const far = Math.hypot(east, north);
+		const most = Math.hypot(before.over, edge.over);
+		const less = far > most ? most / far : 1;
+		return [x + east * less, y + north * less];
 	});
 }
 
@@ -456,6 +459,39 @@ function addBelfry(
 	into.index.push(a, b, c, a, c, d);
 }
 
+/** In centimetres: how far out a porch or a bay may reach, and how wide it may be either way. */
+const CLEAR = { out: [40, 150], side: 110, rise: 90 } as const;
+
+/**
+ * Whether there is room on the ground in front of a wall for something that stands out from it. It
+ * may not be over a road, or where a road beside it shows that the ground is well over the floor.
+ */
+function hasRoom(
+	{ building, ways }: House,
+	at: Position,
+	out: Position,
+	far: number = CLEAR.out[1],
+): boolean {
+	for (const way of ways) {
+		for (let k = 1; k < way.line.length; k++) {
+			const [[x0, y0, z0], [x1, y1, z1]] = [way.line[k - 1]!, way.line[k]!];
+			for (const reach of [CLEAR.out[0], far]) {
+				for (const aside of [-CLEAR.side, 0, CLEAR.side]) {
+					const x = at[0] + out[0] * reach - out[1] * aside;
+					const y = at[1] + out[1] * reach + out[0] * aside;
+					const away = segmentDistance(x, y, x0, y0, x1, y1);
+					if (away < way.width / 2 + 20) return false;
+					// The ground by a road is about as high as it is.
+					const isNear = away < way.width / 2 + 250;
+					const high = Math.max(z0 ?? -Infinity, z1 ?? -Infinity);
+					if (isNear && high - building.base > CLEAR.rise) return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
 /** What stands out from a stretch of wall. */
 function addToWall(
 	into: Builder,
@@ -482,8 +518,10 @@ function addToWall(
 			addBoard(into, frame(0.5), dress.coverTint, edge.length / 2 - 12, 252, 52);
 		return;
 	}
+	const doorway = door ? between(edge.from, edge.to, (door - 0.5) / bays) : undefined;
+	const room = doorway !== undefined && hasRoom(house, doorway, edge.out);
 	if (dress.kind === "chapel" && edge.front && door) {
-		addPorch(into, frame((door - 0.5) / bays), { ...dress, porch: "hood" }, id);
+		if (room) addPorch(into, frame((door - 0.5) / bays), { ...dress, porch: "hood" }, id);
 		return;
 	}
 	if (dress.kind !== "house") return;
@@ -494,11 +532,14 @@ function addToWall(
 			addDownpipe(into, frame(inset), dress, part.eaves);
 	}
 	if (!edge.front || !bays || !door) return;
-	if (part.eaves > 265) addPorch(into, frame((door - 0.5) / bays), dress, id);
+	if (room && part.eaves > 265) addPorch(into, frame((door - 0.5) / bays), dress, id);
 	const wide = edge.length / bays;
 	if (dress.bayWindow && bays > 1 && wide > 185 && part.eaves > 285) {
 		const at = door === bays ? 1 : bays;
-		addBayWindow(into, frame((at - 0.5) / bays), dress, Math.min(wide - 40, 215));
+		const t = (at - 0.5) / bays;
+		if (hasRoom(house, between(edge.from, edge.to, t), edge.out)) {
+			addBayWindow(into, frame(t), dress, Math.min(wide - 40, 215));
+		}
 	}
 	if (building.use === "pub") {
 		// Above the door and the windows, and below those of the floor above it.
@@ -511,7 +552,9 @@ function addToWall(
 			Math.min(part.eaves - 20, 400),
 		);
 		const t = door > bays / 2 ? 0.25 : 0.75;
-		if (edge.length > 700) addBench(into, { ...frame(t), at: step(frame(t), 130) });
+		const seat = between(edge.from, edge.to, t);
+		if (edge.length > 700 && hasRoom(house, seat, edge.out, 300))
+			addBench(into, { ...frame(t), at: step(frame(t), 130) });
 	}
 }
 
@@ -728,6 +771,7 @@ function addChurchPorch(into: Builder, house: House, rings: readonly (readonly E
 	}
 	if (!found || high < 230) return;
 	const at = between(found.from, found.to, 0.28);
+	if (!hasRoom(house, at, found.out, 270)) return;
 	const size = { half: 135, front: 250, back: 0, eaves: Math.min(215, high - 30), ridge: 0 };
 	size.ridge = size.eaves + 155;
 	addChurchDoor(into, frameAt(at, found.out, building.base), { ...dress }, size);

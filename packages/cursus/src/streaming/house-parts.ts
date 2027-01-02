@@ -12,6 +12,7 @@ import {
 	TRIM,
 	WALL,
 } from "./house-rules.ts";
+import { inPolygon } from "./polygon.ts";
 import { type RoofPart, roofHeight } from "./roof-shape.ts";
 
 // What stands out from the walls and the roofs of buildings. All of it is in centimetres.
@@ -359,8 +360,16 @@ export function addChimneys(
 		places = [side * reach * (0.25 + at(8) * 0.5)];
 	} else if (half > 480 && at(8) < 0.55) places = [side * reach, -side * reach];
 	else places = [side * reach * (at(8) < 0.8 ? 1 : 0.2)];
+	const over = (place: number, aside = 0): Position => [
+		(along + place) * x - across * y + aside * x,
+		(along + place) * y + across * x + aside * y,
+	];
+	const outline = { outer: [...ring], holes: [] };
 	for (const [n, place] of places.entries()) {
-		const centre: Position = [(along + place) * x - across * y, (along + place) * y + across * x];
+		const centre = over(place);
+		// The ridge of a part that is not a rectangle can go on past its walls.
+		const ends = [-size.along / 2, size.along / 2].map((aside) => over(place, aside));
+		if (!ends.every(([a, b]) => inPolygon(outline, a, b))) continue;
 		const frame = frameAt(centre, [-y, x], building.base);
 		const [a, b] = [size.along / 2, size.across / 2];
 		const top = part.ridge + size.above + Math.round(at(11) * 20);

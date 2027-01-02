@@ -226,6 +226,8 @@ export interface House {
 	beside: BuildingRecord[];
 	/** The nearest road or path, as a position in the chunk, if there is one. */
 	road: Position | undefined;
+	/** The roads that come close to it. */
+	ways: WayRecord[];
 	/** Whether it is a roof over pumps. */
 	pumps: boolean;
 }
@@ -744,6 +746,13 @@ export function dressBuildings(
 		});
 	return buildings.map((building, k) => ({
 		pumps: building.open && isBy(building),
+		ways: ways.filter(({ class: kind, tunnel, bounds, width }) => {
+			const reach = 600 + width / 2;
+			if (kind === "way.path" || tunnel) return false;
+			if (bounds[0] > building.bounds[2] + reach || bounds[2] < building.bounds[0] - reach)
+				return false;
+			return bounds[1] <= building.bounds[3] + reach && bounds[3] >= building.bounds[1] - reach;
+		}),
 		building,
 		parts: parts[k]!,
 		dress: dresses[k]!,
