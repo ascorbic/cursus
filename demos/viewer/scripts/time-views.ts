@@ -310,7 +310,12 @@ globalThis.timeFor = async (seconds) => {
 	// The GPU starts on a frame while it is still at work on the last one, which is not this one's.
 	const gpu = times.map(({ start, end, delta }, n) => start === null ? delta : end - Math.max(start, times[n - 1]?.end ?? 0));
 	const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1] ?? NaN;
-	return { frame, gpu: middle(gpu), script: middle(script), ...info };
+	// Shadow maps and clouds are drawn in turns, which take four frames to come round. Of those rounds the
+	// fastest quarter are the ones that nothing else on the machine got in the way of.
+	const rounds = [];
+	for (let n = 0; n + 4 <= gpu.length; n += 4) rounds.push((gpu[n] + gpu[n + 1] + gpu[n + 2] + gpu[n + 3]) / 4);
+	const quiet = rounds.sort((a, b) => a - b)[rounds.length >> 2] ?? NaN;
+	return { frame, gpu: quiet, script: middle(script), ...info };
 };
 {
 	const hidden = new Map();
@@ -366,32 +371,33 @@ const give = async (page: Page, pages: readonly Page[]) => {
 const timesOf = async ({ run }: Page, seconds: number) =>
 	(await run(`timeFor(${seconds})`)) as Times;
 
-/** What each part of each view costs. */
+/**
+ * What each part of each view costs: the least time that the view took, less the least that it took
+ * without that part. Whatever else the machine does only ever adds to a time.
+ */
 async function timeParts(page: Page): Promise<void> {
+	const least = async (times: number) => {
+		const found: number[] = [];
+		for (let k = 0; k < times; k++) found.push((await timesOf(page, 0.35)).gpu);
+		return Math.min(...found.filter(Number.isFinite));
+	};
+	const runs = Number(options.runs);
 	for (const view of views) {
 		await go(page, view);
-		const saved = new Map(Object.keys(PARTS).map((part) => [part, [[], []] as number[][]]));
-		let before = await timesOf(page, 0.7);
-		const whole = [before];
-		for (let k = 0; k < Number(options.runs); k++) {
+		const without = new Map<string, number>();
+		const whole: number[] = [await least(2)];
+		for (let k = 0; k < runs; k++) {
 			for (const [part, [hide, show]] of Object.entries(PARTS)) {
-				await page.run(`${hide};new Promise((done) => setTimeout(done, 250))`);
-				const without = await timesOf(page, 0.7);
-				await page.run(`${show};new Promise((done) => setTimeout(done, 250))`);
-				const after = await timesOf(page, 0.7);
-				// Against what it was just before and just after, as the machine's own pace drifts.
-				for (const [at, of] of (["frame", "gpu"] as const).entries()) {
-					saved.get(part)![at]!.push((before[of] + after[of]) / 2 - without[of]);
-				}
-				before = after;
-				whole.push(after);
+				await page.run(`${hide};new Promise((done) => setTimeout(done, 200))`);
+				without.set(part, Math.min(await least(1), without.get(part) ?? Infinity));
+				await page.run(`${show};new Promise((done) => setTimeout(done, 200))`);
 			}
+			whole.push(await least(2));
 		}
-		const all = (of: "frame" | "gpu") => ms(median(whole.map((each) => each[of])));
-		console.log(`\n${view.name.padEnd(20)}  frame    GPU   ms saved without it`);
-		console.log(`${"  the whole".padEnd(20)} ${all("frame")} ${all("gpu")}`);
-		for (const [part, [frame, gpu]] of saved) {
-			console.log(`  ${part.padEnd(18)} ${ms(median(frame!))} ${ms(median(gpu!))}`);
+		console.log(`\n${view.name.padEnd(20)} GPU ms, and how many fewer without each part`);
+		console.log(`${"  the whole".padEnd(20)} ${ms(Math.min(...whole))}`);
+		for (const [part, time] of without) {
+			console.log(`  ${part.padEnd(18)} ${ms(Math.min(...whole) - time)}`);
 		}
 	}
 }
@@ -420,7 +426,7 @@ async function timeViews(pages: readonly Page[]): Promise<void> {
 			const of = (what: keyof Times) => runs.map((time) => time[what]);
 			const frames = of("frame").toSorted((a, b) => a - b);
 			console.log(
-				`${(n === 0 ? name : "  against").padEnd(12)} ${ms(median(frames))}   (${ms(frames[0]!)} to ${ms(frames.at(-1)!)})   ${ms(median(of("gpu")))}     ${ms(median(of("script")))}  ${String(median(of("draws"))).padStart(6)}   ${(median(of("triangles")) / 1e6).toFixed(2)} M`,
+				`${(n === 0 ? name : "  against").padEnd(12)} ${ms(median(frames))}   (${ms(frames[0]!)} to ${ms(frames.at(-1)!)})   ${ms(Math.min(...of("gpu")))}     ${ms(median(of("script")))}  ${String(median(of("draws"))).padStart(6)}   ${(median(of("triangles")) / 1e6).toFixed(2)} M`,
 			);
 		}
 	}

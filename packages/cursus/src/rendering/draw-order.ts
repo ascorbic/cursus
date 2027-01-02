@@ -8,7 +8,7 @@
  * The ground goes by its distance in metres, from 0 up.
  */
 export const DRAW_ORDER = {
-	/** And up to 99 more, as they have less detail. */
+	/** And up to 99 more, as they have less detail, and then again to light them. */
 	nearTrees: -200,
 	hedgeLeaves: -100,
 	plants: -50,

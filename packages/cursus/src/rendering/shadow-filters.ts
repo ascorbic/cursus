@@ -39,7 +39,8 @@ export const softEdges = Fn((input: unknown) => {
 const oneLook = Fn((input: unknown) => lit(input as FilterInput)) as unknown as Filter;
 
 /** For the `contextNode` of a material whose shadows need not have smooth edges. */
-export const quickShadows = () => context({ shadowFilter: oneLook, small: true });
+export const quickShadows = (more: { invariant?: boolean } = {}) =>
+	context({ shadowFilter: oneLook, small: true, ...more });
 
 /** Whether what is being built is for a material with `quickShadows`. */
 export const isSmall = (builder: NodeBuilder | null | undefined): boolean =>

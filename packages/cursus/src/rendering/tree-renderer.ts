@@ -37,7 +37,7 @@ import {
 	createTreeCardCaster,
 	createTreeCardMaterial,
 	createTreeMeshCaster,
-	createTreeMeshMaterial,
+	createTreeMeshMaterials,
 } from "./tree-materials.ts";
 
 export interface TreeStats {
@@ -70,6 +70,8 @@ interface Cards {
 
 interface BatchMesh {
 	readonly mesh: Mesh<InstancedBufferGeometry, NodeMaterial>;
+	/** Lights what the other has found to be in front, from the same buffers, unless it only casts shadows. */
+	readonly lit: Mesh<InstancedBufferGeometry, NodeMaterial> | undefined;
 	readonly batch: TreeBatch;
 	/** Where its part of the index starts. */
 	readonly start: number;
@@ -118,7 +120,7 @@ export class TreeRenderer {
 				pictures: DataTexture[];
 				/** Those that only cast shadows. */
 				casting: BatchMesh[];
-				mesh: NodeMaterial;
+				meshes: readonly NodeMaterial[];
 				card: NodeMaterial;
 				meshCaster: NodeMaterial | undefined;
 				cardCaster: NodeMaterial | undefined;
@@ -253,10 +255,10 @@ export class TreeRenderer {
 		for (const [chunk, cards] of this.#cards) this.#dropCards(chunk, cards);
 		this.#layouts.clear();
 		if (!this.#made) return;
-		const { batches, casting, leaves, pictures, mesh, card, meshCaster, cardCaster } = this.#made;
+		const { batches, casting, leaves, pictures, meshes, card, meshCaster, cardCaster } = this.#made;
 		for (const { mesh } of [...batches, ...casting]) mesh.geometry.dispose();
 		for (const each of [leaves, ...pictures]) each.dispose();
-		for (const each of [mesh, card, meshCaster, cardCaster]) each?.dispose();
+		for (const each of [...meshes, card, meshCaster, cardCaster]) each?.dispose();
 		this.#made = undefined;
 	}
 
@@ -334,7 +336,7 @@ export class TreeRenderer {
 				most: uniform(CASTING.most),
 			});
 		const cardCaster = light && createTreeCardCaster(pictures[0]!, uniforms, light.towardsSun);
-		const mesh = createTreeMeshMaterial(leaves, uniforms);
+		const { depths, lit } = createTreeMeshMaterials(leaves, uniforms);
 		const card = createTreeCardMaterial(pictures[0]!, pictures[1]!, uniforms);
 		const batches: BatchMesh[] = [];
 		const casting: BatchMesh[] = [];
@@ -348,7 +350,12 @@ export class TreeRenderer {
 			for (const { array } of attributes) bytes += array.byteLength;
 			bytes += model.index.byteLength;
 			const index = new BufferAttribute(model.index, 1);
-			const make = (level: number, material: NodeMaterial, selection: TreeSelection): BatchMesh => {
+			const make = (
+				level: number,
+				material: NodeMaterial,
+				selection: TreeSelection,
+				after?: NodeMaterial,
+			): BatchMesh => {
 				const { start, count } = model.meshes[level]!;
 				const geometry = new InstancedBufferGeometry();
 				for (const [k, name] of SHARED.entries()) geometry.setAttribute(name, attributes[k]!);
@@ -365,11 +372,19 @@ export class TreeRenderer {
 				drawn.renderOrder = DRAW_ORDER.nearTrees + level;
 				drawn.name = "near trees";
 				this.object.add(drawn);
+				const lit = after && (new Mesh(drawn.geometry, after) as unknown as BatchMesh["mesh"]);
+				if (lit) {
+					lit.frustumCulled = lit.visible = false;
+					lit.renderOrder = drawn.renderOrder + MESH_SHARES.length;
+					lit.name = drawn.name;
+					lit.receiveShadow = true;
+					this.object.add(lit);
+				}
 				const batch = selection.batches[n * MESH_SHARES.length + level]!;
-				return { mesh: drawn, batch, start, triangles: count / 3, room: 0 };
+				return { mesh: drawn, lit, batch, start, triangles: count / 3, room: 0 };
 			};
 			for (const level of MESH_SHARES.keys()) {
-				const seen = make(level, mesh, this.#selection);
+				const seen = make(level, depths, this.#selection, lit);
 				seen.mesh.receiveShadow = true;
 				batches.push(seen);
 				if (!meshCaster) continue;
@@ -383,7 +398,7 @@ export class TreeRenderer {
 			casting,
 			leaves,
 			pictures,
-			mesh,
+			meshes: [depths, lit],
 			card,
 			meshCaster,
 			cardCaster,
@@ -455,8 +470,11 @@ export class TreeRenderer {
 	/** Gives a mesh the trees that were chosen for it. Returns the bytes that it takes up. */
 	#show(drawn: BatchMesh, offset: Vector3): number {
 		const { mesh, batch } = drawn;
-		mesh.visible = batch.count > 0;
-		mesh.position.set(offset.x, 0, offset.z);
+		for (const each of [mesh, drawn.lit]) {
+			if (!each) continue;
+			each.visible = batch.count > 0;
+			each.position.set(offset.x, 0, offset.z);
+		}
 		if (drawn.room < batch.feet.length / 4) this.#makeRoom(drawn);
 		if (batch.count > 0) {
 			mesh.geometry.instanceCount = batch.count;
@@ -485,6 +503,7 @@ export class TreeRenderer {
 			geometry.setAttribute(name, attribute);
 		}
 		mesh.geometry = geometry;
+		if (drawn.lit) drawn.lit.geometry = geometry;
 		drawn.room = batch.feet.length / 4;
 		// Disposing a geometry destroys its buffers, so detach those that are shared.
 		for (const name of SHARED) old.deleteAttribute(name);
