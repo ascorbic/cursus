@@ -5,6 +5,7 @@ import {
 	BackgroundPipelines,
 	CloseDetail,
 	Daylight,
+	drawExamples,
 	FeatureRenderer,
 	Sky,
 	TerrainRenderer,
@@ -41,6 +42,8 @@ const READOUT_INTERVAL = 250;
 const READY_WITHIN = 30_000;
 /** Frames with nothing left to make, after which everything has been. */
 const QUIET_FRAMES = 10;
+/** Programs for the GPU to ask for at once. What has been asked for holds up frames in Firefox, whatever is shown. */
+const AT_ONCE = 3;
 /** How often to see what the cross in the middle of the view is on, in milliseconds. */
 const POINT_INTERVAL = 150;
 
@@ -213,6 +216,7 @@ async function start(): Promise<void> {
 	let arriving = true;
 	/** Until all that the GPU needs has been made, which is only waited for once. */
 	let preparing = true;
+	let prepared = { drawn: 0, total: 0 };
 	let groundAt: number | undefined;
 	let quietFrames = 0;
 	let lastTime = 0;
@@ -448,7 +452,10 @@ async function start(): Promise<void> {
 	function isPreparing(time: number): boolean {
 		if (!preparing) return false;
 		groundAt ??= time;
-		quietFrames = pipelines.waiting > 0 || !detail.hasMaterials ? 0 : quietFrames + 1;
+		prepared = drawExamples(scene, Math.max(0, AT_ONCE - pipelines.waiting));
+		const isReady =
+			pipelines.waiting === 0 && detail.hasMaterials && prepared.drawn === prepared.total;
+		quietFrames = isReady ? quietFrames + 1 : 0;
 		preparing = quietFrames < QUIET_FRAMES && time - groundAt < READY_WITHIN;
 		return preparing;
 	}
@@ -471,7 +478,8 @@ async function start(): Promise<void> {
 			const { loaded, pending, active, failed } = streamer.stats;
 			const hasGround = (walker.placed || flying) && terrain.lod.settled;
 			if (hasGround && isPreparing(time)) {
-				showMessage("Preparing the view. This takes longer the first time.");
+				const { drawn, total } = prepared;
+				showMessage(`Preparing the view: ${drawn} of ${total}. This takes longer the first time.`);
 			} else if (hasGround) {
 				arriving = false;
 				showMessage(undefined);

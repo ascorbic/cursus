@@ -358,7 +358,7 @@ On a touchscreen, the left thumb moves a stick that appears where it lands in th
 
 ### The first visit
 
-A browser has to make a program for the GPU from every material, which takes seconds in all, and keeps what it made for later visits. `BackgroundPipelines` has that done in the background while the scene is drawn, and leaves out whatever is not ready. That is enough in Chromium, but Firefox draws nothing meanwhile, so everything has to be made before the first view is shown. For that, whatever makes a material also adds an `example` of what is drawn with it (`src/rendering/examples.ts`), too small to be seen, which hides itself after a few frames. The viewer keeps its loading message up until all of them are ready, or for 30 seconds at most.
+A browser has to make a program for the GPU from every material, which takes seconds in all, and keeps what it made for later visits. `BackgroundPipelines` has that done in the background while the scene is drawn, and leaves out whatever is not ready. That is enough in Chromium, but Firefox draws nothing meanwhile, so everything has to be made before the first view is shown. For that, whatever makes a material also adds an `example` of what is drawn with it (`src/rendering/examples.ts`), too small to be seen. The viewer has `drawExamples` draw them a few at a time behind its loading message, until all of them are ready or 30 seconds have gone by; then the world is shown, and the rest are left until they are needed. They are not drawn after a later change of detail either, when what is new is made in the background.
 
 A new kind of mesh needs an example with the same buffers. A test in `close-detail.test.ts` fails if something in its world has none.
 

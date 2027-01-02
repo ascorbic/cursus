@@ -26,7 +26,7 @@ import { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./detail-tiers.
 import { CONTACT, DetailSurfaces, TRAIT_PICTURE, WINDOW } from "./detail-surfaces.ts";
 import type { Daylight } from "./daylight.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
-import { showExamples } from "./examples.ts";
+import { resetExamples } from "./examples.ts";
 import { HouseRenderer } from "./house-renderer.ts";
 import { RoadRenderer } from "./road-renderer.ts";
 import { ShrubRenderer, type ShrubStats } from "./shrub-renderer.ts";
@@ -224,8 +224,8 @@ export class CloseDetail {
 		features?.setDetail(this.#made?.surfaces, this.#level === "off" ? "plain" : this.#level);
 		this.#setTrees();
 		// The shadows that there are is part of every material, so those that are kept are made again too.
-		showExamples(this.object);
-		if (features) showExamples(features.object);
+		resetExamples(this.object);
+		if (features) resetExamples(features.object);
 	}
 
 	/** Without the camera, trees near the viewer are drawn whether or not they are in view. */

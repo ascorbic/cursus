@@ -9,6 +9,7 @@ export type { CloudCover } from "./rendering/cloud-field.ts";
 export { Daylight, DAYLIGHT, inSunlight, type ShadowTier } from "./rendering/daylight.ts";
 export { DeckRenderer } from "./rendering/deck-renderer.ts";
 export { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./rendering/detail-tiers.ts";
+export { drawExamples } from "./rendering/examples.ts";
 export {
 	FeatureRenderer,
 	type FeatureRendererOptions,

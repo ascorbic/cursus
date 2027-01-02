@@ -16,7 +16,7 @@ import {
 } from "../src/rendering.ts";
 import { FeatureStreamer, InlineJobRunner, TileStreamer } from "../src/streaming.ts";
 import { DETAIL_TIERS } from "../src/rendering/detail-tiers.ts";
-import { isExample } from "../src/rendering/examples.ts";
+import { drawExamples, isExample } from "../src/rendering/examples.ts";
 import type { JobRunner } from "../src/streaming/job-runner.ts";
 import { fixtureFetch, fixtureWorld, tick } from "./helpers.ts";
 
@@ -224,16 +224,23 @@ describe("CloseDetail", () => {
 		expect(kinds.size).toBeGreaterThan(15);
 	}, 60_000);
 
-	it("shows its examples again when the level changes, as shadows are part of every material", async () => {
+	it("draws its examples a few at a time, and again after a change of level", async () => {
 		detail.setLevel("high");
 		await run(20);
-		const before = meshesOf(standing.object, detail.object).filter(isExample);
-		expect(before.length).toBeGreaterThan(10);
-		for (const each of before) each.visible = false;
+		const shown = () => meshesOf(detail.object).filter((each) => isExample(each) && each.visible);
+		for (const each of shown()) each.visible = false;
 		detail.setLevel("low");
 		await run(20);
-		const after = meshesOf(standing.object, detail.object).filter(isExample);
-		expect(after.every(({ visible }) => visible)).toBe(true);
+		expect(shown().filter(({ parent }) => !isExample(parent!))).toEqual([]);
+		const { total } = drawExamples(detail.object, 0);
+		expect(total).toBeGreaterThan(5);
+		expect(drawExamples(detail.object, 3)).toEqual({ drawn: 3, total });
+		expect(shown().filter(({ parent }) => !isExample(parent!))).toHaveLength(3);
+		expect(drawExamples(detail.object, total)).toEqual({ drawn: total, total });
+		expect(drawExamples(detail.object, 3)).toEqual({ drawn: total, total });
+		detail.setLevel("high");
+		await run(20);
+		expect(drawExamples(detail.object, 0).drawn).toBe(0);
 	}, 30_000);
 
 	it("keeps the types of what it has sent to the GPU, which a new material needs", async () => {

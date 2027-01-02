@@ -13,8 +13,8 @@ import {
 import { lightAfter, type TwoSteps } from "./two-steps.ts";
 
 // The first time that something is drawn with a material, the GPU's program for it has to be made,
-// which can hold up frames for seconds. So whatever makes a material also draws an example with it at
-// once, too small to be seen, and not only when the viewer first comes to where there is such a thing.
+// which can hold up frames for seconds. So whatever makes a material also makes an example of what is
+// drawn with it, too small to be seen, which can be drawn before the viewer comes to where there is one.
 
 /** Frames that an example is drawn in: shadow maps are drawn in turns, and it has to be in them all. */
 const FRAMES = 8;
@@ -41,14 +41,14 @@ export interface ExampleOptions {
 }
 
 const examples = new WeakSet<Object3D>();
-/** The frame in which each was first drawn. */
-const since = new WeakMap<Object3D, number>();
+/** The frame in which each was first drawn, or nothing until it is. */
+const since = new WeakMap<Object3D, number | undefined>();
 
 export function isExample(object: Object3D): boolean {
 	return examples.has(object);
 }
 
-/** Draws an example in the next few frames. Add what this gives to the scene, and keep it there. */
+/** Makes an example, for `drawExamples`. Add what this gives to the scene, and keep it there. */
 export function example({ each, instances, material, light, order }: ExampleOptions): Mesh {
 	const geometry = instances ? new InstancedBufferGeometry() : new BufferGeometry();
 	for (const [name, [size, Kept, normalised]] of Object.entries(each)) {
@@ -67,6 +67,7 @@ export function example({ each, instances, material, light, order }: ExampleOpti
 		all.push(lightAfter(drawn, material.lit));
 	}
 	light(mesh);
+	mesh.visible = false;
 	if (order !== undefined) mesh.renderOrder = order;
 	for (const one of all) {
 		one.frustumCulled = false;
@@ -82,11 +83,28 @@ export function example({ each, instances, material, light, order }: ExampleOpti
 	return mesh;
 }
 
-/** Draws every example in an object again, for when something has changed that is part of all materials. */
-export function showExamples(object: Object3D): void {
+/** Has every example in an object still to be drawn, for when something changes that is part of all materials. */
+export function resetExamples(object: Object3D): void {
+	object.traverse((each) => since.delete(each));
+}
+
+/**
+ * Draws some more of the examples in an object over the next few frames, and says how many have been
+ * and how many there are. All at once would leave a browser that makes one program at a time with
+ * seconds of work that cannot be called off.
+ */
+export function drawExamples(object: Object3D, count: number): { drawn: number; total: number } {
+	let [drawn, total] = [0, 0];
 	object.traverse((each) => {
-		if (!examples.has(each)) return;
-		since.delete(each);
-		each.visible = true;
+		// What lights leaves goes with their depths.
+		if (!examples.has(each) || examples.has(each.parent!)) return;
+		total++;
+		if (!since.has(each)) {
+			if (count-- <= 0) return;
+			since.set(each, undefined);
+			each.visible = true;
+		}
+		drawn++;
 	});
+	return { drawn, total };
 }
