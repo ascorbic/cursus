@@ -11,7 +11,7 @@ import {
 	POINTER_URL,
 } from "../../../packages/cursus/test/helpers.ts";
 import { type Digest, joinUp, type NamedRoad } from "../src/map/digest.ts";
-import { contour, fillShaped, groundTable } from "../src/map/ground.ts";
+import { contours, fillShaped, groundTable } from "../src/map/ground.ts";
 import {
 	boxesOf,
 	type Candidate,
@@ -379,10 +379,14 @@ describe("the ground", () => {
 	it("has contours that run where the land is at their height", () => {
 		const size = 6;
 		const slope = Float32Array.from({ length: 36 }, (_, k) => 10 + (k % size) * 2);
-		const line = contour(slope, size, 15);
-		expect(line.length).toBeGreaterThan(0);
-		for (let k = 0; k < line.length; k += 2) expect(line[k]).toBeCloseTo(2.5);
-		expect(contour(slope, size, 90)).toHaveLength(0);
+		// It rises from 10 to 20, and contours are 4 apart.
+		const found = contours(slope, size, 3, 4);
+		expect([...found.keys()].sort((a, b) => a - b)).toEqual([11, 15, 19]);
+		for (const [level, line] of found) {
+			expect(line.length).toBeGreaterThan(0);
+			for (let k = 0; k < line.length; k += 2) expect(line[k]).toBeCloseTo((level - 10) / 2);
+		}
+		expect(contours(slope.fill(NaN), size, 3, 4).size).toBe(0);
 	});
 });
 

@@ -645,7 +645,7 @@ class LargeMap {
 
 	press(event: KeyboardEvent): void {
 		const { code } = event;
-		const onButton = event.target instanceof HTMLButtonElement;
+		const onButton = event.target instanceof HTMLButtonElement && event.target !== this.#goButton;
 		if (MOVES[code]) {
 			event.preventDefault();
 			this.#held.add(code);
@@ -658,6 +658,7 @@ class LargeMap {
 		else if (code === "Tab") this.#keepFocus(event);
 		else if ((event.key === "Enter" || code === "Space") && !onButton && !event.repeat) {
 			event.preventDefault();
+			if (this.#chosen) return this.#leave();
 			const { width, height } = this.#view;
 			this.#cross.hidden = false;
 			void this.#pick({ x: width / 2, y: height / 2 }).then(() => this.#goButton.focus());

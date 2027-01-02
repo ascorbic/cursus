@@ -1,6 +1,6 @@
 import type { Box, Digest, Line, MapWater, WayKind } from "./digest.ts";
 import { waterCell, WAYS } from "./digest.ts";
-import { contour, fillShaped, type GroundTable, hillShade, smooth, tint } from "./ground.ts";
+import { contours, fillShaped, type GroundTable, hillShade, smooth, tint } from "./ground.ts";
 import type { MapSource } from "./source.ts";
 import * as style from "./style.ts";
 
@@ -111,9 +111,11 @@ export function paintTile(
 	picture(brush, heights, hillShade(heights.values, heights.size, heights.spacing, steepen));
 	if (scale <= 8.1) {
 		const even = { ...woods, values: smooth(woods.values, woods.size, 1) };
-		strokePairs(brush, even, 0.5, style.WOOD_EDGE, 0.9 * scale);
+		for (const pairs of contours(even.values, even.size, 0.5, 1).values()) {
+			strokePairs(brush, even, pairs, style.WOOD_EDGE, 0.9 * scale);
+		}
 	}
-	contours(brush, heights, scale);
+	paintContours(brush, heights, scale);
 
 	if (chunks) {
 		paintLandBeyond(brush, square, source);
@@ -137,31 +139,23 @@ function picture(
 	brush.restore();
 }
 
-function contours(brush: Brush, heights: Samples, scale: number): void {
+function paintContours(brush: Brush, heights: Samples, scale: number): void {
 	const every = scale <= 11.5 ? 10 : scale <= 33 ? 20 : 50;
-	let least = Infinity;
-	let most = -Infinity;
-	for (const height of heights.values) {
-		if (height < least) least = height;
-		if (height > most) most = height;
-	}
-	for (let level = Math.ceil(least / every) * every; level <= most; level += every) {
-		const index = every < 50 && level % 50 === 0;
-		// A hair off the whole number, as level ground is often exactly at one.
+	// A hair off the whole number, as level ground is often exactly at one.
+	for (const [level, pairs] of contours(heights.values, heights.size, 0.013, every)) {
+		const index = every < 50 && Math.round(level) % 50 === 0;
 		const colour = index ? style.INDEX_CONTOUR : style.CONTOUR;
-		strokePairs(brush, heights, level + 0.013, colour, (index ? 0.9 : 0.7) * scale);
+		strokePairs(brush, heights, pairs, colour, (index ? 0.9 : 0.7) * scale);
 	}
 }
 
 function strokePairs(
 	brush: Brush,
-	{ values, size, spacing, x, y }: Samples,
-	level: number,
+	{ spacing, x, y }: Samples,
+	pairs: readonly number[],
 	colour: string,
 	width: number,
 ): void {
-	const pairs = contour(values, size, level);
-	if (pairs.length === 0) return;
 	brush.beginPath();
 	for (let k = 0; k < pairs.length; k += 4) {
 		brush.moveTo(x + pairs[k]! * spacing, y + pairs[k + 1]! * spacing);

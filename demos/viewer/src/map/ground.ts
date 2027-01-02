@@ -1,5 +1,4 @@
 import type { GroundClass } from "@ascorbic/cursus/data";
-import type { Line } from "./digest.ts";
 import { type Colour, GROUND, LIGHT, OTHER_GROUND, SHADE, SHAPED } from "./style.ts";
 
 /** What each class code looks like, and whether it has a shape of its own over the ground. */
@@ -116,58 +115,82 @@ export function hillShade(
 			if (!(east === east && north === north)) continue;
 			const lit = (SUN[2] - east * SUN[0] - north * SUN[1]) / Math.hypot(east, north, 1) - SUN[2];
 			const k = ((size - 1 - b) * size + a) * 4;
-			const [colour, most, by] = lit < 0 ? [SHADE, 0.5, -0.85] : [LIGHT, 0.55, 1.15];
+			const colour = lit < 0 ? SHADE : LIGHT;
 			pixels[k] = colour[0];
 			pixels[k + 1] = colour[1];
 			pixels[k + 2] = colour[2];
-			pixels[k + 3] = 255 * Math.min(most, lit * by);
+			pixels[k + 3] = 255 * (lit < 0 ? Math.min(0.5, lit * -0.85) : Math.min(0.55, lit * 1.15));
 		}
 	}
 	return pixels;
 }
 
 /**
- * Lines along which a surface has some value, as pairs of points: east and north of each end, in
- * samples. Each cell of the grid is looked at as two triangles, so that no line ever breaks off.
+ * Lines along which a surface is at each of some values, which are `every` apart from `first`. Each
+ * is pairs of points: east and north of both ends, in samples. Each cell of the grid is looked at as
+ * two triangles, so that no line ever breaks off.
  */
-export function contour(values: ArrayLike<number>, size: number, level: number): Line {
-	const found: number[] = [];
-	const cross = (a0: number, b0: number, v0: number, a1: number, b1: number, v1: number) => {
-		const t = (level - v0) / (v1 - v0);
-		found.push(a0 + t * (a1 - a0), b0 + t * (b1 - b0));
-	};
-	const triangle = (
-		a0: number,
-		b0: number,
-		v0: number,
-		a1: number,
-		b1: number,
-		v1: number,
-		a2: number,
-		b2: number,
-		v2: number,
-	) => {
-		const [p, q, r] = [v0 >= level, v1 >= level, v2 >= level];
-		if (p === q && q === r) return;
-		if (p !== q) cross(a0, b0, v0, a1, b1, v1);
-		if (q !== r) cross(a1, b1, v1, a2, b2, v2);
-		if (r !== p) cross(a2, b2, v2, a0, b0, v0);
-	};
+export function contours(
+	values: Float32Array,
+	size: number,
+	first: number,
+	every: number,
+): Map<number, number[]> {
+	const found = new Map<number, number[]>();
 	for (let b = 0; b < size - 1; b++) {
 		for (let a = 0; a < size - 1; a++) {
 			const k = b * size + a;
-			const [sw, se, nw, ne] = [
-				values[k]!,
-				values[k + 1]!,
-				values[k + size]!,
-				values[k + size + 1]!,
-			];
-			const over =
-				Number(sw >= level) + Number(se >= level) + Number(nw >= level) + Number(ne >= level);
-			if (over === 0 || over === 4 || !(sw + se + nw + ne === sw + se + nw + ne)) continue;
-			triangle(a, b, sw, a + 1, b, se, a + 1, b + 1, ne);
-			triangle(a, b, sw, a + 1, b + 1, ne, a, b + 1, nw);
+			const sw = values[k]!;
+			const se = values[k + 1]!;
+			const nw = values[k + size]!;
+			const ne = values[k + size + 1]!;
+			const least = Math.min(sw, se, nw, ne);
+			const most = Math.max(sw, se, nw, ne);
+			// Most cells have none. One with a corner that is not known is not a number here.
+			const last = Math.floor((most - first) / every);
+			for (let n = Math.floor((least - first) / every) + 1; n <= last; n++) {
+				const level = first + n * every;
+				let line = found.get(level);
+				if (!line) found.set(level, (line = []));
+				triangle(line, level, a, b, sw, a + 1, b, se, a + 1, b + 1, ne);
+				triangle(line, level, a, b, sw, a + 1, b + 1, ne, a, b + 1, nw);
+			}
 		}
 	}
-	return Float32Array.from(found);
+	return found;
+}
+
+function triangle(
+	line: number[],
+	level: number,
+	a0: number,
+	b0: number,
+	v0: number,
+	a1: number,
+	b1: number,
+	v1: number,
+	a2: number,
+	b2: number,
+	v2: number,
+): void {
+	const p = v0 >= level;
+	const q = v1 >= level;
+	const r = v2 >= level;
+	if (p !== q) cross(line, level, a0, b0, v0, a1, b1, v1);
+	if (q !== r) cross(line, level, a1, b1, v1, a2, b2, v2);
+	if (r !== p) cross(line, level, a2, b2, v2, a0, b0, v0);
+}
+
+function cross(
+	line: number[],
+	level: number,
+	a0: number,
+	b0: number,
+	v0: number,
+	a1: number,
+	b1: number,
+	v1: number,
+): void {
+	const t = (level - v0) / (v1 - v0);
+	line.push(a0 + t * (a1 - a0), b0 + t * (b1 - b0));
 }
