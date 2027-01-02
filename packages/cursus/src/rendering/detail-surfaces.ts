@@ -47,7 +47,13 @@ import { DETAIL_LAYERS, DETAIL_SIZE, NOISE_LAYER } from "../streaming/detail-tex
 import { CANOPY, LITTER } from "../streaming/canopy.ts";
 import { CONTACT_SHADE, EDGE_SPAN, SURFACE_PICTURES } from "../streaming/ground-cover.ts";
 import { TRACK_REACH, WHEEL_LINE, WHEELS } from "../streaming/tracks.ts";
-import { LEVELS, MINI_ARROWS, STROKE_KINDS, STROKE_PICTURE } from "../streaming/road-lines.ts";
+import {
+	LEVELS,
+	MINI_ARROWS,
+	SAWN,
+	STROKE_KINDS,
+	STROKE_PICTURE,
+} from "../streaming/road-lines.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
 import { YARD_FINER, YARD_SPAN } from "../streaming/yard-picture.ts";
 import {
@@ -110,6 +116,8 @@ function colour(css: string) {
 const WAY_CHALK = colour(GROUND_COLOURS.chalk_track!.colour);
 const GRASSY_TRACK = colour(GROUND_COLOURS.grassy_track!.colour);
 /** Between the wheels of a track that is seldom used. */
+/** What grows between the wheels of a track, where it is green. */
+const TRACK_GRASS = colour(GROUND_COLOURS.grassland!.colour);
 const UNUSED_GRASS = colour(GROUND_COLOURS.rough_grassland!.colour);
 const TARMAC = colour(GROUND_COLOURS.tarmac!.colour);
 const DARK_TARMAC = colour(GROUND_COLOURS.dark_tarmac!.colour);
@@ -613,7 +621,12 @@ export class DetailSurfaces {
 					const kind = look.w.div(4).floor().mod(8).toVar();
 					const isLaid = kind
 						.lessThan(STROKE_KINDS.kerb + 0.5)
-						.or(kind.greaterThan(STROKE_KINDS.mini - 0.5));
+						.or(kind.greaterThan(STROKE_KINDS.mini - 0.5))
+						.or(
+							abs(kind.sub(STROKE_KINDS.patch))
+								.lessThan(0.5)
+								.and(look.y.lessThan(SAWN + 0.005)),
+						);
 					const from = select(isLaid, place, rough).sub(ends.xy).toVar();
 					const t = from.dot(along).toVar();
 					const sideways = (by: Node<"vec2">) => by.x.mul(along.y).sub(by.y.mul(along.x));
@@ -697,8 +710,8 @@ export class DetailSurfaces {
 								.toVar();
 							const inside = smoothstep(blur, blur.negate(), out);
 							// Tar is brushed along the edge, and is too thin to see from far off.
-							const tar = smoothstep(blur.add(0.03), blur.mul(0.5), abs(out))
-								.mul(float(0.035).div(blur.add(0.023)).min(1))
+							const tar = smoothstep(blur.add(0.01), blur.mul(0.5), abs(out))
+								.mul(float(0.016).div(blur.add(0.006)).min(1))
 								.mul(share);
 							// What is on the road is thickest in the middle and peters out, by how far along it is too.
 							const far = vec2(t.sub(middle).div(middle.add(half)), aside.div(half));
@@ -706,7 +719,7 @@ export class DetailSurfaces {
 							found.addAssign(
 								select(
 									kind.lessThan(STROKE_KINDS.mud - 0.5),
-									vec4(0, tar.mul(0.8), inside.mul(look.x), 0),
+									vec4(0, tar.mul(0.6), inside.mul(look.x), 0),
 									vec4(0, 0, 0, mud.negate()),
 								),
 							);
@@ -1187,7 +1200,7 @@ export class DetailSurfaces {
 							smoothstep(0.45, 1, stain),
 						);
 						// Water stands in the ruts, and what it leaves is dark and smooth.
-						const wet = smoothstep(0.02, 0.6, noise.w.add(noise.z.mul(0.5)))
+						const wet = smoothstep(0.1, 0.9, noise.w.add(noise.z.mul(0.5)))
 							.mul(smoothstep(0.35, 1, rut))
 							.mul(earthy.mul(0.5).add(0.4))
 							.toVar();
@@ -1195,7 +1208,7 @@ export class DetailSurfaces {
 							made.mul(light.mul(wet.mul(-0.5).add(0.75)).add(1)),
 							FLINT.mul(light.mul(0.9).add(1)),
 							mark.mul(rut.mul(0.6).oneMinus()).mul(flinty).mul(earthy.mul(0.5).add(0.55)),
-						).mul(mix(vec3(1), vec3(0.64, 0.6, 0.55), wet));
+						).mul(mix(vec3(1), vec3(0.74, 0.7, 0.65), wet));
 						// Grass creeps in from the sides, other than where wheels go.
 						// It starts in the hollows between the rubble, so the grain of the chalk breaks it up.
 						const creeping = smoothstep(
@@ -1221,7 +1234,9 @@ export class DetailSurfaces {
 								.add(grassy.mul(-0.75).add(0.5)),
 						);
 						const tufted = unused.mul(smoothstep(0.15, 0.4, grassy));
-						const turf = UNUSED_GRASS.mul(light.mul(0.8).add(0.95)).mul(noise.y.mul(0.3).add(1));
+						const turf = mix(UNUSED_GRASS, TRACK_GRASS, noise.w.mul(0.5).add(0.6).clamp())
+							.mul(light.mul(0.8).add(0.95))
+							.mul(noise.y.mul(0.3).add(1));
 						const surface = mix(chalk, picture.mul(light.mul(0.8).add(0.95)), creeping.mul(0.8));
 						close.assign(mix(picture, mix(surface, turf, tufted.mul(0.85)), isWay));
 					})
@@ -1236,9 +1251,9 @@ export class DetailSurfaces {
 						).mul(mix(0.45, 0.28, good));
 						// Wheels polish two tracks in each lane, and what drips falls between them. Neither goes
 						// on for long without a break.
-						const wheels = smoothstep(0.2, 0.02, abs(around.x.sub(0.285)))
-							.add(smoothstep(0.2, 0.02, abs(around.x.sub(0.7))))
-							.mul(noise.w.mul(1.4).add(0.6).clamp());
+						const wheels = smoothstep(0.17, 0.03, abs(around.x.sub(0.285)))
+							.add(smoothstep(0.17, 0.03, abs(around.x.sub(0.7))))
+							.mul(noise.w.mul(0.7).add(0.8).clamp());
 						/** How far it is inside a mend, where nothing has cracked yet. */
 						const mended = smoothstep(0.02, 0.06, abs(painted.z)).toVar();
 						// Cracks only in places, and none in what has been laid since.
@@ -1247,10 +1262,10 @@ export class DetailSurfaces {
 							.mul(mended.oneMinus());
 						// Older tarmac is mottled with what has stained it, been rubbed off it, and dried on it.
 						const tone = noise.w
-							.mul(mix(0.34, 0.26, good))
-							.add(noise.z.mul(mix(0.24, 0.16, good)))
-							.add(noise.x.mul(noise.y).mul(0.5))
-							.add(own ? none : wheels.mul(0.15).sub(0.06));
+							.mul(mix(0.17, 0.09, good))
+							.add(noise.z.mul(mix(0.12, 0.06, good)))
+							.add(noise.x.mul(noise.y).mul(0.2))
+							.add(own ? none : wheels.mul(0.15).sub(0.07));
 						const road = mix(tarmacs, mix(GRIT, ROADSIDE, noise.y.add(0.5).clamp()), dusty)
 							.mul(light.mul(mix(0.95, 0.85, good).sub(mended.mul(0.2))).add(1))
 							.mul(tone.add(1))
@@ -1340,16 +1355,16 @@ export class DetailSurfaces {
 				ground.mulAssign(painted.y.mul(joint).mul(sides).oneMinus());
 				// Mud is in clots, and what is thin is only between the chippings.
 				const mud = smoothstep(
-					0.2,
-					0.75,
-					painted.w.negate().sub(light.mul(0.35)).add(noise.y.mul(0.5)).add(noise.w.mul(0.3)),
+					0.3,
+					0.5,
+					painted.w.negate().sub(light.mul(0.75)).add(noise.y.mul(0.55)).add(noise.w.mul(0.3)),
 				)
 					.mul(painted.w.lessThan(-0.01).select(float(1), float(0)))
 					.mul(sides);
 				const dirt = mix(DRY_MUD, TRACK_STONE, noise.z.add(0.5).clamp()).mul(
 					light.mul(0.6).add(0.9),
 				);
-				ground.assign(mix(ground, dirt, mud.mul(0.72)));
+				ground.assign(mix(ground, dirt, mud.mul(0.62)));
 				ground.assign(mix(ground, PAINT, painted.x.mul(left).mul(mud.mul(0.6).oneMinus())));
 				ground.assign(mix(ground, KERB.mul(light.mul(0.3).add(1)), painted.w.max(0)));
 			});

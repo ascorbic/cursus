@@ -28,11 +28,17 @@ const CHANGES = { over: 27, by: 0.55 } as const;
 
 type TrackWay = Pick<RoadWay, "id" | "class" | "surface" | "ground">;
 
-/** Whether a way goes through grass, with no surface of its own. */
-export const isGrass = ({ ground }: Pick<RoadWay, "ground">): boolean => ground === "grassland";
-
 /** Whether a way is walked or ridden on in single file, and so has one line worn along it. */
 const isPath = ({ class: kind }: Pick<RoadWay, "class">) => kind.startsWith("way.path");
+
+/**
+ * Whether a way goes through grass, with no surface of its own. That is what a path is
+ * that is only walked, whatever the map says of its earth.
+ */
+export const isGrass = ({ ground, class: kind, surface }: TrackWay): boolean =>
+	ground === "grassland" ||
+	ground === "path" ||
+	(isPath({ class: kind }) && /dirt|ground|earth|mud/.test(surface ?? ""));
 
 /** What a way is like as a whole. `onRange` is whether it is on open range, where tanks go. */
 export function trackLook(way: TrackWay, onRange: boolean): TrackLook {
@@ -44,6 +50,12 @@ export function trackLook(way: TrackWay, onRange: boolean): TrackLook {
 		grassy: some(grassy!, 1),
 		earthy: some(earthy!, 2),
 	});
+	if (isPath(way) && isGrass(way)) {
+		return look([
+			[0.75, 1],
+			[0.45, 0.85],
+		]);
+	}
 	if (isGrass(way)) {
 		return look([
 			[0.25, 0.75],
@@ -106,7 +118,9 @@ export function lookAt(
 export interface TrackField {
 	/**
 	 * Metres from the middle of the nearest, up to `TRACK_REACH`. For a path it is
-	 * `WHEELS` more, which puts its one line where a track has those of its wheels.
+	 * `WHEELS` more, which puts its one line where a track has those of its wheels. For
+	 * one through grass it is less than that on its left and more on its right, as far as
+	 * 0: a distance that turned back at the middle would not be there between samples.
 	 */
 	middle: Float32Array<ArrayBuffer>;
 	grassy: Float32Array<ArrayBuffer>;
@@ -158,6 +172,20 @@ function toPiece([x0, y0]: Point, [x1, y1]: Point, x: number, y: number): number
 	return Math.hypot(x0 + dx * t - x, y0 + dy * t - y);
 }
 
+/**
+ * Metres from a path through grass to which its line is drawn, and to which the distance
+ * is less on its left. Beyond that it has to go back to what is there without a path, and
+ * it passes the value of the line on the way, where nothing of that may show.
+ */
+const LINE = { shown: 1.6, left: 3.2 } as const;
+
+/** What `TrackField.middle` is for a path through grass. */
+function lineOf([x0, y0]: Point, [x1, y1]: Point, x: number, y: number, away: number): number {
+	if (away > LINE.left) return TRACK_REACH;
+	const isLeft = (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) > 0;
+	return Math.max(0, WHEELS + (isLeft ? -away : away));
+}
+
 export function buildTrackField(input: TrackInput): TrackField {
 	const { tracks, size, spacing, corner, range: open } = input;
 	const count = size * size;
@@ -184,10 +212,14 @@ export function buildTrackField(input: TrackInput): TrackField {
 				const away = toPiece(from, to, a * spacing, b * spacing);
 				if (away >= nearest[k]!) continue;
 				nearest[k] = away;
-				field.middle[k] = Math.min(TRACK_REACH, away + (path ? WHEELS : 0));
+				const isLine = path && isGrass(way);
+				field.middle[k] = isLine
+					? lineOf(from, to, a * spacing, b * spacing, away)
+					: Math.min(TRACK_REACH, away + (path ? WHEELS : 0));
 				const [i, j] = [corner[0] + a, corner[1] + b];
 				const here = lookAt(looks, openRangeAt(open, i, j), i * spacing, j * spacing);
-				field.grassy[k] = here.grassy;
+				// Nobody leaves grass down the middle of a path, which is where they walk.
+				field.grassy[k] = path && (!isLine || away > LINE.shown) ? 0 : here.grassy;
 				field.earthy[k] = here.earthy;
 			}
 		}
@@ -317,12 +349,28 @@ export function trackMouths(roads: readonly Road[], tracks: readonly Road[]): Tr
 /** How far a mouth opens to each side at the edge of the road, and how far back along the track, in metres. */
 const SPLAY = { wide: 2.4, deep: 4.5 } as const;
 
-/** Whether a place is where wheels cut the corner between a track and the road that it meets. */
-export function inSplay(mouth: TrackMouth, [x, y]: Point): boolean {
-	const { edge, direction, way } = mouth;
+/** Sine of the angle below which a track comes up to a road so sharply that there is no grass left between them. */
+const SHARP = 0.6;
+
+/**
+ * Whether a place is where wheels cut the corner between a track and the road that it
+ * meets, at some metres from the edge of the road.
+ */
+export function inSplay(mouth: TrackMouth, [x, y]: Point, fromRoad = 0): boolean {
+	const { edge, direction, way, road, at } = mouth;
+	const past = placeAt(road, at).direction;
+	const angle = Math.abs(past[0] * direction[1] - past[1] * direction[0]);
 	const [u, v] = [x - edge[0], y - edge[1]];
 	const back = u * direction[0] + v * direction[1];
+	const aside = Math.abs(v * direction[0] - u * direction[1]);
+	const half = way.width / 2;
+	if (angle < SHARP && fromRoad < 1.4 && back > -1 && back < SPLAY.deep * 2 && aside < half + 1.3) {
+		return true;
+	}
+	// It does not go along the road for any further than the track is wide there.
+	const along = Math.abs(u * past[0] + v * past[1]);
+	if (along > half / Math.max(angle, 0.5) + SPLAY.wide * angle) return false;
 	if (back < -SPLAY.wide || back > SPLAY.deep) return false;
-	const open = SPLAY.wide * (1 - Math.max(0, back) / SPLAY.deep) ** 2;
-	return Math.abs(v * direction[0] - u * direction[1]) < way.width / 2 + open;
+	const open = SPLAY.wide * angle * (1 - Math.max(0, back) / SPLAY.deep) ** 2;
+	return aside < half + open;
 }

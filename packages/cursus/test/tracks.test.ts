@@ -115,6 +115,29 @@ describe("buildTrackField", () => {
 		expect(middle[50 * SIZE + 32]).toBeCloseTo(WHEELS, 5);
 	});
 
+	it("has the line of a path through grass where it is, between samples as well as on them", () => {
+		for (const x of [32, 32.5]) {
+			const line: Point[] = [
+				[x, 20],
+				[x, 110],
+			];
+			const { middle, grassy } = field([
+				track({ class: "way.path", highway: "footway", ground: "path", width: 1.5, line }),
+			]);
+			const at = (of: Float32Array, place: number) => {
+				const [a, t] = [Math.floor(place), place - Math.floor(place)];
+				return of[50 * SIZE + a]! * (1 - t) + of[50 * SIZE + a + 1]! * t;
+			};
+			expect(at(middle, x)).toBeCloseTo(WHEELS, 5);
+			// Nowhere else near it does a line show.
+			for (let place = x - 8; place < x + 8; place += 0.1) {
+				if (Math.abs(place - x) < 0.45) continue;
+				const shown = Math.abs(at(middle, place) - WHEELS) < 0.4 ? at(grassy, place) : 0;
+				expect(shown, `${(place - x).toFixed(1)} m`).toBeLessThan(0.02);
+			}
+		}
+	});
+
 	it("is the same wherever the square is", () => {
 		const moved = track({
 			line: track().line.map(([x, y]) => [x - 16, y - 16]),
@@ -161,12 +184,17 @@ describe("where a track comes out on to a road", () => {
 		expect(inSplay(mouth!, [x, y + 6])).toBe(false);
 	});
 
-	it("has mud carried out on to the road, and both ways along it, but not across its far side", () => {
+	it("has mud carried out on to the road, along its side for what turns left and the far side for what turns right", () => {
 		const lines = { roads, decks: [], metres: SIZE, spacing: 1 };
 		const mud = buildLines({ ...lines, mouths: [mouth!] }).filter(({ kind }) => kind === "mud");
 		expect(mud.some(({ to }) => to[0] > 38)).toBe(true);
 		expect(mud.some(({ to }) => to[0] < 26)).toBe(true);
-		for (const { from, half } of mud) expect(from[1] - half).toBeGreaterThan(32);
+		for (const { from, to, half } of mud) {
+			// The track comes in from the north of a road that goes east, so left is east.
+			const isFar = Math.min(from[1], to[1]) < 32;
+			if (isFar) expect(to[0]).toBeLessThan(32);
+			for (const [, y] of [from, to]) expect(y - half).toBeGreaterThan(29.2);
+		}
 		expect(buildLines(lines).some(({ kind }) => kind === "mud")).toBe(false);
 	});
 });
@@ -249,12 +277,12 @@ const ground = {
 /** Corners of the triangles of one part, as x, height and northing. */
 function corners({ positions, looks, index }: RoadMeshData, part: number) {
 	return [...new Set(index)]
-		.filter((k) => looks[k * 2 + 1] === part)
+		.filter((k) => looks[k * 4 + 1] === part)
 		.map((k) => ({
 			x: positions[k * 3]!,
 			height: positions[k * 3 + 1]!,
 			y: -positions[k * 3 + 2]!,
-			away: looks[k * 2]!,
+			away: looks[k * 4]!,
 		}));
 }
 

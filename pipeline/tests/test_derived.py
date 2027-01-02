@@ -57,6 +57,7 @@ from cursus_pipeline.trees import (
 )
 from cursus_pipeline.vectors import Chunk, chunk_at, chunks_of, cut, pack_trees, unpack_trees
 from cursus_pipeline.way_profiles import PROFILES
+from cursus_pipeline.way_widths import WIDTHS
 
 PRIORITY = {0: -1, **{each.code: each.priority for each in TABLE}}
 
@@ -354,8 +355,8 @@ def test_grass_ways_leave_grass_and_water_alone() -> None:
     [
         ("way.road.major", {}, 5),
         ("way.road.minor", {}, 2.5),
-        # A way into a field has none, and nor does a road that is not sealed.
-        ("way.road.service", {}, 0),
+        ("way.road.service", {}, 1.5),
+        # A road that is not sealed has none.
         ("way.road.minor", {"surface": "gravel"}, 0),
     ],
 )
@@ -475,13 +476,29 @@ def test_what_covers_what() -> None:
         "woods_nfi": [observation("cover.wood.felled", strip(1100))],
         "osm": [observation("water.area", strip(1200))],
     }
-    codes = observed_cover(TILE, rows, [version("wood", strip(1000))], PAINTING)
+    house = version("building", shapely.box(X + 820, Y + 1100, X + 840, Y + 1200))
+    codes = observed_cover(TILE, rows, [version("wood", strip(1000))], PAINTING, [house])
     names = [None, *(each.name for each in TABLE)]
     assert [names[codes[1150, column]] for column in range(550, 1300, 100)] == [
         None, "arable", "temporary_grass", "built_up", "chalk_grassland", "woodland",
         # Water is not put down with the rest: see `waters`.
         "rough_grassland", "rough_grassland",
     ]  # fmt: skip
+    # Land that is built up has a building near it, or it is no more than a patch beside a road.
+    bare = observed_cover(TILE, rows, [], PAINTING, [])
+    assert names[bare[1150, 850]] == "temporary_grass"
+
+
+def test_a_path_that_is_only_trodden_is_in_the_classes_of_a_village_alone() -> None:
+    codes = np.full((TILE_SIZE, TILE_SIZE), CODES["grassland"], dtype=np.uint8)
+    codes[:, 60:] = CODES["built_up"]
+    line = shapely.LineString([(X + 10, Y + 50), (X + 110, Y + 50)])
+    for surface, there in ((None, "path"), ("dirt", "chalk_track")):
+        found = paint_ways(codes, TILE, [version("way.path", line, {"surface": surface})], WIDTHS)
+        assert (found[:, :60] == CODES["grassland"]).all()
+        assert (found[50, 65:105] == CODES[there]).all()
+    made = paint_ways(codes, TILE, [version("way.path", line, {"surface": "gravel"})], WIDTHS)
+    assert (made[50, 15:105] == CODES["chalk_track"]).all()
 
 
 def test_rules_name_classes_that_exist() -> None:

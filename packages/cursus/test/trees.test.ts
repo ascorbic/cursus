@@ -317,7 +317,10 @@ describe("trees beside a road", () => {
 		// In the middle of it is too far to move.
 		expect(standClear(roads, 40, 50.5)).toEqual([40, 50.5]);
 		// Only roads do this, and not those in a tunnel.
-		expect(roadPieces([way({ class: "way.path" }), way({ tunnel: true })])).toEqual([]);
+		expect(roadPieces([way({ tunnel: true })])).toEqual([]);
+		// Somebody on a path has room to go by, and no more.
+		const path = roadPieces([way({ class: "way.path", width: 150 })]);
+		expect(standClear(path, 40, 50.3)).toEqual([40, expect.closeTo(50 + 0.6 + 0.5, 6)]);
 	});
 
 	it("are cut back to let lorries by, high up if they are tall and at the edge if not", () => {

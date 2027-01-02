@@ -30,8 +30,8 @@ export function madeOf({ ground, class: kind }: WayRecord): "good" | "worn" | un
 /** Whether a way is one that is not sealed, and that wheels or feet have worn. */
 export function isTrack({ ground, class: kind, highway, tunnel }: WayRecord): boolean {
 	if (tunnel || ground === null) return false;
-	if (/^(chalk|grassy)_track$/.test(ground)) return true;
-	// A path that is only walked is as often no more than a line on the map.
+	if (/^(chalk|grassy)_track$/.test(ground) || ground === "path") return true;
+	// A path that is mapped as grass is as often no more than a line on the map.
 	return ground === "grassland" && (!kind.startsWith("way.path") || highway === "bridleway");
 }
 

@@ -1,6 +1,6 @@
 import { scatter, smoothScatter } from "./scatter.ts";
 import { insideOf } from "./road-field.ts";
-import { isGrass, type TrackMouth } from "./tracks.ts";
+import { isGrass, type TrackMouth, WHEELS } from "./tracks.ts";
 import {
 	type Junctions,
 	type MiniRoundabout,
@@ -294,7 +294,7 @@ function alongRoad(
 	const good = road.ways.map(({ way }) => way.good);
 	if (road.half >= SEAMED) {
 		// The two halves of a road are laid one after the other. The joint is beside the paint.
-		const seam: Style = { half: 0.01, often: 0, phase: 0, painted: 0.8, kind: "seam" };
+		const seam: Style = { half: 0.006, often: 0, phase: 0, painted: 0.6, kind: "seam" };
 		const open = road.ways.map(({ way }) => seamsOf(way));
 		trace(
 			road,
@@ -527,6 +527,11 @@ function lay(
 	strokes.push({ ...stroke, often: 0, phase: 0, level: LEVELS.both });
 }
 
+/**
+ * Most that the corners of a mend can be rounded, in metres, for it to have been cut with a
+ * saw. Its sides are straight then, where those of a hole that was filled are not.
+ */
+export const SAWN = 0.05;
 /** Metres between places where a road of each grade may be mended, and how many of those are. */
 const PATCHES = {
 	good: { every: 17, share: 0.5 },
@@ -544,7 +549,7 @@ function mendRoad(road: Road, input: LineInput, strokes: Stroke[]): void {
 		const { way, random, at, room, onwards } = place;
 		if (random(1) >= grade(way).share) continue;
 		const side = (random(2) < 0.5 ? 1 : -1) * onwards;
-		const tone = random(3) < 0.72 ? -0.1 - 0.24 * random(4) : 0.06 + 0.12 * random(4);
+		const tone = random(3) < 0.72 ? -0.05 - 0.13 * random(4) : 0.04 + 0.08 * random(4);
 		const { half } = road;
 		const sort = random(5);
 		const along = (length: number, width: number, out: number, round: number, tar: number) => {
@@ -577,11 +582,11 @@ function mendRoad(road: Road, input: LineInput, strokes: Stroke[]): void {
 			const out = width + 0.3 + random(7) * Math.max(0, half - 2 * width - 0.6);
 			along(5 + 22 * random(8) ** 2, width, out, 0.05, 0.3 + 0.7 * random(9));
 		} else if (sort < 0.52 && way.good) {
-			along(5 + 14 * random(6), half * 0.48, half * 0.5, 0.12, 0.25);
+			along(5 + 14 * random(6), half * 0.48, half * 0.5, SAWN, 0.25);
 		} else if (sort < 0.8) {
 			const width = 0.3 + 0.75 * random(6) ** 2;
 			const out = random(7) * Math.max(0, half - width - 0.1);
-			along(0.5 + 2.2 * random(8), width, out, 0.25, random(9));
+			along(0.5 + 2.2 * random(8), width, out, SAWN, 0.7 * random(9));
 		} else {
 			// Holes start near the edge, and there is seldom only one.
 			for (let n = 0; n < 1 + Math.floor(random(6) * 3); n++) {
@@ -592,9 +597,9 @@ function mendRoad(road: Road, input: LineInput, strokes: Stroke[]): void {
 					from: beside(road, place, out),
 					to: beside(road, place + size * (0.9 + random(40 + n)), out),
 					half: size,
-					round: size,
-					painted: 0.5,
-					tone: tone - 0.06,
+					round: size * 0.75,
+					painted: 0.4,
+					tone: tone - 0.03,
 					kind: "patch",
 				});
 			}
@@ -617,7 +622,7 @@ function crackRoad(road: Road, input: LineInput, strokes: Stroke[]): void {
 		const from = beside(road, at, side * (road.half - 0.05));
 		const to = beside(road, inside(at + skew), side * end);
 		const painted = 0.45 + 0.5 * random(6);
-		lay(input, way, strokes, { from, to, half: 0.014, painted, kind: "crack" });
+		lay(input, way, strokes, { from, to, half: 0.009, painted, kind: "crack" });
 		if (random(7) > 0.4) continue;
 		// Some of them fork.
 		const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
@@ -625,7 +630,7 @@ function crackRoad(road: Road, input: LineInput, strokes: Stroke[]): void {
 		lay(input, way, strokes, {
 			from: middle,
 			to: on,
-			half: 0.01,
+			half: 0.006,
 			painted: painted * 0.8,
 			kind: "crack",
 		});
@@ -637,27 +642,42 @@ function dirtyRoad({ road, at, side, way }: TrackMouth, input: LineInput, stroke
 	// What is on a main road is soon swept off it by what goes by.
 	const much = (isGrass(way) ? 0.45 : 0.9) * (road.rank > STREET ? 0.65 : 1);
 	const inside = (place: number) => Math.min(road.length, Math.max(0, place));
-	const from = road.half - 0.6;
-	const wide = way.width / 2 + 1.1;
-	const over = { kind: "mud", half: 1.25, painted: much } as const;
-	const ends = [inside(at - wide), inside(at + wide)] as const;
-	lay(input, way, strokes, {
-		...over,
-		from: beside(road, ends[0], side * from),
-		to: beside(road, ends[1], side * from),
-	});
 	const random = (salt: number) => scatter(Math.round(at), seedOf(way), 480 + salt);
-	for (const onwards of [1, -1]) {
-		for (const [n, out] of [0.75, 2.35].entries()) {
+	const mud = (from: Point, to: Point, half: number, painted: number) =>
+		lay(input, way, strokes, { kind: "mud", from, to, half, painted });
+	// What falls off right at the edge.
+	const wide = way.width / 2 + 0.6;
+	const edge = side * (road.half - 0.35);
+	mud(
+		beside(road, inside(at - wide), edge),
+		beside(road, inside(at + wide), edge),
+		0.5,
+		much * 0.8,
+	);
+	// Traffic keeps left, so what turns left out of a track goes this way along its side of the road, and
+	// what turns right goes the other way along the far side. Both leave a line for each wheel.
+	for (const [turn, reach] of [
+		[side, 1],
+		[-side, 0.45],
+	] as const) {
+		const isNear = turn === side;
+		for (const [n, wheel] of [0.75, 2.3].entries()) {
+			const out = isNear ? wheel : road.half * 2 - 2.9 + wheel;
+			if (!isNear && road.half < 2.4) continue;
 			if (out > road.half * 2 - 0.5) continue;
-			const length = 5 + 8 * random(n + onwards + 1);
-			lay(input, way, strokes, {
-				kind: "mud",
-				half: 0.2,
-				painted: much * 0.45,
-				from: beside(road, inside(at + onwards * 0.4), side * (road.half - out)),
-				to: beside(road, inside(at + onwards * (wide + length)), side * (road.half - out)),
-			});
+			const length = (7 + 9 * random(n + turn + 1)) * reach;
+			const start = at - turn * (WHEELS - 2 * WHEELS * n);
+			const cut = isNear ? 2.2 + wheel : 3.5 + wheel * 0.6;
+			const bend = beside(road, inside(start + turn * cut), side * (road.half - out));
+			mud(beside(road, inside(start), side * road.half), bend, 0.17, much * 0.7);
+			const end = beside(road, inside(start + turn * (cut + length)), side * (road.half - out));
+			// It is thickest in the middle, so it has to start before the bend to be thick there.
+			mud(
+				beside(road, inside(start + turn * cut * 0.4), side * (road.half - out)),
+				end,
+				0.17,
+				much * 0.6,
+			);
 		}
 	}
 }

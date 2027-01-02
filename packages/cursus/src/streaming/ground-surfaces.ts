@@ -171,7 +171,7 @@ function openMouths(
 				const k = b * size + a;
 				// The class of the road itself can go beyond its edge.
 				if (edge[k]! < -0.5) continue;
-				if (!inSplay(mouth, [a * spacing, b * spacing])) continue;
+				if (!inSplay(mouth, [a * spacing, b * spacing], edge[k]!)) continue;
 				opened[k] = own;
 				splay[k] = 1;
 			}

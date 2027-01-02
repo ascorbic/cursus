@@ -102,7 +102,7 @@ const VERGE_FILLS = 0.45;
 const VERGE_BITES = 0.55;
 const VERGE_RISES = 2.2;
 /** Half the width of the strip of grass down the middle of a track, and what colour the ground there is. */
-const MIDDLE_GRASS = 0.42;
+const MIDDLE_GRASS = 0.5;
 const MIDDLE_COLOUR = [0.105, 0.125, 0.045] as const;
 /** Metres from a way, by its class, within which there are no clumps, as they go by the classes alone. */
 const CLUMPS_OFF = 2.5;
@@ -522,7 +522,7 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			i * spacing,
 			j * spacing,
 		);
-		const much = NUMBERS.ramp(0.3, 0.75, grassy) * (1 - smooth(away / MIDDLE_GRASS) ** 2);
+		const much = NUMBERS.ramp(0.15, 0.55, grassy) * (1 - smooth(away / MIDDLE_GRASS) ** 2);
 		if (much < 0.1) return undefined;
 		const k = at(Math.round(x), Math.round(y));
 		const traits = { rough: 0.5, chalky: 0.5, flowers: 0, crop: 0 };
@@ -534,7 +534,7 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 			sample: k,
 			shade: 0,
 			open: Math.sqrt(much),
-			low: 0.35,
+			low: 0.35 + 0.3 * smoothScatter(i * spacing, j * spacing, 98),
 			kept: false,
 			fromWay: 0,
 			tall: 0,

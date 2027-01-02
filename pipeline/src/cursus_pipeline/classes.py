@@ -217,10 +217,17 @@ class Painting:
     # Width of the grass between a sealed road and farmed land, by the class of the road. Maps of
     # crops go up to the road, or across it.
     verges: Mapping[str, float] = field(
-        default_factory=lambda: {"way.road.major": 5.0, "way.road.minor": 2.5}
+        default_factory=lambda: {
+            "way.road.major": 5.0,
+            "way.road.minor": 2.5,
+            "way.road.service": 1.5,
+        }
     )
     # Built-up land narrower than this is the verge of a road.
     built_up: float = 15.0
+    # And so is what has no building within so far of it, as by Longbarrow, where the land cover has
+    # the roundabout and its verges in patches.
+    near_building: float = 25.0
     # How far edges between crops, and between kinds of land cover, are smoothed: see `soften`.
     # Twice this is how far it looks, which has to be within `tables.MARGIN`.
     crop_edge: int = 28
@@ -251,6 +258,18 @@ def laid(way: Version | Observation) -> Laid:
     if grade == 1 or way.class_.startswith("way.road."):
         return sealed(way)
     return Laid.PATH if way.class_ == "way.path" else Laid.CHALK
+
+
+# What a path that nobody has surfaced is trodden into.
+EARTH = frozenset({"dirt", "earth", "ground", "mud"})
+
+
+def is_trodden(way: Version | Observation) -> bool:
+    """Whether a way is a line that feet have worn, and no more. It is narrower than a sample, and
+    would be a row of squares in the classes, so a client draws it from the way itself."""
+    if way.class_ != "way.path":
+        return False
+    return laid(way) is Laid.PATH or way.attrs.get("surface") in EARTH
 
 
 def ground_of(way: Version | Observation) -> str:
@@ -336,11 +355,16 @@ def paint_ways(
     grounded = grounded_by(decks)
     found: dict[Laid, list[shapely.Geometry]] = {kind: [] for kind in Laid}
     beside = []
+    trodden = []
     for way in sorted(ways, key=lambda each: each.feature):
         bridge, tunnel, layer = (way.attrs.get(name) for name in ("bridge", "tunnel", "layer"))
         if not rests(way.feature, bridge, tunnel, layer, grounded):
             continue
         kind = laid(way)
+        if is_trodden(way):
+            shape = way.geometry.buffer(width_of(way, widths) / 2)
+            trodden.append((shape, CODES[kind.value]))
+            continue
         found[kind] += outlines.get(way.feature) or [way.geometry.buffer(width_of(way, widths) / 2)]
         if kind.is_sealed and (verge := verges.get(way.class_)):
             beside.append(way.geometry.buffer(width_of(way, widths) / 2 + verge))
@@ -351,6 +375,9 @@ def paint_ways(
     found[Laid.TARMAC] += flat
     inside = burn(tile, [(each, 1) for each in grass]) == 1
     codes = np.where(inside & np.isin(codes, ISLAND), np.uint8(CODES["grassland"]), codes)
+    # In a village a path is as wide as it is mapped, and elsewhere it leaves the ground as it is.
+    paths = burn(tile, trodden)
+    codes = np.where((paths != NO_DATA) & (codes == CODES["built_up"]), paths, codes)
     grassed = burn(tile, [(each, 1) for each in found[Laid.GRASS]]) == 1
     kept = np.isin(codes, [CODES[name] for name in (*GRASSY, "water")])
     codes = np.where(grassed & ~kept, np.uint8(CODES["grassland"]), codes)
@@ -523,13 +550,20 @@ def observed_cover(
     rows: Mapping[str, Sequence[Observation]],
     woods: Sequence[Version],
     options: Painting,
+    buildings: Sequence[Version],
 ) -> Codes:
     """What covers a tile below its ways and buildings, by the rows of each layer there is. Water is
-    not among it: `waters` says where that is."""
+    not among it: `waters` says where that is. `buildings` are those of the tile."""
     land = rows.get("landcover", ())
     urban = shapely.union_all([each.geometry for each in land if each.class_ == "cover.built_up"])
     half = options.built_up / 2
     urban = urban.buffer(-half).buffer(half * 1.5).intersection(urban)
+    if not urban.is_empty:
+        # With the gaps between them closed. What is beside the tile is not known here.
+        reach = options.near_building
+        around = shapely.union_all([each.geometry for each in buildings]).buffer(reach * 2)
+        beside = shapely.box(*tile.bounds).exterior.buffer(reach + 2 * options.land_cover_edge)
+        urban = urban.intersection(around.buffer(-reach).union(beside))
     shapes = [
         (each.geometry, CODES[LAND_COVER[each.class_]])
         for each in land
@@ -806,6 +840,7 @@ def classes_task(
                 {name: tables.read(context.input(name), Observation) for name in observed},
                 tables.read(context.input("woods"), Version),
                 options,
+                tables.read(context.input("buildings"), Version),
             )
         else:
             codes = burn(tile, [(each.geometry, code_of(each.ground_class)) for each in near])
