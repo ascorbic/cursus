@@ -201,6 +201,9 @@ def observations(
         geometry = _geometry(element, places)
         found = []
         for role, class_ in roles(tags):
+            if class_ == "barrier.gate" and _is_twice(element, kept):
+                notes.add("gates that are drawn as a line and a point, of which the point counts")
+                continue
             if (shape := _shape_for(role, class_, geometry)) is None:
                 notes.add(f"{class_} without a usable shape")
                 continue
@@ -532,6 +535,15 @@ def _geometry(element: Mapping[str, Any], places: Mapping[Place, Place]) -> Base
         for side in (True, False)
     )
     return outer.difference(inner)
+
+
+def _is_twice(element: Mapping[str, Any], elements: Mapping[str, dict[str, Any]]) -> bool:
+    """Whether a gate that is drawn as a line has a point on it that is a gate too."""
+    return element["type"] == "way" and any(
+        BARRIERS.get(elements.get(f"node/{node}", {"tags": {}})["tags"].get("barrier", ""))
+        == "barrier.gate"
+        for node in element["nodes"]
+    )
 
 
 def drawn_across(geometry: BaseGeometry) -> Attributes:

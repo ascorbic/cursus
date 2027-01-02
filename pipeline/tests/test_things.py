@@ -7,7 +7,7 @@ from test_barriers import CORNER, GROUND, LINE, raster, stretches, version
 
 from cursus_pipeline import tables, thing_registry, vectors
 from cursus_pipeline.observe_osm import attributes, observations, roles
-from cursus_pipeline.tables import Node, Notes, Thing, Version
+from cursus_pipeline.tables import Node, Notes, Observation, Thing, Version
 from cursus_pipeline.thing_families import bearing
 from cursus_pipeline.things import placed
 from cursus_pipeline.things_paths import GATEWAYS, opening_of
@@ -262,3 +262,52 @@ def test_gates_and_things_out_of_the_map() -> None:
     assert found["osm:node/3"].attrs["variant"] == "ladder"
     bench = found["osm:node/4"]
     assert (bench.role, bench.attrs) == ("thing", {"variant": "backless"})
+
+
+def test_a_signpost_at_a_junction_points_along_the_roads() -> None:
+    lane = version("way.road.minor", [(20, 40), (70, 40), (120, 40)])
+    other = replace(version("way.road.minor", [(70, 40), (70, 90)]), feature="f_other")
+    path = version("way.path", [(70, 40), (70, 0)], designation="public_footpath")
+    found = stand(thing("guidepost", (72, 42)), lane, other, path)
+    assert found.attrs == {"variant": "road", "fingers": [[0, None], [90, None], [270, None]]}
+    # One beside a road that only goes past it is for the path.
+    assert stand(thing("guidepost", (72, 42)), lane, path).attrs["fingers"] == [[180, "footpath"]]
+    marker = stand(thing("guidepost", (72, 42), variant="marker"), lane, other, path)
+    assert marker.attrs["variant"] == "marker"
+
+
+def test_where_a_gate_is() -> None:
+    barn = [(75.0, 60.0), (85.0, 60.0), (85.0, 70.0), (75.0, 70.0)]
+    house = replace(
+        version("building", barn),
+        geometry=shapely.Polygon([(CORNER[0] + x, CORNER[1] + y) for x, y in barn]),
+    )
+    assert stand(gate(), FENCE, house).attrs["setting"] == "home"
+    assert "setting" not in stand(gate((30, 51)), FENCE, house).attrs
+    west, south = CORNER[0] + 60, CORNER[1] + 60
+    land = Observation(
+        obs_id="osm:way/5", role="landuse", source="osm", source_version="1", retrieved=None,
+        observed_from=None, observed_to=None, observed_basis="unknown", class_="landuse",
+        attrs={"value": "landuse=military"}, tags={}, nodes=(),
+        geometry=shapely.box(west, south, west + 50, south + 50), owner_tile="SU1040",
+    )  # fmt: skip
+    one = gate()
+    (found,) = placed([one], {"barrier": [FENCE, one]}, [], GROUND, mapped=[land])
+    # The land begins nine metres north of it.
+    assert "setting" not in found.attrs
+    inside = replace(land, geometry=shapely.box(west, south - 20, west + 50, south + 50))
+    (found,) = placed([one], {"barrier": [FENCE, one]}, [], GROUND, mapped=[inside])
+    assert found.attrs["setting"] == "camp"
+
+
+def test_a_gate_drawn_twice_is_one() -> None:
+    line = [_node(1, 0, 0), _node(2, 2.5, 0, barrier="lift_gate"), _node(3, 5, 0)]
+    way = {
+        "type": "way", "id": 9, "version": 1, "tags": {"barrier": "lift_gate"},
+        "nodes": [1, 2, 3], "geometry": [{"lat": e["lat"], "lon": e["lon"]} for e in line],
+    }  # fmt: skip
+    notes = Notes()
+    elements = {"way/9": way, "node/2": line[1]}
+    found = list(observations(elements, "2026-12-31", notes))
+    assert [each.obs_id for each in found] == ["osm:node/2"]
+    assert any("gates" in name for name in notes.counts)

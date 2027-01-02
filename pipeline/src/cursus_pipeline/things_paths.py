@@ -180,6 +180,31 @@ def opening_of(
 
 
 @dataclass(frozen=True)
+class Settings:
+    """What sort of place something is in, by what is how near. In metres."""
+
+    # A gate this near to a building is a home's or a yard's, and not a field's.
+    home: float = 25.0
+
+
+SETTINGS = Settings()
+
+
+def setting_of(place: shapely.Geometry, around: Around, options: Settings = SETTINGS) -> str | None:
+    """`camp` on the army's land, `home` by a building, or None."""
+    for each in around.mapped:
+        if (
+            each.role == "landuse"
+            and each.attrs.get("value") == "landuse=military"
+            and each.geometry.intersects(place)
+        ):
+            return "camp"
+    if any(each.geometry.distance(place) <= options.home for each in around.buildings):
+        return "home"
+    return None
+
+
+@dataclass(frozen=True)
 class Gap:
     """Where what is in a barrier stands, which way the barrier goes there, and how wide the gap is
     from one end of it to the other, if both are known."""
@@ -265,6 +290,8 @@ def place_opening(gate: Version, around: Around, options: Gateways = GATEWAYS) -
         "material": gate.attrs.get("material"),
         "through": KIND_OF_WAY.get(passing[0].class_, "road") if passing else None,
     }
+    if thing_class(gate) == "gate":
+        attrs["setting"] = setting_of(gate.geometry, around)
     if gap and gap.wide is not None and gap.wide > width + 0.3:
         attrs["gap"] = round(gap.wide * 100)
     if source:
@@ -366,6 +393,9 @@ class Fingers:
     # Two ways that leave closer together than this share a finger.
     apart: float = 30.0
     most: int = 4
+    # Where this many roads leave, this near, it is the signpost of a crossroads or a fork.
+    junction: float = 15.0
+    roads: int = 3
 
 
 FINGERS = Fingers()
@@ -384,8 +414,24 @@ def right_of(way: Version) -> str | None:
 
 
 def place_guidepost(post: Version, around: Around, options: Fingers = FINGERS) -> Placed:
-    """Point the fingers of a guidepost along the ways that meet there and are not roads."""
+    """Point the fingers of a guidepost along the ways that meet there and are not roads, or along
+    the roads if it is at a junction of those."""
     place = post.geometry
+    attrs: dict[str, Any] = {name: post.attrs.get(name) for name in ("variant", "material")}
+    marker = attrs["variant"] == "marker"
+    roads = sorted(
+        (
+            each
+            for each in around.ways
+            if each.class_ in ("way.road.major", "way.road.minor")
+            and each.geometry.distance(place) <= options.junction
+        ),
+        key=lambda each: (round(each.geometry.distance(place), 3), each.feature),
+    )
+    arms = _fingers(place, [(each, None) for each in roads], options)
+    if len(arms) >= options.roads and not marker:
+        attrs |= {"variant": "road", "fingers": arms}
+        return Placed(place.x, place.y, attrs=attrs)
     near = sorted(
         (
             each
@@ -401,11 +447,20 @@ def place_guidepost(post: Version, around: Around, options: Fingers = FINGERS) -
         ),
     )
     known = any(right_of(each) for each in near)
+    chosen = _fingers(
+        place, [(each, right_of(each)) for each in near if right_of(each) or not known], options
+    )
+    if chosen:
+        attrs["fingers"] = chosen
+    return Placed(place.x, place.y, attrs=attrs)
+
+
+def _fingers(
+    place: shapely.Point, ways: Sequence[tuple[Version, str | None]], options: Fingers
+) -> list[list[int | str | None]]:
+    """A direction for each way that leaves a place, with the right that there is on it."""
     fingers: list[list[int | str | None]] = []
-    for way in near:
-        right = right_of(way)
-        if known and right is None:
-            continue
+    for way, right in ways:
         line = way.geometry
         along = line.project(place)
         at = line.interpolate(along)
@@ -418,11 +473,7 @@ def place_guidepost(post: Version, around: Around, options: Fingers = FINGERS) -
             turn = round(towards((at.x, at.y), (ahead.x, ahead.y))) % 360
             if all(_between(turn, float(str(each[0]))) >= options.apart for each in fingers):
                 fingers.append([turn, right])
-    chosen = sorted(fingers[: options.most], key=lambda each: int(str(each[0])))
-    attrs: dict[str, Any] = {name: post.attrs.get(name) for name in ("variant", "material")}
-    if chosen:
-        attrs["fingers"] = chosen
-    return Placed(place.x, place.y, attrs=attrs)
+    return sorted(fingers[: options.most], key=lambda each: int(str(each[0])))
 
 
 def _between(one: float, other: float) -> float:
@@ -444,7 +495,7 @@ _PLAIN = ("variant", "material")
 FAMILY = Family(
     name="paths",
     classes={
-        "gate": _OPENING,
+        "gate": (*_OPENING, "setting"),
         "kissing_gate": _OPENING,
         "stile": _OPENING,
         "cattle_grid": _OPENING,

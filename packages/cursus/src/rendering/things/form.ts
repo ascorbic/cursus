@@ -11,6 +11,8 @@ export interface Block {
 
 /** How one thing stands, apart from what its record says. */
 export interface Stance {
+	/** Degrees clockwise from north that x of its model points, whatever its record says. */
+	bearing?: number;
 	/** Degrees clockwise to turn it by, from the way that its record has it face. */
 	turn?: number;
 	/** Metres to raise it by. */
@@ -81,6 +83,8 @@ export function wordOf({ attrs }: ThingRecord, name: string): string | undefined
 
 /** Degrees clockwise from north that x of its model points. One that nothing is known of has one of its own. */
 export function facingOf(form: ThingForm, thing: ThingRecord): number {
+	const { bearing, turn = 0 } = form.stance?.(thing) ?? {};
+	if (bearing !== undefined) return bearing + turn;
 	const own = thing.facing === null ? chance(thing, 99) * 360 : thing.facing / 10;
-	return own + (form.stance?.(thing).turn ?? 0);
+	return own + turn;
 }

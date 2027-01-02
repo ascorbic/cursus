@@ -12,6 +12,7 @@ import { ROAD_PART } from "../streaming/road-mesh.ts";
 import { reliefWindow } from "../streaming/relief.ts";
 import { RoadWays } from "../streaming/road-ways.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
+import { wornAround } from "../streaming/gateways.ts";
 import { type PackedYards, packYards } from "../streaming/yard-picture.ts";
 import { monumentsAround, stonesAround } from "../streaming/stone-contact.ts";
 import { type Monuments, MOWN } from "../streaming/sward.ts";
@@ -535,13 +536,17 @@ export class CloseDetail {
 		const ways = made.roads?.around(west, south, (WINDOW - 1) * grid.spacing);
 		const yards =
 			features && yardsAround(features.features.vectors, west, south, WINDOW * grid.spacing);
+		const places =
+			features && wornAround(features.features.vectors, west, south, WINDOW * grid.spacing);
 		const monuments = this.#monuments(west, south, (WINDOW - 1) * grid.spacing);
 		const range = (this.#openRange ??= readOpenRange(streamer));
 		if (!window || !crowns || !monuments || !range || (made.roads && !ways)) return;
 		const { table } = fullManifest(streamer.world)!.classes;
 		const shares = surfaceTable(table);
 		const sorts = new Uint8Array(256);
+		let path: number | undefined;
 		for (const [code, { name }] of Object.entries(table)) {
+			if (name === "path") path ??= Number(code);
 			if (name === "tarmac") sorts[Number(code)] = SORT.sealed;
 			if (name === "built_up" || name === "building") sorts[Number(code)] = SORT.builtUp;
 			if (name === "woodland") sorts[Number(code)] = SORT.woodland;
@@ -561,6 +566,7 @@ export class CloseDetail {
 				crowns,
 				ways,
 				...(yards && { yards }),
+				...(places && path !== undefined && { worn: { places, path } }),
 				verged: made.traits.table.verged,
 				monuments: monuments.map(([x, y]) => [x - i * grid.spacing, y - j * grid.spacing]),
 			})

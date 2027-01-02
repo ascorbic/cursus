@@ -6,6 +6,7 @@ import { buildLines, packStrokes, STROKE_PICTURE } from "./road-lines.ts";
 import { type Monuments, mownAt, NUMBERS, VERGE_REACH } from "./sward.ts";
 import type { OpenRange } from "./open-range.ts";
 import { joinRoads, type Point, type RoadInput } from "./roads.ts";
+import { wearGround, type WornPlaces } from "./gateways.ts";
 import { buildTrackField, inSplay, isGrass, type TrackMouth, trackMouths } from "./tracks.ts";
 import { buildYardPicture, type PackedYards } from "./yard-picture.ts";
 
@@ -29,6 +30,8 @@ export interface GroundSurfaceInput extends Omit<
 	verged: Uint8Array<ArrayBuffer>;
 	/** Stones within `MOWN` of the square, in metres from its south-west sample. */
 	monuments: Monuments;
+	/** From `wornAround`, from its south-west sample, and the code of a trodden path. */
+	worn?: { places: WornPlaces; path: number } | undefined;
 	/** From `packYards`, from its south-west sample, if there is hard ground beside buildings. */
 	yards?: PackedYards | undefined;
 }
@@ -51,7 +54,19 @@ export const SORT = { sealed: 1, builtUp: 2, woodland: 3, track: 4 } as const;
 
 /** Works out everything about a square of ground that is drawn close up. Meant to run in a worker. */
 export function buildGroundSurfaces(input: GroundSurfaceInput): GroundSurfaces {
-	const found = withoutYards(input);
+	const { worn, size, sorts } = input;
+	const bare = new Float32Array(worn ? size * size : 0);
+	const codes =
+		worn &&
+		wearGround(
+			input.codes,
+			worn.places,
+			{ ...input, path: worn.path, grows: (code) => sorts[code] === 0 },
+			bare,
+		);
+	const found = withoutYards(codes ? { ...input, codes } : input);
+	const { splay } = found.setting;
+	if (splay) for (const [k, each] of bare.entries()) splay[k] = Math.max(splay[k]!, each);
 	const yards = buildYardPicture(input.yards, input.size, input.spacing);
 	if (!yards) return found;
 	// Nothing grows on hard ground, and little right at its edge.

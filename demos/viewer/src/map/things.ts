@@ -35,6 +35,27 @@ function barred(brush: Brush, half: number): void {
  */
 const MARKS: Readonly<Record<string, Mark>> = {
 	gate: { until: 1.5, draw: (brush) => barred(brush, 3.2) },
+	kissing_gate: { until: 1.5, draw: (brush) => barred(brush, 2.2) },
+	lift_gate: { until: 1.5, draw: (brush) => barred(brush, 4) },
+	/** Two posts with a step between them. */
+	stile: {
+		until: 1.5,
+		draw(brush) {
+			brush.fillStyle = style.THING;
+			brush.fillRect(-2.4, -1.8, 1.4, 3.6);
+			brush.fillRect(1, -1.8, 1.4, 3.6);
+			brush.fillRect(-1, -0.5, 2, 1);
+		},
+	},
+	guidepost: {
+		until: 1.5,
+		draw(brush) {
+			brush.fillStyle = style.THING;
+			brush.beginPath();
+			brush.arc(0, 0, 1.9, 0, 2 * Math.PI);
+			brush.fill();
+		},
+	},
 };
 
 /** Draws things over everything else. The brush is in metres, with north up. */

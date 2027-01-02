@@ -5,30 +5,13 @@ import { decodeVectors, loadVectorChunk, type ThingRecord } from "../src/data.ts
 import type { TerrainRenderer } from "../src/rendering/terrain-renderer.ts";
 import { ThingRenderer } from "../src/rendering/thing-renderer.ts";
 import { formOf, FORMS } from "../src/rendering/things/index.ts";
-import { boxOf, castToBox } from "../src/rendering/things/placed.ts";
+import { axesOf, boxOf, castToBox } from "../src/rendering/things/placed.ts";
 import { Shape, type ShapeData } from "../src/rendering/things/shape.ts";
 import { describeThing, FeatureStreamer, InlineJobRunner } from "../src/streaming.ts";
+import { thing } from "./thing-record.ts";
 import { fixtureFetch, fixtureWorld, tick } from "./helpers.ts";
 
 const GATE = "f_c9a3b53c76365f6f";
-
-export const thing = (of: Partial<ThingRecord> & { class: string }): ThingRecord => ({
-	id: "f_0",
-	part: 0,
-	name: null,
-	state: "intact",
-	version: "observed",
-	confidence: "mapped",
-	e: 1000,
-	n: 2000,
-	ground: 9000,
-	bounds: [1000, 2000, 1000, 2000],
-	facing: 900,
-	height: null,
-	heightSource: null,
-	attrs: {},
-	...of,
-});
 
 /** Things of a class, here and there, so that they are not all alike. */
 function* some(form: (typeof FORMS)[number]): Generator<ThingRecord> {
@@ -186,6 +169,56 @@ describe("a gate", () => {
 		expect(describeThing({ ...gate, attrs: { width: 360, material: "wood" } })).toBe(
 			"wooden field gate",
 		);
+	});
+});
+
+describe("what a gate is like", () => {
+	const gates = (attrs: Record<string, unknown>) =>
+		Array.from({ length: 200 }, (_, k) =>
+			describeThing(thing({ class: "gate", e: k * 311, n: k * 173, attrs })),
+		);
+	const share = (of: string[], word: string) =>
+		of.filter((each) => each.includes(word)).length / of.length;
+
+	it("goes by where it is", () => {
+		expect(share(gates({ width: 360 }), "steel")).toBeGreaterThan(0.75);
+		expect(share(gates({ width: 360, setting: "home" }), "steel")).toBeLessThan(0.3);
+		expect(share(gates({ width: 120 }), "wooden")).toBeGreaterThan(0.75);
+		expect(new Set(gates({ width: 480, setting: "camp", through: "road" }))).toEqual(
+			new Set(["steel gate"]),
+		);
+		// Out on the ranges they are as on farms.
+		expect(share(gates({ width: 360, setting: "camp", through: "track" }), "field gate")).toBe(1);
+	});
+});
+
+describe("a guidepost", () => {
+	it("points where its fingers say, whatever it faces", () => {
+		for (const facing of [null, 700]) {
+			const post = thing({ class: "guidepost", facing, attrs: { fingers: [[90, "footpath"]] } });
+			const { x, z } = axesOf(formOf(post)!, post);
+			expect([x[1], z[0]]).toEqual([1, 1]);
+			const { positions } = formOf(post)!.build(formOf(post)!.model(post), "near");
+			const east = Math.max(...positions.filter((_, k) => k % 3 === 2));
+			const north = Math.max(...positions.filter((_, k) => k % 3 === 0));
+			expect(east).toBeGreaterThan(0.5);
+			expect(north).toBeLessThan(0.1);
+			expect(describeThing(post)).toBe("footpath sign");
+		}
+	});
+});
+
+describe("a kissing gate", () => {
+	it("swings inside its enclosure", () => {
+		for (let k = 0; k < 12; k++) {
+			const gate = thing({ class: "kissing_gate", e: k * 517, n: k * 89, attrs: { width: 160 } });
+			const form = formOf(gate)!;
+			const model = form.model(gate) as { side: number };
+			const { positions } = form.build(model, "near");
+			const across = positions.filter((_, n) => n % 3 === 2).map((each) => each * model.side);
+			expect(Math.max(...across)).toBeGreaterThan(1);
+			expect(Math.min(...across)).toBeGreaterThan(-0.15);
+		}
 	});
 });
 

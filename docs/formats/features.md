@@ -1011,13 +1011,13 @@ An element that is mapped as a line or an area is at the middle of its bounding 
 
 ##### Gates and what else opens a barrier
 
-Nodes that open a barrier were features of the kind `barrier` and the class `barrier.gate` before there were things. They keep that kind and their IDs, and are things as well: what one is comes from its `value`, such as `barrier=stile`. An `entrance` is only an opening, with nothing in it. One that is mapped as a line of up to `11` m, from post to post, is at the middle of it, with its length as its `width` and its direction as its `facing`.
+Nodes that open a barrier were features of the kind `barrier` and the class `barrier.gate` before there were things. They keep that kind and their IDs, and are things as well: what one is comes from its `value`, such as `barrier=stile`. An `entrance` is only an opening, with nothing in it. One that is mapped as a line of up to `11` m, from post to post, is at the middle of it, with its length as its `width` and its direction as its `facing`. If a point on that line is a gate too, the two are one gate, and the point is the one that counts.
 
 - **The way through it.** A way goes through a gate if the gate is one of its nodes, or within `1.5` m of it.
 - **Width.** What the map says, if that is `0.8` to `11` m. Otherwise it is for the widest way that goes through: `1.2` m for a footpath and `1.6` m for a bridleway; for a track or a road the first of `3.6`, `4.2` and `4.8` m with `0.4` m to spare, and for a wider road its width and `0.7` m. With no way through, a gate is `3.6` m, the usual size for a field. A stile is `1.2` m and a kissing gate `1.6` m.
 - **Where.** In the middle of the gap that it closes: between the nearest ends of what is left of the nearest barrier within `3` m, on each side of it. If either end is not in the same tile's table, it is at the nearest point of the barrier as it is drawn. With no barrier near, it stands where it is mapped, across its way.
 
-**Other things on paths.** A bollard or a cycle barrier is across its path. A bench has its back to a barrier or a building within `6` m, or else looks at a way within `15` m, or else down the slope if the ground falls by `0.4` m in `12` m. A board looks at the nearest way within `15` m. What `direction` says counts before any of that. A guidepost has up to four fingers, along the ways within `12` m that are not roads, and only those with a recorded right of way if any has one.
+**Other things on paths.** A bollard or a cycle barrier is across its path. A bench has its back to a barrier or a building within `6` m, or else looks at a way within `15` m, or else down the slope if the ground falls by `0.4` m in `12` m. A board looks at the nearest way within `15` m. What `direction` says counts before any of that. A guidepost has up to four fingers, along the ways within `12` m that are not roads, and only those with a recorded right of way if any has one. Where three or more major and minor roads leave within `15` m it is the signpost of their junction, and its fingers go along those.
 
 #### Plots
 

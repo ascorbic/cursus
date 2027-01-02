@@ -1,9 +1,29 @@
 import type { ThingRecord } from "../../data/vectors.ts";
 import type { ThingForm } from "./form.ts";
+import { bench, picnicTable } from "./bench.ts";
+import { board } from "./board.ts";
+import { bollard, cycleBarrier } from "./bollard.ts";
+import { cattleGrid } from "./cattle-grid.ts";
 import { gate } from "./gate.ts";
+import { guidepost } from "./guidepost.ts";
+import { kissingGate } from "./kissing-gate.ts";
+import { liftGate } from "./lift-gate.ts";
+import { stile } from "./stile.ts";
 
 /** Every form there is. To add one, write its module and put it here. */
-export const FORMS: readonly ThingForm[] = [gate];
+export const FORMS: readonly ThingForm[] = [
+	gate,
+	kissingGate,
+	stile,
+	cattleGrid,
+	liftGate,
+	bollard,
+	cycleBarrier,
+	guidepost,
+	board,
+	bench,
+	picnicTable,
+];
 
 const BY_CLASS = new Map(FORMS.flatMap((form) => form.classes.map((name) => [name, form])));
 

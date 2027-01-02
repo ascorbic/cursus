@@ -275,6 +275,36 @@ export class Shape {
 		return this;
 	}
 
+	/** Adds all of another shape, turned clockwise from above by some degrees and then moved. */
+	include(other: Shape, degrees: number, [x, y, z]: Vector): this {
+		const first = this.#positions.length / 3;
+		const turn = (degrees * Math.PI) / 180;
+		const [cosine, sine] = [Math.cos(turn), Math.sin(turn)];
+		const count = other.#positions.length / 3;
+		for (let k = 0; k < count; k++) {
+			const [a, b, c] = other.#positions.slice(k * 3, k * 3 + 3) as unknown as Vector;
+			const at: Vector = [x + a * cosine - c * sine, y + b, z + a * sine + c * cosine];
+			this.#positions.push(...at);
+			this.#radius = Math.max(this.#radius, Math.hypot(...at));
+			const [n, up, m, finish] = other.#surfaces.slice(k * 4, k * 4 + 4) as [
+				number,
+				number,
+				number,
+				number,
+			];
+			this.#surfaces.push(
+				Math.round(n * cosine - m * sine),
+				up,
+				Math.round(n * sine + m * cosine),
+				finish,
+			);
+		}
+		for (const each of other.#looks) this.#looks.push(each);
+		for (const each of other.#grains) this.#grains.push(each);
+		for (const each of other.#index) this.#index.push(first + each);
+		return this;
+	}
+
 	/** Two triangles, turned so that they face the way that the normal does. */
 	#quad([a, b, c, d]: readonly [number, number, number, number], normal: Vector): void {
 		const at = (k: number) => this.#positions.slice(k * 3, k * 3 + 3) as unknown as Vector;

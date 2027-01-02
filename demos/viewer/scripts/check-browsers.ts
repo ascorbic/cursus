@@ -43,6 +43,8 @@ const VIEWS: Readonly<Record<string, string>> = {
 	street: "403523,147734,1.65,0,0",
 	down: "413330,142250,1.65,75,-10",
 	stones: "412215,142170,1.65,45,0",
+	// Gates and benches, which one material draws with everything else that is a thing.
+	gates: "412012,142350,1.65,34,-4",
 	edge: "414990,141500,1.7,90,-2",
 	air: "403523,147650,50,0,-15",
 	clouds: "412000,142000,1500,0,-20",

@@ -332,6 +332,8 @@ To add one, write a module with a `defineForm` in it, and put it in `FORMS`:
 - **`near`** and **`reach`** are metres at the high level of detail. `things` in a `DetailTier` has the share of them that the tier keeps.
 - **`chance`** and **`choose`** make what is invented the same on every visit.
 
+Around gates, stiles, benches and boards the ground is trodden bare, which `streaming/gateways.ts` does by giving it the class of a path.
+
 Forms may not import three.js, because physics and picking read them too. One that needs a material of its own names it in `material`, and the material goes in `createThingMaterials`.
 
 ## Running the viewer
