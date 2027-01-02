@@ -344,7 +344,7 @@ export function addChimneys(
 	/** Where one home ends and the next starts, along the ridge from the middle of the part. */
 	parties: readonly number[],
 	/** How high the roof is over a place, where that is not what its slopes say. */
-	surface?: (at: Position) => number,
+	thatch?: { top: (at: Position) => number; crown: Position },
 ): void {
 	if (!dress.chimney || (part.form !== "gabled" && part.form !== "hipped")) return;
 	const [x, y] = part.along;
@@ -359,7 +359,8 @@ export function addChimneys(
 	const size = STACK[dress.age];
 	// A hip takes the ridge in as far as the roof is deep.
 	const reach = half - (part.form === "hipped" ? part.reach : 0) - size.along / 2 - 14;
-	if (reach < 0) return;
+	if (reach < 0 && !thatch) return;
+	const surface = thatch?.top;
 	const at = (salt: number) => chance(building.id, salt);
 	const side = at(7) < 0.5 ? -1 : 1;
 	let places: number[];
@@ -381,15 +382,19 @@ export function addChimneys(
 	];
 	const outline = { outer: [...ring], holes: [] };
 	for (const [n, place] of places.entries()) {
-		const centre = over(place);
+		// The stack of a hipped cottage comes up through the crown of its thatch.
+		const isCrown = thatch !== undefined && (isCentral || reach < 0);
+		const centre = isCrown ? thatch.crown : over(place);
 		// The ridge of a part that is not a rectangle can go on past its walls.
 		const ends = [-size.along / 2, size.along / 2].map((aside) => over(place, aside));
-		if (!ends.every(([a, b]) => inPolygon(outline, a, b))) continue;
+		if (!isCrown && !ends.every(([a, b]) => inPolygon(outline, a, b))) continue;
 		const frame = frameAt(centre, [-y, x], building.base);
 		const [a, b] = [size.along / 2, size.across / 2];
 		// Well clear of straw, which a spark would set alight.
 		const clear = dress.cover === "thatch" ? 38 : 0;
-		const under = surface ? Math.min(surface(centre), ...ends.map(surface)) : part.ridge;
+		const under = surface
+			? Math.min(surface(centre), ...(isCrown ? [] : ends.map(surface)))
+			: part.ridge;
 		const top = (surface?.(centre) ?? part.ridge) + size.above + clear + Math.round(at(11) * 20);
 		into.set(
 			WALL.brick,

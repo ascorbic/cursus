@@ -2,7 +2,7 @@ import type { BuildingRecord, Position, RoofRecord } from "../data/vectors.ts";
 import type { Builder, Frame } from "./house-builder.ts";
 import { addFace } from "./house-builder.ts";
 import { chance, COVER, type Dress } from "./house-rules.ts";
-import { clip, type RoofPart, roofParts, topOf } from "./roof-shape.ts";
+import { centroid, clip, type RoofPart, roofParts, topOf } from "./roof-shape.ts";
 import { inPolygon } from "./polygon.ts";
 import { fill } from "./roof-shell.ts";
 
@@ -14,12 +14,14 @@ import { fill } from "./roof-shell.ts";
 export const DEEP = 52;
 /** How far it comes out past the walls, at the eaves and at a gable, and how thick it is there. */
 const OUT = { eaves: 46, gable: 28, thick: 40 } as const;
+/** The furthest out that any of its edge is, at a corner. */
+const FURTHEST = 85;
 /** How much a crease is rounded off. */
 const SOFT = 34;
 /** The rise for each length that thatch is laid at where nobody has measured it: about 49 degrees. */
 const STEEP = 1.15;
 /** What an upper floor needs beneath the thatch, from the ground to the top of a small window. */
-export const UPPER = 405;
+export const UPPER = 425;
 /** The sides of the pieces that it is drawn in. */
 const PIECE = 92;
 /** How round the corners of its edge are, and how far apart the places along that are. */
@@ -56,6 +58,8 @@ export interface Thatch {
 	lift: Lift;
 	/** Height of the outside of it over a place, going on down past the walls. */
 	top(at: Position): number;
+	/** Where it is highest, or as near to the middle of its ridge as that is. */
+	crown: Position;
 }
 
 /**
@@ -128,7 +132,8 @@ function inFrom({ from, out, length }: ThatchSide, [x, y]: Position): number {
 	const past = Math.max(-along, along - length, 0);
 	const into = -(dx * out[0] + dy * out[1]);
 	// Well beyond its ends it is no longer a line, but the nearer of its corners.
-	return past <= 90 ? into : Math.hypot(past - 90, into);
+	// And it is never further out than the eaves are, or a wall would pull the roof behind it down.
+	return past <= 90 ? Math.max(into, -FURTHEST) : Math.hypot(past - 90, into);
 }
 
 /** How far along a side a place is. */
@@ -145,18 +150,30 @@ export function makeThatch(part: RoofPart, sides: ThatchSide[], lift: Lift, seed
 	// The furthest in that anywhere is, which is where the ridge has to be. It is less than half
 	// the width for a footprint that is not a rectangle, and by the rounding for any.
 	let deepest = 1;
+	let crown: Position = part.rings[0]![0]!;
 	const ring = part.rings[0]!;
 	const [easts, norths] = [0, 1].map((axis) => ring.map((each) => each[axis]!)) as [
 		number[],
 		number[],
 	];
 	const outline = { outer: [...ring], holes: [] };
+	const middle = centroid(ring);
+	let best = -Infinity;
 	for (let x = Math.min(...easts); x <= Math.max(...easts); x += 40) {
 		for (let y = Math.min(...norths); y <= Math.max(...norths); y += 40) {
-			if (inPolygon(outline, x, y)) deepest = Math.max(deepest, inside([x, y]));
+			if (!inPolygon(outline, x, y)) continue;
+			const into = inside([x, y]);
+			// Along a ridge everywhere is as high, so the nearest to the middle of it is taken.
+			const aside = Math.hypot(x - middle[0], y - middle[1]) * 0.03;
+			if (into - aside > best) [best, crown] = [into - aside, [x, y]];
+			deepest = Math.max(deepest, into);
 		}
 	}
-	const steep = Math.min(1.7, rise / deepest);
+	// It swells out between the eaves and the ridge, and more so where every side of it slopes.
+	const swell = sides.every(({ start }) => start === 0) ? 0.4 : 0.2;
+	const bulge = (share: number): number =>
+		// Past the wall it is laid out flatter, to throw the rain clear.
+		share <= 0 ? share * 0.6 : Math.min(1, share) * (1 + swell * (1 - Math.min(1, share)));
 	const [a, b] = [chance(seed, 51) * 6.28, chance(seed, 52) * 6.28];
 	const top = (at: Position): number => {
 		let raised = 0;
@@ -177,9 +194,9 @@ export function makeThatch(part: RoofPart, sides: ThatchSide[], lift: Lift, seed
 		const sag =
 			2.6 * Math.sin(at[0] / 190 + a) * Math.sin(at[1] / 230 + b) +
 			1.4 * Math.sin(at[0] / 83 + b) * Math.sin(at[1] / 71 + a);
-		return part.eaves + Math.min(into * steep, rise * 1.02) + raised + sag;
+		return part.eaves + rise * bulge(into / deepest) + raised + sag;
 	};
-	return { part, sides, lift, top };
+	return { part, sides, lift, top, crown };
 }
 
 /** A place on the edge of a roof. */
@@ -257,6 +274,8 @@ function rim(sides: readonly ThatchSide[]): Edging[] {
 
 /** How its edge turns under: how far out and down, as shares of how thick it is there. */
 const ROLL = [
+	// Tucked in beneath the surface, so that no light shows where the two meet.
+	[-0.3, 0.14],
 	[0, 0],
 	[0.2, 0.12],
 	[0.34, 0.38],
@@ -339,7 +358,7 @@ export function addThatch(into: Builder, thatch: Thatch, base: number, dress: Dr
 		const line = ROLL.map(([far, down], n) => {
 			const place: Position = [at[0] + out[0] * far * OUT.thick, at[1] + out[1] * far * OUT.thick];
 			// From facing up the slope, through out, to facing down.
-			const lift = Math.cos((0.3 + (0.72 * n) / (ROLL.length - 1)) * Math.PI);
+			const lift = Math.cos((0.3 + (0.72 * Math.max(0, n - 1)) / (ROLL.length - 2)) * Math.PI);
 			const flat = Math.sqrt(1 - lift * lift);
 			const normal = [out[0] * flat, lift, -out[1] * flat];
 			return into.add(place, base + height - down * thick, normal, [

@@ -1022,7 +1022,7 @@ export function buildHouseMesh(
 		if (building.open) addPosts(into, house);
 		if (house.pumps) addForecourt(into, house);
 		if (dress.kind === "church") addChurchPorch(into, house, rings);
-		addChimneys(into, house, parts[0]!, partiesOf(house).at, thatched?.top);
+		addChimneys(into, house, parts[0]!, partiesOf(house).at, thatched);
 	}
 	if (count === 0) return undefined;
 	const positions = new Float32Array(into.positions);
