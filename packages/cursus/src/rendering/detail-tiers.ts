@@ -70,6 +70,13 @@ export interface DetailTier {
 			shadows: "near" | "everywhere";
 		};
 	};
+	/** Gates, pylons and other single things: shares of the distances that each form has. */
+	things: {
+		/** To where a thing has its whole model. */
+		near: number;
+		/** To the furthest. */
+		reach: number;
+	};
 	shadows: ShadowTier;
 }
 
@@ -93,6 +100,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		houses: { textureSize: 256, bumps: false },
 		trees: { full: 11, most: 0.4, reach: 90, count: 400 },
 		barriers: { reach: 70, gardens: { reach: 160, near: 45, shadows: "everywhere" } },
+		things: { near: 0.45, reach: 0.65 },
 		shadows: { cascades: [{ to: 80, leaves: false }], mapSize: 1536 },
 	},
 	high: {
@@ -109,6 +117,7 @@ export const DETAIL_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, DetailTi
 		houses: { textureSize: 512, bumps: true },
 		trees: { full: 19, most: 1, reach: 200, count: 1800 },
 		barriers: { reach: 160, gardens: { reach: 360, near: 90, shadows: "near" } },
+		things: { near: 1, reach: 1 },
 		shadows: {
 			cascades: [
 				{ to: 42, leaves: true },

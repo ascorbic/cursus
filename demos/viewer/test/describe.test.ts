@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { ThingRecord } from "@ascorbic/cursus/data";
 import { describeDirection, describeFeature, describeKind } from "../src/describe.ts";
 import { TapDetector } from "../src/taps.ts";
 
@@ -9,6 +10,20 @@ describe("describing", () => {
 		);
 		expect(describeFeature({ class: "site.barrow", name: null, ways: [] })).toBe("A barrow");
 		expect(describeFeature({ class: "new.thing", name: null, ways: [] })).toBe("A new.thing");
+	});
+
+	it("says what sort of thing it is", () => {
+		const record = { class: "gate", e: 0, n: 0, attrs: { width: 120, material: "wood" } };
+		const gate = {
+			class: "gate",
+			name: null,
+			state: "intact",
+			listing: null,
+			ways: [],
+			things: [{ x: 0, y: 0, record: record as unknown as ThingRecord }],
+		};
+		expect(describeFeature(gate)).toBe("A wooden hand gate");
+		expect(describeKind(gate)).toBe("wooden hand gate, intact");
 	});
 
 	it("gives the grade of a listed building", () => {

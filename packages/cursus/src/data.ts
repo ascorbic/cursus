@@ -61,6 +61,7 @@ export {
 	type RoofForm,
 	type RoofRecord,
 	type SiteRecord,
+	type ThingRecord,
 	type VectorChunk,
 	type VectorRecord,
 	type WaterRecord,

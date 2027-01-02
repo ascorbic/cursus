@@ -142,29 +142,30 @@ A way with no node within 5 km is not found, even if its bounding box reaches a 
 
 Any part can be run alone. Each command first runs whatever it needs, and skips what is up to date:
 
-| Command                                                                                                              | Module                           |
-| -------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `cursus observe osm`                                                                                                 | `observe_osm.py`                 |
-| `cursus observe cover`                                                                                               | `observe_cover.py`               |
-| `cursus observe canopy`                                                                                              | `canopy.py`                      |
-| `cursus observe hedges`                                                                                              | `hedges.py`                      |
-| `cursus reconstruct features`                                                                                        | `versions.py`                    |
-| `cursus reconstruct graph`                                                                                           | `waygraph.py`                    |
-| `cursus reconstruct shaped`                                                                                          | `terrain_edits.py`, `mending.py` |
-| `cursus reconstruct decks`                                                                                           | `decks.py`                       |
-| `cursus reconstruct slabs`                                                                                           | `slabs.py`                       |
-| `cursus reconstruct centrelines`, `cursus reconstruct ground`                                                        | `way_profiles.py`                |
-| `cursus reconstruct solids`                                                                                          | `solids.py`                      |
-| `cursus reconstruct barriers`                                                                                        | `barriers.py`                    |
-| `cursus reconstruct plots`                                                                                           | `plots.py`, `gardens.py`         |
-| `cursus reconstruct classes`                                                                                         | `classes.py`                     |
-| `cursus reconstruct trees`                                                                                           | `trees.py`                       |
-| `cursus bake world`, with `--layer` for some of `heights`, `classes`, `vectors`, `trees`, `backdrop` and `redirects` | `classes.py`, `vectors.py`       |
-| `cursus publish world`, `cursus check world`                                                                         | `world.py`, `publish.py`         |
-| `cursus identity append`, `cursus identity check`, `cursus identity apply`                                           | `identity.py`                    |
-| `cursus identity match`                                                                                              | `heritage.py`                    |
-| `cursus identity review`                                                                                             | `review.py`                      |
-| `cursus registration propose`, `cursus registration accept`                                                          | `registration.py`                |
+| Command                                                                                                              | Module                                                          |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `cursus observe osm`                                                                                                 | `observe_osm.py`                                                |
+| `cursus observe cover`                                                                                               | `observe_cover.py`                                              |
+| `cursus observe canopy`                                                                                              | `canopy.py`                                                     |
+| `cursus observe hedges`                                                                                              | `hedges.py`                                                     |
+| `cursus reconstruct features`                                                                                        | `versions.py`                                                   |
+| `cursus reconstruct graph`                                                                                           | `waygraph.py`                                                   |
+| `cursus reconstruct shaped`                                                                                          | `terrain_edits.py`, `mending.py`                                |
+| `cursus reconstruct decks`                                                                                           | `decks.py`                                                      |
+| `cursus reconstruct slabs`                                                                                           | `slabs.py`                                                      |
+| `cursus reconstruct centrelines`, `cursus reconstruct ground`                                                        | `way_profiles.py`                                               |
+| `cursus reconstruct solids`                                                                                          | `solids.py`                                                     |
+| `cursus reconstruct barriers`                                                                                        | `barriers.py`                                                   |
+| `cursus reconstruct things`                                                                                          | `things.py`, `thing_registry.py` and the families that it lists |
+| `cursus reconstruct plots`                                                                                           | `plots.py`, `gardens.py`                                        |
+| `cursus reconstruct classes`                                                                                         | `classes.py`                                                    |
+| `cursus reconstruct trees`                                                                                           | `trees.py`                                                      |
+| `cursus bake world`, with `--layer` for some of `heights`, `classes`, `vectors`, `trees`, `backdrop` and `redirects` | `classes.py`, `vectors.py`                                      |
+| `cursus publish world`, `cursus check world`                                                                         | `world.py`, `publish.py`                                        |
+| `cursus identity append`, `cursus identity check`, `cursus identity apply`                                           | `identity.py`                                                   |
+| `cursus identity match`                                                                                              | `heritage.py`                                                   |
+| `cursus identity review`                                                                                             | `review.py`                                                     |
+| `cursus registration propose`, `cursus registration accept`                                                          | `registration.py`                                               |
 
 - **`--reconstruction`** names a file in `authored/reconstructions/`. `--authored-dir` uses another directory in place of `authored/`.
 - **`--tile`** chooses the source tiles to build and release. Features and the way graph always cover every mirrored tile, and neighbours' terrain is made where a way or an edit needs it, so a tile's terrain is the same whether it is built alone or with others.

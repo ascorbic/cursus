@@ -32,6 +32,7 @@ export { GROUND_COLOURS, type GroundColour, groundPalette } from "./rendering/pa
 export { HAZE } from "./rendering/haze.ts";
 export { Sky, type SkyOptions } from "./rendering/sky.ts";
 export { TreeRenderer, type TreeStats } from "./rendering/tree-renderer.ts";
+export type { ThingStats } from "./rendering/thing-renderer.ts";
 export {
 	TerrainRenderer,
 	type TerrainRendererOptions,

@@ -60,6 +60,7 @@ def test_each_element_is_owned_once_and_has_a_row_for_each_role(
         for tile in (WEST, EAST)
     )
     assert west == [
+        ("node/9066", "thing"), ("node/9067", "thing"),
         ("9002", "way"), ("9005", "way"), ("9010", "building"), ("9030", "wood"),
         ("9071", "barrier"),
     ]  # fmt: skip
@@ -172,7 +173,7 @@ def test_what_has_no_usable_shape_is_counted() -> None:
         # A hedge drawn as an area has no middle line.
         ({"barrier": "hedge", "area": "yes"}, []),
         ({"barrier": "stile"}, [("barrier", "barrier.gate")]),
-        ({"barrier": "bollard"}, []),
+        ({"barrier": "bollard"}, [("thing", "thing.bollard")]),
     ],
 )
 def test_roles(tags: dict[str, str], expected: list[tuple[str, str]]) -> None:

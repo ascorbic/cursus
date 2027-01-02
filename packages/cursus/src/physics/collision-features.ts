@@ -6,6 +6,8 @@ import { segmentDistance } from "../streaming/polygon.ts";
 import { extrudeSolid } from "../streaming/solid-mesh.ts";
 import { roofNear, topOf } from "../streaming/roof-shape.ts";
 import { type Solid, solidDistance } from "../streaming/solid-shape.ts";
+import { formOf } from "../rendering/things/index.ts";
+import { awayFrom, type Box, boxOf } from "../rendering/things/placed.ts";
 import { treeShape } from "../streaming/tree-instances.ts";
 import type { LocalFrame } from "./local-frame.ts";
 
@@ -55,6 +57,8 @@ const MOVED = 4;
 const SLACK = 8;
 /** No trunk is wider than this from its middle, in metres. */
 const WIDEST_TRUNK = 0.6;
+/** No part of a thing that stops anyone is further than this from where it stands, in metres. */
+const WIDEST_THING = 12;
 
 /** First of a chunk's trees at or beyond a position north, which is the order that they are in. */
 function firstTree(north: Int32Array, from: number): number {
@@ -73,7 +77,7 @@ const STOPPING: readonly string[] = ["barrier.hedge", "barrier.wall"];
 /** Centimetres that hedges and walls go on below the ground, which may dip between their vertices. */
 const BARRIER_FOOT = 50;
 
-/** Makes the buildings, blocks, hedges, walls and tree trunks near the player solid. */
+/** Makes the buildings, blocks, hedges, walls, things and tree trunks near the player solid. */
 export class CollisionFeatures {
 	readonly #options: CollisionFeaturesOptions;
 	readonly #placed = new Map<string, Placed>();
@@ -180,6 +184,7 @@ export class CollisionFeatures {
 		for (const obstacles of [
 			this.#solids(easting, northing, playerRadius),
 			this.#barriers(easting, northing, playerRadius),
+			this.#things(easting, northing, playerRadius),
 			this.#trees(easting, northing, playerRadius),
 		]) {
 			for (const { key, bottom, top, reaches } of obstacles) {
@@ -206,6 +211,9 @@ export class CollisionFeatures {
 		for (const tree of this.#trees(easting, northing, treeRadius + SLACK)) note(tree, treeRadius);
 		for (const barrier of this.#barriers(easting, northing, treeRadius + SLACK)) {
 			note(barrier, treeRadius);
+		}
+		for (const thing of this.#things(easting, northing, treeRadius + SLACK)) {
+			note(thing, treeRadius);
 		}
 		this.#pending = [...pending.values()].sort((a, b) => a.distance - b.distance);
 		let removed = false;
@@ -279,6 +287,35 @@ export class CollisionFeatures {
 						stand: top,
 						reaches: () => true,
 						create: () => describeStretch(barrier, k, grid.toEasting(x, 0), grid.toNorthing(y, 0)),
+					};
+				}
+			}
+		}
+	}
+
+	/** What of the things within reach stops a walker: a box for each part that does. */
+	*#things(easting: number, northing: number, reach: number): Generator<Obstacle> {
+		const { loaded, grid } = this.#options.features.vectors;
+		for (const { x, y, data } of loaded) {
+			const east = easting - grid.toEasting(x, 0);
+			const north = northing - grid.toNorthing(y, 0);
+			for (const thing of data!.records.things) {
+				const middle = Math.hypot(thing.e / 100 - east, thing.n / 100 - north);
+				if (middle > reach + WIDEST_THING) continue;
+				const form = formOf(thing);
+				for (const [k, block] of (form?.blocks?.(thing) ?? []).entries()) {
+					const box = boxOf(form!, thing, block);
+					const distance = awayFrom(box, east, north);
+					if (distance > reach) continue;
+					const [low, top] = [box.middle[2] - box.half[1], box.middle[2] + box.half[1]];
+					yield {
+						key: `thing/${thing.id}/${k}`,
+						distance,
+						bottom: low,
+						top,
+						stand: top,
+						reaches: () => true,
+						create: () => describeBox(box, grid.toEasting(x, 0), grid.toNorthing(y, 0)),
 					};
 				}
 			}
@@ -363,6 +400,22 @@ function describeStretch(barrier: BarrierRecord, k: number, easting: number, nor
 		easting: easting + (from[0] + to[0]) / 200,
 		northing: northing + (from[1] + to[1]) / 200,
 		height: (low + high) / 200,
+	};
+}
+
+function describeBox({ middle, half, x }: Box, easting: number, northing: number) {
+	// Turned about the vertical, from east towards north.
+	const turn = Math.atan2(x[1], x[0]) / 2;
+	return {
+		description: RAPIER.ColliderDesc.cuboid(...half).setRotation({
+			x: 0,
+			y: Math.sin(turn),
+			z: 0,
+			w: Math.cos(turn),
+		}),
+		easting: easting + middle[0],
+		northing: northing + middle[1],
+		height: middle[2],
 	};
 }
 

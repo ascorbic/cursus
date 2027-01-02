@@ -1,4 +1,4 @@
-import type { Feature } from "@ascorbic/cursus/streaming";
+import { describeThing, type Feature } from "@ascorbic/cursus/streaming";
 
 const CLASSES: Readonly<Record<string, string>> = {
 	"barrier.fence": "fence",
@@ -21,7 +21,11 @@ export function describeClass(name: string): string {
 }
 
 /** What to call a feature: its name, or its road number, or else what it is. */
-export function describeFeature(feature: Pick<Feature, "class" | "name" | "ways">): string {
+export function describeFeature(
+	feature: Pick<Feature, "class" | "name" | "ways"> & Partial<Pick<Feature, "things">>,
+): string {
+	const thing = feature.things?.[0]?.record;
+	if (thing && !feature.name) return `A ${describeThing(thing)}`;
 	const reference = feature.ways[0]?.record.reference;
 	return feature.name ?? reference ?? `A ${describeClass(feature.class)}`;
 }
@@ -74,10 +78,14 @@ export function describeBarrier(feature: Pick<Feature, "barriers" | "confidence"
 }
 
 /** What kind of thing a feature is, its state, and its grade if it is listed. */
-export function describeKind(feature: Pick<Feature, "class" | "state" | "listing">): string {
+export function describeKind(
+	feature: Pick<Feature, "class" | "state" | "listing"> & Partial<Pick<Feature, "things">>,
+): string {
 	const { listing } = feature;
+	const thing = feature.things?.[0]?.record;
 	const grade = listing ? `, listed grade ${listing.grade}` : "";
-	return `${describeClass(feature.class)}, ${feature.state}${grade}`;
+	const kind = thing ? describeThing(thing) : describeClass(feature.class);
+	return `${kind}, ${feature.state}${grade}`;
 }
 
 const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];

@@ -141,6 +141,8 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 			standBehind(records.barriers, records.ways);
 			const mesh = buildSolidMesh(records, job.input.chunkSize);
 			const plan = planBarriers(records);
+			// Where the world says what gates there are, they are things.
+			if (records.hasThings) plan.gates = [];
 			const standing = records.barriers.flatMap((each, k) => (isGarden(each) ? [] : [k]));
 			const barriers = buildBarrierMesh(
 				standing.map((k) => records.barriers[k]!),

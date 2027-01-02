@@ -32,6 +32,7 @@ from cursus_pipeline.tables import (
     Slab,
     Solid,
     Station,
+    Thing,
     TreeColumns,
     Version,
     Yard,
@@ -39,6 +40,7 @@ from cursus_pipeline.tables import (
 )
 from cursus_pipeline.tasks import Task, TaskContext
 from cursus_pipeline.terrain import Build
+from cursus_pipeline.things import things_key
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.trees import trees_key
 from cursus_pipeline.versions import feature_key
@@ -431,6 +433,27 @@ def yard_records(yard: Yard) -> Iterator[tuple[Chunk, Record]]:
         )
 
 
+def thing_record(chunk: Chunk, thing: Thing) -> Record:
+    """A thing, without what goes without saying, as there are many of them."""
+    east, north = chunk.place(thing.geometry.x, thing.geometry.y)
+    plain = {"name": None, "state": "intact", "version": "observed", "confidence": "mapped"}
+    return {
+        "id": thing.feature,
+        "class": thing.class_,
+        "e": east,
+        "n": north,
+        "ground": centimetres(thing.ground),
+        **{name: getattr(thing, name) for name in plain if getattr(thing, name) != plain[name]},
+        **({} if thing.facing is None else {"facing": round(thing.facing * 10) % 3600}),
+        **(
+            {}
+            if thing.height is None
+            else {"height": centimetres(thing.height), "heightSource": thing.height_source}
+        ),
+        **({"attrs": thing.attrs} if thing.attrs else {}),
+    }
+
+
 def cut_points(points: NDArray[np.float64]) -> list[tuple[Chunk, NDArray[np.float64]]]:
     """Cut a line exactly at the edges of chunks. Each point is an easting, a northing and values
     that go evenly from one point to the next."""
@@ -459,6 +482,7 @@ def chunk_records(
     centrelines: Iterable[Centreline],
     barriers: Iterable[Barrier] = (),
     yards: Iterable[Yard] = (),
+    things: Iterable[Thing] = (),
 ) -> dict[Chunk, dict[str, list[Record]]]:
     """Every record of some features, by chunk and kind, in the order that they are written."""
     chunks: dict[Chunk, dict[str, list[Record]]] = {}
@@ -498,9 +522,13 @@ def chunk_records(
         if yard.class_.startswith("yard."):
             for chunk, record in yard_records(yard):
                 add(chunk, "yards", record)
+    for thing in things:
+        chunk = chunk_at(thing.geometry.x, thing.geometry.y)
+        add(chunk, "things", thing_record(chunk, thing))
     for kinds in chunks.values():
         for records in kinds.values():
-            records.sort(key=lambda each: (each["id"], each["part"]))
+            # A thing is never in parts.
+            records.sort(key=lambda each: (each["id"], each.get("part", 0)))
     return chunks
 
 
@@ -688,9 +716,11 @@ def tree_key(build: Build, chunk: Chunk) -> str:
     return f"{build.prefix}/trees/{chunk.x}/{chunk.y}{TREE_SUFFIX}"
 
 
-def vector_sources(reconstruction: str, tile: Tile, plotted: bool = False) -> dict[str, str]:
+def vector_sources(
+    reconstruction: str, tile: Tile, plotted: bool = False, furnished: bool = False
+) -> dict[str, str]:
     """The tables that a source tile's records come from. `plotted` is for a reconstruction that has
-    plots around its buildings."""
+    plots around its buildings, and `furnished` for one that has things."""
     return {
         "solids": solids_key(reconstruction, tile),
         "sites": feature_key(reconstruction, "site", tile, "features"),
@@ -705,6 +735,7 @@ def vector_sources(reconstruction: str, tile: Tile, plotted: bool = False) -> di
             if plotted
             else {}
         ),
+        **({"things": things_key(reconstruction, tile)} if furnished else {}),
     }
 
 
@@ -721,6 +752,7 @@ def read_records(paths: Iterable[Mapping[str, Any]]) -> dict[Chunk, dict[str, li
             Barrier,
         ),
         tables.read_all((each["yards"] for each in found if "yards" in each), Yard),
+        tables.read_all((each["things"] for each in found if "things" in each), Thing),
     )
 
 
@@ -731,14 +763,15 @@ def vectors_task(
     decked: Collection[Tile] = (),
     wet: Collection[Tile] = (),
     plotted: bool = False,
+    furnished: bool = False,
 ) -> Task:
     """Bake a chunk, given the source tiles that own something in it, and those of the world that
     its decks are on, and that its water is in. A chunk without decks or water has no list of
-    them."""
+    them. One of a world with things has a list of them even if it is empty."""
     name = build.reconstruction.name
     sources = {
         tile: {f"{each}_{tile.ea_name.lower()}": key
-               for each, key in vector_sources(name, tile, plotted).items()}
+               for each, key in vector_sources(name, tile, plotted, furnished).items()}
         for tile in sorted(tiles)
     }  # fmt: skip
     slabs = {tile: f"slabs_{tile.ea_name.lower()}" for tile in sorted(decked)}
@@ -761,6 +794,8 @@ def vectors_task(
             {each.split("_")[0]: context.input(each) for each in names}
             for names in sources.values()
         ).get(chunk, {name: [] for name in RECORDS})
+        if furnished:
+            records.setdefault("things", [])
         if slabs:
             records["decks"] = decks(context)
         if pools:
@@ -772,7 +807,7 @@ def vectors_task(
         name="bake-vectors",
         version="3",
         scope=build.scope,
-        params={"chunk": list(chunk)},
+        params={"chunk": list(chunk), "furnished": furnished},
         inputs={
             **{each: key for names in sources.values() for each, key in names.items()},
             **{each: slabs_key(name, tile) for tile, each in slabs.items()},

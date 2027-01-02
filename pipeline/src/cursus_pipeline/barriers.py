@@ -15,7 +15,7 @@ import shapely
 import shapely.ops
 from numpy.typing import NDArray
 
-from cursus_pipeline import hedges, rasters, tables, way_widths
+from cursus_pipeline import hedges, rasters, tables, thing_families, things_paths, way_widths
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.canopy import canopy_key
 from cursus_pipeline.ea_lidar import Survey
@@ -24,6 +24,7 @@ from cursus_pipeline.rasters import Box, Mosaic
 from cursus_pipeline.tables import Barrier, Version
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import Reconstruction, ground_key
+from cursus_pipeline.things_paths import GATEWAYS, opening_of, through
 from cursus_pipeline.tiles import AREA_EAST, AREA_NORTH, Tile
 from cursus_pipeline.versions import feature_key
 from cursus_pipeline.way_profiles import PROFILES
@@ -41,11 +42,10 @@ class Openings:
     # A way that crosses at less than this, in degrees, runs along the barrier, and is only drawn
     # on the wrong side of it here and there.
     angle: float = 25.0
-    # A gate is in a barrier that is this near, and is this wide, by what the source calls it.
-    near: float = 3.0
-    gate: float = 3.6
-    narrow: float = 1.2
-    footgates: tuple[str, ...] = ("barrier=kissing_gate", "barrier=stile")
+    # A gate is in a barrier that is this near. `things_paths.py` has how wide each is.
+    near: float = GATEWAYS.near
+    # One that is drawn as a line takes out what is this near to the line.
+    drawn: float = 0.5
     # No part of a barrier stands nearer to a road or a track than this. Lidar shows the branches
     # that hang over it too, and the map can be out by a metre or two. So it is moved away, but no
     # further than `moved`, and then made narrower, but no narrower than `least`. What is still on
@@ -109,20 +109,40 @@ def openings(
 ) -> list[shapely.Geometry]:
     """What to take out of a barrier."""
     found = []
+    closed = {
+        each.feature
+        for gate in gates
+        if gate.geometry.distance(line) <= options.near
+        for each in through(gate, ways, widths)
+    }
+    places = [gate.geometry for gate in gates]
     for way in ways:
         if way.attrs.get("bridge") or way.attrs.get("tunnel") or way.attrs.get("layer"):
             continue
         for point in shapely.get_parts(line.intersection(way.geometry)):
             if point.geom_type != "Point":
                 continue
+            # A way that goes through a gate has as much room as the gate does.
+            if way.feature in closed and any(
+                point.distance(each) <= options.near for each in places
+            ):
+                continue
             sine = abs(np.sin(_heading(line, point) - _heading(way.geometry, point)))
             if sine >= np.sin(np.radians(options.angle)):
                 found.append(point.buffer((width_of(way, widths) / 2 + options.beside) / sine))
     for gate in gates:
         if gate.geometry.distance(line) <= options.near:
-            narrow = gate.attrs.get("value") in options.footgates
+            half = opening_of(gate, ways, widths) / 2
+            drawn = gate.attrs.get("facing")
+            if isinstance(drawn, int | float):
+                # It is a line from post to post, and what is beside it may end at either.
+                east, north = half * np.sin(np.radians(drawn)), half * np.cos(np.radians(drawn))
+                x, y = gate.geometry.x, gate.geometry.y
+                posts = shapely.LineString([(x - east, y - north), (x + east, y + north)])
+                found.append(posts.buffer(options.drawn, cap_style="flat"))
+                continue
             place = line.interpolate(line.project(gate.geometry))
-            found.append(place.buffer((options.narrow if narrow else options.gate) / 2))
+            found.append(place.buffer(half))
     return found
 
 
@@ -217,13 +237,24 @@ def beside_tracks(
 
 
 def surfaces(
-    ways: Sequence[Version], inferred: bool, widths: Widths, options: Openings
+    ways: Sequence[Version],
+    inferred: bool,
+    widths: Widths,
+    options: Openings,
+    gates: Sequence[Version] = (),
 ) -> shapely.Geometry:
     """Where a barrier may not stand: all ways, and bridges too, but not what is in a tunnel.
     One that was found in lidar may not stand close to a bridge either.
 
     A track or path that ends at a barrier is often drawn up to the middle of it. So the last of one
-    does not count, unless another goes on from there. `openings` has seen to those that cross."""
+    does not count, unless another goes on from there. `openings` has seen to those that cross.
+
+    A path is no wider than the gate or the stile that it goes through."""
+    pinched: dict[str, list[shapely.Geometry]] = {}
+    for gate in gates:
+        for way in through(gate, ways, widths):
+            if way.class_ == "way.path":
+                pinched.setdefault(way.feature, []).append(gate.geometry.buffer(options.near))
     ends = Counter(
         point for way in ways for point in (way.geometry.coords[0], way.geometry.coords[-1])
     )
@@ -242,7 +273,10 @@ def surfaces(
         )
         if line.length > start + end:
             line = shapely.ops.substring(line, start, line.length - end)
-            found.append(line.buffer(half, cap_style="flat"))
+            surface = line.buffer(half, cap_style="flat")
+            if way.feature in pinched:
+                surface = surface.difference(shapely.union_all(pinched[way.feature]))
+            found.append(surface)
     return shapely.union_all(found)
 
 
@@ -366,7 +400,7 @@ def raised(
         key=lambda each: line.project(each.interpolate(0.5, normalized=True)),
     )
     attrs, form, material = version.attrs, version.attrs.get("form"), version.attrs.get("material")
-    surface = surfaces(ways, version.confidence == "inferred", widths, options)
+    surface = surfaces(ways, version.confidence == "inferred", widths, options, gates)
     if buildings:
         clear = options.wall if version.confidence == "inferred" else 0.0
         walls = shapely.union_all([each.geometry for each in buildings]).buffer(clear)
@@ -517,7 +551,15 @@ def barriers_task(
         },
         outputs=[barriers_key(reconstruction, tile)],
         run=run,
-        modules=[hedges, rasters, tables, tile_grid, way_widths],
+        modules=[
+            hedges,
+            rasters,
+            tables,
+            tile_grid,
+            way_widths,
+            thing_families,
+            things_paths,
+        ],
     )
 
 

@@ -15,7 +15,15 @@ from typing import Any
 import shapely
 from shapely.geometry.base import BaseGeometry
 
-from cursus_pipeline import geofabrik, osgb, tables, uses
+from cursus_pipeline import (
+    geofabrik,
+    osgb,
+    tables,
+    thing_families,
+    thing_registry,
+    things_paths,
+    uses,
+)
 from cursus_pipeline import tiles as tile_grid
 from cursus_pipeline.fetching import read_json
 from cursus_pipeline.osgb import to_national_grid
@@ -40,7 +48,7 @@ BARRIERS = {
     "hedge": "barrier.hedge",
     "fence": "barrier.fence",
     "wall": "barrier.wall",
-    # Openings, which are mapped as nodes.
+    # Openings, which are mapped as nodes, or as a line from post to post.
     **dict.fromkeys(
         (
             "gate",
@@ -51,6 +59,9 @@ BARRIERS = {
             "stile",
             "cattle_grid",
             "entrance",
+            "hampshire_gate",
+            "wicket_gate",
+            "squeeze",
         ),
         "barrier.gate",
     ),
@@ -161,12 +172,20 @@ def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task
 
     return Task(
         name="observe-osm",
-        version="6",
+        version="7",
         scope={"tile": tile.ea_name, "snapshot": snapshot},
         inputs=inputs,
         outputs=[owned, touching],
         run=run,
-        modules=[tables, osgb, tile_grid, uses],
+        modules=[
+            tables,
+            osgb,
+            tile_grid,
+            uses,
+            thing_families,
+            thing_registry,
+            *thing_registry.MODULES,
+        ],
     )
 
 
@@ -187,6 +206,11 @@ def observations(
                 continue
             found.append((role, class_, shape))
         for role, class_, shape in found:
+            attrs = attributes(role, tags)
+            if class_ == "barrier.gate":
+                attrs |= drawn_across(geometry)
+            elif role == "way":
+                attrs |= painted_at(element, kept)
             nodes = (
                 tuple(
                     Node(f"osm:node/{node}", *places[_place(point)])
@@ -207,7 +231,7 @@ def observations(
                 observed_to=None,
                 observed_basis="unknown",
                 class_=class_,
-                attrs=attributes(role, tags) | (painted_at(element, kept) if role == "way" else {}),
+                attrs=attrs,
                 tags=tags,
                 nodes=nodes,
                 geometry=shape,
@@ -246,6 +270,8 @@ def roles(tags: Mapping[str, str]) -> Iterator[tuple[str, str]]:
         yield "place", "place"
     if structure := _structure(tags):
         yield "structure", STRUCTURES[structure]
+    if thing := thing_registry.thing_of(tags):
+        yield "thing", f"thing.{thing[0]}"
 
 
 def _land(tags: Mapping[str, str]) -> str | None:
@@ -329,6 +355,7 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
             "smoothness": tags.get("smoothness"),
             "value": f"highway={tags['highway']}",
             "access": tags.get("access"),
+            "designation": tags.get("designation"),
             "one_way": {"yes": "forward", "true": "forward", "1": "forward", "-1": "backward"}.get(
                 tags.get("oneway", "")
             ),
@@ -367,8 +394,12 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
             "form": FENCE_FORMS.get(tags.get("fence_type", "")) if kind == "fence" else None,
             "material": material if material in tables.BARRIER_MATERIALS else None,
         }
+        if BARRIERS[kind] == "barrier.gate":
+            found |= things_paths.gate_attributes(tags)
     elif role == "landuse":
         found["value"] = _land(tags)
+    elif role == "thing" and (thing := thing_registry.thing_of(tags)):
+        found |= {"height": _number(tags.get("height"))} | thing[1]
     elif role == "structure" and (structure := _structure(tags)):
         found |= {"value": "=".join(structure), "height": _number(tags.get("height"))}
     return {name: value for name, value in found.items() if value is not None}
@@ -503,11 +534,27 @@ def _geometry(element: Mapping[str, Any], places: Mapping[Place, Place]) -> Base
     return outer.difference(inner)
 
 
+def drawn_across(geometry: BaseGeometry) -> Attributes:
+    """How wide a gate is, and which way it goes, if it is drawn as a line."""
+    if geometry.geom_type != "LineString":
+        return {}
+    (start, *_, end) = geometry.coords
+    return {
+        "width": round(geometry.length, 2),
+        "facing": round(thing_families.towards(start, end) % 180, 1),
+    }
+
+
 def _shape_for(role: str, class_: str, geometry: BaseGeometry) -> BaseGeometry | None:
     """An element's geometry in the form that a role needs, or None if it has no such form."""
     kind = geometry.geom_type
     if class_ == "barrier.gate":
+        if kind == "LineString" and 0 < geometry.length <= things_paths.GATEWAYS.widest:
+            return geometry.interpolate(0.5, normalized=True)
         return geometry if kind == "Point" else None
+    if role == "thing":
+        # Wherever it is drawn around, it is at one place.
+        return geometry if kind == "Point" else shapely.Point(tables.middle(geometry))
     if role in ("way", "barrier") or class_ == "water.line":
         return geometry if kind == "LineString" and geometry.length > 0 else None
     if kind == "Point":

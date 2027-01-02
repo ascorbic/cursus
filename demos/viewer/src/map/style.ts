@@ -43,6 +43,7 @@ export const WATER = "#8fbcd2";
 export const BUILDING = "#7d7066";
 export const CHURCH = "#4b423c";
 export const STONE = "#5d5a54";
+export const THING = "#5b4a35";
 export const EARTHWORK = "#9a6a3c";
 /** Over what is beyond the world's edge. */
 export const BEYOND = "rgb(239 237 220 / 46%)";

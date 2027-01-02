@@ -18,7 +18,14 @@ from cursus_pipeline.tables import KINDS, Observation
 # An observation has changed suspiciously if its old and new shapes share less than this part of
 # the larger of them. Lines are held to more, so that a way cut in two is always noticed. Areas are
 # held to less, because outlines are often shifted a metre or two to fit newer imagery.
-LEAST: Mapping[str, float] = {"barrier": 0.8, "way": 0.8, "building": 0.6, "wood": 0.6, "site": 0.6}
+LEAST: Mapping[str, float] = {
+    "barrier": 0.8,
+    "way": 0.8,
+    "building": 0.6,
+    "wood": 0.6,
+    "site": 0.6,
+    "thing": 0.8,
+}
 # Anything that shares at least this part of either shape is listed as overlapping.
 OVERLAP = 0.2
 # And from here on, one shape is mostly within the other.

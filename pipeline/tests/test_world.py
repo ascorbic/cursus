@@ -116,7 +116,7 @@ class Reader:
     def records(self, kind: str) -> dict[tuple[str, int], dict[str, Any]]:
         """By feature and part. A record in two chunks is there once."""
         return {
-            (record["id"], record["part"]): record
+            (record["id"], record.get("part", 0)): record
             for digest in self.manifest["vectors"]["chunks"].values()
             for record in json.loads(brotli.decompress(self.blob("vectors", digest))).get(kind, ())
         }
@@ -259,6 +259,31 @@ def test_authored_stones_take_the_place_of_a_mapped_one(built: LayeredStore) -> 
     assert past.records("blocks").keys() == {(STONE, 0)}
 
 
+def test_things(built: LayeredStore) -> None:
+    things = Reader(built, "present").records("things")
+    gate, post, bench = (
+        things[mint(f"osm:node/{each}"), 0] for each in ("9065#barrier", "9066#thing", "9067#thing")
+    )
+    assert len(things) == 3
+    # It is in the gap of its fence, and the same feature as the opening always was.
+    assert (gate["class"], gate["facing"], gate["attrs"]["width"]) == ("gate", 0, 360)
+    assert "through" not in gate["attrs"]
+    # Nothing says what right the public has on the footpath or the track, so they both count.
+    assert [turn for turn, _ in post["attrs"]["fingers"]] == [0, 72, 180, 252]
+    # It is by the cottage, and looks away from the wall in front of that.
+    assert bench["attrs"] == {"material": "wood"}
+    for each in things.values():
+        assert each["ground"] > 10_000
+        assert each.keys().isdisjoint({"state", "version", "confidence", "name"})
+    # A chunk of a world that has things says so, and one of the past has none.
+    assert not Reader(built, "past").records("things")
+    for name, known in (("present", True), ("past", False)):
+        world = Reader(built, name)
+        for digest in world.manifest["vectors"]["chunks"].values():
+            chunk = json.loads(brotli.decompress(world.blob("vectors", digest)))
+            assert ("things" in chunk) == known
+
+
 def test_past(built: LayeredStore) -> None:
     world = Reader(built, "past")
     buildings = world.records("buildings")
@@ -372,6 +397,8 @@ def test_a_world_without_decks_barriers_water_or_yards_has_no_word_of_them(
                 *(("waters",) if key in decked else ()),
                 # The cottage has a yard.
                 *(("yards",) if key in yarded else ()),
+                # Every chunk of a world that says what things there are, even if it has none.
+                *(("things",) if name == "present" else ()),
             }
 
 
@@ -610,7 +637,16 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "observe-terrain": {"terrain", "mending", *shared},
         "observe-canopy": {"canopy", *shared},
         "observe-cover": {"observe_cover", "tables", "tiles"},
-        "observe-osm": {"observe_osm", "osgb", "tables", "tiles", "uses"},
+        "observe-osm": {
+            "observe_osm",
+            "osgb",
+            "tables",
+            "tiles",
+            "uses",
+            "thing_families",
+            "thing_registry",
+            "things_paths",
+        },
         "observe-bareness": {
             "way_widths",
             "bareness",
@@ -626,7 +662,25 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "observe-hardstanding": {"hardstanding", "canopy", "tables", "way_widths", *shared},
         "reconstruct-plots": {"plots", "hardstanding", "tables", "way_widths", *shared},
         "reconstruct-gardens": {"gardens", "tables", "way_widths", *shared},
-        "reconstruct-barriers": {"barriers", "hedges", "tables", "way_widths", *shared},
+        "reconstruct-barriers": {
+            "barriers",
+            "hedges",
+            "tables",
+            "way_widths",
+            *shared,
+            "thing_families",
+            "things_paths",
+        },
+        "reconstruct-things": {
+            "things",
+            "rasters",
+            "tables",
+            "tiles",
+            "way_widths",
+            "thing_families",
+            "thing_registry",
+            "things_paths",
+        },
         "reconstruct-features": {
             "versions",
             "authored",

@@ -60,6 +60,7 @@ export {
 	type PickOptions,
 	type Ray,
 } from "./streaming/pick.ts";
+export { describeThing } from "./rendering/things/index.ts";
 export { RequestQueue, type RequestQueueOptions } from "./streaming/request-queue.ts";
 export { buildSoftStones, type SoftStoneData, type StoneForm } from "./streaming/soft-stones.ts";
 export { buildSolidMesh, extrudeSolid, type SolidMeshData } from "./streaming/solid-mesh.ts";

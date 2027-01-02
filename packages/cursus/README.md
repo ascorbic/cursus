@@ -319,6 +319,21 @@ if (world.manifest.version === 1) {
 
 `loadClassTile`, `loadTreeChunk` and `loadRedirects` work in the same way. So do two that a map needs: `loadPlaces`, for the [names of places](../../docs/formats/world.md#places), which is an empty list for a world without any, and `loadLandBeyond`, for what is past the world's edge without the meshes of it that `loadBackdrop` makes. A ground class has a `name`, and some have a `variant` too, which says which sort of it they are: `worn_tarmac` has the name `tarmac`, so code that asks for roads by name finds both.
 
+## Things
+
+Gates, pylons and other single objects are the `things` of a chunk. `ThingRenderer` draws them, and knows nothing of what any of them is: that is in `src/rendering/things/`, where each module has a **form** for some classes, and `index.ts` lists them. A class without a form is not drawn.
+
+To add one, write a module with a `defineForm` in it, and put it in `FORMS`:
+
+- **`model`** is plain data that says what a thing's shape depends on. Things whose models are equal are one draw, so round what need not be exact, and keep what differs from one to the next, such as a lean, in `stance`.
+- **`build`** makes the shape of a model with `Shape`, out of bars, tubes, boards and faces, in metres, with x along the way that the thing faces, y up and z to the right of x. `near` has everything, and `far` only what shows from beyond `near` metres. Each piece has a colour and a finish, such as `timber` or `galvanised`, which decides how it has weathered. Thin pieces are drawn at least a pixel wide.
+- **`blocks`** are the boxes that stop a walker, and **`outline`** is the one that is pointed at.
+- **`describe`** says what it is in a few words.
+- **`near`** and **`reach`** are metres at the high level of detail. `things` in a `DetailTier` has the share of them that the tier keeps.
+- **`chance`** and **`choose`** make what is invented the same on every visit.
+
+Forms may not import three.js, because physics and picking read them too. One that needs a material of its own names it in `material`, and the material goes in `createThingMaterials`.
+
 ## Running the viewer
 
 From the root of the repository:

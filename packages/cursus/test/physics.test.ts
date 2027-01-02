@@ -637,6 +637,14 @@ describe("buildings and trees", () => {
 		expect(walker.position.easting).toBeGreaterThan(415_102);
 	});
 
+	it("stops the player at a shut gate that no way goes through", async () => {
+		// The gate is at northing 142,160, in the same fence.
+		const { walker, walk } = await walkIn("present", 415_094, 142_160);
+		walk(1, 0, 4);
+		expect(walker.position.easting).toBeLessThan(415_098);
+		expect(walker.position.easting).toBeGreaterThan(415_097);
+	});
+
 	it("has no hedge in a past that does not admit modern lidar", async () => {
 		const { walker, walk } = await walkIn("past", 414_975, 142_272);
 		walk(0, 1, 4);

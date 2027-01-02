@@ -32,6 +32,7 @@ import { ShrubRenderer, type ShrubStats } from "./shrub-renderer.ts";
 import { StoneRenderer } from "./stone-renderer.ts";
 import { groundPalette } from "./palette.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
+import type { ThingStats } from "./thing-renderer.ts";
 import { TreeRenderer, type TreeStats } from "./tree-renderer.ts";
 
 export interface CloseDetailOptions {
@@ -53,6 +54,8 @@ export interface CloseDetailStats extends CoverStats {
 	houseTriangles: number;
 	/** Hedges, fences and walls. Undefined in a world without features. */
 	barriers: Readonly<BarrierStats> | undefined;
+	/** Gates and other single things. Undefined in a world without features. */
+	things: Readonly<ThingStats> | undefined;
 	/** Bushes and what grows beneath trees, whose bytes are in `gpuBytes`. Undefined in a world without features. */
 	shrubs: Readonly<ShrubStats> | undefined;
 	/** Undefined in a world without trees. */
@@ -165,6 +168,7 @@ export class CloseDetail {
 			stoneTriangles: stones.triangles,
 			houseTriangles: houses.triangles,
 			barriers: this.#options.features?.barriers.stats,
+			things: this.#options.features?.things.stats,
 			shrubs: made.shrubs?.plants.stats,
 			trees: this.#trees?.stats,
 		};
@@ -183,7 +187,8 @@ export class CloseDetail {
 			made.layers.some(({ plants }) => plants.stats.waiting > 0) ||
 			(made.shrubs?.plants.stats.waiting ?? 0) > 0 ||
 			(this.#trees?.waiting ?? 0) > 0 ||
-			(this.#options.features?.barriers.stats.waiting ?? 0) > 0
+			(this.#options.features?.barriers.stats.waiting ?? 0) > 0 ||
+			(this.#options.features?.things.stats.waiting ?? 0) > 0
 		);
 	}
 
@@ -325,6 +330,7 @@ export class CloseDetail {
 		if (!features) return;
 		if (this.#level === "off") {
 			features.barriers.setTier(undefined);
+			features.things.setTier(undefined);
 			features.barriers.setLeaves(undefined);
 			features.showTrees(true);
 			if (this.#trees) this.object.remove(this.#trees.object);
@@ -333,6 +339,7 @@ export class CloseDetail {
 			return;
 		}
 		features.barriers.setTier(DETAIL_TIERS[this.#level].barriers, jobs);
+		features.things.setTier(DETAIL_TIERS[this.#level].things);
 		const tier = DETAIL_TIERS[this.#level].trees;
 		if (this.#trees) return this.#trees.setTier(tier);
 		const { trees, vectors } = features.features;

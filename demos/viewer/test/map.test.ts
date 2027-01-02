@@ -227,6 +227,7 @@ describe("going somewhere", () => {
 		named: [],
 		buildings: [],
 		sites: [],
+		things: [],
 		stones: [],
 		hedges: [],
 		waters: [],

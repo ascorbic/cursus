@@ -109,6 +109,9 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
 # Single nodes: a gate in the fence, which is not one of its vertices.
 POINTS: dict[int, tuple[Point, dict[str, str]]] = {
     9065: ((298, 110), {"barrier": "gate"}),
+    # Beside where the footpath crosses the track, and beside the cottage.
+    9066: ((143, 86), {"tourism": "information", "information": "guidepost"}),
+    9067: ((76, 147.5), {"amenity": "bench", "material": "wood"}),
 }
 
 

@@ -39,9 +39,10 @@ ROLES = (
     "trace",
     "place",
     "structure",
+    "thing",
 )
 # The roles that have persistent identity. Each is a kind of feature.
-KINDS = ("barrier", "building", "site", "way", "wood")
+KINDS = ("barrier", "building", "site", "thing", "way", "wood")
 CONFIDENCES = ("surveyed", "mapped", "inferred", "conjectural")
 
 # The fixed vocabulary of classes, by role. Extend it here and in the specification.
@@ -56,6 +57,15 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
     "listing": ("listing.building", "listing.structure"),
     # Tall thin things, which are easily taken for trees.
     "structure": ("structure.mast", "structure.pole", "structure.pylon", "structure.tower"),
+    # Single objects at a point. Each belongs to a family: see `thing_registry.py`.
+    "thing": (
+        "thing.bench",
+        "thing.board",
+        "thing.bollard",
+        "thing.cycle_barrier",
+        "thing.guidepost",
+        "thing.picnic_table",
+    ),
     "trace": (
         "trace.bank",
         "trace.ditch",
@@ -142,6 +152,8 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "slope_east": (int, float),
     "slope_north": (int, float),
     "access": str,
+    # The public's right to use a way, as the source has it, such as `public_footpath`.
+    "designation": str,
     "one_way": str,
     "bridge": bool,
     "tunnel": bool,
@@ -168,6 +180,10 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "listed_grade": str,
     "site_type": str,
     "period": str,
+    # Of a thing: which way it looks, or the line that it is along, in degrees clockwise from north,
+    # and what sort of its class it is.
+    "facing": (int, float),
+    "variant": str,
     # Of hard ground: how strongly it gives back the laser, as a share of what the grass does.
     "reflects": (int, float),
     # Of a building: what is along the front of its plot, and how one gets in. See FRONTS.
@@ -281,6 +297,8 @@ BARRIER_MATERIALS = (
     "stone",
     "wood",
 )
+# What else a thing can be made of.
+THING_MATERIALS = ("plastic",)
 # How a fence is made: strands of wire on posts, wire mesh, two or three rails, upright bars, or
 # boards that hide what is behind.
 FENCE_FORMS = ("wire", "mesh", "rails", "bars", "boards", "pickets")
@@ -567,6 +585,31 @@ class Barrier:
 
 
 @dataclass(frozen=True)
+class Thing:
+    """A single object that stands at a point, on the finished ground."""
+
+    feature: str
+    # As it is published, without the kind: `gate`, which is a feature of the kind `barrier`.
+    class_: str
+    name: str | None
+    state: str
+    version: str
+    confidence: str
+    ground: float
+    # Degrees clockwise from north: the line of what it stands in, or the way that it looks. Then
+    # whether that is `mapped` or `inferred`. None if nothing says.
+    facing: float | None
+    facing_source: str | None
+    # Above the ground, and whether it is `mapped`, `measured` or `inferred`. None if nothing says.
+    height: float | None
+    height_source: str | None
+    # What its family publishes of it, as JSON.
+    attrs: dict[str, Any]
+    geometry: shapely.Point
+    owner_tile: str
+
+
+@dataclass(frozen=True)
 class Yard:
     """Ground that goes with a building: a drive, a yard, a bed of flowers, or its whole plot."""
 
@@ -779,6 +822,12 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "heights": pa.list_(pa.float64()),
         "widths": pa.list_(pa.float64()),
     },
+    Thing: {
+        "ground": pa.float64(),
+        "facing": pa.float64(),
+        "height": pa.float64(),
+        "attrs": _JSON,
+    },
     Yard: {},
     Hem: {"part": pa.int32(), "height": pa.float64(), "width": pa.float64()},
     Solid: {
@@ -803,6 +852,7 @@ _ORDER: Mapping[type, tuple[str, ...]] = {
     Deck: ("way", "start"),
     Slab: ("way", "part"),
     Barrier: ("feature", "part"),
+    Thing: ("feature", "class_"),
     Yard: ("feature", "class_"),
     Hem: ("feature", "part"),
     Solid: ("record", "feature", "part"),
@@ -1077,6 +1127,7 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
     if (material := attrs.get("material")) is not None and material not in (
         *MATERIALS,
         *BARRIER_MATERIALS,
+        *THING_MATERIALS,
     ):
         raise TableError(f"{where}: {material!r} is not a material: see tables.MATERIALS")
     for name, known in FABRIC.items():

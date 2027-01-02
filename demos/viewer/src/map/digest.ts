@@ -6,6 +6,7 @@ import type {
 	WaterRecord,
 	WayRecord,
 } from "@ascorbic/cursus/data";
+import type { MapThing } from "./things.ts";
 
 // What a map needs of a chunk, which is much less than all of it. Positions are in metres from the
 // lattice's first sample, eastwards and northwards, in turn.
@@ -83,6 +84,7 @@ export interface Digest {
 	stones: Line[];
 	hedges: Line[];
 	waters: MapWater[];
+	things: MapThing[];
 }
 
 const HIGHWAYS: Readonly<Record<string, WayKind>> = {
@@ -176,6 +178,12 @@ export function digest(chunk: VectorChunk, grid: ChunkGrid, x: number, y: number
 			.filter(({ class: kind, kind: around }) => kind === "barrier.hedge" && around !== "garden")
 			.map((barrier) => line(barrier.line)),
 		waters: chunk.waters.map((water) => digestWater(water, west, south)),
+		things: chunk.things.map(({ class: kind, e, n, facing }) => ({
+			class: kind,
+			x: west + e / 100,
+			y: south + n / 100,
+			turn: ((900 - (facing ?? 900)) * Math.PI) / 1800,
+		})),
 	};
 }
 

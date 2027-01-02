@@ -278,6 +278,36 @@
 			"tags": {
 				"highway": "footway"
 			}
+		},
+		{
+			"type": "node",
+			"id": 9066,
+			"lat": 51.178261,
+			"lon": -1.7876,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"tags": {
+				"tourism": "information",
+				"information": "guidepost"
+			}
+		},
+		{
+			"type": "node",
+			"id": 9067,
+			"lat": 51.1788158,
+			"lon": -1.788556,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"tags": {
+				"amenity": "bench",
+				"material": "wood"
+			}
 		}
 	]
 }

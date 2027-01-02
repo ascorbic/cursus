@@ -1,6 +1,8 @@
 import type { Deck } from "../data/deck.ts";
 import type { BarrierRecord, Polygon } from "../data/vectors.ts";
 import { type Feature, siteArea, siteDistance, wayDistance } from "./feature-index.ts";
+import { formOf } from "../rendering/things/index.ts";
+import { boxOf, castToBox } from "../rendering/things/placed.ts";
 import type { FeatureStreamer } from "./feature-streamer.ts";
 import { inPolygon } from "./polygon.ts";
 import { extrudeSolid } from "./solid-mesh.ts";
@@ -238,7 +240,12 @@ function seeThrough({ class: name, form }: BarrierRecord): boolean {
 	return name === "barrier.fence" && form !== "boards";
 }
 
-/** The building, stone, hedge or wall that a ray meets first within `range` metres, and the first fence. */
+/** What is within this share of its distance from a thing counts as it, so that thin ones are not too hard to point at. */
+const THING_SPREAD = 0.004;
+/** No thing reaches further than this from where it stands, in centimetres. */
+const WIDEST_THING = 3000;
+
+/** The building, stone, hedge, wall or thing that a ray meets first within `range` metres, and the first fence. */
 function pickSolid(features: FeatureStreamer, ray: Ray, range: number) {
 	const { grid } = features.vectors;
 	let id: string | undefined;
@@ -272,6 +279,22 @@ function pickSolid(features: FeatureStreamer, ray: Ray, range: number) {
 			}
 			nearest = t;
 			id = barrier.id;
+		}
+		for (const thing of data!.records.things) {
+			const form = formOf(thing);
+			const { e, n } = thing;
+			const around = [e - WIDEST_THING, n - WIDEST_THING, e + WIDEST_THING, n + WIDEST_THING];
+			if (!form || !crosses(around, local, nearest)) continue;
+			const more = (Math.hypot(e - local.x, n - local.y) / 100) * THING_SPREAD;
+			const t = castToBox(
+				boxOf(form, thing, form.outline(thing)),
+				[local.x / 100, local.y / 100, ray.height],
+				[ray.east, ray.north, ray.up],
+				more,
+			);
+			if (t === undefined || t * 100 >= nearest) continue;
+			nearest = t * 100;
+			id = thing.id;
 		}
 	}
 	return {
@@ -332,7 +355,7 @@ export function featureOnGround(
 }
 
 /**
- * Finds what a line of sight points at: the first building, stone, hedge or wall
+ * Finds what a line of sight points at: the first building, stone, hedge, wall or thing
  * that it meets, or else whatever is on the ground where it lands. Trees do not
  * get in the way, and nor do fences that can be seen through: one counts only if
  * there is nothing behind it but plain ground or the sky. `undefined` if it points at the sky, or too far off.

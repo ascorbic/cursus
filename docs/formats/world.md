@@ -102,13 +102,14 @@ JSON for vectors is a phase 2 choice. The plan calls for binary placement record
 - A feature with several polygons has a record for each, numbered by `part`.
 - Barriers are cut at chunk edges as ways are.
 - Ways are the exception: each way is cut exactly at chunk edges, with no overlap. Every piece carries the way's feature ID and its part number, counted from `0` along the whole way, so the pieces can be joined again.
+- A thing is in the one chunk that its point is in. One on an edge is in the chunk to the east or north.
 - A stone has a `site` record and a `block` record, with the same feature ID. One that is buried has only the first.
 
 ### Record types
 
-A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. One that has any [decks](#decks) has a list of them too, `decks`, and one that has any [barriers](#barriers) has `barriers`, one that has any [water](#water) has `waters`, and one that has any [yards](#yards) has `yards`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
+A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. One that has any [decks](#decks) has a list of them too, `decks`, and one that has any [barriers](#barriers) has `barriers`, one that has any [water](#water) has `waters`, and one that has any [yards](#yards) has `yards`. Every chunk of a world that says what [things](#things) there are has a list of `things`, even if it is empty. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
 
-Every record has:
+Every record other than a thing has:
 
 | Field        | Value                                                                                                                         |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -265,7 +266,46 @@ Besides the fields that every record has, with a `class` of `barrier.hedge`, `ba
 
 **Compatibility.** A client from before barriers were added ignores the list. It shows nothing of them, and a player walks through where they are.
 
-How the client in this repository treats them: hedges and walls stop a player. Fences do not, as they can be climbed, and where the gates are is often not known. Gates are not in the data. The client draws one in each gap of `3.6` m between parts of a hedge or fence that follow on, which is what the pipeline leaves for a mapped gate. It draws low hedges with `heightSource` `measured` up to `0.7` m higher than `heights` says, because lidar flown before there are leaves comes out low.
+How the client in this repository treats them: hedges and walls stop a player. Fences do not, as they can be climbed, and where the gates are is often not known. Gates are [things](#things). In a world that says nothing of things, the client draws one in each gap of `3.6` m between parts of a hedge or fence that follow on, which is what the pipeline left for a mapped gate. It draws low hedges with `heightSource` `measured` up to `0.7` m higher than `heights` says, because lidar flown before there are leaves comes out low.
+
+### Things
+
+A **thing** is a single object that stands at a point: a gate, a stile, a guidepost, a pylon. There are many of them, so a field that goes without saying is missing and not null. A world that has no `things` lists says nothing of them, which is not the same as having none.
+
+| Field          | Value                                                                                                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`           | Feature ID. That of a gate is the one that its opening had before there were things.                                                                                                                                                                                           |
+| `class`        | One word, or two joined by an underscore: see below.                                                                                                                                                                                                                           |
+| `e`, `n`       | Where it stands. It can be a few metres from where it is mapped: a gate is in the gap that it closes.                                                                                                                                                                          |
+| `ground`       | Height of the ground there above `ODN`.                                                                                                                                                                                                                                        |
+| `facing`       | Tenths of a degree clockwise from north, from `0` to `3599`. For what is along a line, such as a gate in its barrier or a bollard across its path, it is the direction of that line, and under `1800`. For anything else it is the way that it looks. Missing if nobody knows. |
+| `height`       | Above the ground, if it is known.                                                                                                                                                                                                                                              |
+| `heightSource` | With `height`: `mapped`, `measured` in lidar, or `inferred` from what it is.                                                                                                                                                                                                   |
+| `name`         | If it has one.                                                                                                                                                                                                                                                                 |
+| `state`        | If it is not `intact`.                                                                                                                                                                                                                                                         |
+| `version`      | If it is not `observed`.                                                                                                                                                                                                                                                       |
+| `confidence`   | If it is not `mapped`.                                                                                                                                                                                                                                                         |
+| `attrs`        | An object of what only its class has, if there is anything. Lengths are in centimetres.                                                                                                                                                                                        |
+
+Attributes by class, each of which can be missing:
+
+| Classes                                                     | Attribute  | Value                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `gate`, `kissing_gate`, `stile`, `cattle_grid`, `lift_gate` | `width`    | Of the opening that it closes. Always there.                                                                                                                                                                                                                                                                                                                                         |
+|                                                             | `gap`      | From one end of its barrier to the other, if that is over `30` cm wider than it is.                                                                                                                                                                                                                                                                                                  |
+|                                                             | `through`  | The widest way that goes through it: `road`, `track` or `path`.                                                                                                                                                                                                                                                                                                                      |
+|                                                             | `rise`     | How much higher the ground is at the end that `facing` points to than at the other.                                                                                                                                                                                                                                                                                                  |
+| `bollard`, `cycle_barrier`                                  | `width`    | Of the way that it is on.                                                                                                                                                                                                                                                                                                                                                            |
+| `guidepost`                                                 | `fingers`  | `[direction, right]` for each finger: degrees clockwise from north, and `footpath`, `bridleway`, `restricted_byway`, `byway` or null for what right the public has on that way.                                                                                                                                                                                                      |
+| All of these and `board`, `bench`, `picnic_table`           | `material` | `metal`, `wood`, `concrete`, `stone` or `plastic`, if the map says.                                                                                                                                                                                                                                                                                                                  |
+|                                                             | `variant`  | What sort it is, if the map says. Of a gate: `wire`, `sliding` or `wicket`. Of a stile: `step`, `squeeze` or `ladder`. Of a lift gate: `double`, or `swing` for one that swings on the level. Of a cycle barrier: `single`, `double`, `triple` or `diagonal`. Of a bollard: `removable` or `rising`. Of a guidepost: `marker` for a waymark with no fingers. Of a bench: `backless`. |
+
+- Only what is mapped is there, and the map is thin in places.
+- A client must accept a class, a `variant` and an attribute that it does not know.
+
+**Compatibility.** A client from before things were added ignores the list. It shows nothing of them, other than a gate in the gaps that happen to be `3.6` m wide.
+
+How the client in this repository treats them: it draws those that it has a form for, and no others. A gate that a way goes through stops nobody, as whoever is on the way can open it, and one that none goes through is shut and does.
 
 ### Yards
 

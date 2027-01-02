@@ -254,6 +254,29 @@ export interface BarrierRecord extends BaseRecord {
 	kind: string | null;
 }
 
+/**
+ * A single object that stands at a point, such as a gate, a guidepost or a pylon. It is in
+ * the one chunk that its point is in.
+ */
+export interface ThingRecord extends BaseRecord {
+	/** One word for what it is, such as `gate`. A client must expect words that it does not know. */
+	class: string;
+	e: number;
+	n: number;
+	/** Height of the ground under it. */
+	ground: number;
+	/**
+	 * Tenths of a degree clockwise from north: the line that it is along, for what stands in a
+	 * barrier or across a way, and otherwise the way that it looks. Null if nobody knows.
+	 */
+	facing: number | null;
+	/** Above the ground, if somebody has said or the lidar shows it, and which of the two. */
+	height: number | null;
+	heightSource: HeightSource | null;
+	/** What only some classes have, as the format says. Lengths are in centimetres. */
+	attrs: Readonly<Record<string, unknown>>;
+}
+
 /** Ground that goes with a building and is no road: a yard, a drive, a path, or a bed of flowers. It is whole in every chunk that it is in. */
 export interface YardRecord {
 	id: string;
@@ -293,7 +316,13 @@ export interface WaterRecord {
 	headings: number[];
 }
 
-export type VectorRecord = BuildingRecord | BlockRecord | SiteRecord | WayRecord | BarrierRecord;
+export type VectorRecord =
+	| BuildingRecord
+	| BlockRecord
+	| SiteRecord
+	| WayRecord
+	| BarrierRecord
+	| ThingRecord;
 
 /** The features in a chunk. Each list is in order of ID and then part. */
 export interface VectorChunk {
@@ -304,6 +333,10 @@ export interface VectorChunk {
 	/** Empty for a chunk from before there were any, or that has none. */
 	decks: DeckRecord[];
 	sites: SiteRecord[];
+	/** Empty for a chunk from before there were any, or that has none. */
+	things: ThingRecord[];
+	/** Whether the world says what things there are. One that does not has gaps where its gates are, and no more. */
+	hasThings: boolean;
 	/** Empty for a chunk from before there were any, or that has none. */
 	waters: WaterRecord[];
 	ways: WayRecord[];
@@ -334,6 +367,7 @@ const WATER_FIELDS = [
 	"headings",
 ];
 const YARD_FIELDS = ["id", "part", "class", "bounds", "outline"];
+const THING_FIELDS = ["id", "class", "e", "n", "ground"];
 const BARRIER_FIELDS = ["line", "heights", "widths", "heightSource"];
 /** Lists that a deck has an entry in for each of its samples. */
 const DECK_SAMPLES = ["heights", "open", "classes"] as const;
@@ -383,7 +417,7 @@ function checkRecords(
  * with no `taper`, `lean` or `slope` are their footprints raised straight up, and
  * so are buildings with no `roofs`. Ways from before there was a `ground`, a
  * `highway` and the fields after them say nothing of those. Only chunks with decks,
- * barriers, water or yards have a list of them.
+ * barriers, water or yards have a list of them. What a thing does not say of itself goes without saying.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
@@ -398,7 +432,22 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	checkRecords(chunk, "waters", WATER_FIELDS, []);
 	chunk.yards ??= [];
 	checkRecords(chunk, "yards", YARD_FIELDS, []);
+	chunk.hasThings = chunk.things !== undefined;
+	chunk.things ??= [];
+	checkRecords(chunk, "things", THING_FIELDS, []);
 	const decoded = chunk as unknown as VectorChunk;
+	for (const thing of decoded.things) {
+		thing.part ??= 0;
+		thing.name ??= null;
+		thing.state ??= "intact";
+		thing.version ??= "observed";
+		thing.confidence ??= "mapped";
+		thing.bounds ??= [thing.e, thing.n, thing.e, thing.n];
+		thing.facing ??= null;
+		thing.height ??= null;
+		thing.heightSource ??= null;
+		thing.attrs ??= {};
+	}
 	for (const { id, runs, levels, depths, headings } of decoded.waters) {
 		const samples = runs.reduce((total, [, , count]) => total + count, 0);
 		const whole = levels.length === samples && depths.length === samples;

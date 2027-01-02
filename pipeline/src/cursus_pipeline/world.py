@@ -41,6 +41,8 @@ from cursus_pipeline import (
     species_map,
     surroundings,
     tables,
+    thing_families,
+    things,
     trees,
     vectors,
     water_courses,
@@ -632,6 +634,33 @@ class World:
         self._run(f"barriers {tile.os_name}", task)
 
     @cached_property
+    def _furnished(self) -> bool:
+        """Whether the reconstruction has things, which are only known from what is there today."""
+        return LAYER in self.plan.observations
+
+    def things(self, tile: Tile) -> None:
+        """Gates, pylons and other single objects of a tile, on the finished ground."""
+        if not self._furnished:
+            return
+        self.barriers(tile)
+        mine = [
+            each.geometry
+            for kind in ("barrier", "thing")
+            for each in self._features(kind, tile, "features")
+            if things.class_of(each)
+        ]
+        # With room to look down a slope.
+        sources = near(self.surveys, mine, thing_families.REACH) | {tile}
+        for source in sorted(sources):
+            self.ground(source)
+        canopies = {each: self.surveys[each] for each in sources if each in self.surfaces}
+        for source in sorted(canopies):
+            self.observe_canopy(source)
+        osm = table_key(LAYER, self.snapshot, tile, "touches") if tile in self.mapped else None
+        task = things.things_task(self.plan.name, tile, sources, canopies, osm)
+        self._run(f"things {tile.os_name}", task)
+
+    @cached_property
     def _plotted(self) -> bool:
         """Whether the reconstruction has plots around its buildings, which are made out of what is
         seen and mapped today."""
@@ -777,7 +806,8 @@ class World:
             self.centrelines(tile)
             self.barriers(tile)
             self.gardens(tile)
-            keys = vectors.vector_sources(self.plan.name, tile, self._plotted)
+            self.things(tile)
+            keys = vectors.vector_sources(self.plan.name, tile, self._plotted, self._furnished)
             paths = {name: self.store.local_path(key) for name, key in keys.items()}
             for chunk in vectors.read_records([paths]):
                 members[chunk].add(tile)
@@ -805,6 +835,7 @@ class World:
                     decked.get(chunk, ()),
                     wet.get(chunk, ()),
                     self._plotted,
+                    self._furnished,
                 )
                 for chunk in sorted({*members, *decked, *wet})
             }

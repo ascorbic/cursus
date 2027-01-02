@@ -3,6 +3,7 @@ import { waterCell, WAYS } from "./digest.ts";
 import { contours, fillShaped, type GroundTable, hillShade, smooth, tint } from "./ground.ts";
 import type { MapSource } from "./source.ts";
 import * as style from "./style.ts";
+import { paintThings } from "./things.ts";
 
 export type Canvas = OffscreenCanvas;
 export type Brush = OffscreenCanvasRenderingContext2D;
@@ -333,6 +334,13 @@ function paintChunks(brush: Brush, square: Square, chunks: readonly Digest[]): v
 		brush.fill();
 		brush.stroke();
 	}
+	const within = ({ x, y }: { x: number; y: number }) =>
+		x >= near[0] && y >= near[1] && x <= near[2] && y <= near[3];
+	paintThings(
+		brush,
+		chunks.flatMap(({ things }) => things.filter(within)),
+		scale,
+	);
 }
 
 /** Earthworks: barrows as rings, and larger things by their outlines. */

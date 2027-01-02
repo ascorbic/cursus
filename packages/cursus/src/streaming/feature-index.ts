@@ -5,13 +5,14 @@ import type {
 	Confidence,
 	Listing,
 	SiteRecord,
+	ThingRecord,
 	VectorChunk,
 	VectorRecord,
 	WayRecord,
 } from "../data/vectors.ts";
 import { polygonArea, polygonDistance, segmentDistance } from "./polygon.ts";
 
-export type FeatureKind = "building" | "stone" | "site" | "way" | "barrier";
+export type FeatureKind = "building" | "stone" | "site" | "way" | "barrier" | "thing";
 
 /** A record, and the chunk that its positions are relative to. */
 export interface Placed<R extends VectorRecord = VectorRecord> {
@@ -39,12 +40,14 @@ export interface Feature {
 	readonly ways: readonly Placed<WayRecord>[];
 	/** Stretches of a hedge, a fence or a wall, in the same way. */
 	readonly barriers: readonly Placed<BarrierRecord>[];
+	/** One at most. */
+	readonly things: readonly Placed<ThingRecord>[];
 }
 
 /** A stretch of a way, in world coordinates: metres east, north and above datum. */
 export type WayLine = [easting: number, northing: number, height: number | null][];
 
-type List = "solids" | "sites" | "ways" | "barriers";
+type List = "solids" | "sites" | "ways" | "barriers" | "things";
 
 interface Entry {
 	id: string;
@@ -62,6 +65,7 @@ const LISTS = [
 	["sites", "sites"],
 	["ways", "ways"],
 	["barriers", "barriers"],
+	["things", "things"],
 ] as const;
 
 /**
@@ -91,6 +95,7 @@ export class FeatureIndex {
 						sites: new Map(),
 						ways: new Map(),
 						barriers: new Map(),
+						things: new Map(),
 					};
 					entry = { id: record.id, copies, feature: undefined, building: false };
 					this.#entries.set(record.id, entry);
@@ -174,6 +179,10 @@ export class FeatureIndex {
 		for (const barrier of feature.barriers) {
 			each(barrier, (east, north) => barrierDistance(barrier.record, east, north));
 		}
+		for (const thing of feature.things) {
+			const { e, n } = thing.record;
+			each(thing, (east, north) => Math.hypot(e - east, n - north));
+		}
 		return nearest;
 	}
 }
@@ -223,11 +232,13 @@ function assemble({ id, copies, building }: Entry): Feature {
 	const sites = inOrder<SiteRecord>("sites");
 	const ways = inOrder<WayRecord>("ways");
 	const barriers = inOrder<BarrierRecord>("barriers");
-	const { record } = (solids[0] ?? sites[0] ?? ways[0] ?? barriers[0])!;
+	const things = inOrder<ThingRecord>("things");
+	const { record } = (solids[0] ?? sites[0] ?? ways[0] ?? barriers[0] ?? things[0])!;
 	const kind = (): FeatureKind => {
 		if (solids.length > 0) return building ? "building" : "stone";
 		if (sites.length > 0) return "site";
-		return ways.length > 0 ? "way" : "barrier";
+		if (ways.length > 0) return "way";
+		return barriers.length > 0 ? "barrier" : "thing";
 	};
 	return {
 		id,
@@ -242,5 +253,6 @@ function assemble({ id, copies, building }: Entry): Feature {
 		sites,
 		ways,
 		barriers,
+		things,
 	};
 }
