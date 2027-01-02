@@ -20,7 +20,9 @@ from cursus_pipeline import classes, heights, rasters, tables, waters
 from cursus_pipeline.barriers import barriers_key
 from cursus_pipeline.decks import slabs_key
 from cursus_pipeline.errors import CursusError
+from cursus_pipeline.gardens import gardens_key
 from cursus_pipeline.heights import ORIGIN_EAST, ORIGIN_NORTH, canonical_json
+from cursus_pipeline.plots import plots_key
 from cursus_pipeline.rasters import Mosaic
 from cursus_pipeline.solids import solids_key
 from cursus_pipeline.tables import (
@@ -32,6 +34,7 @@ from cursus_pipeline.tables import (
     Station,
     TreeColumns,
     Version,
+    Yard,
     polygons,
 )
 from cursus_pipeline.tasks import Task, TaskContext
@@ -380,6 +383,25 @@ def barrier_records(barrier: Barrier) -> Iterator[tuple[Chunk, Record]]:
                 "heightSource": barrier.height_source,
                 "form": barrier.form,
                 "material": barrier.material,
+                **({"kind": barrier.kind} if barrier.kind else {}),
+            },
+        )
+
+
+def yard_records(yard: Yard) -> Iterator[tuple[Chunk, Record]]:
+    """A yard, a drive, a path or a bed, whole in each of the chunks that it is in."""
+    for chunk in chunks_of(yard.geometry):
+        yield (
+            chunk,
+            {
+                "id": yard.feature,
+                "part": 0,
+                "class": yard.class_,
+                "building": yard.building,
+                "source": yard.source,
+                "confidence": yard.confidence,
+                "bounds": _bounds(chunk, yard.geometry),
+                "outline": _polygon(chunk, yard.geometry),
             },
         )
 
@@ -411,6 +433,7 @@ def chunk_records(
     ways: Iterable[Version],
     centrelines: Iterable[Centreline],
     barriers: Iterable[Barrier] = (),
+    yards: Iterable[Yard] = (),
 ) -> dict[Chunk, dict[str, list[Record]]]:
     """Every record of some features, by chunk and kind, in the order that they are written."""
     chunks: dict[Chunk, dict[str, list[Record]]] = {}
@@ -445,6 +468,11 @@ def chunk_records(
         for chunk, record in barrier_records(barrier):
             add(chunk, "barriers", {**record, "part": pieces[barrier.feature]})
             pieces[barrier.feature] += 1
+    for yard in yards:
+        # The ground classes say where the rest of a garden is.
+        if yard.class_.startswith("yard."):
+            for chunk, record in yard_records(yard):
+                add(chunk, "yards", record)
     for kinds in chunks.values():
         for records in kinds.values():
             records.sort(key=lambda each: (each["id"], each["part"]))
@@ -635,14 +663,23 @@ def tree_key(build: Build, chunk: Chunk) -> str:
     return f"{build.prefix}/trees/{chunk.x}/{chunk.y}{TREE_SUFFIX}"
 
 
-def vector_sources(reconstruction: str, tile: Tile) -> dict[str, str]:
-    """The tables that a source tile's records come from."""
+def vector_sources(reconstruction: str, tile: Tile, plotted: bool = False) -> dict[str, str]:
+    """The tables that a source tile's records come from. `plotted` is for a reconstruction that has
+    plots around its buildings."""
     return {
         "solids": solids_key(reconstruction, tile),
         "sites": feature_key(reconstruction, "site", tile, "features"),
         "ways": feature_key(reconstruction, "way", tile, "features"),
         "centrelines": centreline_key(reconstruction, tile),
         "barriers": barriers_key(reconstruction, tile),
+        **(
+            {
+                "gardens": gardens_key(reconstruction, tile),
+                "yards": plots_key(reconstruction, tile, "yards"),
+            }
+            if plotted
+            else {}
+        ),
     }
 
 
@@ -654,7 +691,11 @@ def read_records(paths: Iterable[Mapping[str, Any]]) -> dict[Chunk, dict[str, li
         tables.read_all((each["sites"] for each in found), Version),
         tables.read_all((each["ways"] for each in found), Version),
         tables.read_all((each["centrelines"] for each in found), Centreline),
-        tables.read_all((each["barriers"] for each in found), Barrier),
+        tables.read_all(
+            (each[name] for each in found for name in ("barriers", "gardens") if name in each),
+            Barrier,
+        ),
+        tables.read_all((each["yards"] for each in found if "yards" in each), Yard),
     )
 
 
@@ -664,6 +705,7 @@ def vectors_task(
     tiles: Collection[Tile],
     decked: Collection[Tile] = (),
     wet: Collection[Tile] = (),
+    plotted: bool = False,
 ) -> Task:
     """Bake a chunk, given the source tiles that own something in it, and those of the world that
     its decks are on, and that its water is in. A chunk without decks or water has no list of
@@ -671,7 +713,7 @@ def vectors_task(
     name = build.reconstruction.name
     sources = {
         tile: {f"{each}_{tile.ea_name.lower()}": key
-               for each, key in vector_sources(name, tile).items()}
+               for each, key in vector_sources(name, tile, plotted).items()}
         for tile in sorted(tiles)
     }  # fmt: skip
     slabs = {tile: f"slabs_{tile.ea_name.lower()}" for tile in sorted(decked)}
@@ -703,7 +745,7 @@ def vectors_task(
 
     return Task(
         name="bake-vectors",
-        version="2",
+        version="3",
         scope=build.scope,
         params={"chunk": list(chunk)},
         inputs={

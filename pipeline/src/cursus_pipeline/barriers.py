@@ -64,6 +64,9 @@ class Openings:
     # How closely a barrier is looked at for being on a way, and by how much they may overlap.
     step: float = 0.25
     touching: float = 0.05
+    # Nor does any of one stand in a building. Lidar cannot tell the edge of a roof from a hedge, so
+    # one that was found there stops this far from the walls.
+    wall: float = 0.5
     # The body of an overgrown hedge, without its longest branches.
     widest: float = 4.0
     # Anything shorter between two gaps is a post.
@@ -274,6 +277,15 @@ def off_surfaces(
     return pieces
 
 
+def lines_of(geometry: shapely.Geometry) -> list[shapely.LineString]:
+    """The lines of a geometry, joined where they meet, in an order of their own."""
+    parts = [each for each in shapely.get_parts(geometry) if each.geom_type == "LineString"]
+    if len(parts) > 1:
+        joined = shapely.line_merge(shapely.MultiLineString(parts))
+        parts = list(shapely.get_parts(joined))
+    return sorted(parts, key=lambda each: (each.bounds, each.wkb))
+
+
 def _runs(kept: NDArray[np.bool_]) -> list[slice]:
     """Where there is a run of at least two."""
     edges = np.flatnonzero(np.diff(np.concatenate([[False], kept, [False]]).astype(int)))
@@ -291,7 +303,7 @@ def _heading(line: shapely.LineString, point: shapely.Point) -> float:
     return float(np.arctan2(end.y - start.y, end.x - start.x))
 
 
-def _samples(mosaic: Mosaic, points: NDArray[np.float64]) -> NDArray[np.float64]:
+def samples_of(mosaic: Mosaic, points: NDArray[np.float64]) -> NDArray[np.float64]:
     """The values of a raster at some points, between samples. NaN where there is no data."""
     west, south = points.min(axis=0)
     east, north = points.max(axis=0)
@@ -338,6 +350,7 @@ def raised(
     canopy: Mosaic | None,
     widths: Widths = PROFILES.widths,
     options: Openings = OPENINGS,
+    buildings: Sequence[Version] = (),
 ) -> Iterator[Barrier]:
     """The stretches of a barrier between its gaps. What has no ground under it is left out."""
     line = version.geometry
@@ -351,6 +364,10 @@ def raised(
     )
     attrs, form, material = version.attrs, version.attrs.get("form"), version.attrs.get("material")
     surface = surfaces(ways, version.confidence == "inferred", widths, options)
+    if buildings:
+        clear = options.wall if version.confidence == "inferred" else 0.0
+        walls = shapely.union_all([each.geometry for each in buildings]).buffer(clear)
+        surface = shapely.union(surface, walls)
     part = 0
     for stretch in stretches:
         stretch = shapely.segmentize(stretch, options.spacing)
@@ -384,7 +401,7 @@ def raised(
                 points[run], np.stack([halves[run], heights[run]]), surface, options
             )
             for places, (half, high) in pieces:
-                grounds = _samples(ground, places)
+                grounds = samples_of(ground, places)
                 for known in _runs(np.isfinite(grounds)):
                     line = shapely.LineString(places[known])
                     if line.length < options.shortest:
@@ -438,6 +455,7 @@ def barriers_task(
         crossing = _indexed(tables.read_all(map(context.input, ways.values()), Version))
         beside = tables.read_all(map(context.input, near.values()), Version)
         gates = _indexed([each for each in beside if each.class_ == "barrier.gate"])
+        built = _indexed(tables.read(context.input("buildings"), Version))
         mine = tables.read(context.input("barriers"), Version)
         lost = 0
         with (
@@ -456,6 +474,7 @@ def barriers_task(
                         measured if above else None,
                         widths,
                         options,
+                        _near(built, version.geometry, options.reach()),
                     )
                 )
                 lost += not stretches
@@ -475,11 +494,12 @@ def barriers_task(
 
     return Task(
         name="reconstruct-barriers",
-        version="2",
+        version="3",
         scope={"reconstruction": reconstruction, "tile": tile.ea_name},
         params={**asdict(options), "class_widths": dict(widths)},
         inputs={
             "barriers": feature_key(reconstruction, "barrier", tile, "features"),
+            "buildings": feature_key(reconstruction, "building", tile, "touches"),
             **{
                 name: feature_key(reconstruction, "barrier", each, "touches")
                 for each, name in near.items()

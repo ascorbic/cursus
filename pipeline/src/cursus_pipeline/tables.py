@@ -76,6 +76,7 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
         "cover.grassland.meadow",
         "cover.grassland.rough",
         "cover.grassland.wet",
+        "cover.hard",
         "cover.heath",
         "cover.orchard",
         "cover.other",
@@ -160,6 +161,15 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     "listed_grade": str,
     "site_type": str,
     "period": str,
+    # Of hard ground: how strongly it gives back the laser, as a share of what the grass does.
+    "reflects": (int, float),
+    # Of a building: what is along the front of its plot, and how one gets in. See FRONTS.
+    "front": str,
+    "front_form": str,
+    "front_material": str,
+    "front_height": (int, float),
+    "front_over": str,
+    "drive": str,
 }
 
 # What can be across the end of a road that gives way: two broken lines, one, a kerb laid flush and
@@ -218,12 +228,32 @@ BARRIER_MATERIALS = (
     "concrete",
     "flint",
     "metal",
+    "render",
     "stone",
     "wood",
 )
 # How a fence is made: strands of wire on posts, wire mesh, two or three rails, upright bars, or
 # boards that hide what is behind.
-FENCE_FORMS = ("wire", "mesh", "rails", "bars", "boards")
+FENCE_FORMS = ("wire", "mesh", "rails", "bars", "boards", "pickets")
+# How a wall is built, if it is not plain: brick with bands of flint.
+WALL_FORMS = ("banded",)
+# What a garden's hedge is of.
+HEDGE_FORMS = ("privet", "beech", "laurel", "conifer", "mixed")
+# What gates there are: one for people, and one of five bars.
+GATE_FORMS = ("garden", "field")
+# What is along the front of a building's plot. `open` is a lawn or a yard that goes on to the road,
+# and `none` is for a building that stands at the edge of the road itself.
+FRONTS: Mapping[str, tuple[str, ...]] = {
+    "wall": WALL_FORMS,
+    "hedge": HEDGE_FORMS,
+    "fence": FENCE_FORMS,
+    "open": (),
+    "none": (),
+}
+# What can stand on a wall, or right behind it.
+OVER_WALLS = ("hedge", "boards", "pickets", "bars")
+# What a yard, a drive or a path can be made of, and a bed for flowers.
+YARDS = ("tarmac", "concrete", "gravel", "paving", "bed")
 # The attributes that shape a stone. Without them it is its outline, raised straight up.
 SHAPE = ("taper", "lean_east", "lean_north", "slope_east", "slope_north")
 
@@ -481,6 +511,44 @@ class Barrier:
     widths: tuple[float, ...]
     geometry: BaseGeometry
     owner_tile: str
+    # `garden` if it is at the edge of a building's plot and made up, or None.
+    kind: str | None = None
+
+
+@dataclass(frozen=True)
+class Yard:
+    """Ground that goes with a building: a drive, a yard, a bed of flowers, or its whole plot."""
+
+    # Founded on the building, or on what maps or measures it.
+    feature: str
+    # `yard.` and one of YARDS, `plot.garden` or `plot.churchyard`.
+    class_: str
+    # The building that it goes with, if any.
+    building: str | None
+    # `seen`, `mapped`, `measured` in lidar or `inferred`.
+    source: str
+    confidence: str
+    geometry: shapely.Polygon
+    owner_tile: str
+
+
+@dataclass(frozen=True)
+class Hem:
+    """A stretch of boundary around a plot, before it is put on the ground."""
+
+    feature: str
+    part: int
+    # As a barrier has them, and `barrier.gate` for what closes a gap.
+    class_: str
+    form: str | None
+    material: str | None
+    height: float
+    width: float
+    # `seen` or `inferred`.
+    source: str
+    building: str
+    geometry: BaseGeometry
+    owner_tile: str
 
 
 @dataclass(frozen=True)
@@ -660,6 +728,8 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "heights": pa.list_(pa.float64()),
         "widths": pa.list_(pa.float64()),
     },
+    Yard: {},
+    Hem: {"part": pa.int32(), "height": pa.float64(), "width": pa.float64()},
     Solid: {
         "part": pa.int32(),
         "base": pa.float64(),
@@ -681,6 +751,8 @@ _ORDER: Mapping[type, tuple[str, ...]] = {
     Deck: ("way", "start"),
     Slab: ("way", "part"),
     Barrier: ("feature", "part"),
+    Yard: ("feature", "class_"),
+    Hem: ("feature", "part"),
     Solid: ("record", "feature", "part"),
 }
 
@@ -961,6 +1033,23 @@ def check_attributes(attrs: Mapping[str, object], where: str) -> None:
         raise TableError(f"{where}: {use!r} is not a use: see tables.USES")
     if (form := attrs.get("form")) is not None and form not in FENCE_FORMS:
         raise TableError(f"{where}: {form!r} is not a form of fence: see tables.FENCE_FORMS")
+    _check_front(attrs, where)
+
+
+def _check_front(attrs: Mapping[str, object], where: str) -> None:
+    """What an override can say of the edge of a building's plot."""
+    front, form = attrs.get("front"), attrs.get("front_form")
+    if front is not None and front not in FRONTS:
+        raise TableError(f"{where}: {front!r} is not a front: see tables.FRONTS")
+    if form is not None and form not in FRONTS.get(str(front), ()):
+        raise TableError(f"{where}: {form!r} is not a form of {front}: see tables.FRONTS")
+    for name, known in (
+        ("front_material", BARRIER_MATERIALS),
+        ("front_over", OVER_WALLS),
+        ("drive", (*YARDS[:-1], "none")),
+    ):
+        if (value := attrs.get(name)) is not None and value not in known:
+            raise TableError(f"{where}: {name} cannot be {value!r}")
 
 
 def check_class(role: str, class_: str, where: str) -> None:

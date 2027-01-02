@@ -22,14 +22,17 @@ from cursus_pipeline import (
     barriers,
     classes,
     decks,
+    gardens,
     geofabrik,
     greenness,
+    hardstanding,
     hedges,
     heights,
     heritage,
     historic_england,
     identity,
     observe_heritage,
+    plots,
     registration,
     sentinel2,
     slabs,
@@ -585,6 +588,56 @@ class World:
         task = barriers.barriers_task(self.plan.name, tile, sources, canopies)
         self._run(f"barriers {tile.os_name}", task)
 
+    @cached_property
+    def _plotted(self) -> bool:
+        """Whether the reconstruction has plots around its buildings, which are made out of what is
+        seen and mapped today."""
+        return {hardstanding.LAYER, LAYER} <= set(self.plan.observations)
+
+    def observe_hardstanding(self, tile: Tile) -> dict[Tile, str]:
+        """Find the hard ground of a tile and its neighbours. Gives the keys, for those that have
+        what it takes."""
+        found = {}
+        for each in sorted(trees.near(tile, set(self.surfaces) & set(self.mapped))):
+            if (survey := self._intensity.get(each)) is None:
+                continue
+            self.observe_canopy(each)
+            osm = table_key(LAYER, self.snapshot, each, "touches")
+            task = hardstanding.observe_task(survey, self.surveys[each], osm, self.snapshot)
+            self._run(f"observe {hardstanding.LAYER} {each.os_name}", task)
+            found[each] = hardstanding.observations_key(self.snapshot, each)
+        return found
+
+    @cached_property
+    def _intensity(self) -> dict[Tile, Survey]:
+        return hardstanding.intensity_surveys(self.store, self.surveys)
+
+    def plots(self, tile: Tile) -> dict[Tile, str]:
+        """The plots of the buildings of a tile and its neighbours, as far as they are mapped. Gives
+        the keys of the tables of yards."""
+        if not self._plotted:
+            return {}
+        self.observe_osm()
+        self.features()
+        found = {}
+        for each in sorted(trees.near(tile, self.mapped)):
+            osm = table_key(LAYER, self.snapshot, each, "touches")
+            hard = self.observe_hardstanding(each)
+            self._run(f"plots {each.os_name}", plots.plots_task(self.plan.name, each, osm, hard))
+            found[each] = plots.plots_key(self.plan.name, each, "yards")
+        return found
+
+    def gardens(self, tile: Tile) -> None:
+        """The boundaries of the plots of a tile, on the finished ground."""
+        if not self.plots(tile):
+            return
+        self.barriers(tile)
+        hems = self._table(plots.plots_key(self.plan.name, tile, "hems"), tables.Hem)
+        sources = near(self.surveys, [each.geometry for each in hems], 2) | {tile}
+        for source in sorted(sources):
+            self.ground(source)
+        self._run(f"gardens {tile.os_name}", gardens.gardens_task(self.plan.name, tile, sources))
+
     def classes(self, tile: Tile) -> None:
         self.ground(tile)
         cover, observed = self._cover, {}
@@ -594,7 +647,9 @@ class World:
                 observed[LAYER] = table_key(LAYER, self.snapshot, tile, "touches")
         evidence = self._worn(tile) if bareness.LAYER in self.plan.observations else None
         water = self.waters(tile)
-        task = classes.classes_task(self.plan, tile, cover, observed, evidence, water=water)
+        task = classes.classes_task(
+            self.plan, tile, cover, observed, evidence, water=water, plots=self.plots(tile)
+        )
         self._run(f"classes {tile.os_name}", task)
 
     def _worn(self, tile: Tile) -> Evidence:
@@ -673,7 +728,8 @@ class World:
             self.solids(tile)
             self.centrelines(tile)
             self.barriers(tile)
-            keys = vectors.vector_sources(self.plan.name, tile)
+            self.gardens(tile)
+            keys = vectors.vector_sources(self.plan.name, tile, self._plotted)
             paths = {name: self.store.local_path(key) for name, key in keys.items()}
             for chunk in vectors.read_records([paths]):
                 members[chunk].add(tile)
@@ -700,6 +756,7 @@ class World:
                     members.get(chunk, set()),
                     decked.get(chunk, ()),
                     wet.get(chunk, ()),
+                    self._plotted,
                 )
                 for chunk in sorted({*members, *decked, *wet})
             }

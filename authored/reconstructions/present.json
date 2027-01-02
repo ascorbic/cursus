@@ -5,6 +5,7 @@
 	"observations": [
 		"osm",
 		"hedges",
+		"hardstanding",
 		"habitat",
 		"landcover",
 		"crops",

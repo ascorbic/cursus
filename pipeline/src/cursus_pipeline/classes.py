@@ -31,7 +31,7 @@ from cursus_pipeline.decks import decks_key, slabs_key
 from cursus_pipeline.errors import CursusError, TaskError
 from cursus_pipeline.heights import APRON, INTERVALS, LEVELS, SIDE, TileId, source_start
 from cursus_pipeline.rasters import Box, Mosaic, burn, write_raster
-from cursus_pipeline.tables import Deck, Observation, Slab, Version
+from cursus_pipeline.tables import Deck, Observation, Slab, Version, Yard
 from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain import BLOCK_LEVEL, Build, Reconstruction, ground_key
 from cursus_pipeline.tiles import TILE_SIZE, Tile
@@ -91,7 +91,26 @@ TABLE = (
     GroundClass(19, "grassy_track", 95, sort_of="chalk_track"),
     # In good repair, and darker and more even than other roads.
     GroundClass(20, "dark_tarmac", 108, sort_of="tarmac"),
+    # Hard ground that goes with a building and is no road, which would otherwise be built up. Then
+    # a garden, a bed of flowers in one, and the ground around a church.
+    GroundClass(21, "yard_tarmac", 18, sort_of="built_up"),
+    GroundClass(22, "yard_concrete", 17, sort_of="built_up"),
+    GroundClass(23, "yard_gravel", 16, sort_of="built_up"),
+    GroundClass(24, "yard_paving", 15, sort_of="built_up"),
+    GroundClass(25, "garden", 14, sort_of="built_up"),
+    GroundClass(26, "flower_bed", 13, sort_of="built_up"),
+    GroundClass(27, "churchyard", 12, sort_of="built_up"),
 )
+# What is painted for the ground that goes with a building, the last on top.
+YARDS: Mapping[str, str] = {
+    "plot.churchyard": "churchyard",
+    "plot.garden": "garden",
+    "yard.bed": "flower_bed",
+    "yard.gravel": "yard_gravel",
+    "yard.paving": "yard_paving",
+    "yard.concrete": "yard_concrete",
+    "yard.tarmac": "yard_tarmac",
+}
 CODES = {each.name: each.code for each in TABLE}
 NO_DATA = 0
 SUFFIX = ".u8.br"
@@ -265,6 +284,14 @@ def islands(ways: Iterable[Version]) -> list[shapely.Geometry]:
         for each in shapely.polygonize([shapely.node(shapely.union_all(rings))]).geoms
         if each.area < MOST_ISLAND
     ]
+
+
+def paint_yards(codes: Codes, tile: Tile, yards: Iterable[Yard]) -> Codes:
+    """Put the ground that goes with buildings on top of what covers a tile."""
+    order = list(YARDS)
+    found = sorted(yards, key=lambda each: (order.index(each.class_), each.feature))
+    marks = burn(tile, [(each.geometry, CODES[YARDS[each.class_]]) for each in found])
+    return np.where(marks == NO_DATA, codes, marks)
 
 
 def paint_ways(
@@ -729,6 +756,7 @@ def classes_task(
     options: Painting = PAINTING,
     wear: Wear = WEAR,
     water: str | None = None,
+    plots: Mapping[Tile, str] = MappingProxyType({}),
 ) -> Task:
     """Classify a source tile: the fallback, then what covers it, what is worn bare, then ways,
     then buildings.
@@ -736,13 +764,15 @@ def classes_task(
     `cover` is the cover polygons of a reconstruction whose classes come from those. `observed` is
     for one whose classes come from observations: the key of the `touches` table of each layer.
     `evidence` is for one that admits observations of bare ground, and `water`, the samples of the
-    tile's water, for one that admits what maps it.
+    tile's water, for one that admits what maps it. `plots` are the keys of the tables of yards and
+    gardens of it and its neighbours, for one that has them.
     """
     edited = Reconstruction(plan.name, edited=True)
     keys = class_keys(plan.name, tile)
     near = [each for each in cover if tables.touches(each.geometry, tile)]
     for each in near:
         code_of(each.ground_class)
+    yards = {each: f"yards_{each.ea_name.lower()}" for each in sorted(plots)}
 
     def run(context: TaskContext) -> dict[str, Json]:
         if observed:
@@ -770,6 +800,11 @@ def classes_task(
                 "tracks": seen.widths(tile, widths),
                 "unexplained": {"line": kinds["line"], "patch": kinds["patch"]},
             }
+        if plots:
+            found_yards = tables.read_all(map(context.input, yards.values()), Yard)
+            codes = paint_yards(
+                codes, tile, [each for each in found_yards if tables.touches(each.geometry, tile)]
+            )
         decks = tables.read(context.input("decks"), Deck)
         slabs = tables.read(context.input("slabs"), Slab)
         cover = codes
@@ -824,6 +859,7 @@ def classes_task(
             **observed,
             **(evidence.inputs if evidence else {}),
             **({"water": water} if water else {}),
+            **{name: plots[each] for each, name in yards.items()},
         },
         outputs=[*keys.values(), *([review_key(plan.name, tile)] if evidence else [])],
         run=run,

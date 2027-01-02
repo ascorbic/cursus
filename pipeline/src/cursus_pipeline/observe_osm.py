@@ -84,6 +84,8 @@ STRUCTURES = {
 }
 # Single things, which say nothing about the land around them.
 NOT_LAND = frozenset({"wood", "water", "stone", "tree", "tree_row", "cliff", "peak", "spring"})
+# Of places, those that are land of a kind of their own.
+GROUNDS = frozenset({"parking", "grave_yard"})
 
 
 def source_key(snapshot: str, tile: Tile) -> str:
@@ -159,7 +161,7 @@ def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task
 
     return Task(
         name="observe-osm",
-        version="4",
+        version="5",
         scope={"tile": tile.ea_name, "snapshot": snapshot},
         inputs=inputs,
         outputs=[owned, touching],
@@ -252,6 +254,8 @@ def _land(tags: Mapping[str, str]) -> str | None:
         value = tags.get(key)
         if value and value != "forest" and not (key == "natural" and value in NOT_LAND):
             return f"{key}={value}"
+    if (amenity := tags.get("amenity")) in GROUNDS:
+        return f"amenity={amenity}"
     return None
 
 

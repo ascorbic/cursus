@@ -33,6 +33,7 @@ DIRECTORY = REPOSITORY_ROOT / "authored"
 LAYERS = (
     "osm",
     "hedges",
+    "hardstanding",
     "monuments",
     "habitat",
     "landcover",
