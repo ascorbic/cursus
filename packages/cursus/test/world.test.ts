@@ -278,7 +278,8 @@ describe("a version 1 world", () => {
 describe("barriers", () => {
 	it("are hedges found in lidar, and fences and walls as they are mapped", async () => {
 		const chunks = await chunksOf(await load("present"));
-		const found = [...chunks.values()].flatMap(({ barriers }) => barriers);
+		const all = [...chunks.values()].flatMap(({ barriers }) => barriers);
+		const found = all.filter(({ kind }) => kind === null);
 		const of = (name: string) => found.filter((each) => each.class === `barrier.${name}`);
 		expect(new Set(of("hedge").map((each) => each.confidence))).toEqual(new Set(["inferred"]));
 		expect(new Set(of("hedge").map((each) => each.heightSource))).toEqual(new Set(["measured"]));
@@ -300,12 +301,30 @@ describe("barriers", () => {
 		}
 	});
 
+	it("are made up around the cottage's garden, whose yard lidar shows", async () => {
+		const chunks = [...(await chunksOf(await load("present"))).values()];
+		const garden = chunks.flatMap(({ barriers }) => barriers.filter(({ kind }) => kind));
+		expect(garden.length).toBeGreaterThan(0);
+		expect(new Set(garden.map(({ kind }) => kind))).toEqual(new Set(["garden"]));
+		expect(new Set(garden.map(({ confidence }) => confidence))).toEqual(new Set(["inferred"]));
+		const yards = chunks.flatMap((chunk) => chunk.yards);
+		expect(yards.map(({ source, class: name }) => [source, name])).toContainEqual([
+			"measured",
+			"yard.tarmac",
+		]);
+		// What admits nothing that is seen today has none of it.
+		for (const { barriers, yards: none } of (await chunksOf(await load("past"))).values()) {
+			expect(barriers.some(({ kind }) => kind)).toBe(false);
+			expect(none).toEqual([]);
+		}
+	});
+
 	it("are open where the track goes through and at the gate, and meet at the edge of a chunk", async () => {
 		const world = await load("present");
 		const grid = new ChunkGrid(manifestOf(world).vectors);
 		const fence = [...(await chunksOf(world))].flatMap(([key, { barriers }]) =>
 			barriers
-				.filter((each) => each.class === "barrier.fence")
+				.filter((each) => each.class === "barrier.fence" && each.kind === null)
 				.map(({ part, line }) => {
 					const { y } = parseTileKey(key)!;
 					const ends = [line[0]!, line.at(-1)!].map(([, north]) => grid.toNorthing(y, north));
