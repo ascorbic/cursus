@@ -85,6 +85,8 @@ export interface Digest {
 	hedges: Line[];
 	waters: MapWater[];
 	things: MapThing[];
+	/** Lines on pylons, with a pylon at every vertex. */
+	pylons: Line[];
 }
 
 const HIGHWAYS: Readonly<Record<string, WayKind>> = {
@@ -178,6 +180,7 @@ export function digest(chunk: VectorChunk, grid: ChunkGrid, x: number, y: number
 			.filter(({ class: kind, kind: around }) => kind === "barrier.hedge" && around !== "garden")
 			.map((barrier) => line(barrier.line)),
 		waters: chunk.waters.map((water) => digestWater(water, west, south)),
+		pylons: chunk.wires.filter(({ layout }) => ON_PYLONS.has(layout)).map(({ ends }) => line(ends)),
 		things: chunk.things.map(({ class: kind, e, n, facing }) => ({
 			class: kind,
 			x: west + e / 100,
@@ -187,6 +190,8 @@ export function digest(chunk: VectorChunk, grid: ChunkGrid, x: number, y: number
 	};
 }
 
+/** Lines on poles are too many, and too small, for a map. */
+const ON_PYLONS = new Set(["400", "132"]);
 const CHURCHES = new Set(["church", "chapel", "place_of_worship"]);
 
 function middle([west, south, east, north]: Box): { x: number; y: number } {

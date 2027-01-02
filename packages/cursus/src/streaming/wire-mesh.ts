@@ -39,7 +39,11 @@ const LOOP = 0.62;
 function tipOf(end: End, [across, below]: readonly [number, number], drop: number): Place {
 	const [e, n, level, facing] = end;
 	const right = ((facing / 10 + 90) * Math.PI) / 180;
-	return [(e + across * Math.sin(right)) / 100, (level - below - drop) / 100, -(n + across * Math.cos(right)) / 100];
+	return [
+		(e + across * Math.sin(right)) / 100,
+		(level - below - drop) / 100,
+		-(n + across * Math.cos(right)) / 100,
+	];
 }
 
 const mix = (a: Place, b: Place, share: number): Place => [
@@ -134,7 +138,9 @@ function addWires(strips: Strips, record: WireRecord): void {
 				return side === 0 ? share : 1 - share;
 			}) as [number, number];
 			const count = Math.max(4, Math.ceil(length / (hangs ? METRES_EACH.long : METRES_EACH.short)));
-			const path = Array.from({ length: count + 1 }, (_, n) => at(from + ((to - from) * n) / count));
+			const path = Array.from({ length: count + 1 }, (_, n) =>
+				at(from + ((to - from) * n) / count),
+			);
 			if (bundle === 2 && !earth) {
 				const [dx, dz] = [(b[2] - a[2]) / length, (a[0] - b[0]) / length];
 				for (const side of [-BUNDLE / 2, BUNDLE / 2]) {

@@ -73,6 +73,11 @@ NODES: dict[int, Point] = {
     83: (12, 7),
     31: (20, 20),
     32: (380, 30),
+    # An overhead line, over the edge of the tiles and that of a chunk. Its last node is no pole.
+    91: (30, 112),
+    92: (115, 125),
+    93: (210, 138),
+    94: (290, 149),
 }
 WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     9001: ([1, 2, 3, 4, 5], {"highway": "track", "name": "Invented Track", "tracktype": "grade3"}),
@@ -104,14 +109,20 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     9071: ([71, 72], {"barrier": "wall", "wall": "brick", "height": "1.4"}),
     9080: ([81, 82, 83], {"waterway": "stream", "name": "Pretend Brook"}),
     9090: ([31, 32], {"highway": "proposed", "proposed": "trunk"}),
+    9095: ([91, 92, 93, 94], {"power": "minor_line", "voltage": "11000", "cables": "3"}),
 }
 
-# Single nodes: a gate in the fence, which is not one of its vertices.
+# Single nodes: a gate in the fence, which is not one of its vertices, and poles, which are of their
+# line.
 POINTS: dict[int, tuple[Point, dict[str, str]]] = {
     9065: ((298, 110), {"barrier": "gate"}),
     # Beside where the footpath crosses the track, and beside the cottage.
     9066: ((143, 86), {"tourism": "information", "information": "guidepost"}),
     9067: ((76, 147.5), {"amenity": "bench", "material": "wood"}),
+    9068: ((345, 100), {"man_made": "mast", "tower:type": "communication"}),
+    800_091: (NODES[91], {"power": "pole", "transformer": "distribution"}),
+    800_092: (NODES[92], {"power": "pole"}),
+    800_093: (NODES[93], {"power": "pole"}),
 }
 
 

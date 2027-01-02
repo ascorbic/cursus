@@ -264,7 +264,9 @@ def test_things(built: LayeredStore) -> None:
     gate, post, bench = (
         things[mint(f"osm:node/{each}"), 0] for each in ("9065#barrier", "9066#thing", "9067#thing")
     )
-    assert len(things) == 3
+    poles = [things[mint(f"osm:node/80009{each}#thing"), 0] for each in (1, 2, 3)]
+    mast = things[mint("osm:node/9068#thing"), 0]
+    assert len(things) == 7
     # It is in the gap of its fence, and the same feature as the opening always was.
     assert (gate["class"], gate["facing"], gate["attrs"]["width"]) == ("gate", 0, 360)
     assert "through" not in gate["attrs"]
@@ -272,6 +274,13 @@ def test_things(built: LayeredStore) -> None:
     assert [turn for turn, _ in post["attrs"]["fingers"]] == [0, 72, 180, 252]
     # It is by the cottage, and looks away from the wall in front of that.
     assert bench["attrs"] == {"material": "wood"}
+    # What holds the line up faces along it, and is as high as its wires have it.
+    assert [each["attrs"]["carries"] for each in poles] == ["11", "11", "11"]
+    assert poles[0]["attrs"]["transformer"] is True
+    assert [each["facing"] // 100 for each in poles] == [8, 8, 8]
+    assert all(each["heightSource"] == "inferred" and each["height"] >= 920 for each in poles)
+    assert ["stay" in each["attrs"] for each in poles] == [True, False, True]
+    assert (mast["class"], mast["height"], mast["heightSource"]) == ("mast", 1500, "inferred")
     for each in things.values():
         assert each["ground"] > 10_000
         assert each.keys().isdisjoint({"state", "version", "confidence", "name"})
@@ -282,6 +291,20 @@ def test_things(built: LayeredStore) -> None:
         for digest in world.manifest["vectors"]["chunks"].values():
             chunk = json.loads(brotli.decompress(world.blob("vectors", digest)))
             assert ("things" in chunk) == known
+
+
+def test_wires(built: LayeredStore) -> None:
+    world = Reader(built, "present")
+    wires = world.records("wires")
+    line = mint("osm:way/9095#line")
+    # The last node of the line holds nothing up, so its wires stop at the one before.
+    assert {feature for feature, _ in wires} == {line}
+    assert sum(len(each["sags"]) for each in wires.values()) == 2
+    for each in wires.values():
+        assert (each["class"], each["layout"], each["bundle"]) == ("wire.bare", "11", 1)
+        assert len(each["ends"]) == len(each["sags"]) + 1
+        assert len(each["strands"]) == 3
+    assert not Reader(built, "past").records("wires")
 
 
 def test_past(built: LayeredStore) -> None:
@@ -646,6 +669,8 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "thing_families",
             "thing_registry",
             "things_paths",
+            "things_power",
+            "power",
         },
         "observe-bareness": {
             "way_widths",
@@ -680,7 +705,10 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "thing_families",
             "thing_registry",
             "things_paths",
+            "things_power",
+            "power",
         },
+        "reconstruct-wires": {"wires", "power", "rasters", "tables", "tiles"},
         "reconstruct-features": {
             "versions",
             "authored",

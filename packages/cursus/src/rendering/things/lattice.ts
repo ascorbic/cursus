@@ -14,7 +14,7 @@ export function halfAt(taper: Taper, height: number): number {
 /** Heights that cut a tower into panels about as tall as they are wide, times `tall`. */
 export function panelsOf(taper: Taper, from: number, to: number, tall: number): number[] {
 	const heights = [from];
-	for (let at = from; at < to; ) {
+	for (let at = from; at < to;) {
 		const wide = halfAt(taper, at) * 2;
 		at += Math.max(0.5, wide * tall);
 		// What is left over goes to the last of them.

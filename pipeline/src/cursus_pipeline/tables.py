@@ -40,9 +40,10 @@ ROLES = (
     "place",
     "structure",
     "thing",
+    "line",
 )
 # The roles that have persistent identity. Each is a kind of feature.
-KINDS = ("barrier", "building", "site", "thing", "way", "wood")
+KINDS = ("barrier", "building", "line", "site", "thing", "way", "wood")
 CONFIDENCES = ("surveyed", "mapped", "inferred", "conjectural")
 
 # The fixed vocabulary of classes, by role. Extend it here and in the specification.
@@ -57,6 +58,8 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
     "listing": ("listing.building", "listing.structure"),
     # Tall thin things, which are easily taken for trees.
     "structure": ("structure.mast", "structure.pole", "structure.pylon", "structure.tower"),
+    # What hangs between pylons and poles.
+    "line": ("line.power",),
     # Single objects at a point. Each belongs to a family: see `thing_registry.py`.
     "thing": (
         "thing.bench",
@@ -64,7 +67,13 @@ CLASSES: Mapping[str, tuple[str, ...]] = {
         "thing.bollard",
         "thing.cycle_barrier",
         "thing.guidepost",
+        "thing.mast",
         "thing.picnic_table",
+        "thing.power_pole",
+        "thing.pylon",
+        "thing.substation_kit",
+        "thing.telephone_pole",
+        "thing.tower",
     ),
     "trace": (
         "trace.bank",
@@ -184,6 +193,14 @@ ATTRIBUTES: Mapping[str, type | tuple[type, ...]] = {
     # and what sort of its class it is.
     "facing": (int, float),
     "variant": str,
+    # Of an overhead line: its voltages, with semicolons between, and how many wires it has.
+    "voltage": str,
+    "cables": int,
+    # Of a pole: whether it has a transformer, whether it takes the pull of a line that ends or
+    # turns there, and whether the map says that it is stayed.
+    "transformer": bool,
+    "strain": bool,
+    "stayed": bool,
     # Of hard ground: how strongly it gives back the laser, as a share of what the grass does.
     "reflects": (int, float),
     # Of a building: what is along the front of its plot, and how one gets in. See FRONTS.
@@ -610,6 +627,55 @@ class Thing:
 
 
 @dataclass(frozen=True)
+class Held:
+    """A pylon or a pole, where it really stands and how high it is, with what it holds."""
+
+    feature: str
+    height: float
+    height_source: str
+    # Metres from where the map has it.
+    moved: float
+    # `carries`, `facing`, `strain`, `branch` and `stay`: see `power.py`.
+    attrs: dict[str, Any]
+    geometry: shapely.Point
+    owner_tile: str
+
+    @property
+    def place(self) -> tuple[float, float]:
+        return self.geometry.x, self.geometry.y
+
+
+@dataclass(frozen=True)
+class Wire:
+    """The wires of one span of an overhead line, or why there are none."""
+
+    feature: str
+    # Position among the spans of its line, from 0.
+    part: int
+    class_: str
+    name: str | None
+    state: str
+    version: str
+    confidence: str
+    # One of `power.LAYOUTS`.
+    layout: str
+    # For each end: an easting, a northing, the height above `ODN` that the wires are held below,
+    # the way that the line goes there, and 1 if it pulls on its support.
+    ends: tuple[float, ...]
+    # How high the two supports hold it above the ground.
+    rises: tuple[float, ...]
+    sag: float
+    # The least that the wires are above the ground, and above what lidar shows on it.
+    clear: float
+    above: float
+    # Why it is left out, or None if it is drawn, and what someone who maps should look at.
+    refused: str | None
+    notes: tuple[str, ...]
+    geometry: BaseGeometry
+    owner_tile: str
+
+
+@dataclass(frozen=True)
 class Yard:
     """Ground that goes with a building: a drive, a yard, a bed of flowers, or its whole plot."""
 
@@ -828,6 +894,16 @@ _COLUMNS: Mapping[type, Mapping[str, pa.DataType]] = {
         "height": pa.float64(),
         "attrs": _JSON,
     },
+    Held: {"height": pa.float64(), "moved": pa.float64(), "attrs": _JSON},
+    Wire: {
+        "part": pa.int32(),
+        "ends": pa.list_(pa.float64()),
+        "rises": pa.list_(pa.float64()),
+        "sag": pa.float64(),
+        "clear": pa.float64(),
+        "above": pa.float64(),
+        "notes": _TEXTS,
+    },
     Yard: {},
     Hem: {"part": pa.int32(), "height": pa.float64(), "width": pa.float64()},
     Solid: {
@@ -853,6 +929,8 @@ _ORDER: Mapping[type, tuple[str, ...]] = {
     Slab: ("way", "part"),
     Barrier: ("feature", "part"),
     Thing: ("feature", "class_"),
+    Held: ("feature",),
+    Wire: ("feature", "part"),
     Yard: ("feature", "class_"),
     Hem: ("feature", "part"),
     Solid: ("record", "feature", "part"),

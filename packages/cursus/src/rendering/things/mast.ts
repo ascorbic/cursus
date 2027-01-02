@@ -23,7 +23,8 @@ const heightOf = (thing: ThingRecord) => (thing.height ?? 1500) / 100;
 
 function kindOf(thing: ThingRecord): MastModel["kind"] {
 	const known = wordOf(thing, "variant");
-	if (known === "lattice" || known === "pole" || known === "lighting" || known === "water") return known;
+	if (known === "lattice" || known === "pole" || known === "lighting" || known === "water")
+		return known;
 	return thing.class === "tower" || heightOf(thing) >= LATTICE_FROM ? "lattice" : "pole";
 }
 
@@ -70,7 +71,14 @@ function addAerials(shape: Shape, top: number, whole: boolean): void {
 }
 
 /** A dish with a cover over it, like a drum on its side. */
-function addDish(shape: Shape, y: number, out: number, turn: number, radius: number, whole: boolean) {
+function addDish(
+	shape: Shape,
+	y: number,
+	out: number,
+	turn: number,
+	radius: number,
+	whole: boolean,
+) {
 	const [x, z] = [Math.cos(turn), Math.sin(turn)];
 	shape.tube(
 		[
@@ -216,7 +224,8 @@ export const mast = defineForm<MastModel>({
 	blocks(thing): readonly Block[] {
 		const top = heightOf(thing);
 		const kind = kindOf(thing);
-		const half = kind === "lattice" ? taperOf(top)[0]![1] + 0.1 : kind === "water" ? top * 0.25 : 0.3;
+		const half =
+			kind === "lattice" ? taperOf(top)[0]![1] + 0.1 : kind === "water" ? top * 0.25 : 0.3;
 		return [{ x: [-half, half], y: [-1, Math.min(top, 6)], z: [-half, half] }];
 	},
 	outline(thing) {

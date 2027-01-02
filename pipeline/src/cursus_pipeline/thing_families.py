@@ -12,7 +12,7 @@ from typing import Any
 import shapely
 
 from cursus_pipeline.rasters import Mosaic
-from cursus_pipeline.tables import MARGIN, Attributes, Barrier, Observation, Version
+from cursus_pipeline.tables import MARGIN, Attributes, Barrier, Held, Observation, Version
 from cursus_pipeline.way_widths import Widths
 
 
@@ -39,6 +39,8 @@ class Around:
     # The same heights as rasters, for a family that looks at the shape of what stands there.
     terrain: Mosaic
     canopy: Mosaic | None
+    # Pylons and poles as the wires that they hold have them, by feature.
+    held: Mapping[str, Held] = field(default_factory=dict)
 
 
 # Metres around a thing within which it is told of what there is: as far as the tables of a tile go

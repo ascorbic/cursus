@@ -20,7 +20,7 @@ import {
 	paintTile,
 	type Square,
 	TILE,
-	TILE_MARGIN,
+	chunkBox,
 } from "./paint.ts";
 import {
 	levelOf,
@@ -438,7 +438,7 @@ export class MapEngine {
 			const source = this.#source;
 			const ground = await loadGround(source, tile.square, this.#table);
 			if (!this.#isWanted(tile)) return;
-			const box = around(tile.square, TILE_MARGIN);
+			const box = chunkBox(tile.square);
 			const chunks = source.digests(box);
 			const isReady = source.loaded(box).length === source.chunksIn(box).length;
 			if (!isReady)

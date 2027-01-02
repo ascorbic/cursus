@@ -29,11 +29,32 @@ function barred(brush: Brush, half: number): void {
 	brush.fillRect(half - 0.8, -1.6, 1.6, 3.2);
 }
 
+/** A mast, with the waves that come from it. */
+function aerial(brush: Brush): void {
+	brush.strokeStyle = brush.fillStyle = style.THING;
+	brush.lineWidth = 1;
+	brush.beginPath();
+	brush.moveTo(-2.2, -4);
+	brush.lineTo(0, 3.4);
+	brush.lineTo(2.2, -4);
+	brush.stroke();
+	for (const side of [0, Math.PI]) {
+		brush.beginPath();
+		brush.arc(0, 3.4, 3.2, side - 0.7, side + 0.7);
+		brush.stroke();
+	}
+	brush.beginPath();
+	brush.arc(0, 3.4, 0.9, 0, 2 * Math.PI);
+	brush.fill();
+}
+
 /**
  * The things that are worth showing, by class. To add one, put it here. Each is small, as many of them
  * are on paths that they must not hide.
  */
 const MARKS: Readonly<Record<string, Mark>> = {
+	mast: { until: 6, draw: aerial },
+	tower: { until: 6, draw: aerial },
 	gate: { until: 1.5, draw: (brush) => barred(brush, 3.2) },
 	kissing_gate: { until: 1.5, draw: (brush) => barred(brush, 2.2) },
 	lift_gate: { until: 1.5, draw: (brush) => barred(brush, 4) },

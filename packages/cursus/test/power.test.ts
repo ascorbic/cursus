@@ -67,7 +67,11 @@ const places = (positions: Float32Array) =>
 
 describe("pylons, poles and masts", () => {
 	const kinds: [string, ThingRecord, number][] = [
-		["a pylon of the supergrid", thing("pylon", { height: 4_160, attrs: { carries: "400" } }), 41.6],
+		[
+			"a pylon of the supergrid",
+			thing("pylon", { height: 4_160, attrs: { carries: "400" } }),
+			41.6,
+		],
 		["a smaller one", thing("pylon", { height: 2_560, attrs: { carries: "132" } }), 25.6],
 		["a pole", thing("power_pole", { height: 920, attrs: { carries: "11" } }), 9.4],
 		["a telephone pole", thing("telephone_pole", { height: 740 }), 7.4],
@@ -97,7 +101,10 @@ describe("pylons, poles and masts", () => {
 
 	it("has the arms of a pylon reach to where its wires are", () => {
 		for (const carries of ["400", "132"] as const) {
-			const of = thing("pylon", { height: POWER_LAYOUTS[carries].height * 100, attrs: { carries } });
+			const of = thing("pylon", {
+				height: POWER_LAYOUTS[carries].height * 100,
+				attrs: { carries },
+			});
 			const corners = places(build(of).positions);
 			for (const [across, below] of POWER_LAYOUTS[carries].tips) {
 				const y = POWER_LAYOUTS[carries].height - below;
@@ -127,6 +134,13 @@ describe("pylons, poles and masts", () => {
 		);
 		expect(say(thing("power_pole"))).toBe("electricity pole");
 		expect(say(thing("tower", { attrs: { variant: "water" } }))).toBe("water tower");
+	});
+
+	it("draws what is mapped as a pylon on a line of poles as a pole", () => {
+		const of = thing("pylon", { height: 920, attrs: { carries: "11" } });
+		expect(formOf(of)!.describe(of)).toBe("11,000 volt electricity pole");
+		expect(formOf(of)!.blocks!(of)).toHaveLength(1);
+		expect(build(of).index.length).toBeGreaterThan(0);
 	});
 
 	it("knows nothing of a layout from a later world", () => {

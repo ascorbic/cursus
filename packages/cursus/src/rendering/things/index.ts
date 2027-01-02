@@ -8,6 +8,10 @@ import { gate } from "./gate.ts";
 import { guidepost } from "./guidepost.ts";
 import { kissingGate } from "./kissing-gate.ts";
 import { liftGate } from "./lift-gate.ts";
+import { mast } from "./mast.ts";
+import { pole } from "./pole.ts";
+import { pylon } from "./pylon.ts";
+import { substation } from "./substation.ts";
 import { stile } from "./stile.ts";
 
 /** Every form there is. To add one, write its module and put it here. */
@@ -23,6 +27,10 @@ export const FORMS: readonly ThingForm[] = [
 	board,
 	bench,
 	picnicTable,
+	pylon,
+	pole,
+	mast,
+	substation,
 ];
 
 const BY_CLASS = new Map(FORMS.flatMap((form) => form.classes.map((name) => [name, form])));

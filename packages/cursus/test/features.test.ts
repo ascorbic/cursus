@@ -155,6 +155,7 @@ describe("FeatureIndex", () => {
 			things: [],
 			hasThings: true,
 			waters: [],
+			wires: [],
 			yards: [],
 			ways: [{ ...way, part: 2 }],
 		});
@@ -181,6 +182,7 @@ describe("FeatureIndex", () => {
 			things: [],
 			hasThings: true,
 			waters: [],
+			wires: [],
 			yards: [],
 			ways: [],
 		};

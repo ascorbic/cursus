@@ -156,6 +156,7 @@ Any part can be run alone. Each command first runs whatever it needs, and skips 
 | `cursus reconstruct centrelines`, `cursus reconstruct ground`                                                        | `way_profiles.py`                                               |
 | `cursus reconstruct solids`                                                                                          | `solids.py`                                                     |
 | `cursus reconstruct barriers`                                                                                        | `barriers.py`                                                   |
+| `cursus reconstruct wires`                                                                                           | `wires.py`, `power.py`                                          |
 | `cursus reconstruct things`                                                                                          | `things.py`, `thing_registry.py` and the families that it lists |
 | `cursus reconstruct plots`                                                                                           | `plots.py`, `gardens.py`                                        |
 | `cursus reconstruct classes`                                                                                         | `classes.py`                                                    |

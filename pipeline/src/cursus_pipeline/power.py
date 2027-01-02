@@ -477,8 +477,10 @@ def clearance(span: Span, ground: Mosaic, canopy: Mosaic, options: Options = OPT
     along = np.linspace(0, span.length, points.shape[1])
     open_ = (along >= options.beside) & (along <= span.length - options.beside)
     points = points[:, open_ if open_.any() else slice(None)].reshape(-1, 3)
-    bounds = (*points[:, :2].min(axis=0).tolist(), *points[:, :2].max(axis=0).tolist())
-    box = Box.around(bounds, 1)
+    (west, south), (east, north) = (
+        edge.tolist() for edge in (points[:, :2].min(axis=0), points[:, :2].max(axis=0))
+    )
+    box = Box.around((west, south, east, north), 1)
     columns = np.rint(points[:, 0] - AREA_EAST[0] - 0.5).astype(int) - box.west
     rows = np.rint(points[:, 1] - AREA_NORTH[0] - 0.5).astype(int) - box.south
     over = points[:, 2] - ground.read(box).astype(np.float64)[rows, columns]
@@ -552,19 +554,25 @@ def hang(
                 )
             spans.append(Span(line.id, line.layout, part, *made))
     carried = dict(supports)
-    held_by = defaultdict(list)
+    holds: dict[str, list[tuple[Span, End]]] = defaultdict(list)
     for span in spans:
-        for each in (span.start, span.end):
-            held_by[each.support].append((span, each))
-    for name, holds in held_by.items():
-        span, end = holds[0]
-        attrs: Attributes = {**supports[name].attrs, "carries": span.layout, "facing": end.facing}
-        if any(each.strain for _, each in holds):
+        for held_at in (span.start, span.end):
+            holds[held_at.support].append((span, held_at))
+    for name, held_here in holds.items():
+        main_span, main_end = held_here[0]
+        attrs: Attributes = {
+            **supports[name].attrs,
+            "carries": main_span.layout,
+            "facing": main_end.facing,
+        }
+        if any(each.strain for _, each in held_here):
             attrs["strain"] = True
-        if supports[name].class_ != "thing.pylon" and (stay := _stay(name, holds, options)):
-            attrs["stay"] = stay
-        for _, other in holds[1:]:
-            if abs(math.sin(math.radians(turned(end.facing, other.facing)))) >= 0.35:
+        if supports[name].class_ != "thing.pylon":
+            stay = _stay(name, held_here, options)
+            if stay is not None:
+                attrs["stay"] = stay
+        for _, other in held_here[1:]:
+            if abs(math.sin(math.radians(turned(main_end.facing, other.facing)))) >= 0.35:
                 attrs["branch"] = round(other.facing, 1)
                 break
         carried[name] = replace(supports[name], attrs=attrs)

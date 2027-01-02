@@ -1,6 +1,7 @@
 import type { ThingRecord } from "../../data/vectors.ts";
 import { type Block, defineForm, wordOf } from "./form.ts";
 import { addLattice, halfAt, panelsOf, type Taper } from "./lattice.ts";
+import { pole } from "./pole.ts";
 import { layoutOf, POWER_LAYOUTS } from "./power-layouts.ts";
 import { type Look, Shape, type Vector } from "./shape.ts";
 
@@ -68,6 +69,12 @@ function kindOf(thing: ThingRecord): PylonModel["kind"] {
 	const layout = layoutOf(wordOf(thing, "carries"));
 	if (layout === "400" || layout === "132") return layout;
 	return (thing.height ?? 0) > 3400 ? "400" : "132";
+}
+
+/** Some that are mapped as pylons are poles, going by what they carry. */
+function isPole(thing: ThingRecord): boolean {
+	const layout = layoutOf(wordOf(thing, "carries"));
+	return layout !== undefined && layout !== "400" && layout !== "132";
 }
 
 const heightOf = (thing: ThingRecord) =>
@@ -180,17 +187,22 @@ function addString(
 	shape.bar([-0.22, y - long, across], [0.22, y - long, across], [0.07, 0.07], IRON);
 }
 
-export const pylon = defineForm<PylonModel>({
+export const pylon = defineForm<PylonModel | { pole: unknown }>({
 	classes: ["pylon"],
 	near: 420,
 	reach: 4000,
 	material: "lattice",
-	model: (thing) => ({
-		kind: kindOf(thing),
-		height: Math.round(heightOf(thing) * 10),
-		strain: thing.attrs["strain"] === true,
-	}),
+	model: (thing) =>
+		isPole(thing)
+			? { pole: pole.model(thing) }
+			: {
+					kind: kindOf(thing),
+					height: Math.round(heightOf(thing) * 10),
+					strain: thing.attrs["strain"] === true,
+				},
+	stance: (thing) => (isPole(thing) ? pole.stance!(thing) : {}),
 	build(model, level) {
+		if ("pole" in model) return pole.build(model.pole, level);
 		const shape = new Shape();
 		const whole = level === "near";
 		const design = DESIGNS[model.kind];
@@ -255,6 +267,7 @@ export const pylon = defineForm<PylonModel>({
 		return shape.finish();
 	},
 	blocks(thing): readonly Block[] {
+		if (isPole(thing)) return pole.blocks!(thing);
 		const model = { kind: kindOf(thing), height: heightOf(thing) * 10, strain: false };
 		const half = halfAt(taperOf(model), 0);
 		const wide = DESIGNS[model.kind].foot;
@@ -267,9 +280,11 @@ export const pylon = defineForm<PylonModel>({
 		);
 	},
 	outline(thing) {
+		if (isPole(thing)) return pole.outline(thing);
 		const kind = kindOf(thing);
 		const half = DESIGNS[kind].waist * 1.6;
 		return { x: [-half, half], y: [0, heightOf(thing)], z: [-half * 1.5, half * 1.5] };
 	},
-	describe: (thing) => `${POWER_LAYOUTS[kindOf(thing)].name} pylon`,
+	describe: (thing) =>
+		isPole(thing) ? pole.describe(thing) : `${POWER_LAYOUTS[kindOf(thing)].name} pylon`,
 });

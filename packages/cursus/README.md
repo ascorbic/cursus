@@ -334,7 +334,9 @@ To add one, write a module with a `defineForm` in it, and put it in `FORMS`:
 
 Around gates, stiles, benches and boards the ground is trodden bare, which `streaming/gateways.ts` does by giving it the class of a path.
 
-Forms may not import three.js, because physics and picking read them too. One that needs a material of its own names it in `material`, and the material goes in `createThingMaterials`.
+Forms may not import three.js, because physics and picking read them too. One that needs a material of its own names it in `material`, and the material goes in `createThingMaterials`. Pylons, poles and masts have `lattice`, which makes what is thinner than a pixel as see-through as it is thin, and not only as wide as one: their steel would close up into a wall from far off otherwise. It is drawn after everything solid, the sky too.
+
+**Overhead lines** are the `wires` of a chunk, which `WireRenderer` draws the same way, as strips that turn to face the viewer (`streaming/wire-mesh.ts`). They are drawn as far as features are loaded at every level of detail, stop nothing and cast no shadow. Where a line ends or turns its insulators lie along the wires, so they are part of the wires and not of the pylon. Poles lean a little, by a hash of where they stand that the wires use too (`things/pole-lean.ts`), so that the two meet. `things/power-layouts.ts` has where the arms of each sort of support are, which has to agree with `strands` in the world: a test checks that on the fixture.
 
 ## Running the viewer
 

@@ -1,9 +1,12 @@
 /**
- * What is drawn after what. Nothing is see-through, so a picture is the same in any order, but not
+ * What is drawn after what. Nothing here is see-through, so a picture is the same in any order, but not
  * the work: what is behind something that is there already is not worked out at all. Leaves have
  * holes in them, so a GPU only knows what they hide once they have been drawn.
  * They come first, before the ground, which takes the most work of all. They leave the alpha that they find,
  * so it has to be 1 from the start: see `Daylight.prepare`.
+ *
+ * Wires and steel that are thinner than a pixel do mix with what is behind them, so three.js draws
+ * them after all of these: see `seeThrough`.
  *
  * The ground goes by its distance in metres, from 0 up.
  */

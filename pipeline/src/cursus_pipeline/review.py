@@ -25,6 +25,7 @@ LEAST: Mapping[str, float] = {
     "wood": 0.6,
     "site": 0.6,
     "thing": 0.8,
+    "line": 0.8,
 }
 # Anything that shares at least this part of either shape is listed as overlapping.
 OVERLAP = 0.2

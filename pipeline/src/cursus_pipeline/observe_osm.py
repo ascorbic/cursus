@@ -18,6 +18,7 @@ from shapely.geometry.base import BaseGeometry
 from cursus_pipeline import (
     geofabrik,
     osgb,
+    power,
     tables,
     thing_families,
     thing_registry,
@@ -185,6 +186,7 @@ def observe_task(snapshot: str, tile: Tile, available: Collection[Tile]) -> Task
             thing_families,
             thing_registry,
             *thing_registry.MODULES,
+            power,
         ],
     )
 
@@ -219,7 +221,7 @@ def observations(
                     Node(f"osm:node/{node}", *places[_place(point)])
                     for node, point in zip(element["nodes"], element["geometry"], strict=True)
                 )
-                if role == "way"
+                if role in ("way", "line")
                 else ()
             )
             yield Observation(
@@ -275,6 +277,8 @@ def roles(tags: Mapping[str, str]) -> Iterator[tuple[str, str]]:
         yield "structure", STRUCTURES[structure]
     if thing := thing_registry.thing_of(tags):
         yield "thing", f"thing.{thing[0]}"
+    if power.line_of(tags):
+        yield "line", "line.power"
 
 
 def _land(tags: Mapping[str, str]) -> str | None:
@@ -403,6 +407,8 @@ def attributes(role: str, tags: Mapping[str, str]) -> Attributes:
         found["value"] = _land(tags)
     elif role == "thing" and (thing := thing_registry.thing_of(tags)):
         found |= {"height": _number(tags.get("height"))} | thing[1]
+    elif role == "line":
+        found |= {"voltage": tags.get("voltage"), "cables": _whole(tags.get("cables"))}
     elif role == "structure" and (structure := _structure(tags)):
         found |= {"value": "=".join(structure), "height": _number(tags.get("height"))}
     return {name: value for name, value in found.items() if value is not None}
@@ -567,7 +573,7 @@ def _shape_for(role: str, class_: str, geometry: BaseGeometry) -> BaseGeometry |
     if role == "thing":
         # Wherever it is drawn around, it is at one place.
         return geometry if kind == "Point" else shapely.Point(tables.middle(geometry))
-    if role in ("way", "barrier") or class_ == "water.line":
+    if role in ("way", "barrier", "line") or class_ == "water.line":
         return geometry if kind == "LineString" and geometry.length > 0 else None
     if kind == "Point":
         return geometry if role in ("site", "place", "structure") else None
