@@ -181,11 +181,12 @@ export function digest(chunk: VectorChunk, grid: ChunkGrid, x: number, y: number
 			.map((barrier) => line(barrier.line)),
 		waters: chunk.waters.map((water) => digestWater(water, west, south)),
 		pylons: chunk.wires.filter(({ layout }) => ON_PYLONS.has(layout)).map(({ ends }) => line(ends)),
-		things: chunk.things.map(({ class: kind, e, n, facing }) => ({
+		things: chunk.things.map(({ class: kind, e, n, facing, attrs }) => ({
 			class: kind,
 			x: west + e / 100,
 			y: south + n / 100,
 			turn: ((900 - (facing ?? 900)) * Math.PI) / 1800,
+			...(typeof attrs.variant === "string" && { variant: attrs.variant }),
 		})),
 	};
 }

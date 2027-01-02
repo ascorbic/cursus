@@ -19,6 +19,7 @@ import {
 	vec4,
 } from "three/tsl";
 import { seeThrough } from "./see-through.ts";
+import { createFlagMaterial, createHulkMaterial } from "./range-materials.ts";
 import { FINISH, type Finish, THICKNESS } from "./things/shape.ts";
 
 export interface ThingUniforms {
@@ -209,5 +210,10 @@ function createLatticeMaterial(uniforms: ThingUniforms): MeshLambertNodeMaterial
 export function createThingMaterials(
 	uniforms: ThingUniforms,
 ): Readonly<Record<string, MeshLambertNodeMaterial>> {
-	return { solid: createThingMaterial(uniforms), lattice: createLatticeMaterial(uniforms) };
+	return {
+		solid: createThingMaterial(uniforms),
+		lattice: createLatticeMaterial(uniforms),
+		hulk: createHulkMaterial(uniforms),
+		flag: createFlagMaterial(uniforms),
+	};
 }

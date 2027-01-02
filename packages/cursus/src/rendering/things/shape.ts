@@ -24,6 +24,8 @@ export const FINISH = {
 	stone: 96,
 	/** Paint that has chipped off steel. */
 	paint: 112,
+	/** What flies in the wind. Only the material `flag` moves it. */
+	cloth: -16,
 } as const;
 export type Finish = keyof typeof FINISH;
 

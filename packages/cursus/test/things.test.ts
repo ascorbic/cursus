@@ -10,6 +10,7 @@ import { Shape, type ShapeData } from "../src/rendering/things/shape.ts";
 import { describeThing, FeatureStreamer, InlineJobRunner } from "../src/streaming.ts";
 import { thing } from "./thing-record.ts";
 import { fixtureFetch, fixtureWorld, tick } from "./helpers.ts";
+import { thing } from "./thing-record.ts";
 
 const GATE = "f_c9a3b53c76365f6f";
 
