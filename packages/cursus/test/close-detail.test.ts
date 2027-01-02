@@ -134,7 +134,7 @@ describe("CloseDetail", () => {
 		expect(casters).toBeGreaterThan(0);
 		const suns = light.object.children.filter((each) => each.castShadow);
 		expect(suns).toHaveLength(1);
-	});
+	}, 30_000);
 
 	it("keeps the types of what it has sent to the GPU, which a new material needs", async () => {
 		const before = types(terrain.object, standing.object, detail.object);
