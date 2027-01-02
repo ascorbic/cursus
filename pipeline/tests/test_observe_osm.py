@@ -12,6 +12,7 @@ from cursus_pipeline.observe_osm import (
     ROOF_MATERIALS,
     WALL_MATERIALS,
     attributes,
+    giving_way,
     is_proposed,
     observations,
     observe_task,
@@ -162,6 +163,10 @@ def test_proposed() -> None:
         ({"lane_markings": "no", "junction": "roundabout"},
          {"lane_markings": False, "roundabout": True}),
         ({"lane_markings": "yes"}, {}),
+        ({"width": "3.7 m"}, {"width": 3.7}),
+        ({"width": "12'6\""}, {}),
+        ({"overtaking": "no"}, {"centre_line": "double"}),
+        ({"overtaking": "yes"}, {}),
         ({"sidewalk": "both"}, {"sidewalk": "both"}),
         ({"sidewalk": "left"}, {"sidewalk": "left"}),
         ({"sidewalk": "no"}, {"sidewalk": "no"}),
@@ -174,6 +179,28 @@ def test_proposed() -> None:
 def test_what_a_road_is_like(tags: dict[str, str], expected: dict[str, object]) -> None:
     found = attributes("way", {"highway": "tertiary", **tags})
     assert found == {"value": "highway=tertiary", **expected}
+
+
+@pytest.mark.parametrize(
+    ("at", "direction", "expected"),
+    [
+        (1, "backward", {"mark_start": "double"}),
+        (3, "forward", {"mark_end": "double"}),
+        (3, None, {"mark_end": "double"}),
+        # It is for what comes up to the far end, which is too far away to be the junction.
+        (1, "forward", {}),
+        (2, None, {}),
+    ],
+)
+def test_which_end_of_a_road_gives_way(
+    at: int, direction: str | None, expected: dict[str, object]
+) -> None:
+    """Its nodes are at 0, 11, 111, 211 and 222 m along it, going north."""
+    places = [{"lat": 51.2 + metres / 111_200, "lon": -1.9} for metres in (0, 11, 111, 211, 222)]
+    way = {"nodes": [1, 2, 3, 4, 5], "geometry": places}
+    tags = {"highway": "give_way"} | ({"direction": direction} if direction else {})
+    elements = {f"node/{at + 1}": {"tags": tags}, "node/1": {"tags": {"highway": "crossing"}}}
+    assert giving_way(way, elements) == expected
 
 
 @pytest.mark.parametrize(
