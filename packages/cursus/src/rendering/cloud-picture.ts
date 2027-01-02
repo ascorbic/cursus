@@ -15,11 +15,7 @@ import {
 	type WebGPURenderer,
 } from "three/webgpu";
 import {
-	asin,
-	atan,
 	Break,
-	clamp,
-	cos,
 	exp,
 	float,
 	Fn,
@@ -29,7 +25,6 @@ import {
 	mix,
 	normalize,
 	screenCoordinate,
-	sin,
 	smoothstep,
 	texture,
 	texture3D,
@@ -44,9 +39,8 @@ import { type CloudShade, driftAfter } from "./cloud-shade.ts";
 
 /** How clouds are drawn: into a picture of the whole sky, a strip at a time. */
 export interface CloudTier {
-	/** Pixels round the sky, and up it. */
-	around: number;
-	up: number;
+	/** Pixels along a side of the picture. */
+	pixels: number;
 	/** Frames in which all of it is drawn again, each a whole number of pixels of it. */
 	strips: number;
 	/** Places along each ray at which the clouds are looked at. */
@@ -60,8 +54,6 @@ export interface SkyViewer {
 	height: number;
 }
 
-/** Rows of the picture are closer together near the horizon, where most clouds are. */
-const LOWER = 1.4;
 /** Height in the clouds that their picture is moved by, as the viewer and the wind move. */
 const MIDDLE = CLOUD_LAYER.base + 200;
 /** Metres moved since a picture was made beyond which a new one is drawn all at once. */
@@ -72,21 +64,21 @@ const LEAVING = 150;
 const FADES = 17_000;
 const FURTHEST = 60_000;
 
-/** Where in the picture a direction is, as a unit vector. */
+/**
+ * Where in the picture a direction is, of any length. The half of an octahedron above the
+ * horizon is opened out into a square, which needs no angles, and is as sharp all over.
+ */
 function pictured(direction: Node<"vec3">): Node<"vec2"> {
-	const round = atan(direction.x, direction.z.negate())
-		.div(2 * Math.PI)
-		.add(0.5);
-	const up = asin(clamp(direction.y, 0, 1)).div(Math.PI / 2);
-	return vec2(round, up.pow(1 / LOWER));
+	const { x, y, z } = direction;
+	const flat = direction.xz.div(x.abs().add(y.max(0)).add(z.abs()));
+	return vec2(flat.x.add(flat.y), flat.x.sub(flat.y)).mul(0.5).add(0.5);
 }
 
-/** The direction of a place in the picture. */
+/** The direction of a place in the picture, as a unit vector. */
 function directed(place: Node<"vec2">): Node<"vec3"> {
-	const round = place.x.sub(0.5).mul(2 * Math.PI);
-	const up = place.y.pow(LOWER).mul(Math.PI / 2);
-	const level = cos(up);
-	return vec3(sin(round).mul(level), sin(up), cos(round).mul(level).negate());
+	const x = place.x.add(place.y).sub(1);
+	const z = place.x.sub(place.y);
+	return normalize(vec3(x, float(1).sub(x.abs()).sub(z.abs()), z));
 }
 
 /**
@@ -179,12 +171,11 @@ export class CloudPicture {
 		this.#release();
 		this.#tier = tier;
 		if (!tier) return;
-		const { around, up, strips, steps } = tier;
+		const { pixels, strips, steps } = tier;
 		const options = { type: HalfFloatType, depthBuffer: false } as const;
-		this.#strip = new RenderTarget(around / strips, up, options);
+		this.#strip = new RenderTarget(pixels / strips, pixels, options);
 		this.#pictures = Array.from({ length: 3 }, () => {
-			const target = new RenderTarget(around, up, options);
-			target.texture.wrapS = RepeatWrapping;
+			const target = new RenderTarget(pixels, pixels, options);
 			return { target, from: { easting: 0, northing: 0, height: 0, seconds: 0 } };
 		});
 		const material = new NodeMaterial();
@@ -227,14 +218,14 @@ export class CloudPicture {
 	towards(direction: Node<"vec3">): Node<"vec4"> {
 		const [before, after] = [0, 1].map((n) => {
 			const moved = this.#moved[n]!;
-			const was = normalize(direction.mul(this.#over).add(moved.mul(direction.y)));
+			const was = direction.mul(this.#over).add(moved.mul(direction.y));
 			return this.#shown[n]!.sample(pictured(was)).level(float(0));
 		});
 		return mix(before!, after!, this.#blend).mul(this.#beneath);
 	}
 
 	#drawStrips(renderer: WebGPURenderer, now: SkyViewer & { seconds: number }, count: number): void {
-		const { strips, around } = this.#tier!;
+		const { strips, pixels } = this.#tier!;
 		const target = renderer.getRenderTarget();
 		const clear = renderer.autoClear;
 		renderer.autoClear = true;
@@ -252,7 +243,7 @@ export class CloudPicture {
 			this.#column.value = this.#done / strips;
 			renderer.setRenderTarget(this.#strip!);
 			this.#quad.render(renderer);
-			this.#onto.set((this.#done * around) / strips, 0);
+			this.#onto.set((this.#done * pixels) / strips, 0);
 			renderer.copyTextureToTexture(this.#strip!.texture, picture.target.texture, null, this.#onto);
 			if (++this.#done === strips) {
 				this.#done = 0;

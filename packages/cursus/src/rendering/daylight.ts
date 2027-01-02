@@ -1,6 +1,7 @@
 import {
 	ACESFilmicToneMapping,
 	Color,
+	type DepthTexture,
 	Group,
 	HemisphereLight,
 	type Mesh,
@@ -24,8 +25,9 @@ import { SunLightNode } from "three/addons/lights/SunLightNode.js";
 import { SunLightShadow } from "three/addons/lights/SunLightShadow.js";
 import { SunShadowNode } from "three/addons/lights/SunShadowNode.js";
 import { CloudShade } from "./cloud-shade.ts";
+import { FoliageMaterial } from "./foliage-light.ts";
 import { softEdges } from "./shadow-filters.ts";
-import { fitCascade, lightAxes, type ViewShape } from "./cascades.ts";
+import { type CascadeFit, fitCascade, lightAxes, type ViewShape } from "./cascades.ts";
 
 /**
  * Light on a bright afternoon in spring. Everything that is drawn is lit by these
@@ -38,8 +40,8 @@ export const DAYLIGHT = {
 	elevation: 35,
 	sun: { colour: [1, 0.9, 0.74], strength: 10.6 },
 	/** From straight above, and off the ground. */
-	sky: [1.2, 1.44, 1.8],
-	bounce: [0.8, 0.82, 0.42],
+	sky: [1.4, 1.68, 2.08],
+	bounce: [1, 1.03, 0.54],
 	/** What light of 1 is multiplied by before the tone curve. */
 	exposure: 1,
 } as const;
@@ -72,6 +74,12 @@ export const CASTS = (1 << LEAVES) | (1 << PICTURES);
 const CASTERS = 250;
 /** Share of the last map over which its shadows fade out, as `SunLightShadow` has it. */
 const FADE = 0.1;
+
+/**
+ * How much wider a map is than what it covers when it is drawn, where there are two: each is then
+ * drawn in every other frame, and the viewer moves and turns a little before its next turn.
+ */
+const SPARE = 1.05;
 
 /** Has a mesh take shadows, and cast them: into both sorts of map, or only into that near the viewer. */
 export function inSunlight(mesh: Mesh, where: "near" | "everywhere" = "everywhere"): void {
@@ -106,6 +114,11 @@ interface Internals {
 class SunShadow extends SunLightShadow {
 	readonly tier: ShadowTier;
 	readonly origin = { east: 0, north: 0 };
+	/** The map to be drawn next, and how each of them lies: `x`, `y` and `z` are from the lattice's origin. */
+	turn = 0;
+	/** Whether all the maps have been drawn. */
+	ready = false;
+	readonly #fits: (CascadeFit | undefined)[] = [];
 
 	constructor(tier: ShadowTier) {
 		super();
@@ -116,7 +129,7 @@ class SunShadow extends SunLightShadow {
 		this.bias = -0.00015;
 		this.normalBias = 0.04;
 		this.#own._viewportCount = tier.cascades.length;
-		this.#own._frameExtents.set(tier.cascades.length, 1);
+		this.#own._frameExtents.set(1, 1);
 		for (const [n, { leaves }] of tier.cascades.entries()) {
 			this.getCamera(n).layers.set(leaves ? LEAVES : PICTURES);
 		}
@@ -137,13 +150,26 @@ class SunShadow extends SunLightShadow {
 			forward: new Vector3(0, 0, -1).transformDirection(viewer.matrixWorld),
 			slope: Math.hypot(1 / across!, 1 / tall!),
 		};
-		// Kept clear around each map, so that soft edges are not read from the one beside it.
+		// Kept clear around each map, so that soft edges have something to be read from.
 		const margin = 3 / mapSize;
 		let from = 0;
 		for (const [n, { to }] of cascades.entries()) {
-			own._viewports[n]!.set(n + margin, margin, 1 - 2 * margin, 1 - 2 * margin);
+			own._viewports[n]!.set(margin, margin, 1 - 2 * margin, 1 - 2 * margin);
 			const pixels = mapSize * (1 - 2 * margin);
-			const { x, y, z, radius } = fitCascade(view, from, to, axes, this.origin, pixels);
+			// Where the scene's origin is along each of the light's axes, which its maps must not follow.
+			const along = (axis: Vector3) => axis.x * this.origin.east - axis.z * this.origin.north;
+			const shift = { x: along(axes.right), y: along(axes.up), z: along(axes.towards) };
+			if (n === this.turn || !this.ready) {
+				const spare = cascades.length > 1 ? SPARE : 1;
+				const fit = fitCascade(view, from, to, axes, this.origin, pixels, spare);
+				fit.x += shift.x;
+				fit.y += shift.y;
+				fit.z += shift.z;
+				this.#fits[n] = fit;
+			}
+			const fit = this.#fits[n]!;
+			const { radius } = fit;
+			const [x, y, z] = [fit.x - shift.x, fit.y - shift.y, fit.z - shift.z];
 			const camera = this.getCamera(n);
 			camera.position
 				.copy(axes.right)
@@ -171,14 +197,39 @@ class SunShadow extends SunLightShadow {
 
 /**
  * Draws the maps with as little going to and from memory as there can be, which is most
- * of what they cost: `SunShadowNode` clears them in a pass of its own, and has depths of 32 bits.
+ * of what they cost: `SunShadowNode` has them side by side in one texture, which has to be
+ * brought back for the second, clears that in a pass of its own, and has depths of 32 bits. With a
+ * texture for each, two maps also take turns, a frame each. Shadows move so little in that
+ * time that it does not show.
  */
 class SunShadowMaps extends SunShadowNode {
+	#targets: RenderTarget[] = [];
+	#looks = 0;
+
 	override setupRenderTarget(shadow: SunLightShadow, builder: NodeBuilder) {
-		const made = super.setupRenderTarget(shadow, builder);
-		// Light in parallel rays has depths that are even, so 16 bits are a centimetre or so.
-		made.depthTexture.type = UnsignedShortType;
-		return made;
+		const { cascades } = (shadow as SunShadow).tier;
+		this.#dropOthers();
+		const made = cascades.map(() => {
+			const each = super.setupRenderTarget(shadow, builder);
+			// Light in parallel rays has depths that are even, so 16 bits are a centimetre or so.
+			each.depthTexture.type = UnsignedShortType;
+			return each;
+		});
+		this.#targets = made.map(({ shadowMap }) => shadowMap as RenderTarget);
+		(shadow as SunShadow).ready = false;
+		return made[0]!;
+	}
+
+	/** `SunShadowNode` asks once for each map, from the furthest to the nearest, and always names the first. */
+	setupShadowFilter(builder: NodeBuilder, input: { depthTexture: DepthTexture }): Node {
+		const count = this.#targets.length;
+		const own = this.#targets[count - 1 - (this.#looks++ % count)]!.depthTexture!;
+		own.minFilter = input.depthTexture.minFilter;
+		own.magFilter = input.depthTexture.magFilter;
+		// The types leave it out.
+		const usual = (SunShadowNode.prototype as unknown as Pick<SunShadowMaps, "setupShadowFilter">)
+			.setupShadowFilter;
+		return usual.call(this, builder, { ...input, depthTexture: own });
 	}
 
 	override renderShadow(frame: NodeFrame): void {
@@ -188,34 +239,53 @@ class SunShadowMaps extends SunShadowNode {
 			camera: PerspectiveCamera;
 		};
 		const shadow = this.shadow as unknown as SunShadow;
-		const target = (this as unknown as { shadowMap: RenderTarget }).shadowMap;
-		const { mapSize, cascades } = shadow.tier;
 		shadow.updateMatrices(this.light as unknown as SunLight, camera);
-		for (const n of cascades.keys()) {
+		renderer.autoClear = true;
+		for (const [n, target] of this.#targets.entries()) {
+			if (n !== shadow.turn && shadow.ready) continue;
 			const { x, y, z, w } = shadow.getViewport(n);
-			const size = mapSize;
+			const size = shadow.tier.mapSize;
 			target.viewport.set(size * x, size * (1 - y - w), size * z, size * w);
-			// The first clears them all.
-			renderer.autoClear = n === 0;
+			renderer.setRenderTarget(target);
 			renderer.render(scene, shadow.getCamera(n));
 		}
+		shadow.ready = true;
+		shadow.turn = (shadow.turn + 1) % this.#targets.length;
+	}
+
+	override dispose(): void {
+		this.#dropOthers();
+		super.dispose();
+	}
+
+	/** The first is the node's own, and goes with it. */
+	#dropOthers(): void {
+		for (const target of this.#targets.slice(1)) target.dispose();
+		this.#targets = [];
 	}
 }
 
+/** About what the shadows of leaves take off a crown as a whole, for a tier that has none of them. */
+const AMONG_LEAVES = 0.55;
+
 /** The sun's light, less what the clouds over a place take of it. */
 class CloudedSunNode extends SunLightNode {
-	override setupDirect() {
+	override setupDirect(builder?: NodeBuilder) {
 		const direct = super.setupDirect() as {
 			lightDirection: Node<"vec3">;
 			lightColor: Node<"vec3">;
 		};
-		const { clouds } = (this as unknown as { light: CloudedSun }).light;
-		return { ...direct, lightColor: direct.lightColor.mul(clouds.sunlight(positionWorld)) };
+		const { clouds, amongLeaves } = (this as unknown as { light: CloudedSun }).light;
+		const sunlight = direct.lightColor.mul(clouds.sunlight(positionWorld));
+		const isLeaves = builder?.material instanceof FoliageMaterial;
+		return { ...direct, lightColor: isLeaves ? sunlight.mul(amongLeaves) : sunlight };
 	}
 }
 
 class CloudedSun extends SunLight {
 	readonly clouds: CloudShade;
+	/** Share of the sun that gets to a leaf past others, where no shadow map has leaves to say so. */
+	amongLeaves = 1;
 
 	constructor(colour: Color, strength: number, clouds: CloudShade) {
 		super(colour, strength);
@@ -275,6 +345,7 @@ export class Daylight {
 		const sun = new CloudedSun(new Color(...colour), strength, this.clouds);
 		sun.position.copy(this.towardsSun.value);
 		sun.castShadow = tier !== undefined;
+		if (tier && !tier.cascades.some(({ leaves }) => leaves)) sun.amongLeaves = AMONG_LEAVES;
 		this.#shadow = tier && new SunShadow(tier);
 		if (this.#shadow) {
 			sun.shadow = this.#shadow;

@@ -352,9 +352,14 @@ async function start(): Promise<void> {
 	function frame(time: number): void {
 		const began = performance.now();
 		guard.run(() => advance(time));
-		guard.run(() => gpu.around(() => renderer.render(scene, camera)), resetRenderer);
+		guard.run(() => gpu.around(draw), resetRenderer);
 		guard.run(() => afterDrawing(time));
 		work = work * 0.95 + (performance.now() - began) * 0.05;
+	}
+
+	function draw(): void {
+		sky.update(renderer, camera, terrain);
+		renderer.render(scene, camera);
 	}
 
 	function advance(time: number): void {
@@ -394,10 +399,8 @@ async function start(): Promise<void> {
 		guard.run(() => detail.update(eye, seconds, camera));
 		guard.run(() => backdrop?.update());
 		streamer.endFrame();
-		guard.run(() => {
-			sky.setLevel(detail.level);
-			sky.update(renderer, camera, terrain, seconds);
-		});
+		sky.setLevel(detail.level);
+		sky.blow(seconds);
 	}
 
 	function afterDrawing(time: number): void {

@@ -10,7 +10,6 @@ import {
 } from "three/webgpu";
 import {
 	attribute,
-	cameraPosition,
 	color,
 	float,
 	luminance,
@@ -72,7 +71,7 @@ export class BackdropRenderer {
 		const colour = ground ?? (manifest.version === 0 ? GRASS : FARMLAND);
 		const { spacing } = grid;
 		const middle = [((grid.width - 1) * spacing) / 2, ((grid.height - 1) * spacing) / 2] as const;
-		this.#material = backdropMaterial(new Color(colour), fadesInto(sky), middle);
+		this.#material = backdropMaterial(new Color(colour), fadesInto(sky, terrain), middle);
 		this.object.name = "backdrop";
 		let triangles = 0;
 		for (const { positions, normals, index } of data.sides) {
@@ -101,8 +100,8 @@ export class BackdropRenderer {
 	}
 }
 
-function fadesInto(sky: ColorRepresentation | Sky): Node<"vec3"> {
-	if (sky instanceof Sky) return sky.horizon(positionWorld.sub(cameraPosition));
+function fadesInto(sky: ColorRepresentation | Sky, terrain: TerrainRenderer): Node<"vec3"> {
+	if (sky instanceof Sky) return sky.horizon(positionWorld.sub(terrain.viewer));
 	const { r, g, b } = new Color(sky);
 	return vec3(r, g, b);
 }

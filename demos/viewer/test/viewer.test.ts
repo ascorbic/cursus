@@ -91,6 +91,25 @@ describe("readSettings", () => {
 	});
 });
 
+describe("settings of the sky", () => {
+	const read = (query: string) => readSettings(`http://x/${query}`);
+
+	it("has fair weather unless another cover is named", () => {
+		expect(read("").clouds).toBe("fair");
+		expect(read("?clouds=clear").clouds).toBe("clear");
+		expect(read("?clouds=cloudy").clouds).toBe("cloudy");
+		expect(read("?clouds=stormy").clouds).toBe("fair");
+	});
+
+	it("leaves haze to the sky unless a density is given", () => {
+		expect(read("").fog).toBeUndefined();
+		expect(read("?fog=thick").fog).toBeUndefined();
+		expect(read("?fog=0").fog).toBe(0);
+		expect(read("?fog=-1").fog).toBe(0);
+		expect(read("?fog=0.0002").fog).toBe(0.0002);
+	});
+});
+
 describe("choosing the world", () => {
 	const worldOf = (query: string) => new URL(readSettings(`http://x/${query}`).world).pathname;
 

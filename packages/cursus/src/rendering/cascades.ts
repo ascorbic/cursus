@@ -51,7 +51,8 @@ export function sliceBall(
 /**
  * Fits a shadow map of `pixels` a side to a slice of a view. The scene's origin
  * moves along with the viewer, so the pixels are kept in step with the lattice:
- * `origin` is where the scene's origin is on that, in metres east and north.
+ * `origin` is where the scene's origin is on that, in metres east and north. `spare`
+ * is how many times wider than it has to be the map is.
  */
 export function fitCascade(
 	view: ViewShape,
@@ -60,10 +61,11 @@ export function fitCascade(
 	{ right, up, towards }: LightAxes,
 	origin: { east: number; north: number },
 	pixels: number,
+	spare = 1,
 ): CascadeFit {
 	const ball = sliceBall(view.slope, from, to);
 	// Moving it by half a pixel must not leave out a corner of the view.
-	const radius = ball.radius / (1 - 1 / pixels);
+	const radius = (ball.radius * spare) / (1 - 1 / pixels);
 	const middle = view.eye.clone().addScaledVector(view.forward, ball.depth);
 	const pixel = (2 * radius) / pixels;
 	const along = (axis: Vector3) => {

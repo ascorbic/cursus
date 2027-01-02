@@ -14,15 +14,17 @@ import {
 	type WebGPURenderer,
 } from "three/webgpu";
 import {
-	cameraPosition,
 	exp,
 	float,
+	Fn,
+	If,
 	interleavedGradientNoise,
 	mix,
 	normalize,
 	output,
 	positionGeometry,
 	positionWorld,
+	renderGroup,
 	screenCoordinate,
 	smoothstep,
 	sqrt,
@@ -42,12 +44,15 @@ import { buildSkyTable, SKY_TABLE } from "./sky-colours.ts";
 
 /** Clouds with volume for each level. With detail off there is a flat layer of them. */
 export const CLOUD_TIERS: Readonly<Record<Exclude<DetailLevel, "off">, CloudTier>> = {
-	low: { around: 1536, up: 320, strips: 32, steps: 48 },
-	high: { around: 3072, up: 640, strips: 48, steps: 88 },
+	low: { pixels: 768, strips: 32, steps: 48 },
+	high: { pixels: 1408, strips: 44, steps: 88 },
 };
 
 /** Sine of the elevation below which the sky has one colour, which haze has too, so that no line shows. */
 const HORIZON = 0.015;
+
+/** How the light of the thinnest haze differs from that of the thickest. */
+const THIN = vec3(-0.34, -0.12, 0.1);
 
 const shares = (light: readonly number[], by: number) =>
 	light.map((each) => each * by) as unknown as readonly [number, number, number];
@@ -63,7 +68,7 @@ export interface SkyOptions {
 /**
  * The sky, its clouds, and the haze that far land fades into, all for where `Daylight` has
  * the sun. Add `object` to the scene, and give the scene `haze` as its `fogNode`. Then call
- * `update` in every frame, after that of the terrain and before drawing.
+ * `blow` and `update` in every frame, after the terrain's own update and before drawing.
  */
 export class Sky {
 	readonly object: Mesh;
@@ -72,7 +77,9 @@ export class Sky {
 	/** Seconds for which the wind has blown. Clouds are in the same places at the same time. */
 	seconds = 0;
 	readonly #light: Daylight;
-	readonly #density = uniform(0);
+	/** Where the viewer is in the scene: three.js's own is the sun's while shadows are drawn. */
+	readonly #viewer = uniform(new Vector3()).setGroup(renderGroup);
+	readonly #density = uniform(0).setGroup(renderGroup);
 	readonly #table: DataTexture;
 	readonly #sun = new Vector3();
 	readonly #picture: CloudPicture;
@@ -90,13 +97,24 @@ export class Sky {
 		this.#picture = new CloudPicture(light.clouds, {
 			towardsSun: light.towardsSun,
 			sun: shares(colour, strength / Math.PI),
-			sky: shares(DAYLIGHT.sky, 0.4),
+			sky: shares(DAYLIGHT.sky, 0.34),
 			land: shares([1, 1.03, 1.2], 0.3),
 		});
 		this.#followSun();
 
-		const from = normalize(positionWorld.sub(cameraPosition));
-		this.haze = vec4(mix(this.horizon(from), output.rgb, throughHaze(this.#density)), output.a);
+		this.haze = Fn(() => {
+			const seen = output.toVar();
+			const from = positionWorld.sub(this.#viewer).toVar();
+			const away = from.length().toVar();
+			// What is close is most of what there is to draw, leaf upon leaf, and has none to work out.
+			If(away.greaterThan(HAZE.from), () => {
+				const left = throughHaze(this.#density, from, away, this.#viewer.y);
+				// A little of it is bluer than a great deal, which has the colour of the horizon.
+				const light = this.horizon(from).mul(left.mul(THIN).add(1));
+				seen.rgb.assign(mix(light, seen.rgb, left));
+			});
+			return seen;
+		})();
 
 		const material = new NodeMaterial();
 		material.name = "sky";
@@ -134,19 +152,23 @@ export class Sky {
 		material.needsUpdate = true;
 	}
 
+	/** Lets the wind blow for some seconds. */
+	blow(seconds: number): void {
+		this.seconds += seconds;
+	}
+
 	/**
-	 * Lets the wind blow for some seconds, and draws the next part of the clouds. `origin` is the
-	 * terrain, which says where the scene's origin is.
+	 * Draws the next part of the clouds, and puts their shadows where they belong. `origin` is
+	 * the terrain, which says where the scene's origin is.
 	 */
 	update(
 		renderer: WebGPURenderer,
 		camera: PerspectiveCamera,
 		origin: { originEast: number; originNorth: number },
-		seconds: number,
 	): void {
-		this.seconds += seconds;
 		this.#followSun();
 		const { x, y, z } = camera.position;
+		this.#viewer.value.copy(camera.position);
 		this.object.position.copy(camera.position);
 		this.object.scale.setScalar(camera.far * 0.9);
 		const { originEast: east, originNorth: north } = origin;
@@ -199,9 +221,9 @@ export class Sky {
 
 	/** Clouds as a layer without thickness, as light and as how much it hides. */
 	#flat(direction: Node<"vec3">): Node<"vec4"> {
-		const over = float(CLOUD_LAYER.base).sub(cameraPosition.y);
+		const over = float(CLOUD_LAYER.base).sub(this.#viewer.y);
 		const away = over.max(1).div(direction.y.max(0.005));
-		const at = cameraPosition.xz.add(direction.xz.mul(away));
+		const at = this.#viewer.xz.add(direction.xz.mul(away));
 		const clouds = this.#light.clouds;
 		const thick = texture(clouds.texture, clouds.place(at)).level(float(0)).r;
 		const { colour, strength } = DAYLIGHT.sun;

@@ -1,15 +1,17 @@
 import type { Node } from "three/webgpu";
-import { cameraPosition, exp, float, positionWorld, step, vec3 } from "three/tsl";
+import { exp, float, step, vec3 } from "three/tsl";
 
 /** Haze lies thickest over the ground, and thins with height. */
 export const HAZE = {
+	/** Metres from the viewer at which it begins. */
+	from: 100,
 	/** Metres above datum at which it has the density that is asked for, and in which it thins to a third. */
 	level: 100,
 	thins: 700,
 	/** How much more it does to blue light than to red, which is why far land is blue. */
 	tint: [0.62, 1, 1.65],
-	/** Density by default, per metre: a clear day in spring, when one sees some 50 km. */
-	density: 0.000075,
+	/** Density by default, per metre: a clear day in spring, when one sees some 40 km. */
+	density: 0.0001,
 } as const;
 
 /**
@@ -19,19 +21,28 @@ export const HAZE = {
 export function hazeBetween(density: number, from: number, to: number, distance: number): number {
 	const rise = (to - from) / HAZE.thins;
 	const part = Math.abs(rise) < 1e-3 ? 1 - rise / 2 : (1 - Math.exp(-rise)) / rise;
-	return density * distance * Math.exp((HAZE.level - from) / HAZE.thins) * part;
+	return (
+		density * Math.max(0, distance - HAZE.from) * Math.exp((HAZE.level - from) / HAZE.thins) * part
+	);
 }
 
-/** Share of light in each colour that haze leaves of what is being drawn, as `hazeBetween` has it. */
-export function throughHaze(density: Node<"float">): Node<"vec3"> {
-	const away = positionWorld.sub(cameraPosition);
-	const rise = away.y.div(HAZE.thins);
+/**
+ * Share of light in each colour that haze leaves of what is being drawn, as `hazeBetween` has
+ * it. `from` goes there from a viewer at a height, and is `away` metres long.
+ */
+export function throughHaze(
+	density: Node<"float">,
+	from: Node<"vec3">,
+	away: Node<"float">,
+	height: Node<"float">,
+): Node<"vec3"> {
+	const rise = from.y.div(HAZE.thins);
 	// Never quite level, so that it can be divided by.
-	const safe = rise.abs().max(0.001).mul(step(0, rise).mul(2).sub(1));
+	const safe = rise.abs().max(0.001).mul(step(0, rise).mul(2).sub(1)).toVar();
 	const part = exp(safe.negate()).oneMinus().div(safe);
 	const depth = density
-		.mul(away.length())
-		.mul(exp(float(HAZE.level).sub(cameraPosition.y).div(HAZE.thins)))
+		.mul(away.sub(HAZE.from))
+		.mul(exp(float(HAZE.level).sub(height).div(HAZE.thins)))
 		.mul(part);
 	return exp(depth.negate().mul(vec3(...HAZE.tint)));
 }
