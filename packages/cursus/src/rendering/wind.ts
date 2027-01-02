@@ -19,6 +19,15 @@ export function gustAt(at: Node<"vec3">, origin: Node<"vec2">, own: Node<"float"
 
 /** Metres between gusts, and metres a second that they travel. */
 const GUSTS = { apart: 74, speed: 9 } as const;
+/** Waves of gusts east and north across `gustFront`'s wrap, which say which way the wind blows. */
+const FRONT = [19, 7] as const;
+
+/** Where the wind blows to, as a unit vector, and metres a second. Gusts and clouds both go by it. */
+export const WIND = {
+	east: FRONT[0] / Math.hypot(...FRONT),
+	north: FRONT[1] / Math.hypot(...FRONT),
+	speed: GUSTS.speed,
+} as const;
 
 /**
  * How much of a gust is passing over a place now, 0 to 1, as `gustAt` has places.
@@ -37,6 +46,6 @@ export function gustFront(at: Node<"vec3">, origin: Node<"vec2">): Node<"float">
 	const ragged = sin(turns(-14, 31))
 		.mul(0.9)
 		.add(sin(turns(43, 52)).mul(0.5));
-	const along = turns(19, 7).sub(time.mul((2 * Math.PI * GUSTS.speed) / GUSTS.apart));
+	const along = turns(...FRONT).sub(time.mul((2 * Math.PI * GUSTS.speed) / GUSTS.apart));
 	return smoothstep(0.1, 1, sin(along.add(ragged)));
 }

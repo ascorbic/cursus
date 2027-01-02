@@ -1,0 +1,216 @@
+/**
+ * Where there are clouds, and how thick: fair-weather cumulus with flat bases, all at
+ * one height. What is seen in the sky and what shades the land are both made from this,
+ * so that they agree. It repeats, and the wind carries all of it along.
+ */
+
+/** How much of the sky has clouds. */
+export type CloudCover = "clear" | "fair" | "cloudy";
+
+export const CLOUD_LAYER = {
+	/** Metres above datum of the bases, and the greatest thickness there can be. */
+	base: 1200,
+	depth: 800,
+	/** Metres after which the field repeats, and its samples along a side. */
+	across: 20_480,
+	samples: 512,
+	/** Metres of cloud that take away all but a third of the sunlight. */
+	thinning: 110,
+} as const;
+
+interface Sort {
+	/** Clouds along a side of the field, each somewhere in a square of its own. */
+	along: number;
+	/** Share of the squares that have one. */
+	share: number;
+	/** Metres from the middle to the edge, of the smallest and the largest. */
+	radius: readonly [number, number];
+	/** Thickness of a cloud as a share of how wide it is. */
+	tall: number;
+}
+
+/** A few large ones, and more that are small. */
+const SORTS: Readonly<Record<CloudCover, readonly Sort[]>> = {
+	clear: [],
+	fair: [
+		{ along: 8, share: 0.9, radius: [650, 1350], tall: 0.36 },
+		{ along: 15, share: 0.5, radius: [200, 560], tall: 0.5 },
+	],
+	cloudy: [
+		{ along: 11, share: 0.95, radius: [800, 1350], tall: 0.27 },
+		{ along: 18, share: 0.6, radius: [220, 600], tall: 0.4 },
+	],
+};
+
+/** Numbers from 0 to 1 that are the same every time. */
+export function repeatable(seed: number): () => number {
+	let state = seed >>> 0;
+	return () => {
+		state = (state + 0x6d2b79f5) >>> 0;
+		let mixed = Math.imul(state ^ (state >>> 15), state | 1);
+		mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+		return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+	};
+}
+
+const { samples: SAMPLES, across: ACROSS, depth: DEPTH } = CLOUD_LAYER;
+const METRES = ACROSS / SAMPLES;
+/** `SAMPLES` is a power of 2. */
+const wrap = (sample: number) => sample & (SAMPLES - 1);
+
+/**
+ * How thick the clouds are, as shares of `CLOUD_LAYER.depth`: rows from south to north, each
+ * from west to east. Each cloud is a heap of domes.
+ */
+export function buildCloudField(cover: CloudCover): Float32Array<ArrayBuffer> {
+	const field = new Float32Array(SAMPLES * SAMPLES);
+	const random = repeatable(20_270_501);
+	const between = (from: number, to: number) => from + (to - from) * random();
+	const dome = (east: number, north: number, radius: number, top: number) => {
+		const [x, y, r] = [east / METRES, north / METRES, radius / METRES];
+		for (let row = Math.ceil(y - r); row <= y + r; row++) {
+			for (let column = Math.ceil(x - r); column <= x + r; column++) {
+				const away = ((column - x) ** 2 + (row - y) ** 2) / (r * r);
+				if (away >= 1) continue;
+				const at = wrap(row) * SAMPLES + wrap(column);
+				field[at] = Math.max(field[at]!, top * Math.sqrt(1 - away));
+			}
+		}
+	};
+	for (const { along, share, radius, tall } of SORTS[cover]) {
+		const square = ACROSS / along;
+		for (let n = 0; n < along * along; n++) {
+			const east = ((n % along) + between(0.1, 0.9)) * square;
+			const north = (Math.floor(n / along) + between(0.1, 0.9)) * square;
+			// Small ones are more usual than large ones.
+			const size = radius[0] + (radius[1] - radius[0]) * random() ** 1.7;
+			const there = random() < share;
+			const turned = random() * Math.PI;
+			const long = between(1, 1.7);
+			const domes = Math.round(between(7, 12));
+			for (let each = 0; each < domes; each++) {
+				const around = random() * 2 * Math.PI;
+				const out = each === 0 ? 0 : Math.sqrt(random()) * 0.75;
+				const own = size * (each === 0 ? 0.62 : between(0.24, 0.5));
+				const [a, b] = [Math.cos(around) * out * long, Math.sin(around) * out];
+				const top = (2 * size * tall * (1 - 0.55 * out) * between(0.75, 1.1)) / DEPTH;
+				if (!there) continue;
+				dome(
+					east + size * (a * Math.cos(turned) - b * Math.sin(turned)),
+					north + size * (a * Math.sin(turned) + b * Math.cos(turned)),
+					own,
+					Math.min(0.95, top),
+				);
+			}
+		}
+	}
+	return field;
+}
+
+/** The field at a place in metres, blended between its samples as the GPU does. */
+export function sampleField(field: Float32Array, east: number, north: number): number {
+	const [x, y] = [east / METRES, north / METRES];
+	const [column, row] = [Math.floor(x), Math.floor(y)];
+	const [right, up] = [x - column, y - row];
+	const at = (c: number, r: number) => field[wrap(row + r) * SAMPLES + wrap(column + c)]!;
+	const low = at(0, 0) * (1 - right) + at(1, 0) * right;
+	const high = at(0, 1) * (1 - right) + at(1, 1) * right;
+	return low * (1 - up) + high * up;
+}
+
+/**
+ * Metres east and north by which the sun's rays move for each metre up, for a unit vector towards
+ * it as the scene has it. A sun that is almost down is taken to be a little higher, as its
+ * rays would otherwise cross the whole field.
+ */
+export function slantOf(sun: { x: number; y: number; z: number }): [number, number] {
+	const up = Math.max(0.1, sun.y);
+	return [sun.x / up, -sun.z / up];
+}
+
+/**
+ * How much of the sun's light is lost, 0 to 1, by a ray that enters the clouds' bases
+ * at each sample on its way to the sun.
+ */
+export function buildCloudShade(field: Float32Array, slant: readonly [number, number]) {
+	const shade = new Float32Array(SAMPLES * SAMPLES);
+	const steps = 10;
+	const rise = DEPTH / steps;
+	const length = rise * Math.hypot(slant[0], slant[1], 1);
+	for (let step = 0; step < steps; step++) {
+		const height = (step + 0.5) * rise;
+		const c = Math.round((slant[0] * height) / METRES);
+		const r = Math.round((slant[1] * height) / METRES);
+		for (let row = 0; row < SAMPLES; row++) {
+			const from = wrap(row + r) * SAMPLES;
+			for (let column = 0; column < SAMPLES; column++) {
+				const over = (field[from + wrap(column + c)]! * DEPTH - height) / rise + 0.5;
+				if (over > 0) shade[row * SAMPLES + column]! += Math.min(1, over);
+			}
+		}
+	}
+	for (let n = 0; n < shade.length; n++) {
+		shade[n] = 1 - Math.exp((-shade[n]! * length) / CLOUD_LAYER.thinning);
+	}
+	// The sun is half a degree wide and clouds have ragged edges, so their shadows are soft.
+	return softened(softened(shade));
+}
+
+/** Each sample blended with those beside it. */
+function softened(field: Float32Array): Float32Array {
+	const pass = (from: Float32Array, across: number, up: number) => {
+		const to = new Float32Array(from.length);
+		for (let row = 0; row < SAMPLES; row++) {
+			for (let column = 0; column < SAMPLES; column++) {
+				const before = from[wrap(row - up) * SAMPLES + wrap(column - across)]!;
+				const after = from[wrap(row + up) * SAMPLES + wrap(column + across)]!;
+				const at = row * SAMPLES + column;
+				to[at] = (before + 2 * from[at]! + after) / 4;
+			}
+		}
+		return to;
+	};
+	return pass(pass(field, 1, 0), 0, 1);
+}
+
+/** Share of a field where there is any cloud. */
+export function coverOf(field: Float32Array): number {
+	return field.reduce((count, each) => count + (each > 0.02 ? 1 : 0), 0) / field.length;
+}
+
+/** Samples along a side of the billows, and metres after which they repeat. */
+export const BILLOWS = { samples: 48, across: ACROSS / 27 } as const;
+
+/** Lumps in clouds in three dimensions, 0 to 255, which repeat: rounded, with creases between them. */
+export function buildBillows(): Uint8Array<ArrayBuffer> {
+	const { samples } = BILLOWS;
+	const sum = new Float32Array(samples ** 3);
+	const random = repeatable(77);
+	const around = (sample: number) => (sample + samples) % samples;
+	for (const [cells, weight] of [
+		[4, 0.62],
+		[9, 0.38],
+	] as const) {
+		// How close each sample is to the nearest of some points, one in each cell.
+		const size = samples / cells;
+		const close = new Float32Array(samples ** 3);
+		for (let cell = 0; cell < cells ** 3; cell++) {
+			const x = ((cell % cells) + random()) * size;
+			const y = ((Math.floor(cell / cells) % cells) + random()) * size;
+			const z = (Math.floor(cell / cells ** 2) + random()) * size;
+			for (let k = Math.ceil(z - size); k <= z + size; k++) {
+				for (let j = Math.ceil(y - size); j <= y + size; j++) {
+					const row = (around(k) * samples + around(j)) * samples;
+					const off = (k - z) ** 2 + (j - y) ** 2;
+					for (let i = Math.ceil(x - size); i <= x + size; i++) {
+						const near = 1 - Math.sqrt(off + (i - x) ** 2) / size;
+						const at = row + around(i);
+						if (near > close[at]!) close[at] = near;
+					}
+				}
+			}
+		}
+		for (let at = 0; at < sum.length; at++) sum[at]! += weight * close[at]!;
+	}
+	return Uint8Array.from(sum, (each) => Math.round(255 * Math.min(1, each * 1.25)));
+}

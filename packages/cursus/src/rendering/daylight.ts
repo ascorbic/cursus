@@ -18,11 +18,12 @@ import {
 	type Vector4,
 	type WebGPURenderer,
 } from "three/webgpu";
-import { positionView, smoothstep, uniform } from "three/tsl";
+import { positionView, positionWorld, smoothstep, uniform } from "three/tsl";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { SunLightNode } from "three/addons/lights/SunLightNode.js";
 import { SunLightShadow } from "three/addons/lights/SunLightShadow.js";
 import { SunShadowNode } from "three/addons/lights/SunShadowNode.js";
+import { CloudShade } from "./cloud-shade.ts";
 import { softEdges } from "./shadow-filters.ts";
 import { fitCascade, lightAxes, type ViewShape } from "./cascades.ts";
 
@@ -201,6 +202,27 @@ class SunShadowMaps extends SunShadowNode {
 	}
 }
 
+/** The sun's light, less what the clouds over a place take of it. */
+class CloudedSunNode extends SunLightNode {
+	override setupDirect() {
+		const direct = super.setupDirect() as {
+			lightDirection: Node<"vec3">;
+			lightColor: Node<"vec3">;
+		};
+		const { clouds } = (this as unknown as { light: CloudedSun }).light;
+		return { ...direct, lightColor: direct.lightColor.mul(clouds.sunlight(positionWorld)) };
+	}
+}
+
+class CloudedSun extends SunLight {
+	readonly clouds: CloudShade;
+
+	constructor(colour: Color, strength: number, clouds: CloudShade) {
+		super(colour, strength);
+		this.clouds = clouds;
+	}
+}
+
 /**
  * The sun, the light of the sky and what the ground throws back, and the sun's
  * shadows. Add `object` to the scene, have `prepare` set up the renderer, and call
@@ -213,11 +235,13 @@ export class Daylight {
 	readonly towardsSun = uniform(new Vector3());
 	/** Metres from the viewer over which shadows fade out. Both are 0 when there are none. */
 	readonly #fade = uniform(new Vector2());
-	#sun = new SunLight();
+	/** The clouds that the sun shines through. There are none until they are given a cover, as `Sky` does. */
+	readonly clouds = new CloudShade();
+	#sun = new CloudedSun(new Color(), 0, this.clouds);
 	#shadow: SunShadow | undefined;
 
 	constructor() {
-		SunLight.registerNode(SunLightNode);
+		CloudedSun.registerNode(CloudedSunNode);
 		this.object.name = "daylight";
 		const sky = new HemisphereLight(new Color(...DAYLIGHT.sky), new Color(...DAYLIGHT.bounce), 1);
 		this.object.add(sky);
@@ -239,6 +263,7 @@ export class Daylight {
 		const towards = this.towardsSun.value;
 		towards.set(Math.sin(around) * level, Math.sin(up), -Math.cos(around) * level);
 		this.#sun.position.copy(towards);
+		this.clouds.setSun(towards);
 	}
 
 	/** What shadows there are, if any. Materials are compiled again, so it can hold up a frame. */
@@ -247,7 +272,7 @@ export class Daylight {
 		this.object.remove(this.#sun);
 		this.#sun.dispose();
 		const { colour, strength } = DAYLIGHT.sun;
-		const sun = new SunLight(new Color(...colour), strength);
+		const sun = new CloudedSun(new Color(...colour), strength, this.clouds);
 		sun.position.copy(this.towardsSun.value);
 		sun.castShadow = tier !== undefined;
 		this.#shadow = tier && new SunShadow(tier);
@@ -304,6 +329,7 @@ export class Daylight {
 	}
 
 	dispose(): void {
+		this.clouds.dispose();
 		this.#sun.dispose();
 	}
 }

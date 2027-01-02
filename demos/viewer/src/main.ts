@@ -5,6 +5,7 @@ import {
 	CloseDetail,
 	Daylight,
 	FeatureRenderer,
+	Sky,
 	TerrainRenderer,
 } from "@ascorbic/cursus/rendering";
 import {
@@ -24,7 +25,6 @@ import { GpuTime } from "./gpu-time.ts";
 import { bindKeyboardAndMouse } from "./keyboard-mouse.ts";
 import { compactReadout, detailLine, Panels, watchScreenSize } from "./panels.ts";
 import { readSettings } from "./settings.ts";
-import { addSky, HORIZON } from "./sky.ts";
 import { startingPlace } from "./starting-place.ts";
 import { bindTouch, hasTouch } from "./touch-controls.ts";
 import { readWalk, topSpeed } from "./walking.ts";
@@ -116,13 +116,19 @@ async function start(): Promise<void> {
 	scene.add(terrain.object);
 	if (standing) scene.add(standing.object);
 	scene.add(detail.object, daylight.object);
-	const setHaze = addSky(scene, daylight, settings.fog);
+	const sky = new Sky({
+		light: daylight,
+		cover: settings.clouds,
+		...(settings.fog !== undefined && { haze: settings.fog }),
+	});
+	scene.add(sky.object);
+	if (settings.fog !== 0) scene.fogNode = sky.haze;
 	let backdrop: BackdropRenderer | undefined;
 	// Nothing waits for it: the land beyond the edge only adds to the view.
 	loadBackdrop(world, jobs).then(
 		(data) => {
 			if (!data) return;
-			backdrop = new BackdropRenderer({ world, data, terrain, sky: HORIZON });
+			backdrop = new BackdropRenderer({ world, data, terrain, sky });
 			scene.add(backdrop.object);
 		},
 		(error: unknown) => console.error("Could not load the land beyond the edge", error),
@@ -388,7 +394,10 @@ async function start(): Promise<void> {
 		guard.run(() => detail.update(eye, seconds, camera));
 		guard.run(() => backdrop?.update());
 		streamer.endFrame();
-		setHaze(eye.height);
+		guard.run(() => {
+			sky.setLevel(detail.level);
+			sky.update(renderer, camera, terrain, seconds);
+		});
 	}
 
 	function afterDrawing(time: number): void {
@@ -440,6 +449,7 @@ async function start(): Promise<void> {
 			standing,
 			detail,
 			daylight,
+			sky,
 			scene,
 			explorer,
 			camera,

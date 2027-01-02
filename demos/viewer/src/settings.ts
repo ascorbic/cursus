@@ -1,4 +1,4 @@
-import type { DetailLevel } from "@ascorbic/cursus/rendering";
+import type { CloudCover, DetailLevel } from "@ascorbic/cursus/rendering";
 import { WORLD_PATH } from "./world-path.ts";
 
 export interface Settings {
@@ -17,8 +17,10 @@ export interface Settings {
 	speed: number;
 	/** Starts running forwards at once, for measuring. */
 	autowalk: boolean;
-	/** Fog density per metre near the ground; 0 for none. */
-	fog: number;
+	/** Density of haze per metre near the ground, or 0 for none; the sky's own if not given. */
+	fog: number | undefined;
+	/** How much cloud there is. */
+	clouds: CloudCover;
 	/** Highest ratio of drawn to CSS pixels. */
 	pixelRatio: number;
 	/** How much is drawn close up; chosen to suit the device if not given. */
@@ -48,6 +50,8 @@ export function readSettings(pageUrl: string): Settings {
 		return text !== null && NAME.test(text) ? text : WORLD[part];
 	};
 	const detail = query.get("detail");
+	const clouds = query.get("clouds");
+	const fog = number("fog");
 	const pointer = `${WORLD_PATH}current/${name("game")}/${name("style")}/${name("reconstruction")}.json`;
 	return {
 		world: new URL(query.get("world") ?? pointer, page).href,
@@ -58,7 +62,8 @@ export function readSettings(pageUrl: string): Settings {
 		bearing: number("bearing") ?? 0,
 		speed: Math.max(0.1, number("speed") ?? 1),
 		autowalk: flag("autowalk"),
-		fog: Math.max(0, number("fog") ?? 0.00022),
+		fog: fog === undefined ? undefined : Math.max(0, fog),
+		clouds: clouds === "clear" || clouds === "cloudy" ? clouds : "fair",
 		pixelRatio: Math.max(0.25, number("pixelratio") ?? 1.5),
 		detail: detail === "off" || detail === "low" || detail === "high" ? detail : undefined,
 		gpu: flag("gpu"),

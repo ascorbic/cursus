@@ -6,15 +6,18 @@ import {
 	Group,
 	Mesh,
 	MeshLambertNodeMaterial,
+	type Node,
 } from "three/webgpu";
 import {
 	attribute,
+	cameraPosition,
 	color,
 	float,
 	luminance,
 	mix,
 	output,
 	positionGeometry,
+	positionWorld,
 	transformNormalToView,
 	varying,
 	vec2,
@@ -24,6 +27,7 @@ import {
 import type { World } from "../data/world.ts";
 import type { BackdropMeshData } from "../streaming/backdrop-mesh.ts";
 import { mottled } from "./material.ts";
+import { Sky } from "./sky.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 
 export interface BackdropRendererOptions {
@@ -32,8 +36,8 @@ export interface BackdropRendererOptions {
 	data: BackdropMeshData;
 	/** Draws the same world, and decides where the scene's origin is. */
 	terrain: TerrainRenderer;
-	/** Colour of the sky at the horizon, which the land fades into before it ends. */
-	sky: ColorRepresentation;
+	/** What the land fades into before it ends: a colour, or the sky, which has one for each direction. */
+	sky: ColorRepresentation | Sky;
 	/** Colour of the land. The default goes with the world's own ground. */
 	ground?: ColorRepresentation;
 }
@@ -68,7 +72,7 @@ export class BackdropRenderer {
 		const colour = ground ?? (manifest.version === 0 ? GRASS : FARMLAND);
 		const { spacing } = grid;
 		const middle = [((grid.width - 1) * spacing) / 2, ((grid.height - 1) * spacing) / 2] as const;
-		this.#material = backdropMaterial(new Color(colour), new Color(sky), middle);
+		this.#material = backdropMaterial(new Color(colour), fadesInto(sky), middle);
 		this.object.name = "backdrop";
 		let triangles = 0;
 		for (const { positions, normals, index } of data.sides) {
@@ -97,10 +101,16 @@ export class BackdropRenderer {
 	}
 }
 
+function fadesInto(sky: ColorRepresentation | Sky): Node<"vec3"> {
+	if (sky instanceof Sky) return sky.horizon(positionWorld.sub(cameraPosition));
+	const { r, g, b } = new Color(sky);
+	return vec3(r, g, b);
+}
+
 /** `middle` is what the mesh's positions are from, in metres east and north on the lattice. */
 function backdropMaterial(
 	ground: Color,
-	sky: Color,
+	sky: Node<"vec3">,
 	middle: readonly [number, number],
 ): MeshLambertNodeMaterial {
 	const material = new MeshLambertNodeMaterial();
@@ -118,6 +128,6 @@ function backdropMaterial(
 	const colour = mix(near, grey, away.smoothstep(...MUTED).mul(0.3));
 	material.colorNode = colour.mul(mottled(place).add(1));
 	// After the scene's own fog, so that the end is hidden whatever that is.
-	material.outputNode = vec4(mix(output.rgb, color(sky), away.smoothstep(...FADING)), output.a);
+	material.outputNode = vec4(mix(output.rgb, sky, away.smoothstep(...FADING)), output.a);
 	return material;
 }

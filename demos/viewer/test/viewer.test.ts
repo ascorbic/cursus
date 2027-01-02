@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { describeBarrier, describeClass } from "../src/describe.ts";
 import { FrameStats } from "../src/frame-stats.ts";
 import { readSettings } from "../src/settings.ts";
-import { hazeDensity } from "../src/sky.ts";
 import { startingPlace } from "../src/starting-place.ts";
 import { worldFile, worldHeaders } from "../world-server.ts";
 
@@ -108,19 +107,6 @@ describe("choosing the world", () => {
 			expect(worldOf(`?game=${bad}`)).toBe("/world/current/viewer/plain/present.json");
 		}
 		expect(worldOf("?game=patch&world=/elsewhere.json")).toBe("/elsewhere.json");
-	});
-});
-
-describe("hazeDensity", () => {
-	it("is even near the ground, and lets the ground be seen from high up", () => {
-		const density = 0.00022;
-		const visible = (distance: number, height: number) =>
-			Math.exp(-((distance * hazeDensity(density, height)) ** 2));
-		expect(hazeDensity(density, 50)).toBe(density);
-		expect(hazeDensity(density, 250)).toBe(density);
-		expect(visible(10_000, 200)).toBeLessThan(0.01);
-		expect(visible(3000, 3000)).toBeGreaterThan(0.9);
-		expect(visible(10_000, 10_000)).toBeGreaterThan(0.9);
 	});
 });
 
