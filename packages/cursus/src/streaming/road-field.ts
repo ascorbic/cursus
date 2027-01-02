@@ -21,7 +21,14 @@ const MOST_CORNER = 8;
 const MEETING = 25;
 /** Metres each way along a street that decide whether its pavement goes on, and how much must be built up. */
 const LOOK = 12;
+/** That share. */
 const BUILT_UP = 0.6;
+/** Metres of street that are too little to have a pavement, or to be without one between two. */
+const LEAST_PAVEMENT = 18;
+/** Metres over which a pavement narrows to nothing where it ends beside a street that goes on. */
+const TAPER = 3;
+/** Furthest beyond a straight pavement that it goes to keep its width around a corner, in metres. */
+const TURN = 0.9;
 
 export interface FieldInput {
 	roads: readonly Road[];
@@ -55,9 +62,11 @@ export interface RoadField {
 export type Pavement = "yes" | "if built up" | "no";
 
 /**
- * A road has the pavements that the map gives it. Where it says nothing, only a
- * residential street in good repair can have them, or a main road where the limit
- * is 30 miles an hour, and only on a side that is built up.
+ * A road has the pavements that the map gives it, or that someone has seen. Where
+ * nobody says, only a residential street in good repair can have them, or an A road
+ * where the limit is 30 miles an hour, and only on a side that is built up. Smaller
+ * main roads have seldom been seen to have any. Which side a street has one on is
+ * not to be told from what is beside it: see `test/fixtures/pavement-checks.json`.
  */
 export function pavementsOf(way: RoadWay): [left: Pavement, right: Pavement] {
 	const { sidewalk } = way;
@@ -65,7 +74,8 @@ export function pavementsOf(way: RoadWay): [left: Pavement, right: Pavement] {
 		const has = (side: string) => (sidewalk === side || sidewalk === "both" ? "yes" : "no");
 		return [has("left"), has("right")];
 	}
-	const inVillage = way.class === "way.road.major" && (way.speedLimit ?? 60) <= 30;
+	const isMain = way.highway === null || /^(trunk|primary)$/.test(way.highway);
+	const inVillage = way.class === "way.road.major" && isMain && (way.speedLimit ?? 60) <= 30;
 	return (way.highway === "residential" || inVillage) && way.good
 		? ["if built up", "if built up"]
 		: ["no", "no"];
@@ -213,6 +223,7 @@ export function buildRoadField(input: FieldInput): RoadField {
 	const [first, second] = nearest;
 	for (let k = 0; k < count; k++) {
 		let away = first.away[k]!;
+		let aroundCorner = false;
 		const [a, b] = [first.road[k]!, second.road[k]!];
 		const here = b < 0 ? undefined : meets.get(a * roads.length + b);
 		const [x, y] = [(k % size) * spacing, Math.floor(k / size) * spacing];
@@ -220,12 +231,22 @@ export function buildRoadField(input: FieldInput): RoadField {
 			const radius = cornerRadius(roads[a]!, roads[b]!);
 			const facing = first.east[k]! * second.east[k]! + first.north[k]! * second.north[k]!;
 			const corner = roundedCorner(first.rounding[k]!, second.rounding[k]!, radius, facing);
+			aroundCorner = corner < away - 0.01 || corner < PAVEMENT;
 			away = Math.min(away, corner);
 		}
 		field.carriageway[k] = away;
-		field.edge[k] = Math.min(away, pavement[k]!);
+		field.edge[k] = Math.min(away, aroundCorner ? turned(away, pavement[k]!) : pavement[k]!);
 	}
 	return field;
+}
+
+/**
+ * Distance to the edge of a pavement near a corner, where the tarmac is this far
+ * away and the pavements beside the two roads that far. The corner of the tarmac
+ * cuts into where those would meet, so they go out as far as keeps their width.
+ */
+function turned(away: number, straight: number): number {
+	return Math.min(straight, Math.max(away - PAVEMENT, straight - TURN));
 }
 
 interface Nearest {
@@ -338,7 +359,22 @@ interface Street {
 	inside: (n: number) => number;
 }
 
-/** Adds the distance to the edge of each pavement of a road. They end square with it. */
+/** Takes out short runs of some value from a list, other than at its ends. */
+function without(values: Uint8Array, value: 0 | 1, least: number): void {
+	for (let from = 0; from < values.length;) {
+		let to = from;
+		while (to < values.length && values[to] === values[from]) to++;
+		const isInside = from > 0 && to < values.length;
+		if (values[from] === value && isInside && to - from < least) values.fill(1 - value, from, to);
+		from = to;
+	}
+}
+
+/**
+ * Adds the distance to the edge of each pavement of a road. They end square with
+ * it at its ends and where the map has another way there, and otherwise narrow to
+ * nothing.
+ */
 function layPavements(
 	road: Road,
 	{ size, spacing, metres, sealedAt, isBuiltUp, inside }: Street,
@@ -372,8 +408,24 @@ function layPavements(
 			const [from, to] = [Math.max(0, n - look), Math.min(count, n + look + 1)];
 			return built[to]! - built[from]! >= BUILT_UP * (to - from);
 		};
+		const laid = Uint8Array.from({ length: count }, (_, n) => (has(n) ? 1 : 0));
+		// What the map says stands, however short it is.
+		const guessed = known.some((each) => each === 1) && known.every((each) => each !== 2);
+		if (guessed) {
+			without(laid, 0, LEAST_PAVEMENT / step);
+			without(laid, 1, LEAST_PAVEMENT / step);
+		}
+		/** How wide it is at each place between steps, as a share. */
+		const width = new Float32Array(count + 1).fill(1);
+		for (let n = 1; n < count; n++) {
+			if (laid[n - 1] === laid[n] || known[n - 1] !== known[n]) continue;
+			for (let k = 0; k * step < TAPER; k++) {
+				const at = laid[n] === 1 ? n + k : n - k;
+				if (at >= 0 && at <= count) width[at] = Math.min(width[at]!, (k * step) / TAPER);
+			}
+		}
 		for (let n = 0; n < count; n++) {
-			if (!has(n)) continue;
+			if (!laid[n]) continue;
 			const from = placeAt(road, n * step);
 			const [x0, y0] = from.point;
 			const off = (p: number) => p < -FAR - wide || p > metres + FAR + wide;
@@ -383,12 +435,17 @@ function layPavements(
 			const length = Math.hypot(to[0] - x0, to[1] - y0) || 1;
 			const [dx, dy] = [(to[0] - x0) / length, (to[1] - y0) / length];
 			// Steps overlap a little, so that none shows on the outside of a bend.
-			const more = [n > 0 && has(n - 1) ? 0.5 : 0, n < count - 1 && has(n + 1) ? 0.5 : 0] as const;
+			const more = [
+				n > 0 && laid[n - 1] ? 0.5 : 0,
+				n < count - 1 && laid[n + 1] ? 0.5 : 0,
+			] as const;
 			around(size, spacing, from.point, to, wide + 2.5, (k, x, y) => {
 				const t = x * dx + y * dy;
 				const out = (y * dx - x * dy) * side;
 				const ends = Math.max(-more[0] - t, t - length - more[1]);
-				const away = Math.max(out - wide, -out, ends);
+				const share = Math.min(1, Math.max(0, t / length));
+				const reach = width[n]! + (width[n + 1]! - width[n]!) * share;
+				const away = Math.max(out - road.half - PAVEMENT * reach, -out, ends);
 				if (away < pavement[k]!) pavement[k] = away;
 			});
 		}

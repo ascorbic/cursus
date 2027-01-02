@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { WayMark } from "../src/data/vectors.ts";
 import checks from "./fixtures/road-checks.json" with { type: "json" };
+import pavements from "./fixtures/pavement-checks.json" with { type: "json" };
 import junctions from "./fixtures/junction-checks.json" with { type: "json" };
 import { buildCanopy, buildWoods } from "../src/streaming/canopy.ts";
 import { coverTable } from "../src/streaming/cover-rules.ts";
@@ -202,6 +203,101 @@ describe("buildRoadField", () => {
 		}
 	});
 
+	const pavementAt = ({ edge, carriageway }: ReturnType<typeof field>, x: number, y: number) =>
+		edge[y * SIZE + x]! < 0 && carriageway[y * SIZE + x]! > 0;
+	const street = (more: Partial<RoadWay> = {}) =>
+		minor(
+			"f_1",
+			[
+				[0, 50],
+				[199, 50],
+			],
+			{ highway: "residential", ...more },
+		);
+
+	it("has one pavement along a street with gaps in what is built up, and no scraps", () => {
+		// A gap of 12 m in a long stretch, and 10 m of yard further on with fields around it.
+		const isBuiltUp = (x: number) => (x < 100 && (x < 50 || x > 62)) || (x > 150 && x < 160);
+		const found = field([street()], { isBuiltUp });
+		for (let x = 2; x < 90; x++) expect(pavementAt(found, x, 54), `${x}`).toBe(true);
+		for (let x = 110; x < 199; x++) expect(pavementAt(found, x, 54), `${x}`).toBe(false);
+	});
+
+	it("narrows a pavement to nothing where what is built up ends, and ends it square where the map does", () => {
+		const isBuiltUp = (x: number) => x < 100;
+		const { edge } = field([street()], { isBuiltUp });
+		const last = (row: number) =>
+			Array.from({ length: 80 }, (_, k) => 60 + k).findLast((x) => edge[row * SIZE + x]! < 0)!;
+		// Further from the road it ends sooner.
+		expect(last(53) - last(54)).toBeGreaterThan(0);
+		const mapped = [
+			minor(
+				"f_1",
+				[
+					[0, 50],
+					[100, 50],
+				],
+				{ nodes: ["a", "b"], sidewalk: "left" },
+			),
+			minor(
+				"f_2",
+				[
+					[100, 50],
+					[199, 50],
+				],
+				{ nodes: ["b", "c"], sidewalk: "no" },
+			),
+		];
+		const square = field(mapped);
+		expect(pavementAt(square, 98, 54)).toBe(true);
+		expect(pavementAt(square, 102, 53)).toBe(false);
+	});
+
+	it("keeps the width of a pavement around a corner", () => {
+		const ways = [
+			minor(
+				"f_1",
+				[
+					[0, 50],
+					[100, 50],
+					[199, 50],
+				],
+				{ nodes: ["a", "x", "b"], sidewalk: "both" },
+			),
+			minor(
+				"f_2",
+				[
+					[100, 50],
+					[100, 199],
+				],
+				{ nodes: ["x", "c"], sidewalk: "both" },
+			),
+		];
+		// Four times as fine as usual, to see it between samples.
+		const shift = ({ line, ...rest }: RoadWay) => ({
+			...rest,
+			line: line.map(([x, y]): Point => [x - 95, y - 45]),
+		});
+		const size = 81;
+		const { edge, carriageway } = buildRoadField({
+			roads: joinRoads(ways.map(shift)),
+			decks: [],
+			size,
+			spacing: 0.25,
+			isSealed: () => true,
+			isBuiltUp: () => false,
+		});
+		// Out from the corner, half way between the two roads.
+		const along = Array.from({ length: 30 }, (_, k) => 31 + k).map((k) => k * size + k + 0);
+		const offset = (102.75 - 95 - (52.75 - 45)) / 0.25;
+		const width = along
+			.map((k) => k + offset)
+			.filter((k) => edge[k]! < 0 && carriageway[k]! > 0).length;
+		const metres = width * 0.25 * Math.SQRT2;
+		expect(metres).toBeGreaterThan(PAVEMENT * 0.75);
+		expect(metres).toBeLessThan(PAVEMENT * 1.3);
+	});
+
 	it("leaves out what makes no mark on the ground, and what a deck carries above it", () => {
 		const over = way("f_1", [
 			[0, 50],
@@ -311,6 +407,37 @@ describe("roads that someone has looked at", () => {
 			return check.seen.pavement !== null && can !== check.seen.pavement;
 		});
 		expect(wrong.map(({ photograph }) => photograph)).toEqual(["801423794085534"]);
+	});
+});
+
+describe("pavements that someone has looked at, on each side of a street", () => {
+	type Check = (typeof pavements)[number];
+	/** How many sides are as they are, of those that the photographs show. */
+	const right = (sidewalkOf: (check: Check) => string | null) => {
+		let [count, all] = [0, 0];
+		for (const check of pavements) {
+			const sidewalk = sidewalkOf(check);
+			const one = way("f_1", [], { ...(check.way as Partial<RoadWay>), sidewalk });
+			for (const [k, side] of pavementsOf(one).entries()) {
+				const { [k]: seen } = check.seen;
+				if (seen === null) continue;
+				all++;
+				const has = side === "yes" || (side === "if built up" && (check.built[k] ?? 0) >= 0.6);
+				if (has === seen) count++;
+			}
+		}
+		return { count, all };
+	};
+
+	it("gets more of them right by its rule than it would with none, if not by much", () => {
+		const { count, all } = right(({ way: { sidewalk } }) => sidewalk);
+		expect(all).toBe(44);
+		expect(right(() => "no").count).toBe(26);
+		expect(count).toBe(28);
+	});
+
+	it("gets most of them right where what was seen along a street has been recorded", () => {
+		expect(right(({ fact, way: { sidewalk } }) => fact ?? sidewalk).count).toBe(35);
 	});
 });
 

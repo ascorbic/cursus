@@ -268,11 +268,10 @@
 			"feature": "f_43c23866f16981ae",
 			"version": "observed",
 			"set": {
-				"attrs.width": 5.3,
-				"attrs.centre_line": "none"
+				"attrs.width": 5.3
 			},
-			"digest": "e16d5faf4a3c865870180b1aafc3ce44ed978d6f63a96a6c036a627ff29e3764",
-			"note": "Tarmac measured in the lidar's intensity (2021): 5.3 to 5.5 m at 2 places. No line down the middle: seen in 2026-07, https://www.mapillary.com/app/?pKey=1337848671881208&focus=photo"
+			"digest": "889fb8390006f71110b8546415a099af0b35ef0b6f87feecb09f07ba34f61fdd",
+			"note": "Tarmac measured in the lidar's intensity (2021): 5.3 to 5.5 m at 2 places."
 		},
 		{
 			"feature": "f_3023ee02abfef148",
@@ -283,6 +282,42 @@
 			},
 			"digest": "e16d5faf4a3c865870180b1aafc3ce44ed978d6f63a96a6c036a627ff29e3764",
 			"note": "Tarmac measured in the lidar's intensity (2021): 5.4 to 6.2 m at 18 places. No line down the middle: seen in 2026-07, at 4 of 6 places. There is one for some way near 407110, 142480, https://www.mapillary.com/app/?pKey=1030723812680170&focus=photo"
+		},
+		{
+			"feature": "f_1c629fffbd3f75a1",
+			"version": "observed",
+			"set": {
+				"attrs.sidewalk": "right"
+			},
+			"digest": "528a129d3238eea9dd2c461275eaed5980d5e7aacc632032ffefc13dffb7899f",
+			"note": "Maddington Street: a pavement on this side at all of 5 places along it, and on the other at one. Seen in 2026-07, such as https://www.mapillary.com/app/?pKey=2170937797083562&focus=photo"
+		},
+		{
+			"feature": "f_e5541eb1058787aa",
+			"version": "observed",
+			"set": {
+				"attrs.sidewalk": "left"
+			},
+			"digest": "528a129d3238eea9dd2c461275eaed5980d5e7aacc632032ffefc13dffb7899f",
+			"note": "Amesbury Road: a pavement on this side at 4 of 5 places along it, and on the other at none. Seen in 2026-09, such as https://www.mapillary.com/app/?pKey=972459052537198&focus=photo"
+		},
+		{
+			"feature": "f_6aba7fc8e5cee81a",
+			"version": "observed",
+			"set": {
+				"attrs.sidewalk": "left"
+			},
+			"digest": "528a129d3238eea9dd2c461275eaed5980d5e7aacc632032ffefc13dffb7899f",
+			"note": "Salisbury Road: a pavement on this side at both of 2 places, and on the other at one. Seen in 2025-03, https://www.mapillary.com/app/?pKey=2018942695269517&focus=photo"
+		},
+		{
+			"feature": "f_c72072ebd90b81fe",
+			"version": "observed",
+			"set": {
+				"attrs.sidewalk": "left"
+			},
+			"digest": "528a129d3238eea9dd2c461275eaed5980d5e7aacc632032ffefc13dffb7899f",
+			"note": "High Street: a pavement behind a railing on this side, and none on the other. Seen in 2020-01, https://www.mapillary.com/app/?pKey=6010544638959267&focus=photo"
 		}
 	]
 }
