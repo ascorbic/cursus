@@ -237,7 +237,7 @@ async function openPage(host: string, url: string, errors: Set<string>) {
 /** Runs in the page, where `cursus` is what `main.ts` leaves for automated checks. */
 const IN_PAGE = `
 const style = document.createElement("style");
-style.textContent = "#viewer > *:not(canvas){display:none!important}";
+style.textContent = "#viewer > *:not(canvas), .small-map{display:none!important}";
 document.head.append(style);
 const ease = globalThis.ease = (ms) => new Promise((done) => setTimeout(done, ms));
 cursus.controls.onAction("fly");

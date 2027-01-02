@@ -1,4 +1,4 @@
-"""Names of places for a map or a signpost: towns and villages, farms, downs, hills and woods.
+"""Names of places for a map or a signpost: villages and towns, farms, camps, downs and woods.
 
 Roads, buildings and sites carry their own names in the vector chunks. What is here has no shape in
 the world, or none that it is known by. Beyond the world's edge there are names too, as Amesbury is
@@ -36,8 +36,15 @@ NODES: Mapping[str, str] = {
     "place=locality": "locality",
     "natural=peak": "hill",
 }
-WOODS = (("natural", "wood"), ("landuse", "forest"))
-WOOD = "wood"
+# The same for what is mapped as an area, whose name is put in the middle of it.
+AREAS: Mapping[str, str] = {
+    "natural=wood": "wood",
+    "landuse=forest": "wood",
+    "military=barracks": "camp",
+    "landuse=military": "camp",
+}
+# Ranges are not camps. They are kilometres across, and a name in the middle would say little.
+RANGES = frozenset({"danger_area", "range", "training_area"})
 # Those that are given however far from the world they are. The others are, to this many metres.
 FAR = frozenset({"city", "town", "village"})
 NEAR_REACH = 3_000
@@ -91,9 +98,13 @@ def cut(extract: Path, bounds: Bounds) -> list[Place]:
     found: list[tuple[str, str, float, float]] = []
     nodes = osmium.FileProcessor(extract, osmium.osm.NODE)
     for node in nodes.with_filter(osmium.filter.TagFilter(*(_split(tag) for tag in NODES))):
-        if isinstance(node, osmium.osm.Node) and (name := _name(node)) and (kind := _kind(node)):
+        if (
+            isinstance(node, osmium.osm.Node)
+            and (name := _name(node))
+            and (kind := _kind(node, NODES))
+        ):
             found.append((kind, name, node.lon, node.lat))
-    found += ((WOOD, *each) for each in _woods(extract))
+    found += _areas(extract)
     inside = [each for each in found if box[0] <= each[2] <= box[2] and box[1] <= each[3] <= box[3]]
     if not inside:
         return []
@@ -113,31 +124,47 @@ def _split(tag: str) -> tuple[str, str]:
     return key, value
 
 
-def _kind(node: osmium.osm.Node) -> str | None:
-    found = (kind for tag, kind in NODES.items() if node.tags.get(_split(tag)[0]) == _split(tag)[1])
-    return next(found, None)
+def _kind(
+    element: osmium.osm.Node | osmium.osm.Way | osmium.osm.Relation, known: Mapping[str, str]
+) -> str | None:
+    if element.tags.get("military") in RANGES:
+        return None
+    for tag, kind in known.items():
+        key, value = _split(tag)
+        if element.tags.get(key) == value:
+            return kind
+    return None
 
 
 def _name(element: osmium.osm.Node | osmium.osm.Way | osmium.osm.Relation) -> str:
     return (element.tags.get("name") or "").strip()
 
 
-def _woods(extract: Path) -> Iterator[tuple[str, float, float]]:
-    """The name of each wood that has one, and the degrees of a place in the middle of it. A wood
-    of several parts is named in its largest."""
-    wanted = osmium.filter.TagFilter(*WOODS)
-    parts: dict[int, tuple[str, list[int]]] = {}
+def _areas(extract: Path) -> Iterator[tuple[str, str, float, float]]:
+    """The kind and name of each wood or camp that has one, and the degrees of a place in the middle
+    of it. One of several parts is named in its largest."""
+    wanted = osmium.filter.TagFilter(*(_split(tag) for tag in AREAS))
+    parts: dict[int, tuple[str, str, list[int]]] = {}
     for relation in osmium.FileProcessor(extract, osmium.osm.RELATION).with_filter(wanted):
-        if isinstance(relation, osmium.osm.Relation) and (name := _name(relation)):
+        if (
+            isinstance(relation, osmium.osm.Relation)
+            and (name := _name(relation))
+            and (kind := _kind(relation, AREAS))
+        ):
             outer = [each.ref for each in relation.members
                      if each.type == "w" and each.role != "inner"]  # fmt: skip
-            parts[relation.id] = name, outer
-    members = {way for _, outer in parts.values() for way in outer}
+            parts[relation.id] = kind, name, outer
+    members = {way for _, _, outer in parts.values() for way in outer}
     lines: dict[int, list[int]] = {}
-    named: dict[int, str] = {}
+    named: dict[int, tuple[str, str]] = {}
     for way in osmium.FileProcessor(extract, osmium.osm.WAY).with_filter(wanted):
-        if isinstance(way, osmium.osm.Way) and (name := _name(way)) and way.is_closed():
-            named[way.id] = name
+        if (
+            isinstance(way, osmium.osm.Way)
+            and way.is_closed()
+            and (name := _name(way))
+            and (kind := _kind(way, AREAS))
+        ):
+            named[way.id] = kind, name
             lines[way.id] = [node.ref for node in way.nodes]
     if members:
         reader = osmium.FileProcessor(extract, osmium.osm.WAY)
@@ -156,9 +183,12 @@ def _woods(extract: Path) -> Iterator[tuple[str, float, float]]:
     def line(way: int) -> list[tuple[float, float]]:
         return [at[node] for node in lines.get(way, ()) if node in at]
 
-    shapes = [(name, [line(way)]) for way, name in sorted(named.items())]
-    shapes += [(name, [line(way) for way in outer]) for _, (name, outer) in sorted(parts.items())]
-    for name, each in shapes:
+    shapes = [(*each, [line(way)]) for way, each in sorted(named.items())]
+    shapes += [
+        (kind, name, [line(way) for way in outer])
+        for _, (kind, name, outer) in sorted(parts.items())
+    ]
+    for kind, name, each in shapes:
         usable = [shapely.LineString(points) for points in each if len(points) > 1]
         if not usable:
             continue
@@ -174,7 +204,7 @@ def _woods(extract: Path) -> Iterator[tuple[str, float, float]]:
         middle = largest.centroid
         if not largest.contains(middle):
             middle = largest.representative_point()
-        yield name, middle.x, middle.y
+        yield kind, name, middle.x, middle.y
 
 
 def read(path: Path) -> list[Place]:

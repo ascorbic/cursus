@@ -329,11 +329,11 @@ A world can come with the **names of places**, for a map or a signpost: what has
 { "places": [{ "kind": "village", "name": "Tilshead", "point": [403288, 147847] }] }
 ```
 
-| Field   | Value                                                                                                            |
-| ------- | ---------------------------------------------------------------------------------------------------------------- |
-| `kind`  | `city`, `town`, `village`, `suburb`, `hamlet`, `farm`, `locality` (such as a down), `hill` or `wood`.            |
-| `name`  | As the source has it. Two places can have the same one, and a wood in several pieces can be there several times. |
-| `point` | Easting and northing in whole metres. A wood's is in the middle of its largest part.                             |
+| Field   | Value                                                                                                                       |
+| ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `kind`  | `city`, `town`, `village`, `suburb`, `hamlet`, `farm`, `camp` (of the army), `locality` (such as a down), `hill` or `wood`. |
+| `name`  | As the source has it. Two places can have the same one, and one in several pieces can be there several times.               |
+| `point` | Easting and northing in whole metres. A wood's or a camp's is in the middle of its largest part.                            |
 
 - They are ordered by northing, then easting, kind and name.
 - **They go on past the edge of the world**: all of them for `3,000` m from the [frame](terrain.md#backdrop), and cities, towns and villages as far as the land of the backdrop goes, `25,000` m.

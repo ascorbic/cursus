@@ -59,6 +59,7 @@ const PLACES: Readonly<Record<string, Rule>> = {
 	locality: { style: "down", rank: 11, until: 11.5, what: "Named place" },
 	hill: { style: "down", rank: 12, until: 11.5, what: "Hill" },
 	farm: { style: "farm", rank: 12, until: 5.7, what: "Farm" },
+	camp: { style: "hamlet", rank: 8, until: 11.5, what: "Army camp" },
 	wood: { style: "wood", rank: 14, until: 8.1, what: "Wood" },
 };
 /** Words that say what kind of thing it is, and are nobody's name for it. */
@@ -133,6 +134,21 @@ export function candidates(
 				y,
 				rank: kind === "church" ? 7 : kind ? 10 : 18,
 				what: kind === "church" ? "Church" : kind ? "Pub" : "Building",
+			});
+		}
+		for (const { name, cells } of chunk.waters) {
+			if (!name || !shown(8.1)) continue;
+			const middle = [...cells.values()][cells.size >> 1];
+			if (!middle) continue;
+			found.push({
+				key: `${name} ${middle[0].toFixed(0)} ${middle[1].toFixed(0)}`,
+				text: name,
+				style: "water",
+				x: middle[0],
+				y: middle[1],
+				rank: 13,
+				what: "River",
+				apart: 420,
 			});
 		}
 		for (const { kind, text, numbered, line } of chunk.named) {

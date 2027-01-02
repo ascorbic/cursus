@@ -6,7 +6,7 @@ from pathlib import Path
 
 import brotli
 import synthetic
-from extracts import area, extract, line, place
+from extracts import Element, area, extract, line, place
 
 from cursus_pipeline import geofabrik, place_names
 from cursus_pipeline.authored import Authored
@@ -20,7 +20,14 @@ BOUNDS = (375_000, 125_000, 455_000, 185_000)
 FRAME = Frame(25_000, 5_000, 4_999, 4_999)
 
 
-def test_names_are_read_from_nodes_and_from_the_middles_of_woods(tmp_path: Path) -> None:
+def square(number: int, first: int, lon: float, **tags: str) -> Element:
+    corners = [(lon, 51.17), (lon + 0.01, 51.17), (lon + 0.01, 51.18), (lon, 51.18), (lon, 51.17)]
+    found = line(number, {first + k: corner for k, corner in enumerate(corners)}, **tags)
+    found["nodes"][-1] = first
+    return found
+
+
+def test_names_are_read_from_nodes_and_from_the_middles_of_areas(tmp_path: Path) -> None:
     south = line(1, {11: (-1.80, 51.17), 12: (-1.79, 51.17), 13: (-1.79, 51.175)})
     north = line(2, {13: (-1.79, 51.175), 14: (-1.80, 51.175), 11: (-1.80, 51.17)})
     copse = line(3, {21: (-1.82, 51.17), 22: (-1.81, 51.17), 23: (-1.81, 51.18),
@@ -38,6 +45,8 @@ def test_names_are_read_from_nodes_and_from_the_middles_of_woods(tmp_path: Path)
         north,
         area(9, {"outer": [south, north]}, natural="wood", name="Square Wood"),
         copse,
+        square(5, 50, -1.84, military="barracks", landuse="military", name="Pretend Camp"),
+        square(6, 60, -1.86, military="danger_area", landuse="military", name="Invented Range"),
         line(4, {31: (-1.9, 51.1), 32: (-1.89, 51.1)}, natural="wood", name="Not Closed"),
     ]
     path = tmp_path / "extract.osm.pbf"
@@ -49,6 +58,7 @@ def test_names_are_read_from_nodes_and_from_the_middles_of_woods(tmp_path: Path)
         "Nowhere Hill": "hill",
         "Square Wood": "wood",
         "Made-up Copse": "wood",
+        "Pretend Camp": "camp",
     }
     # The square is about 700 m by 556 m, from 414,060 m east.
     wood, village = found["Square Wood"], found["Inventon"]

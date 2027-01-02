@@ -4,8 +4,8 @@ import { fetchBlob, type LoadOptions, type World } from "./world.ts";
 /** A place with a name and no shape: a village, a farm, a down or a wood. */
 export interface Place {
 	/**
-	 * `city`, `town`, `village`, `suburb`, `hamlet`, `farm`, `locality`, `hill` or `wood`. A client
-	 * must expect others.
+	 * `city`, `town`, `village`, `suburb`, `hamlet`, `farm`, `camp`, `locality`, `hill` or
+	 * `wood`. A client must expect others.
 	 */
 	kind: string;
 	name: string;
