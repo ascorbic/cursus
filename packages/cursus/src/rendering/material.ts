@@ -1,10 +1,15 @@
 import {
 	DataTexture,
+	FloatType,
+	HalfFloatType,
 	LinearFilter,
 	LinearMipmapLinearFilter,
 	type Mesh,
 	MeshLambertNodeMaterial,
+	NearestFilter,
 	type Node,
+	RGBAFormat,
+	RGFormat,
 	SRGBColorSpace,
 	type Texture,
 	Vector4,
@@ -13,6 +18,7 @@ import {
 	attribute,
 	Fn,
 	float,
+	ivec2,
 	mix,
 	mx_noise_float,
 	normalWorld,
@@ -22,6 +28,7 @@ import {
 	select,
 	sqrt,
 	texture,
+	textureLoad,
 	transformNormalToView,
 	uniform,
 	varying,
@@ -29,7 +36,10 @@ import {
 	vec3,
 } from "three/tsl";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
+import { blockCells } from "../streaming/terrain-blocks.ts";
 import { NO_MORPH } from "../streaming/terrain-mesh.ts";
+import { EAST, NORTH, SOUTH, WEST } from "./lod.ts";
+import { EDGE_BASE } from "./terrain-blocks.ts";
 
 /** Per-tile values read by the terrain material, kept in a mesh's `userData`. */
 export interface TerrainMeshUserData {
@@ -37,9 +47,18 @@ export interface TerrainMeshUserData {
 	placement: Vector4;
 	/** Morph of the west, east, south and north edges. */
 	edgeMorph: Vector4;
+	/** Each sample's height and the height that it morphs to, and its normal and the one that that morphs to. */
+	heights: Texture;
+	normals: Texture;
 	/** The tile's ground colours, if the material was made to draw them. */
 	ground?: Texture;
 }
+
+/** A texture node, whose texture is that of whatever is being drawn. */
+type Loaded = Node<"vec4"> & {
+	value: Texture;
+	onObjectUpdate(update: (frame: { object: unknown }) => void): Node<"vec4">;
+};
 
 export interface TerrainMaterial {
 	material: MeshLambertNodeMaterial;
@@ -120,9 +139,27 @@ export function groundShade(
 		.mul(vec3(0.08, 0.045, -0.03).mul(gold).add(1));
 }
 
+/** A picture of something at each sample of a tile: metres, or the slopes of normals that can be blended. */
+export function samplePicture(
+	data: Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>,
+	size: number,
+): DataTexture {
+	const isMetres = data instanceof Float32Array;
+	const picture = new DataTexture(
+		data,
+		size,
+		size,
+		isMetres ? RGFormat : RGBAFormat,
+		isMetres ? FloatType : HalfFloatType,
+	);
+	picture.magFilter = picture.minFilter = isMetres ? NearestFilter : LinearFilter;
+	picture.needsUpdate = true;
+	return picture;
+}
+
 /**
- * Material for all terrain tiles. Vertices are placed in the vertex shader
- * from whole-number offsets, so that vertices shared by two tiles come out
+ * Material for all terrain tiles, which are drawn in blocks; see `TileBlocks`. Vertices are placed
+ * in the vertex shader from whole-number offsets, so that vertices shared by two tiles come out
  * bit for bit the same and no pixels show between tiles.
  *
  * With `groundApron`, each mesh needs a `ground` texture of what
@@ -139,11 +176,42 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 	const originEast = uniform(0);
 	const originNorth = uniform(0);
 
-	const heights = attribute<"vec2">("terrainHeights", "vec2");
-	const normals = attribute<"vec4">("terrainNormals", "vec4");
-	const a = positionGeometry.x;
-	const b = positionGeometry.y;
+	/** Picks one of four numbers that are packed into one. */
+	const digit = (n: number) =>
+		block.w
+			.div(EDGE_BASE ** n)
+			.floor()
+			.mod(EDGE_BASE)
+			.max(1);
+	const block = attribute<"vec4">("terrainBlock", "vec4");
+	const cells = float(blockCells(intervals));
+	const corner = positionGeometry.xy;
+	// Along an edge with coarser ground beside it, only the samples that that has.
+	const ratio = vec2(
+		select(
+			corner.y.lessThan(0.5),
+			digit(SOUTH),
+			select(corner.y.greaterThan(cells.sub(0.5)), digit(NORTH), float(1)),
+		),
+		select(
+			corner.x.lessThan(0.5),
+			digit(WEST),
+			select(corner.x.greaterThan(cells.sub(0.5)), digit(EAST), float(1)),
+		),
+	);
+	const grid = block.xy.add(corner.div(ratio).floor().mul(ratio).mul(block.z));
+	const a = grid.x;
+	const b = grid.y;
 	const last = float(intervals);
+	const ofTile = (name: "heights" | "normals", placeholder: DataTexture, at: Node<"vec2">) => {
+		const found = textureLoad(placeholder, ivec2(at.add(0.5))) as unknown as Loaded;
+		return found.onObjectUpdate((frame) => {
+			found.value = data(frame.object)[name];
+		});
+	};
+	const noHeights = samplePicture(new Float32Array(2), 1);
+	const noNormals = samplePicture(new Uint16Array(4), 1);
+	const heights = ofTile("heights", noHeights, grid);
 	// Corners are on every level's lattice, so which edge they use is no matter.
 	const sideMorph = select(
 		a.lessThan(0.5),
@@ -161,7 +229,6 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 	const morph = select(heights.y.lessThan(NO_MORPH / 2), float(0), sideMorph);
 
 	const material = new MeshLambertNodeMaterial();
-	const grid = vec2(a, b);
 	const odd = grid.sub(grid.mul(0.5).floor().mul(2));
 	const sample = grid.sub(odd.mul(morph));
 	material.positionNode = Fn(() => {
@@ -169,12 +236,30 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 		return vec3(placement.x.add(at.x), mix(heights.x, heights.y, morph), placement.y.sub(at.y));
 	})();
 
-	const slope = varying(mix(normals.xy, normals.zw, morph));
-	const normal = vec3(
-		slope.x,
-		sqrt(float(1).sub(slope.dot(slope)).max(0.0001)),
-		slope.y,
-	).normalize();
+	const upright = (slope: Node<"vec2">) =>
+		vec3(slope.x, sqrt(float(1).sub(slope.dot(slope)).max(0.0001)), slope.y).normalize();
+	/** With every sample drawn, as it is without close-up detail, corners have all there is to know. */
+	const cornerNormal = () =>
+		upright(
+			varying(
+				mix(
+					ofTile("normals", noNormals, grid).xy,
+					ofTile("normals", noNormals, grid.sub(odd)).zw,
+					morph,
+				),
+			),
+		);
+	/** Blocks leave out samples that the eye cannot tell are missing, but would miss in the light. */
+	const pixelNormal = () => {
+		const seen = texture(
+			noNormals,
+			varying(sample.add(0.5).div(intervals + 1)),
+		) as unknown as Loaded;
+		const both = seen.onObjectUpdate((frame) => {
+			seen.value = data(frame.object).normals;
+		});
+		return upright(mix(both.xy, both.zw, varying(morph)));
+	};
 
 	// Pixels are centred on samples, and stay where they are as the vertices blend between levels.
 	const apron = groundApron ?? 0;
@@ -204,6 +289,7 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 	function setDetail(detail: DetailSurfaces | undefined): void {
 		material.needsUpdate = true;
 		if (detail && groundApron !== undefined) {
+			const normal = pixelNormal();
 			const surface = detail.ground((offset, separate, noise) => {
 				const ground = picture(offset).toVar();
 				return groundShade(separate(ground.rgb), ground.a, place(), normal.y, noise ?? true);
@@ -212,7 +298,7 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 			return;
 		}
 		material.aoNode = material.emissiveNode = material.receivedShadowNode = null;
-		material.normalNode = transformNormalToView(normal);
+		material.normalNode = transformNormalToView(cornerNormal());
 		// Plain chalk grassland: greener in hollows and on the flat, paler where
 		// steep, with faint mottling near the viewer to give a sense of movement.
 		material.colorNode = Fn(() => {

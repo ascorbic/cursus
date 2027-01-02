@@ -1,5 +1,6 @@
 import type { TileLayout } from "../data/tile.ts";
 import { buildGroundColours, type GroundInput } from "./ground-colours.ts";
+import { measureBlocks } from "./terrain-blocks.ts";
 
 /**
  * Stored in place of a vertex's parent height when the vertex has nothing to
@@ -27,11 +28,12 @@ export interface TerrainMeshData {
 	/** Per vertex: its height, then the height of the vertex it morphs to. */
 	heights: Float32Array<ArrayBuffer>;
 	/**
-	 * Per vertex: the x and z of its unit normal, then of the normal it morphs
-	 * to, as signed normalised 16-bit integers. The axes are x east, y up and
-	 * z south.
+	 * Per vertex: the x and z of its unit normal, then of the parent's surface
+	 * there, as 16-bit floats. The axes are x east, y up and z south.
 	 */
-	normals: Int16Array<ArrayBuffer>;
+	normals: Uint16Array<ArrayBuffer>;
+	/** How high each block of it is, and how far off with fewer samples; see `measureBlocks`. */
+	blocks: Float32Array<ArrayBuffer>;
 	/** Triangles, or `undefined` when every cell has data and the shared grid applies. */
 	index: Uint32Array<ArrayBuffer> | undefined;
 	/** Furthest that the parent level's surface is from this tile's, in metres. */
@@ -40,6 +42,19 @@ export interface TerrainMeshData {
 	steepest: number;
 	/** A pixel of colour per sample in the tile's file; see `buildGroundColours`. */
 	ground: Uint8Array<ArrayBuffer> | undefined;
+}
+
+const float = new Float32Array(1);
+const bits = new Uint32Array(float.buffer);
+
+/** The 16-bit float nearest to a number from -1 to 1, as the GPU reads it. */
+export function halfFloat(value: number): number {
+	// Where a 16-bit float has its exponent, this leaves the same number of places for the fraction.
+	float[0] = value * 2 ** -112;
+	const found = bits[0]!;
+	return (
+		((found >>> 16) & 0x8000) | (((found & 0x7fffffff) + 0x0fff + ((found >>> 13) & 1)) >>> 13)
+	);
 }
 
 /** Cells per strip; narrow strips let the GPU reuse transformed vertices. */
@@ -82,7 +97,7 @@ export function buildTerrainMesh(input: TerrainMeshInput): TerrainMeshData {
 	const row = intervals + 1;
 	const at = (a: number, b: number) => (b + apron) * stride + a + apron;
 	const heights = new Float32Array(row * row * 2);
-	const normals = new Int16Array(row * row * 4);
+	const normals = new Float32Array(row * row * 4);
 
 	// Slope along one axis in metres per sample pair, using one side only
 	// where the other has no data.
@@ -99,8 +114,8 @@ export function buildTerrainMesh(input: TerrainMeshInput): TerrainMeshData {
 		const z = (slope(from, k, stride) * scale) / (2 * distance);
 		const length = Math.sqrt(x * x + z * z + 1);
 		steepest = Math.min(steepest, 1 / length);
-		normals[target] = Math.round((x / length) * 32767);
-		normals[target + 1] = Math.round((z / length) * 32767);
+		normals[target] = x / length;
+		normals[target + 1] = z / length;
 	};
 
 	let error = 0;
@@ -149,6 +164,22 @@ export function buildTerrainMesh(input: TerrainMeshInput): TerrainMeshData {
 		}
 	}
 
+	// Between the parent's samples its surface has the mean of their normals.
+	for (let b = 0; b <= intervals; b++) {
+		for (let a = 1 - (b & 1); a <= intervals; a += 2 - (b & 1)) {
+			const [oddA, oddB] = [a & 1, b & 1];
+			if (samples[at(a - oddA, b - oddB)] === noData) continue;
+			if (samples[at(a + oddA, b + oddB)] === noData) continue;
+			const vertex = (b * row + a) * 4;
+			const [from, to] = [vertex - (oddB * row + oddA) * 4, vertex + (oddB * row + oddA) * 4];
+			for (const n of [2, 3]) normals[vertex + n] = (normals[from + n]! + normals[to + n]!) / 2;
+		}
+	}
+	const blocks = measureBlocks(intervals, (a, b) => {
+		const value = samples[at(a, b)]!;
+		return value === noData ? undefined : offset + value * scale;
+	});
+
 	let index: Uint32Array<ArrayBuffer> | undefined;
 	if (hasNoData) {
 		index = gridIndex(
@@ -161,5 +192,13 @@ export function buildTerrainMesh(input: TerrainMeshInput): TerrainMeshData {
 		);
 	}
 	const ground = input.ground && buildGroundColours(input.ground, layout);
-	return { heights, normals, index, error, steepest, ground };
+	return {
+		heights,
+		normals: Uint16Array.from(normals, halfFloat),
+		blocks,
+		index,
+		error,
+		steepest,
+		ground,
+	};
 }

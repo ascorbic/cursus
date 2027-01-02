@@ -142,7 +142,7 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		}
 		case "mesh": {
 			const output = buildTerrainMesh(job.input);
-			const transfer = [output.heights.buffer, output.normals.buffer];
+			const transfer = [output.heights.buffer, output.normals.buffer, output.blocks.buffer];
 			if (output.index) transfer.push(output.index.buffer);
 			if (output.ground) transfer.push(output.ground.buffer);
 			return { output, transfer };

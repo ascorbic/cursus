@@ -1,3 +1,4 @@
+import { DataUtils } from "three";
 import { describe, expect, it } from "vite-plus/test";
 import { loadWorld } from "../src/data.ts";
 import {
@@ -239,8 +240,15 @@ describe("buildTerrainMesh", () => {
 						const vertex = b * 5 + a;
 						const above = ((b >> 1) + 2 * north) * 5 + (a >> 1) + 2 * east;
 						expect(child.heights[vertex * 2 + 1]).toBe(parent.heights[above * 2]);
-						expect(child.normals[vertex * 4 + 2]).toBe(parent.normals[above * 4]);
-						expect(child.normals[vertex * 4 + 3]).toBe(parent.normals[above * 4 + 1]);
+						const own = [2, 3].map((n) => DataUtils.fromHalfFloat(child.normals[vertex * 4 + n]!));
+						// Between its samples the parent's surface has the mean of theirs.
+						const next = above + (a & 1) + (b & 1) * 5;
+						for (const n of [0, 1]) {
+							const [from, to] = [above, next].map((at) =>
+								DataUtils.fromHalfFloat(parent.normals[at * 4 + n]!),
+							) as [number, number];
+							expect(own[n]).toBeCloseTo((from + to) / 2, 3);
+						}
 						if (a % 2 === 0 && b % 2 === 0) {
 							expect(child.heights[vertex * 2]).toBe(child.heights[vertex * 2 + 1]);
 						}
@@ -268,8 +276,8 @@ describe("buildTerrainMesh", () => {
 			samples: tile((i, j) => 1000 + 100 * i + 50 * j, 0, 0, 1),
 		});
 		const length = Math.hypot(1, 0.5, 1);
-		expect(slope.normals[0]! / 32767).toBeCloseTo(-1 / length, 3);
-		expect(slope.normals[1]! / 32767).toBeCloseTo(0.5 / length, 3);
+		expect(DataUtils.fromHalfFloat(slope.normals[0]!)).toBeCloseTo(-1 / length, 3);
+		expect(DataUtils.fromHalfFloat(slope.normals[1]!)).toBeCloseTo(0.5 / length, 3);
 		expect(slope.error).toBeCloseTo(0, 9);
 		expect(slope.index).toBeUndefined();
 	});

@@ -2,8 +2,11 @@ import {
 	BufferAttribute,
 	BufferGeometry,
 	DataTexture,
+	DynamicDrawUsage,
 	Frustum,
 	Group,
+	InstancedBufferAttribute,
+	InstancedBufferGeometry,
 	Matrix4,
 	Mesh,
 	type PerspectiveCamera,
@@ -21,6 +24,7 @@ import type { GroundPalette } from "../streaming/ground-colours.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
 import { MemoryPool } from "../streaming/memory-pool.ts";
 import { RequestQueue } from "../streaming/request-queue.ts";
+import { blockCells } from "../streaming/terrain-blocks.ts";
 import {
 	gridIndex,
 	type TerrainMeshData,
@@ -32,12 +36,20 @@ import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { type LodNode, type LodOptions, type LodView, TerrainLod } from "./lod.ts";
 import {
 	createTerrainMaterial,
+	samplePicture,
 	smoothPicture,
 	type TerrainMaterial,
 	type TerrainMeshUserData,
 } from "./material.ts";
 import { groundPalette } from "./palette.ts";
-import { releaseValues } from "./release.ts";
+import {
+	type BlockView,
+	type BlockWanted,
+	doublingsBeside,
+	TileBlocks,
+	type TileFrame,
+	wholeBeside,
+} from "./terrain-blocks.ts";
 
 export interface TerrainRendererOptions {
 	streamer: TileStreamer;
@@ -84,7 +96,7 @@ export interface TerrainStats {
 	gpuBytes: number;
 }
 
-type TileMesh = Mesh<BufferGeometry, TerrainMaterial["material"]> & {
+type TileMesh = Mesh<InstancedBufferGeometry, TerrainMaterial["material"]> & {
 	userData: TerrainMeshUserData;
 };
 
@@ -92,8 +104,14 @@ interface TileState {
 	readonly node: LodNode;
 	data: TerrainMeshData | undefined;
 	mesh: TileMesh | undefined;
+	/** The parts of it that are drawn. */
+	blocks: TileBlocks | undefined;
+	readonly frame: TileFrame;
+	/** Whether it is in view. */
+	inView: boolean;
 	/** Frame in which the mesh was given to the renderer to upload. */
 	uploadFrame: number;
+	/** In each of its blocks. */
 	triangles: number;
 	/** Upward part of the normal where it is steepest. */
 	steepest: number;
@@ -102,6 +120,11 @@ interface TileState {
 
 const NO_PIXELS = new Uint8Array(0);
 const RETRY_FRAMES = 300;
+/**
+ * Most pixels that the ground may be off by for having fewer samples drawn, where its light is worked
+ * out at each pixel. Without close-up detail it is worked out at the samples, so none can be left out.
+ */
+const TOLERANCE = 0.5;
 
 /**
  * Draws the terrain around a viewer. Add `object` to a scene, and call
@@ -128,8 +151,12 @@ export class TerrainRenderer {
 	readonly #material: TerrainMaterial;
 	/** Colours of the ground classes, if the world has any. */
 	readonly #palette: GroundPalette | undefined;
-	readonly #positions: BufferAttribute;
+	/** Corners of a block, and its triangles. */
+	readonly #corners: BufferAttribute;
 	readonly #index: BufferAttribute;
+	/** The same for a whole tile, for those with an index of their own. */
+	#positions: BufferAttribute | undefined;
+	#tolerance = 0;
 	readonly #states = new Map<LodNode, TileState>();
 	readonly #queue: RequestQueue<TileState>;
 	readonly #pool: MemoryPool<TileState>;
@@ -141,6 +168,9 @@ export class TerrainRenderer {
 	readonly #matrix = new Matrix4();
 	readonly #sphere = new Sphere();
 	readonly #keep: (state: TileState) => boolean;
+	readonly #blocksOf = (node: LodNode) => this.#states.get(node)?.blocks;
+	readonly #isWhole = (node: LodNode) => this.#states.get(node)?.blocks?.whole ?? false;
+	readonly #beside = [false, false, false, false];
 	readonly #view: LodView = { easting: 0, northing: 0, height: 0, pixelScale: 1 };
 	readonly #stats: TerrainStats = {
 		shown: 0,
@@ -167,6 +197,9 @@ export class TerrainRenderer {
 				node,
 				data: undefined,
 				mesh: undefined,
+				blocks: undefined,
+				frame: { x: 0, z: 0, step: 1 },
+				inView: false,
 				uploadFrame: -1,
 				triangles: 0,
 				steepest: 1,
@@ -177,14 +210,9 @@ export class TerrainRenderer {
 		const classes = fullManifest(streamer.world)?.classes;
 		this.#palette = classes && groundPalette(classes.table);
 		this.#material = createTerrainMaterial(intervals, classes && this.#grid.apron);
-		const row = intervals + 1;
-		const positions = new Float32Array(row * row * 3);
-		for (let vertex = 0; vertex < row * row; vertex++) {
-			positions[vertex * 3] = vertex % row;
-			positions[vertex * 3 + 1] = Math.floor(vertex / row);
-		}
-		this.#positions = new BufferAttribute(positions, 3);
-		this.#index = new BufferAttribute(gridIndex(intervals), 1);
+		const cells = blockCells(intervals);
+		this.#corners = cornersOf(cells);
+		this.#index = new BufferAttribute(gridIndex(cells), 1);
 
 		this.#uploads = new FrameBudget(options.uploadBudget ?? (classes ? 3 : 2.25) * 2 ** 20);
 		this.#pool = new MemoryPool<TileState>({
@@ -230,6 +258,7 @@ export class TerrainRenderer {
 	/** Gives the ground close-up detail, or takes it away; see `CloseDetail`. */
 	setDetail(detail: DetailSurfaces | undefined): void {
 		this.#material.setDetail(detail);
+		this.#tolerance = detail ? TOLERANCE : 0;
 	}
 
 	/** Converts a world position to this frame's scene coordinates. */
@@ -297,10 +326,10 @@ export class TerrainRenderer {
 			mesh.visible = false;
 			mesh.geometry.setDrawRange(0, Infinity);
 			// The GPU has the data now, so do not keep another copy of it.
-			releaseValues(mesh.geometry.getAttribute("terrainHeights") as BufferAttribute);
-			releaseValues(mesh.geometry.getAttribute("terrainNormals") as BufferAttribute);
-			const { ground } = mesh.userData;
-			if (ground) (ground.image as { data: Uint8Array }).data = NO_PIXELS;
+			const { ground, heights, normals } = mesh.userData;
+			for (const each of [ground, heights, normals]) {
+				if (each) (each.image as { data: Uint8Array }).data = NO_PIXELS;
+			}
 			node.ready = true;
 		}
 	}
@@ -401,7 +430,8 @@ export class TerrainRenderer {
 			this.#removeBuilt(best);
 			state.data = undefined;
 			state.uploadFrame = frame;
-			state.mesh = this.#createMesh(data);
+			state.blocks = new TileBlocks(this.#grid.intervals, data.blocks, data.index !== undefined);
+			state.mesh = this.#createMesh(data, state.blocks);
 			state.steepest = data.steepest;
 			state.triangles = (data.index?.length ?? this.#index.count) / 3;
 			this.#pool.add(state, bytes, frame);
@@ -415,17 +445,29 @@ export class TerrainRenderer {
 		this.#built.pop();
 	}
 
-	#createMesh(data: TerrainMeshData): TileMesh {
-		const geometry = new BufferGeometry();
-		geometry.setAttribute("position", this.#positions);
-		geometry.setAttribute("terrainHeights", new BufferAttribute(data.heights, 2));
-		geometry.setAttribute("terrainNormals", new BufferAttribute(data.normals, 4, true));
+	#createMesh(data: TerrainMeshData, blocks: TileBlocks): TileMesh {
+		const { intervals } = this.#grid;
+		const geometry = new InstancedBufferGeometry();
+		if (data.index) this.#positions ??= cornersOf(intervals);
+		geometry.setAttribute("position", data.index ? this.#positions! : this.#corners);
+		const values = new InstancedBufferAttribute(blocks.values, 4);
+		values.setUsage(DynamicDrawUsage);
+		geometry.setAttribute("terrainBlock", values);
+		geometry.instanceCount = 1;
 		geometry.setIndex(data.index ? new BufferAttribute(data.index, 1) : this.#index);
 		// Rendered once as a single triangle squashed to nothing by the zero
 		// placement below, which uploads the buffers ahead of their use.
 		geometry.setDrawRange(0, 3);
-		const mesh = new Mesh(geometry, this.#material.material) as unknown as TileMesh;
-		mesh.userData = { placement: new Vector4(), edgeMorph: new Vector4() };
+		const mesh = new Mesh(
+			geometry as BufferGeometry,
+			this.#material.material,
+		) as unknown as TileMesh;
+		mesh.userData = {
+			placement: new Vector4(),
+			edgeMorph: new Vector4(),
+			heights: samplePicture(data.heights, intervals + 1),
+			normals: samplePicture(data.normals, intervals + 1),
+		};
 		if (data.ground) mesh.userData.ground = this.#createPicture(data.ground);
 		mesh.visible = geometry.index!.count > 0;
 		mesh.receiveShadow = true;
@@ -448,12 +490,13 @@ export class TerrainRenderer {
 		if (!mesh) return;
 		this.object.remove(mesh);
 		mesh.dispose();
-		mesh.userData.ground?.dispose();
+		const { ground, heights, normals } = mesh.userData;
+		for (const each of [ground, heights, normals]) each?.dispose();
 		// Disposing a geometry destroys all its buffers, so detach the shared ones.
 		mesh.geometry.deleteAttribute("position");
 		if (mesh.geometry.index === this.#index) mesh.geometry.setIndex(null);
 		mesh.geometry.dispose();
-		state.mesh = undefined;
+		state.mesh = state.blocks = undefined;
 		node.ready = false;
 	}
 
@@ -461,7 +504,8 @@ export class TerrainRenderer {
 		const { lod } = this;
 		const grid = this.#grid;
 		for (let k = 0; k < this.#shown.length; k++) {
-			const { mesh, uploadFrame } = this.#shown[k]!;
+			const { mesh, blocks, uploadFrame } = this.#shown[k]!;
+			blocks?.clear();
 			if (mesh && uploadFrame !== lod.frame) mesh.visible = false;
 		}
 		this.#shown.length = 0;
@@ -475,35 +519,81 @@ export class TerrainRenderer {
 		stats.shown = lod.shownCount;
 		stats.visible = 0;
 		stats.triangles = 0;
+		const { x: eyeX, y: eyeY, z: eyeZ } = camera.position;
+		const view: BlockView = {
+			x: eyeX,
+			y: eyeY,
+			z: eyeZ,
+			pixelScale: this.#view.pixelScale,
+			tolerance: this.#tolerance,
+		};
+		const sees = (x: number, y: number, z: number, radius: number) => {
+			this.#sphere.center.set(x, y, z);
+			// What is at the very edge of the view can be a little out of place.
+			this.#sphere.radius = radius + 1;
+			return this.#frustum.intersectsSphere(this.#sphere);
+		};
+		const light = this.#light;
+		const reach = light?.reach ?? 0;
+		const seesOrCasts = (...[x, y, z, radius, distance]: Parameters<BlockWanted>) =>
+			distance < reach || sees(x, y, z, radius);
 		for (let k = 0; k < lod.shownCount; k++) {
 			const node = lod.shown[k]!;
 			const state = this.#states.get(node)!;
-			const { mesh } = state;
-			if (!mesh || !node.ready || state.triangles === 0) continue;
-			const step = grid.step(node.level);
+			const { mesh, blocks, frame } = state;
+			if (!mesh || !blocks || !node.ready || state.triangles === 0) continue;
 			const span = grid.span(node.level);
 			const size = span * grid.spacing;
-			const x = (node.x * span - this.#originI) * grid.spacing;
-			const z = -(node.y * span - this.#originJ) * grid.spacing;
-			this.#sphere.center.set(x + size / 2, (node.min + node.max) / 2, z - size / 2);
-			this.#sphere.radius = Math.hypot(size, size, node.max - node.min) / 2 + 1;
-			const inView = this.#frustum.intersectsSphere(this.#sphere);
+			frame.x = (node.x * span - this.#originI) * grid.spacing;
+			frame.z = -(node.y * span - this.#originJ) * grid.spacing;
+			frame.step = grid.step(node.level) * grid.spacing;
+			const radius = Math.hypot(size, size, node.max - node.min) / 2;
+			const middle = (node.min + node.max) / 2;
+			state.inView = sees(frame.x + size / 2, middle, frame.z - size / 2, radius);
 			// Ground that is nowhere steeper than the sun's rays is never in its own shadow.
-			const light = this.#light;
-			const casts =
-				light !== undefined && node.distance < light.reach && state.steepest < light.grazing;
-			if (!inView && !casts) continue;
+			const casts = light !== undefined && node.distance < reach && state.steepest < light.grazing;
+			if (!state.inView && !casts) continue;
 			mesh.castShadow = casts;
-			mesh.layers.mask = (inView ? 1 : 0) | (casts ? CASTS : 0);
-			mesh.userData.placement.set(x, z, step * grid.spacing, node.morph);
+			mesh.layers.mask = (state.inView ? 1 : 0) | (casts ? CASTS : 0);
+			mesh.userData.placement.set(frame.x, frame.z, frame.step, node.morph);
 			mesh.userData.edgeMorph.fromArray(node.edgeMorph);
 			// Nearest first, so that hidden terrain is rejected by the depth test.
 			mesh.renderOrder = Math.round(node.distance);
-			mesh.visible = true;
+			blocks.select(
+				frame,
+				view,
+				wholeBeside(node, this.#isWhole, this.#beside),
+				casts ? seesOrCasts : sees,
+			);
 			this.#shown.push(state);
+		}
+		for (const { node, mesh, blocks, inView, triangles } of this.#shown) {
+			const across = grid.intervals / blockCells(grid.intervals);
+			blocks!.stitch((side, along) => doublingsBeside(node, side, along, across, this.#blocksOf));
+			const { geometry } = mesh!;
+			if (blocks!.changed) {
+				const values = geometry.getAttribute("terrainBlock") as InstancedBufferAttribute;
+				values.clearUpdateRanges();
+				values.addUpdateRange(0, blocks!.count * 4);
+				values.needsUpdate = true;
+				blocks!.changed = false;
+			}
+			geometry.instanceCount = blocks!.count;
+			mesh!.visible = blocks!.count > 0;
 			if (!inView) continue;
 			stats.visible++;
-			stats.triangles += state.triangles;
+			stats.triangles += triangles * blocks!.count;
 		}
 	}
+}
+
+/** Vertices of a grid, as how many cells each is east and north. */
+function cornersOf(cells: number): BufferAttribute {
+	const row = cells + 1;
+	const positions = new Float32Array(row * row * 3);
+	for (let vertex = 0; vertex < row * row; vertex++) {
+		positions[vertex * 3] = vertex % row;
+		positions[vertex * 3 + 1] = Math.floor(vertex / row);
+	}
+	return new BufferAttribute(positions, 3);
 }
