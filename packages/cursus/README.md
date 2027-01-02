@@ -356,6 +356,14 @@ It is a module of its own, in `demos/viewer/src/map/`, that a game can take. `ne
 
 On a touchscreen, the left thumb moves a stick that appears where it lands in the lower left: push to walk, and past the outer ring to run, or to fly four times faster. Dragging anywhere else turns the view. Buttons in the lower right jump, fly and walk on by itself, and set the speed of the last two. On small screens the readout is one line, with the position and the median, 95th percentile and worst frame times since the last reset; tap it for the rest.
 
+### The first visit
+
+A browser has to make a program for the GPU from every material, which takes seconds in all, and keeps what it made for later visits. `BackgroundPipelines` has that done in the background while the scene is drawn, and leaves out whatever is not ready. That is enough in Chromium, but Firefox draws nothing meanwhile, so everything has to be made before the first view is shown. For that, whatever makes a material also adds an `example` of what is drawn with it (`src/rendering/examples.ts`), too small to be seen, which hides itself after a few frames. The viewer keeps its loading message up until all of them are ready, or for 30 seconds at most.
+
+A new kind of mesh needs an example with the same buffers. A test in `close-detail.test.ts` fails if something in its world has none.
+
+`BackgroundPipelines` uses a part of three.js that is not published, so look at it again whenever three.js is upgraded.
+
 ### Checking it in every browser
 
 Browsers differ in what shader code they accept, and a material that one of them refuses is simply not drawn there. So a change to any shader or material must pass this before it is deployed:

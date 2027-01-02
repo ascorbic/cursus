@@ -2,6 +2,7 @@ import { gridReference, LandBeyond, loadWorld } from "@ascorbic/cursus/data";
 import { Walker, type WalkerInput, type WorldPosition } from "@ascorbic/cursus/physics";
 import {
 	BackdropRenderer,
+	BackgroundPipelines,
 	CloseDetail,
 	Daylight,
 	FeatureRenderer,
@@ -36,6 +37,10 @@ const OUT_OF_SIGHT = 5000;
 
 const EYE_HEIGHT = 1.65;
 const READOUT_INTERVAL = 250;
+/** Milliseconds that the first view waits, once there is ground, for the GPU to be ready for everything else. */
+const READY_WITHIN = 30_000;
+/** Frames with nothing left to make, after which everything has been. */
+const QUIET_FRAMES = 10;
 /** How often to see what the cross in the middle of the view is on, in milliseconds. */
 const POINT_INTERVAL = 150;
 
@@ -77,6 +82,7 @@ async function start(): Promise<void> {
 	const [world] = await Promise.all([loadWorld(settings.world), renderer.init()]);
 	const place = startingPlace(world);
 	if (!place) throw new Error("This world has no terrain tiles");
+	const pipelines = new BackgroundPipelines(renderer);
 	const isWebGPU = "isWebGPUBackend" in renderer.backend;
 
 	const jobs = new WorkerJobRunner();
@@ -205,6 +211,10 @@ async function start(): Promise<void> {
 	let autowalk = settings.autowalk;
 	/** Until the first view is complete, and after jumping elsewhere. */
 	let arriving = true;
+	/** Until all that the GPU needs has been made, which is only waited for once. */
+	let preparing = true;
+	let groundAt: number | undefined;
+	let quietFrames = 0;
 	let lastTime = 0;
 	let lastReadout = 0;
 	let lastPoint = 0;
@@ -381,7 +391,7 @@ async function start(): Promise<void> {
 
 	function draw(): void {
 		sky.update(renderer, camera, terrain);
-		renderer.render(scene, camera);
+		pipelines.around(() => renderer.render(scene, camera));
 	}
 
 	function advance(time: number): void {
@@ -434,6 +444,15 @@ async function start(): Promise<void> {
 		backdrop.update(eye);
 	}
 
+	/** Whether the first view has to wait for more than the ground. */
+	function isPreparing(time: number): boolean {
+		if (!preparing) return false;
+		groundAt ??= time;
+		quietFrames = pipelines.waiting > 0 || !detail.hasMaterials ? 0 : quietFrames + 1;
+		preparing = quietFrames < QUIET_FRAMES && time - groundAt < READY_WITHIN;
+		return preparing;
+	}
+
 	function afterDrawing(time: number): void {
 		if (explorer && !arriving) {
 			if (pointAt) {
@@ -450,7 +469,10 @@ async function start(): Promise<void> {
 
 		if (arriving) {
 			const { loaded, pending, active, failed } = streamer.stats;
-			if ((walker.placed || flying) && terrain.lod.settled) {
+			const hasGround = (walker.placed || flying) && terrain.lod.settled;
+			if (hasGround && isPreparing(time)) {
+				showMessage("Preparing the view. This takes longer the first time.");
+			} else if (hasGround) {
 				arriving = false;
 				showMessage(undefined);
 				stats.reset();
@@ -501,6 +523,7 @@ async function start(): Promise<void> {
 			eye,
 			walker,
 			renderer,
+			pipelines,
 			controls,
 			stats,
 			fly,

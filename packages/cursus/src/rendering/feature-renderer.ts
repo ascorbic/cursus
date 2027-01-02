@@ -24,6 +24,7 @@ import {
 	createTreeGeometry,
 	createTreeMaterial,
 } from "./feature-materials.ts";
+import { example, FLOATS, SIGNED_BYTES } from "./examples.ts";
 import { releaseValues } from "./release.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 import { type WaterDetail, WaterRenderer } from "./water-renderer.ts";
@@ -78,6 +79,11 @@ export class FeatureRenderer {
 	readonly #decks: DeckRenderer;
 	readonly #uploads: FrameBudget;
 	#solidMaterial = createSolidMaterial();
+	readonly #solidExample = example({
+		each: { position: FLOATS(3), solidSurface: SIGNED_BYTES },
+		material: this.#solidMaterial,
+		light: inSunlight,
+	});
 	readonly #treeMaterial = createTreeMaterial();
 	readonly #treeGeometry = createTreeGeometry();
 	readonly #solids = new Map<LayerChunk<VectorChunkData>, Drawn | undefined>();
@@ -90,6 +96,7 @@ export class FeatureRenderer {
 		this.#terrain = options.terrain;
 		this.#uploads = new FrameBudget(options.uploadBudget ?? 512 * 2 ** 10);
 		this.object.name = "features";
+		this.object.add(this.#solidExample);
 		this.#decks = new DeckRenderer(options.features, options.terrain);
 		this.object.add(this.#decks.object);
 		this.barriers = new BarrierRenderer(options);
@@ -130,7 +137,7 @@ export class FeatureRenderer {
 		this.water.setDetail(water);
 		this.#decks.setDetail(detail);
 		this.#solidMaterial.dispose();
-		this.#solidMaterial = createSolidMaterial(detail);
+		this.#solidMaterial = this.#solidExample.material = createSolidMaterial(detail);
 		for (const drawn of this.#solids.values()) {
 			if (drawn) drawn.mesh.material = this.#solidMaterial;
 		}

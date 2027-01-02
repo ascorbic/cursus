@@ -14,6 +14,7 @@ import type { SoftStoneData, StoneForm } from "../streaming/soft-stones.ts";
 import { inSunlight } from "./daylight.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import type { StoneRanges } from "./detail-tiers.ts";
+import { example, FLOATS, SIGNED_BYTES } from "./examples.ts";
 import { createStoneMaterial } from "./feature-materials.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
@@ -61,6 +62,13 @@ export class StoneRenderer {
 		this.#options = options;
 		this.#material = createStoneMaterial(options.surfaces);
 		this.object.name = "stones";
+		this.object.add(
+			example({
+				each: { position: FLOATS(3), solidSurface: SIGNED_BYTES, solidPlace: FLOATS(3) },
+				material: this.#material,
+				light: inSunlight,
+			}),
+		);
 	}
 
 	/** Triangles that are drawn if they are in view, and bytes in GPU memory. */

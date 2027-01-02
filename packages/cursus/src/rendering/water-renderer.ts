@@ -35,6 +35,7 @@ import type { LayerChunk } from "../streaming/chunk-layer.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import type { VectorChunkData } from "../streaming/jobs.ts";
 import type { WaterMeshData } from "../streaming/water-mesh.ts";
+import { example, FLOATS } from "./examples.ts";
 import { Sky } from "./sky.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 import { buildRipples, RIPPLE_SIZE } from "../streaming/ripples.ts";
@@ -102,6 +103,7 @@ export class WaterRenderer {
 	readonly #origin = uniform(new Vector2());
 	readonly #drawn = new Map<LayerChunk<VectorChunkData>, Drawn | undefined>();
 	#material: MeshLambertNodeMaterial;
+	readonly #example: Mesh;
 	#detail: WaterDetail = "plain";
 	#sky: Sky | undefined;
 
@@ -118,6 +120,13 @@ export class WaterRenderer {
 		this.#ripples.needsUpdate = true;
 		this.#material = this.#createMaterial();
 		this.object.name = "water";
+		this.#example = example({
+			each: { position: FLOATS(3), waterLook: FLOATS(4) },
+			material: this.#material,
+			light: (mesh) => (mesh.receiveShadow = true),
+			order: 2e6,
+		});
+		this.object.add(this.#example);
 	}
 
 	get gpuBytes(): number {
@@ -152,7 +161,7 @@ export class WaterRenderer {
 
 	#remake(): void {
 		this.#material.dispose();
-		this.#material = this.#createMaterial();
+		this.#material = this.#example.material = this.#createMaterial();
 		for (const drawn of this.#drawn.values()) if (drawn) drawn.mesh.material = this.#material;
 	}
 

@@ -16,6 +16,7 @@ import {
 } from "../src/rendering.ts";
 import { FeatureStreamer, InlineJobRunner, TileStreamer } from "../src/streaming.ts";
 import { DETAIL_TIERS } from "../src/rendering/detail-tiers.ts";
+import { isExample } from "../src/rendering/examples.ts";
 import type { JobRunner } from "../src/streaming/job-runner.ts";
 import { fixtureFetch, fixtureWorld, tick } from "./helpers.ts";
 
@@ -30,6 +31,25 @@ function types(...objects: Object3D[]): Map<string, unknown> {
 				found.set(`${each.uuid} ${name}`, (attribute as BufferAttribute).array.constructor);
 			}
 		});
+	}
+	return found;
+}
+
+/** What a mesh is drawn with, as far as the GPU has to have been made ready for it. */
+function needs(mesh: Mesh, castShadow = mesh.castShadow): string {
+	const buffers = Object.entries(mesh.geometry.attributes).map(([name, attribute]) => {
+		const { array, itemSize, normalized } = attribute as BufferAttribute;
+		const each = "isInstancedBufferAttribute" in attribute ? "instance" : "vertex";
+		return [name, array.constructor.name, itemSize, normalized, each].join(" ");
+	});
+	const { material, receiveShadow } = mesh;
+	return [(material as Material).id, receiveShadow, castShadow, ...buffers.sort()].join("; ");
+}
+
+function meshesOf(...objects: Object3D[]): Mesh[] {
+	const found: Mesh[] = [];
+	for (const object of objects) {
+		object.traverse((each) => (each as Mesh).isMesh && found.push(each as Mesh));
 	}
 	return found;
 }
@@ -173,6 +193,48 @@ describe("CloseDetail", () => {
 		const first = Math.min(...depths.map(({ children }) => children[0]!.renderOrder));
 		expect(Math.max(...depths.map(({ renderOrder }) => renderOrder))).toBeLessThan(first);
 	});
+
+	it("has an example of everything it draws, on each level, before it is needed", async () => {
+		const kinds = new Set<string>();
+		for (const level of ["high", "low"] as const) {
+			detail.setLevel(level);
+			for (const place of [eye, { ...eye, easting: 415_060, northing: 142_250, height: 110 }]) {
+				const before = { ...eye };
+				Object.assign(eye, place);
+				await run(60);
+				const all = meshesOf(standing.object, detail.object);
+				const examples = new Set(all.filter(isExample).map((mesh) => needs(mesh)));
+				const drawn: Mesh[] = [];
+				for (const object of [standing.object, detail.object]) {
+					object.traverseVisible((each) => (each as Mesh).isMesh && drawn.push(each as Mesh));
+				}
+				for (const mesh of drawn) {
+					if (isExample(mesh)) continue;
+					kinds.add(needs(mesh));
+					// What casts no shadow needs nothing that what casts one does not.
+					const either = [needs(mesh), needs(mesh, true)];
+					expect(
+						either.some((each) => examples.has(each)),
+						needs(mesh),
+					).toBe(true);
+				}
+				Object.assign(eye, before);
+			}
+		}
+		expect(kinds.size).toBeGreaterThan(15);
+	}, 60_000);
+
+	it("shows its examples again when the level changes, as shadows are part of every material", async () => {
+		detail.setLevel("high");
+		await run(20);
+		const before = meshesOf(standing.object, detail.object).filter(isExample);
+		expect(before.length).toBeGreaterThan(10);
+		for (const each of before) each.visible = false;
+		detail.setLevel("low");
+		await run(20);
+		const after = meshesOf(standing.object, detail.object).filter(isExample);
+		expect(after.every(({ visible }) => visible)).toBe(true);
+	}, 30_000);
 
 	it("keeps the types of what it has sent to the GPU, which a new material needs", async () => {
 		const before = types(terrain.object, standing.object, detail.object);

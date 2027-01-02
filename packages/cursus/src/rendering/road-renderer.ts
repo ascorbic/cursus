@@ -27,6 +27,7 @@ import {
 } from "three/tsl";
 import { ROAD_PART, type RoadMeshData } from "../streaming/road-mesh.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
+import { example, FLOATS } from "./examples.ts";
 import { GROUND_COLOURS } from "./palette.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 
@@ -74,6 +75,13 @@ export class RoadRenderer {
 		this.#terrain = terrain;
 		this.#material = surfaces ? pavementMaterial(surfaces) : plainMaterial(terrain.viewer);
 		this.object.name = "roads";
+		this.object.add(
+			example({
+				each: { position: FLOATS(3), normal: FLOATS(3), roadLook: FLOATS(4) },
+				material: this.#material,
+				light: (mesh) => (mesh.receiveShadow = true),
+			}),
+		);
 	}
 
 	get bytes(): number {

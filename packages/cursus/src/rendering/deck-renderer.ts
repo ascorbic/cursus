@@ -5,6 +5,7 @@ import {
 	Group,
 	Mesh,
 	MeshLambertNodeMaterial,
+	type NodeMaterial,
 	type Node,
 	Sphere,
 	Vector3,
@@ -39,6 +40,7 @@ import { RoadWays } from "../streaming/road-ways.ts";
 import { joinRoads, waysOnDeck } from "../streaming/roads.ts";
 import { inSunlight } from "./daylight.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
+import { example, FLOATS } from "./examples.ts";
 import { groundShade } from "./material.ts";
 import { groundPalette } from "./palette.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
@@ -79,6 +81,7 @@ export class DeckRenderer {
 	readonly #bodyMaterial = createBodyMaterial();
 	readonly #railMaterial = createRailMaterial();
 	#topMaterial: MeshLambertNodeMaterial;
+	readonly #topExample: Mesh;
 	#changes = -1;
 
 	constructor(features: FeatureStreamer, terrain: TerrainRenderer) {
@@ -95,6 +98,16 @@ export class DeckRenderer {
 		this.#ways = new RoadWays(features);
 		this.#topMaterial = this.#createTopMaterial();
 		this.object.name = "decks";
+		const shape = { position: FLOATS(3), normal: FLOATS(3) };
+		const top = { deckGround: FLOATS(4), deckShares: FLOATS(4), deckSorts: FLOATS(4) };
+		const exampleOf = (each: Parameters<typeof example>[0]["each"], material: NodeMaterial) =>
+			example({ each, material, light: inSunlight });
+		this.#topExample = exampleOf({ ...shape, ...top }, this.#topMaterial);
+		this.object.add(
+			this.#topExample,
+			exampleOf(shape, this.#bodyMaterial),
+			exampleOf({ ...shape, railColour: FLOATS(3) }, this.#railMaterial),
+		);
 	}
 
 	get count(): number {
@@ -133,7 +146,7 @@ export class DeckRenderer {
 	/** Gives decks the ground's close-up detail, or takes it away; see `CloseDetail`. */
 	setDetail(detail: DetailSurfaces | undefined): void {
 		this.#topMaterial.dispose();
-		this.#topMaterial = this.#createTopMaterial(detail);
+		this.#topMaterial = this.#topExample.material = this.#createTopMaterial(detail);
 		for (const { top } of this.#drawn.values()) top.material = this.#topMaterial;
 	}
 

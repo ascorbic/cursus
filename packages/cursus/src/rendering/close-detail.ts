@@ -26,6 +26,7 @@ import { DETAIL_TIERS, type DetailLevel, type DetailTier } from "./detail-tiers.
 import { CONTACT, DetailSurfaces, TRAIT_PICTURE, WINDOW } from "./detail-surfaces.ts";
 import type { Daylight } from "./daylight.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
+import { showExamples } from "./examples.ts";
 import { HouseRenderer } from "./house-renderer.ts";
 import { RoadRenderer } from "./road-renderer.ts";
 import { ShrubRenderer, type ShrubStats } from "./shrub-renderer.ts";
@@ -170,6 +171,11 @@ export class CloseDetail {
 		};
 	}
 
+	/** Whether there is a material for everything. Those of leaves wait for the pictures of them. */
+	get hasMaterials(): boolean {
+		return !this.#trees || this.#trees.leaves !== undefined || this.#trees.failed;
+	}
+
 	/** Whether anything is still being made, which can hold up frames when it arrives. */
 	get busy(): boolean {
 		const made = this.#made;
@@ -217,6 +223,9 @@ export class CloseDetail {
 		terrain.setDetail(this.#made?.surfaces);
 		features?.setDetail(this.#made?.surfaces, this.#level === "off" ? "plain" : this.#level);
 		this.#setTrees();
+		// The shadows that there are is part of every material, so those that are kept are made again too.
+		showExamples(this.object);
+		if (features) showExamples(features.object);
 	}
 
 	/** Without the camera, trees near the viewer are drawn whether or not they are in view. */

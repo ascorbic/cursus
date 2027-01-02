@@ -40,6 +40,7 @@ import { FrameBudget } from "../streaming/frame-budget.ts";
 import { type CoverData, countWithin, FADE_START } from "../streaming/ground-cover.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { DRAW_ORDER } from "./draw-order.ts";
+import { BYTES, example, FLOATS, SIGNED_BYTES } from "./examples.ts";
 import { groundShade } from "./material.ts";
 import {
 	CARD_HALVES,
@@ -134,6 +135,20 @@ export class CoverRenderer {
 		this.#corners = new BufferAttribute(corners, 3);
 		this.#index = new BufferAttribute(new Uint16Array(index), 1);
 		this.object.name = "ground cover";
+		this.object.add(
+			example({
+				each: { position: FLOATS(3) },
+				instances: {
+					coverFoot: FLOATS(4),
+					coverGround: BYTES,
+					coverKind: BYTES,
+					coverSlope: SIGNED_BYTES,
+				},
+				material: made ?? this.#material,
+				light: (mesh) => (mesh.receiveShadow = true),
+				order: made ? DRAW_ORDER.bushes : DRAW_ORDER.plants,
+			}),
+		);
 	}
 
 	get stats(): Readonly<CoverStats> {

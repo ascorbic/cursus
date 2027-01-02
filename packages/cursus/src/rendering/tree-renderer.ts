@@ -33,7 +33,8 @@ import { type Daylight, onlyCasts } from "./daylight.ts";
 import type { DetailTier } from "./detail-tiers.ts";
 import { DRAW_ORDER } from "./draw-order.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
-import { lightAfter } from "./two-steps.ts";
+import { BYTES, example, FLOATS } from "./examples.ts";
+import { lightAfter, type TwoSteps } from "./two-steps.ts";
 import {
 	createTreeCardCaster,
 	createTreeCardMaterial,
@@ -388,6 +389,7 @@ export class TreeRenderer {
 				casting.push(casts);
 			}
 		}
+		this.object.add(...treeExamples({ depths, lit }, meshCaster, card, cardCaster));
 		this.#made = {
 			batches,
 			casting,
@@ -542,6 +544,46 @@ export class TreeRenderer {
 		mesh.geometry.dispose();
 		this.#stats.trees -= placed.layout.count;
 	}
+}
+
+/** An example of each way that a tree is drawn. */
+function treeExamples(
+	near: TwoSteps,
+	nearCaster: NodeMaterial | undefined,
+	card: NodeMaterial,
+	cardCaster: NodeMaterial | undefined,
+): Mesh[] {
+	const instances = {
+		treeFoot: FLOATS(4),
+		treeShape: FLOATS(4),
+		treeLook: BYTES,
+		treeWood: BYTES,
+	};
+	const close = {
+		position: FLOATS(3),
+		treeCorner: FLOATS(4),
+		treeNormal: FLOATS(4),
+		treePlace: FLOATS(4),
+	};
+	const far = { position: FLOATS(3) };
+	const light = (mesh: Mesh) => (mesh.receiveShadow = true);
+	return [
+		example({ each: close, instances, material: near, light, order: DRAW_ORDER.nearTrees }),
+		example({ each: far, instances, material: card, light, order: DRAW_ORDER.farTrees }),
+		...(nearCaster
+			? [
+					example({
+						each: close,
+						instances,
+						material: nearCaster,
+						light: (m) => onlyCasts(m, true),
+					}),
+				]
+			: []),
+		...(cardCaster
+			? [example({ each: far, instances, material: cardCaster, light: (m) => onlyCasts(m, false) })]
+			: []),
+	];
 }
 
 function bytesOf({ feet, shapes, looks, woods }: TreeLayout): number {

@@ -7,6 +7,7 @@ import {
 	InstancedBufferGeometry,
 	Mesh,
 	type MeshLambertNodeMaterial,
+	type NodeMaterial,
 	Sphere,
 	Vector2,
 	Vector3,
@@ -33,6 +34,7 @@ import {
 } from "./barrier-materials.ts";
 import { inSunlight } from "./daylight.ts";
 import { DRAW_ORDER } from "./draw-order.ts";
+import { BYTES, example, FLOATS, SIGNED_BYTES, type Values } from "./examples.ts";
 import type { DetailTier } from "./detail-tiers.ts";
 import { lightAfter, type TwoSteps } from "./two-steps.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
@@ -89,6 +91,20 @@ const AT_ONCE = 3;
 /** Patches stay this much further away than where they start, in metres. */
 const SLACK = 24;
 
+/** An example of what is drawn many times over near the viewer. */
+export function barrierExample(
+	material: NodeMaterial | TwoSteps,
+	each: Readonly<Record<string, Values>> = { position: FLOATS(3) },
+): Mesh {
+	return example({
+		each,
+		instances: { barrierFirst: FLOATS(4), barrierSecond: FLOATS(4), barrierLook: BYTES },
+		material,
+		light: (mesh) => inSunlight(mesh, "near"),
+		order: "lit" in material ? DRAW_ORDER.bushes : DRAW_ORDER.solids,
+	});
+}
+
 /**
  * Draws hedges, fences and walls. Hedges and walls are drawn as far as features
  * are loaded. With a tier, hedges near the viewer have leaves, and there are fences.
@@ -103,6 +119,7 @@ export class BarrierRenderer {
 	readonly #hullMaterial: ReturnType<typeof createBarrierMaterial>;
 	readonly #pieceMaterial: MeshLambertNodeMaterial;
 	#leafMaterials: TwoSteps | undefined;
+	#leafExamples: Mesh[] = [];
 	#stemMaterial: MeshLambertNodeMaterial | undefined;
 	readonly #hulls = new Map<LayerChunk<VectorChunkData>, Hull | undefined>();
 	readonly #gardens = new Map<LayerChunk<VectorChunkData>, Gardens>();
@@ -135,6 +152,14 @@ export class BarrierRenderer {
 		this.#hullMaterial = createBarrierMaterial(uniforms);
 		this.#pieceMaterial = createPieceMaterial(uniforms);
 		this.object.name = "barriers";
+		this.object.add(
+			example({
+				each: { position: FLOATS(3), barrierSurface: SIGNED_BYTES, barrierLook: BYTES },
+				material: this.#hullMaterial,
+				light: inSunlight,
+			}),
+			barrierExample(this.#pieceMaterial, { position: FLOATS(3), normal: FLOATS(3) }),
+		);
 	}
 
 	get stats(): Readonly<BarrierStats> {
@@ -163,8 +188,13 @@ export class BarrierRenderer {
 			this.#leafMaterials = createHedgeLeafMaterials(leaves, uniforms);
 			this.#stemMaterial = createStemMaterial(leaves, uniforms);
 			this.#hullMaterial.thicket.value = leaves;
+			this.#leafExamples = [this.#leafMaterials, this.#stemMaterial].map((each) =>
+				barrierExample(each),
+			);
+			this.object.add(...this.#leafExamples);
 		} else if (!leaves && this.#leafMaterials) {
 			for (const key of this.#patches.keys()) this.#dropPatch(key);
+			this.object.remove(...this.#leafExamples);
 			this.#leafMaterials.depths.dispose();
 			this.#leafMaterials.lit.dispose();
 			this.#leafMaterials = undefined;

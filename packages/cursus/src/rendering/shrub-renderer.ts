@@ -16,7 +16,7 @@ import { type BarrierInstances, barriersWithin } from "../streaming/barrier-mesh
 import type { CoverPatch, CoverStreamer } from "../streaming/cover-streamer.ts";
 import { FrameBudget } from "../streaming/frame-budget.ts";
 import { createHedgeLeafMaterials, createStemMaterial, keptRank } from "./barrier-materials.ts";
-import { quad, stem } from "./barrier-renderer.ts";
+import { barrierExample, quad, stem } from "./barrier-renderer.ts";
 import { inSunlight } from "./daylight.ts";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { DRAW_ORDER } from "./draw-order.ts";
@@ -57,6 +57,7 @@ export class ShrubRenderer {
 	readonly #origin = uniform(new Vector2());
 	readonly #reach = uniform(0);
 	#stems: MeshLambertNodeMaterial | undefined;
+	#examples: Mesh[] = [];
 	#leaves: TwoSteps | undefined;
 	readonly #quad = quad();
 	readonly #stem = stem();
@@ -95,8 +96,11 @@ export class ShrubRenderer {
 				this.#surfaces.lightUnder(material, at, { spread: SPREAD });
 			this.#leaves = createHedgeLeafMaterials(leaves, this.#uniforms, light);
 			this.#stems = createStemMaterial(leaves, this.#uniforms, light);
+			this.#examples = [this.#leaves, this.#stems].map((each) => barrierExample(each));
+			this.object.add(...this.#examples);
 		} else if (!leaves && this.#leaves) {
 			for (const patch of this.#patches.keys()) this.#drop(patch);
+			this.object.remove(...this.#examples);
 			this.#leaves.depths.dispose();
 			this.#leaves.lit.dispose();
 			this.#leaves = undefined;

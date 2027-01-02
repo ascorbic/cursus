@@ -1,4 +1,5 @@
 export { BackdropRenderer, type BackdropRendererOptions } from "./rendering/backdrop-renderer.ts";
+export { BackgroundPipelines } from "./rendering/background-pipelines.ts";
 export {
 	CloseDetail,
 	type CloseDetailOptions,

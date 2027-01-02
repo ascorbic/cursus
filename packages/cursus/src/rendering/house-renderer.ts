@@ -19,6 +19,7 @@ import type { VectorChunkData } from "../streaming/jobs.ts";
 import { inSunlight } from "./daylight.ts";
 import type { DetailTier } from "./detail-tiers.ts";
 import type { FeatureRenderer } from "./feature-renderer.ts";
+import { BYTES, example, FLOATS, SIGNED_BYTES } from "./examples.ts";
 import { createHouseMaterial } from "./house-materials.ts";
 import { releaseValues } from "./release.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
@@ -74,6 +75,19 @@ export class HouseRenderer {
 		this.#textures.needsUpdate = true;
 		this.#material = createHouseMaterial(this.#textures, bumps, options.terrain.viewer);
 		this.object.name = "houses";
+		this.object.add(
+			example({
+				each: {
+					position: FLOATS(3),
+					houseNormal: SIGNED_BYTES,
+					housePlace: FLOATS(4),
+					houseFabric: BYTES,
+					houseOpening: BYTES,
+				},
+				material: this.#material,
+				light: inSunlight,
+			}),
+		);
 		options.jobs
 			.run("house-textures", { size })
 			.then(
