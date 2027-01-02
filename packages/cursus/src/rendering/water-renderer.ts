@@ -331,7 +331,7 @@ export class WaterRenderer {
 			const back = eye.negate().reflect(normal).toVar();
 			const up = back.y.max(0);
 			const sky = this.#sky
-				? this.#sky.without(back)
+				? this.#sky.reflected(back, detail === "plain")
 				: mix(this.#horizon, this.#zenith, up.pow(0.45));
 			// Low down it is the banks, and the trees on them, that are seen in it.
 			const clear = smoothstep(0.01, 0.2, up);

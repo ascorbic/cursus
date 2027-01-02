@@ -218,6 +218,7 @@ function relief(
 
 function createMaterial(): MeshLambertNodeMaterial {
 	const material = new FoliageMaterial({ side: DoubleSide });
+	material.on = "tree";
 	// Soft edges to leaves, from the samples that there are at every pixel anyway.
 	material.alphaToCoverage = true;
 	// Their alpha is only for that, and must not make the page show through the canvas.
@@ -357,11 +358,7 @@ export function createTreeMeshMaterial(
 	// At low detail leaves are not in each other's shade, so the inside of a crown and what is
 	// beneath it have to be darker by themselves.
 	const unshaded = smoothstep(0.9, 0.5, most);
-	const inner = select(
-		isWood,
-		facing.w,
-		facing.w.pow(unshaded.mul(0.9).add(1)).mul(unshaded.mul(-0.1).add(1)),
-	);
+	const inner = select(isWood, facing.w, facing.w.pow(unshaded.mul(0.25).add(1)));
 	const bark = varying(vec4(barkAt(up), inner));
 	// The damp side is away from the sun.
 	const damp = outward

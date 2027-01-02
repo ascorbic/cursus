@@ -333,7 +333,7 @@ export class CloudPicture {
 				const moved = movedSince(last.from, now, this.#keptMoved.value).length();
 				this.#keptOff.value.set(...offFrom(now.height));
 				// What is near goes by faster than the picture as a whole.
-				const near = this.among ? 60 : 250;
+				const near = this.among ? 60 : 120;
 				this.#kept.value = this.#fresh ? 0 : KEPT * Math.exp(-moved / near);
 			}
 			this.#column.value = this.#done / strips;

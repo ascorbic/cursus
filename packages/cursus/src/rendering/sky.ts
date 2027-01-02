@@ -224,6 +224,12 @@ export class Sky {
 		return this.#clear(direction, direction.y.max(HORIZON));
 	}
 
+	/** The sky in a direction, with its clouds: as a flat layer where detail is off. */
+	reflected(direction: Node<"vec3">, flat: boolean): Node<"vec3"> {
+		const clouds = flat ? this.#flat(direction) : this.#picture.towards(direction);
+		return this.without(direction).mul(clouds.a.oneMinus()).add(clouds.rgb);
+	}
+
 	/** A clear sky's colour in a direction, at the sine of an elevation. */
 	#clear(direction: Node<"vec3">, up: Node<"float">): Node<"vec3"> {
 		const sun = this.#light.towardsSun;

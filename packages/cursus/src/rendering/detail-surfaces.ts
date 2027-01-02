@@ -40,6 +40,9 @@ import {
 	vec2,
 	vec3,
 	vec4,
+	diffuseColor,
+	varying,
+	vertexStage,
 } from "three/tsl";
 import { DETAIL_LAYERS, DETAIL_SIZE, NOISE_LAYER } from "../streaming/detail-textures.ts";
 import { CANOPY, LITTER } from "../streaming/canopy.ts";
@@ -202,6 +205,13 @@ export interface Surface {
  * a single tree and inside a wood. What they keep of the sun's is for shadows to say.
  */
 const UNDER_LEAVES = { outside: 0.25, woods: 0.5 } as const;
+/**
+ * Light of the sun that comes through the leaves and off the ground between trees, which is green:
+ * in the units of `DAYLIGHT`, beneath a closed canopy in the middle of a wood. At the edge of one, and
+ * in an avenue, there is less, as the share that is given.
+ */
+export const LEAF_LIGHT = { colour: [1.9, 2.5, 0.85], outside: 0.25 } as const;
+
 /** Share of the sun's that is lost there, for where it is too far away for shadows. */
 const FAR_SHADE = { outside: 0.6, woods: 0.88 } as const;
 
@@ -720,8 +730,8 @@ export class DetailSurfaces {
 		own?: { shares: Node<"vec4">; sorts: Node<"vec4"> },
 	): Surface {
 		const lean = property("vec3", "groundLean");
-		/** Shares of the light of the sky, and of the sun beyond the shadows, that reach it. */
-		const open = property("vec2", "groundOpen");
+		/** Shares of the light of the sky, of the sun beyond the shadows, and of `LEAF_LIGHT`, that reach it. */
+		const open = property("vec3", "groundOpen");
 		const colour = Fn(() => {
 			const place = vec2(
 				positionWorld.x.add(this.#wrapped.x),
@@ -1091,6 +1101,7 @@ export class DetailSurfaces {
 		const light = (material: MeshLambertNodeMaterial) => {
 			material.normalNode = transformNormalToView(leaning);
 			material.aoNode = open.x;
+			material.emissiveNode = this.#leafLight(open.z, positionWorld);
 			const beyond = this.#light?.beyond();
 			material.colorNode = beyond ? colour : colour.mul(open.y);
 			// Its type leaves out that it is given the shadow that there would be.
@@ -1111,16 +1122,40 @@ export class DetailSurfaces {
 		return (texture(this.#contact, under).level(int(0)) as unknown as Node<"vec4">).x;
 	}
 
-	/** Shares of the light of the sky, and of the sun where it is too far away for shadows, that get through. */
-	#openTo(closed: Node<"float">, woods: Node<"float">, beside: Node<"float">): Node<"vec2"> {
+	/** Shares of the light of the sky, of the sun where it is too far away for shadows, and of `LEAF_LIGHT`, that get through. */
+	#openTo(closed: Node<"float">, woods: Node<"float">, beside: Node<"float">): Node<"vec3"> {
 		const lost = (by: { outside: number; woods: number }) =>
 			closed.mul(mix(by.outside, by.woods, woods)).oneMinus();
 		// Each keeps its share of what light the other leaves.
-		return vec2(lost(UNDER_LEAVES), lost(FAR_SHADE)).mul(beside.mul(CONTACT_SHADE).oneMinus());
+		const green = closed.mul(mix(float(LEAF_LIGHT.outside), float(1), woods));
+		return vec3(lost(UNDER_LEAVES), lost(FAR_SHADE), green).mul(
+			beside.mul(CONTACT_SHADE).oneMinus(),
+		);
 	}
 
-	/** Share of the sky's light that reaches what stands on the ground at a place in the scene, for a vertex. */
-	skyAbove(at: Node<"vec3">): Node<"float"> {
+	/** What a surface gives back of a share of `LEAF_LIGHT`, for an `emissiveNode`. Clouds take it away with the sun. */
+	#leafLight(share: Node<"float">, at: Node<"vec3">): Node<"vec3"> {
+		const sun = this.#light ? vertexStage(this.#light.clouds.sunlight(at)) : float(1);
+		return diffuseColor.rgb.mul(vec3(...LEAF_LIGHT.colour).div(Math.PI)).mul(share.mul(sun));
+	}
+
+	/**
+	 * Lights what stands on the ground at a place in the scene, beneath whatever leaves are
+	 * over it. `open` is how much of that it has by itself, and `spread` the share of the sky's that
+	 * it has wherever it is. It is worked out for each vertex.
+	 */
+	lightUnder(
+		material: MeshLambertNodeMaterial,
+		at: Node<"vec3">,
+		{ open = float(1), spread = 0 }: { open?: Node<"float">; spread?: number } = {},
+	): void {
+		const found = this.#above(at);
+		const shares = varying(vec2(found.x.mul(1 - spread).add(spread), found.z).mul(open));
+		material.aoNode = shares.x;
+		material.emissiveNode = this.#leafLight(shares.y, at);
+	}
+
+	#above(at: Node<"vec3">): Node<"vec3"> {
 		const local = vec2(at.x.add(this.#corner.x), this.#corner.y.sub(at.z));
 		const square = local.div(this.#spacing).add(0.5).div(WINDOW);
 		const around = this.#windowAtLayer(square, 1);
@@ -1128,7 +1163,7 @@ export class DetailSurfaces {
 		const edge = abs(square.sub(0.5));
 		const inside = smoothstep(0.5, 0.42, edge.x.max(edge.y));
 		const closed = around.y.mul(this.#strength).mul(inside);
-		return this.#openTo(closed, around.w, this.#besideStone(at)).x;
+		return this.#openTo(closed, around.w, this.#besideStone(at));
 	}
 
 	/**

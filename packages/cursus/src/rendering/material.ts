@@ -211,7 +211,7 @@ export function createTerrainMaterial(intervals: number, groundApron?: number): 
 			surface.light(material);
 			return;
 		}
-		material.aoNode = material.receivedShadowNode = null;
+		material.aoNode = material.emissiveNode = material.receivedShadowNode = null;
 		material.normalNode = transformNormalToView(normal);
 		// Plain chalk grassland: greener in hollows and on the flat, paler where
 		// steep, with faint mottling near the viewer to give a sense of movement.

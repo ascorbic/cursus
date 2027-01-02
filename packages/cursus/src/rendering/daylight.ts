@@ -266,7 +266,7 @@ class SunShadowMaps extends SunShadowNode {
 }
 
 /** About what the shadows of leaves take off a crown as a whole, for a tier that has none of them. */
-const AMONG_LEAVES = 0.55;
+const AMONG_LEAVES = 0.78;
 
 /** The sun's light, less what the clouds over a place take of it. */
 class CloudedSunNode extends SunLightNode {

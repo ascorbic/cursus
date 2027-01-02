@@ -89,11 +89,8 @@ export class ShrubRenderer {
 	/** Gives them the pictures of leaves that trees have. Until then there are no bushes. */
 	setLeaves(leaves: DataArrayTexture | undefined): void {
 		if (leaves && !this.#leaves) {
-			this.#leaves = createHedgeLeafMaterial(leaves, this.#uniforms, (at) =>
-				this.#surfaces
-					.skyAbove(at)
-					.mul(1 - SPREAD)
-					.add(SPREAD),
+			this.#leaves = createHedgeLeafMaterial(leaves, this.#uniforms, (material, at) =>
+				this.#surfaces.lightUnder(material, at, { spread: SPREAD }),
 			);
 		} else if (!leaves && this.#leaves) {
 			for (const patch of this.#patches.keys()) this.#drop(patch);
