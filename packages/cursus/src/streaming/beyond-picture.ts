@@ -13,7 +13,8 @@ export interface BeyondPictureInput {
 /**
  * Turns a grid of classes into a picture of the ground, a pixel to a sample, with
  * the same colours as `buildGroundColours` gives the tiles. Where there is no
- * class it is clear. Meant to run in a worker.
+ * class it is clear. Each pixel is blended with those around it, as the tiles' are,
+ * or the edges of woods would be steps. Meant to run in a worker.
  */
 export function buildBeyondPicture(input: BeyondPictureInput): Uint8Array<ArrayBuffer> {
 	const { palette, west, south } = input;
@@ -37,7 +38,31 @@ export function buildBeyondPicture(input: BeyondPictureInput): Uint8Array<ArrayB
 			picture[k * 4 + 3] = Math.max(1, Math.round(palette[from + 3]! * 255));
 		}
 	}
-	return picture;
+	return blended(picture, columns, rows);
+}
+
+/** Weights of 1, 2 and 1 each way, leaving out pixels that are clear. */
+function blended(from: Uint8Array, columns: number, rows: number): Uint8Array<ArrayBuffer> {
+	const made = new Uint8Array(from.length);
+	const sum = [0, 0, 0, 0];
+	for (let b = 0, k = 0; b < rows; b++) {
+		for (let a = 0; a < columns; a++, k += 4) {
+			if (from[k + 3] === 0) continue;
+			sum.fill(0);
+			let total = 0;
+			for (let y = Math.max(0, b - 1); y <= Math.min(rows - 1, b + 1); y++) {
+				for (let x = Math.max(0, a - 1); x <= Math.min(columns - 1, a + 1); x++) {
+					const at = (y * columns + x) * 4;
+					if (from[at + 3] === 0) continue;
+					const weight = (y === b ? 2 : 1) * (x === a ? 2 : 1);
+					total += weight;
+					for (let n = 0; n < 4; n++) sum[n]! += from[at + n]! * weight;
+				}
+			}
+			for (let n = 0; n < 4; n++) made[k + n] = Math.round(sum[n]! / total);
+		}
+	}
+	return made;
 }
 
 /** A square of a grid, which can reach past it: there is no class there. */

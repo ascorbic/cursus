@@ -645,6 +645,15 @@ class Channel:
         return metres, ahead / np.maximum(np.hypot(*ahead.T), 1e-9)[:, np.newaxis], away
 
 
+def level_at(channels: Sequence[Channel], points: Metres) -> Metres:
+    """The height of the water at each place, by whichever course is nearest. Several can share an
+    outline, as above and below a weir, where the water is at different heights."""
+    found = [channel.at(points) for channel in channels]
+    nearest = np.argmin([away for _, _, away in found], axis=0)
+    levels: Metres = np.array([level for level, _, _ in found])[nearest, np.arange(len(points))]
+    return levels
+
+
 def _ribbon(stations: Metres) -> shapely.Geometry:
     """The ground that a line covers, given its width at each place."""
     pieces = shapely.linestrings(np.stack([stations[:-1, :2], stations[1:, :2]], axis=1))

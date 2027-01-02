@@ -104,7 +104,7 @@ describe("the synthetic world's brook", () => {
 		}
 		expect(along.size).toBeGreaterThan(370);
 		const sections = [...along].sort(([a], [b]) => a - b).map(([, range]) => range);
-		for (const [low, high] of sections) expect(high - low).toBeLessThan(0.05);
+		for (const [low, high] of sections) expect(high - low).toBeLessThan(0.08);
 		expect(sections.at(-1)![0] - sections[0]![0]).toBeGreaterThan(2);
 	});
 

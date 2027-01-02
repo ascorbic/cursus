@@ -68,6 +68,8 @@ def lay(tile: Tile, channels: Sequence[Channel], covered: shapely.Geometry,
     whole = rasters.tile_box(tile)
     best = np.zeros((tile_grid.TILE_SIZE, tile_grid.TILE_SIZE), dtype=CELLS)
     taken = np.zeros(best.shape, dtype=np.uint8)
+    # How far each sample is from the course that it goes by.
+    nearest = np.full(best.shape, np.inf, dtype=np.float32)
     shapely.prepare(covered)
     shapely.prepare(fords)
     for number, channel in enumerate(channels):
@@ -89,13 +91,21 @@ def lay(tile: Tile, channels: Sequence[Channel], covered: shapely.Geometry,
             beside = wide[box.within(part)] & ~inside
             here = taken[box.within(whole)]
             # Where two waters meet, the one that is mapped there counts before the bank of another.
-            new = (inside & (here < 2)) | (beside & (here < 1))
+            # Courses that share an outline have the part of it that is nearest to each.
+            new = inside | (beside & (here < 2))
             rows, columns = np.nonzero(new)
             if not rows.size:
                 continue
             eastings, northings = box.positions()
             points = np.column_stack([eastings[columns], northings[rows]])
-            level, ahead, _ = channel.at(points)
+            level, ahead, away = channel.at(points)
+            at = rows + box.south - whole.south, columns + box.west - whole.west
+            wet = inside[rows, columns]
+            closer = (wet & (taken[at] < 2)) | (away.astype(np.float32) < nearest[at])
+            rows, columns, points = rows[closer], columns[closer], points[closer]
+            level, ahead, away = level[closer], ahead[closer], away[closer]
+            if not rows.size:
+                continue
             places = shapely.points(points)
             cells = np.zeros(len(points), dtype=CELLS)
             cells["row"] = rows + box.south - whole.south
@@ -113,6 +123,7 @@ def lay(tile: Tile, channels: Sequence[Channel], covered: shapely.Geometry,
             cells["what"] = np.where(crossed, CROSSED, np.where(wet, WATER, BANK))
             best[cells["row"], cells["column"]] = cells
             taken[cells["row"], cells["column"]] = np.where(wet, 2, 1)
+            nearest[cells["row"], cells["column"]] = away
     found: Cells = best[taken > 0]
     return found
 

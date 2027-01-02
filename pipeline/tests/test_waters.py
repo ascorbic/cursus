@@ -201,6 +201,24 @@ def test_a_pond_is_level_however_rough_its_ground_is() -> None:
     assert channel.flow == STILL
 
 
+def test_an_outline_above_and_below_a_weir_has_the_level_of_each() -> None:
+    """Two courses that meet in one outline each have their own part of it."""
+
+    def ground(x: Metres, y: Metres) -> Metres:
+        return np.where(x < 200, 70.0, 67.0) + 0 * y + np.where(np.abs(y - 100) > 8, 1.0, 0)
+
+    rows = [
+        line(1, (20, 100), (200, 100), kind="river"),
+        line(2, (200, 100), (380, 100), kind="river"),
+        line(3, (200, 180), (200, 100)),
+        replace(pool(4, 30, 92, 370, 108), tags={"natural": "water", "water": "river"}),
+    ]
+    _, cells, _ = laid(rows, ground)
+    surface = grid(cells, "level")[95:105]
+    assert np.abs(surface[:, 40:170] - 70.03).max() < 0.05
+    assert np.abs(surface[:, 230:360] - 67.03).max() < 0.05
+
+
 # Crossings.
 
 LANE = way(50, (200, 60), (200, 140), class_="way.road.service")

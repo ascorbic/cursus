@@ -58,17 +58,17 @@ const SPEED = 0.55;
 const RENEWED = 2.6;
 
 /** Share of the light that is left after a metre of chalk stream, and what colour that is lost to. */
-const LOST = new Color(1.5, 0.42, 0.62);
-const MURK = new Color(0.035, 0.075, 0.06);
+const LOST = new Color(1.0, 0.62, 0.95);
+const MURK = new Color(0.014, 0.03, 0.02);
 /** A pond is not clear. */
 const POND_LOST = new Color(4.2, 2.6, 3.4);
-const POND_MURK = new Color(0.045, 0.06, 0.035);
+const POND_MURK = new Color(0.025, 0.034, 0.02);
 
-const GRAVEL = new Color("#a2977a");
-const FLINTS = new Color("#6f6a5c");
-const SILT = new Color("#6d6448");
-const WEED = new Color("#4c6b26");
-const DARK_WEED = new Color("#2c4420");
+const GRAVEL = new Color("#72694e");
+const FLINTS = new Color("#5a5443");
+const SILT = new Color("#57503a");
+const WEED = new Color("#48611f");
+const DARK_WEED = new Color("#2d4019");
 const BANK = new Color(0.1, 0.13, 0.06);
 const FOAM = new Color("#c9d0cc");
 
@@ -269,7 +269,7 @@ export class WaterRenderer {
 				const stones = this.#read(under.div(RIPPLES.bed)).toVar();
 				const patch = this.#read(under.div(RIPPLES.weed)).z.toVar();
 				bed.assign(
-					mix(bed, vec3(FLINTS.r, FLINTS.g, FLINTS.b), smoothstep(0.5, 0.75, stones.w)).mul(
+					mix(bed, vec3(FLINTS.r, FLINTS.g, FLINTS.b), smoothstep(0.35, 0.95, stones.w)).mul(
 						stones.z.sub(0.5).mul(0.7).add(1),
 					),
 				);
@@ -281,7 +281,7 @@ export class WaterRenderer {
 					.reduce((sum, each) => sum.add(each))
 					.div(steps.length)
 					.toVar();
-				const weed = smoothstep(0.5, 0.62, patch.add(combed.sub(0.5).mul(0.55)))
+				const weed = smoothstep(0.42, 0.66, patch.add(combed.sub(0.5).mul(0.55)))
 					.mul(smoothstep(0.12, 0.3, depth))
 					.mul(runs)
 					.mul(0.9);
@@ -341,6 +341,6 @@ export class WaterRenderer {
 	/** Share of the light from above that the surface gives back to the eye. */
 	#mirror(eye: Node<"vec3">, normal: Node<"vec3">): Node<"float"> {
 		const facing = eye.dot(normal).clamp(0, 1);
-		return facing.oneMinus().pow(5).mul(0.95).add(0.025);
+		return facing.oneMinus().pow(5).mul(0.94).add(0.045);
 	}
 }

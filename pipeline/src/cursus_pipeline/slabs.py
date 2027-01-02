@@ -38,7 +38,7 @@ from cursus_pipeline.tasks import Json, Task, TaskContext
 from cursus_pipeline.terrain_edits import shaped_key
 from cursus_pipeline.tiles import Tile
 from cursus_pipeline.versions import feature_key
-from cursus_pipeline.water_courses import Channel, Channels, Waters
+from cursus_pipeline.water_courses import Channel, Channels, Waters, level_at
 from cursus_pipeline.way_profiles import (
     PROFILES,
     Bar,
@@ -296,11 +296,8 @@ def _plank(
     ])  # fmt: skip
     known = np.isfinite(middle)
     straight = np.interp(stations, stations[known][[0, -1]], middle[known][[0, -1]])
-    water = max(
-        float(np.max(each.at(shapely.get_coordinates(
-            shapely.line_interpolate_point(axis, stations)))[0]))
-        for each in over
-    )  # fmt: skip
+    places = shapely.get_coordinates(shapely.line_interpolate_point(axis, stations))
+    water = float(level_at(over, places).max())
     least = water + options.clear
     inside = stations[(stations > options.seat) & (stations < axis.length - options.seat)]
     seen = np.interp(inside, stations[known], middle[known])

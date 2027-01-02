@@ -46,7 +46,7 @@ export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	built_up: { colour: "#696c52", varies: 0.5 },
 	building: { colour: "#79756e", varies: 0.1 },
 	// Where it has no surface of its own: some of the sky, and some of the bed.
-	water: { colour: "#48606a", varies: 0 },
+	water: { colour: "#3b4c4b", varies: 0 },
 };
 
 /** The mud and weed beneath water that `WaterRenderer` draws, and right beside it. */
