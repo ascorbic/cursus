@@ -38,10 +38,13 @@ ANGLE_ERROR = math.radians(1.2)
 PLACE_ERROR = 1.5
 # The least room between the edge of the tarmac and a post.
 VERGE = 0.6
-# No position is claimed to be better than this, which is about what the camera's place allows.
-LEAST_ERROR = 2.5
+# No position is claimed to be better than this. On the 3.5 km that was also surveyed by eye, half
+# of the signs came out within 4.3 m of where that survey put them.
+LEAST_ERROR = 4.5
 
 
+# How far out a drive is taken to be, in metres, if nothing shows it.
+UNKNOWN = 1.5
 # A drive's errors are about the same for this far, in metres.
 STRETCH = 150.0
 
@@ -445,8 +448,8 @@ def facing(cameras: Sequence[Camera], reach: float = 40.0) -> Callable[[float, f
     return count
 
 
-def trust(groups: Sequence[Group]) -> dict[tuple[str, int, int], float]:
-    """How well each part of each drive agrees with the others about where things are, from 0 to 1.
+def disagreement(groups: Sequence[Group]) -> dict[tuple[str, int, int], float]:
+    """By how many metres each part of each drive disagrees with the others about where things are.
 
     Some drives have a wrong lens, or positions that wander. It is better to look at a sign in
     photographs from the good ones, and at many signs from the same ones, as then `settle` has more
@@ -463,18 +466,14 @@ def trust(groups: Sequence[Group]) -> dict[tuple[str, int, int], float]:
         away = np.hypot(x - east, y - north)
         for view, miss in zip(each.sightings, np.abs(error) * away, strict=True):
             misses[part_of(view)].append(float(miss))
-    return {
-        part: 1 / (1 + (float(np.median(each)) / 1.0) ** 2)
-        for part, each in misses.items()
-        if len(each) > 2
-    }
+    return {part: float(np.median(each)) for part, each in misses.items() if len(each) > 2}
 
 
 def choose_views(
     found: Group,
     resolution: Mapping[str, float],
     most: int = 6,
-    trusted: Mapping[tuple[str, int, int], float] | None = None,
+    off: Mapping[tuple[str, int, int], float] | None = None,
 ) -> list[Sighting]:
     """The few sightings of a group to look at, with those to read first.
 
@@ -504,7 +503,7 @@ def choose_views(
 
         def worth(view: Sighting) -> float:
             turn = min(min(apart(view, each), math.pi - apart(view, each)) for each in chosen)
-            good = (trusted or {}).get(part_of(view), 0.3)
+            good = 1 / (1 + (off or {}).get(part_of(view), UNKNOWN) ** 2)
             # Beyond about 60 pixels a larger picture of it says little more.
             clear = math.sqrt(min(pixels(view), 60.0))
             return clear * (0.1 + min(abs(turn), math.radians(25))) * good
@@ -776,8 +775,10 @@ def settle(
     rounds: int = 15,
     misplaced: float = 1.0,
     slips: tuple[float, float, float, float] = SLIPS,
+    off: Mapping[tuple[str, int, int], float] | None = None,
 ) -> Settled:
-    """Places for all signs at once. `bearings` are a sign's number, the camera and the bearing.
+    """Places for all signs at once. `bearings` are a sign's number, the camera and the bearing, and
+    `off` is from `disagreement`: a drive that is often out counts for less.
 
     The positions of a drive are some metres ahead of the truth or behind it, by about the same for
     a while. One drive cannot show that, as it agrees with itself. But drives that see the same
@@ -788,6 +789,7 @@ def settle(
     east = np.array([each.east for each in cameras])
     north = np.array([each.north for each in cameras])
     bearing = np.array([each[2] for each in bearings])
+    out = np.hypot(misplaced, [(off or {}).get(part_of(each), 0.0) for each in cameras])
     going = np.array([each.travel is not None for each in cameras])
     way = np.array([each.travel or 0.0 for each in cameras])
     forward = np.column_stack([np.sin(way), np.cos(way)]) * going[:, None]
@@ -822,7 +824,7 @@ def settle(
             dx, dy = places[each][0] - x[rows], places[each][1] - y[rows]
             away = np.maximum(np.hypot(dx, dy), 2.0)
             miss = turned(np.arctan2(dx, dy) - bearing[rows] - turn[rows])
-            expected = np.hypot(ANGLE_ERROR, misplaced / away)
+            expected = np.hypot(ANGLE_ERROR, out[rows] / away)
             weight = 1 / expected / np.sqrt(1 + (miss / expected / 1.5) ** 2)
             # How the misses change with the sign's place, and with the drive's slip and turn.
             by_place = np.column_stack([dy, -dx]) / away[:, None] ** 2
@@ -839,12 +841,16 @@ def settle(
             normal[np.ix_(used, used)] += wide.T @ wide - both.T @ inverse @ both
             side[used] += -wide.T @ off + both.T @ inverse @ (a.T @ off)
             eliminated[each] = (inverse, both, a.T @ off, used)
-        step = np.linalg.solve(normal, side)
+        spread_of_drives = np.linalg.inv(normal)
+        step = spread_of_drives @ side
         unknown += step
         for each, (inverse, both, off, used) in eliminated.items():
             change = -inverse @ (off + both @ step[used])
             places[each] = places[each] + change * min(1.0, 20.0 / max(np.hypot(*change), 1e-9))
-            spreads[each] = math.sqrt(float(np.linalg.eigvalsh(inverse)[-1]))
+            # How sure a place is depends on its bearings, and on how sure the drives' slips are.
+            carried = inverse @ both
+            whole = inverse + carried @ spread_of_drives[np.ix_(used, used)] @ carried.T
+            spreads[each] = math.sqrt(float(np.linalg.eigvalsh(whole)[-1]))
     return Settled(
         {
             each: (

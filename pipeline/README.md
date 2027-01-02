@@ -213,14 +213,14 @@ uv run cursus survey signs clean --work /tmp/signs
 
 Without `--from` and `--to` it takes every public road of the tiles, which have to be built as far as `centrelines`. Each stage leaves files in `--work`, and can be run again by name:
 
-| Stage        | What it does                                                                                                     |
-| ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Stage        | What it does                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------ |
 | `candidates` | Asks Mapillary for the photographs along the roads, and for the boxes where its detector saw something like a sign |
-| `group`      | Works out which boxes are one thing, and chooses the best few photographs of each                                |
-| `crops`      | Cuts a small square around each. Whole photographs are only ever in memory                                       |
-| `read`       | A small model says what is in each crop, what it says, and where in the crop it is                               |
-| `escalate`   | A larger model reads again the candidates whose readings are unsure or disagree                                  |
-| `place`      | Groups the readings, crosses their bearings, moves signs out of the carriageway, and writes GeoJSON              |
+| `group`      | Works out which boxes are one thing, and chooses the best few photographs of each                                  |
+| `crops`      | Cuts a small square around each. Whole photographs are only ever in memory                                         |
+| `read`       | A small model says what is in each crop, what it says, and where in the crop it is                                 |
+| `escalate`   | A larger model reads again the candidates whose readings are unsure or disagree                                    |
+| `place`      | Groups the readings, crosses their bearings, moves signs out of the carriageway, and writes GeoJSON                |
 
 - **Mapillary's detections are only an index** of where to look, as its terms do not let them be published. No kind and no position in the output comes from one. Neither they nor any part of a photograph may be kept: remove the working directory with `clean`. It cannot be inside the repository or the data directory.
 - **The model is sent a crop and a general instruction**, with nothing about where it is or what it is for. Every reading is counted, in `spending.jsonl`, and a stage stops when it has spent `--limit` dollars. That is not watched within a batch.

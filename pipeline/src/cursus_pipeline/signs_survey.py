@@ -56,7 +56,7 @@ SMALL, LARGE = "claude-haiku-5-5", "claude-opus-5-6"
 # How far from the surveyed roads something may be and still be taken for one of their signs.
 BESIDE = 30.0
 # How far apart two places of one sign can be, when drives disagree.
-SAME = 18.0
+SAME = 12.0
 # Requests to the model at the same time.
 AT_ONCE = 16
 IN_BATCH = 500
@@ -474,7 +474,7 @@ def group_candidates(work: Work, lines: Sequence[shapely.LineString], views: int
     seen = sightings(list(cameras.values()), stored["boxes"])
     groups, alone = signs.group(seen)
     expected = signs.facing(list(cameras.values()))
-    trusted = signs.trust(groups)
+    off = signs.disagreement(groups)
     area = shapely.union_all(list(lines))
     candidates: list[dict[str, Any]] = []
     for found in signs.merged(groups, MERGED):
@@ -484,7 +484,7 @@ def group_candidates(work: Work, lines: Sequence[shapely.LineString], views: int
             continue
         if area.distance(shapely.Point(found.east, found.north)) > BESIDE:
             continue
-        chosen = signs.choose_views(found, pixels, views, trusted)
+        chosen = signs.choose_views(found, pixels, views, off)
         candidates.append(
             {
                 "seen_in": shown,
@@ -504,6 +504,7 @@ def group_candidates(work: Work, lines: Sequence[shapely.LineString], views: int
                 {"seen_in": 1, "near": None, "views": [{"photo": view.photo, "box": view.box}]}
             )
     work.write("candidates", candidates)
+    work.write("drives", [[*part, metres] for part, metres in sorted(off.items())])
     work.count(
         "groups",
         seconds=time.monotonic() - began,
@@ -849,14 +850,17 @@ def best_face(readings: Sequence[tuple[str, Reading]], sizes: Mapping[str, float
     saw it largest and read most."""
     votes: Counter[tuple[str, ...]] = Counter()
     for name, each in readings:
-        votes[signs.key_of(each)] += WEIGHT[each.confidence] * (1 + min(sizes[name], 200) / 200)  # type: ignore[assignment]
+        better = 1.0 if each.model == SMALL else 3.0
+        votes[signs.key_of(each)] += (  # type: ignore[assignment]
+            better * WEIGHT[each.confidence] * (1 + min(sizes[name], 200) / 200)
+        )
     top = votes.most_common(1)[0][0]
     alike = [(name, each) for name, each in readings if signs.key_of(each) == top]
     return max(
         alike,
         key=lambda pair: (
             WEIGHT[pair[1].confidence],
-            pair[1].own,
+            pair[1].own and pair[1].model != SMALL,
             sum(len(plate.text.replace("...", "")) for plate in pair[1].plates) > 0,
             sizes[pair[0]],
         ),
@@ -935,11 +939,12 @@ def explains(
 def settle_all(
     found: Sequence[Found],
     bearings: Mapping[str, tuple[Camera, float]],
+    off: Mapping[tuple[str, int, int], float],
     misplaced: float = 1.0,
 ) -> signs.Settled:
     """Give every sign its place."""
     rows = [(i, *bearings[name]) for i, each in enumerate(found) for name, _ in each.readings]
-    settled = signs.settle(rows, misplaced=misplaced)
+    settled = signs.settle(rows, misplaced=misplaced, off=off)
     for index, each in enumerate(found):
         each.place = settled.places.get(index)
     return settled
@@ -951,6 +956,7 @@ def place_signs(
     """Everything that was read, put in its place, as GeoJSON."""
     stored, crops = work.read(store), work.read("crops")
     cameras = {each["id"]: camera_from(each) for each in work.read("photographs")["cameras"]}
+    off = {(name, x, y): metres for name, x, y, metres in work.read("drives")}
     sizes: dict[str, float] = {}
     bearings: dict[str, tuple[Camera, float]] = {}
     readings: dict[str, Reading] = {}
@@ -1014,14 +1020,14 @@ def place_signs(
             )
             for each in groups
         ]
-        settled = settle_all(found, bearings, misplaced)
+        settled = settle_all(found, bearings, off, misplaced)
         for name, (camera, bearing) in bearings.items():
             bearings[name] = settled.mended(camera), bearing
         seen = [
             replace(view, east=bearings[view.name][0].east, north=bearings[view.name][0].north)
             for view in seen
         ]
-    settle_all(found, bearings)
+    settle_all(found, bearings, off)
     while True:
         pairs = [
             (away, i, j)
@@ -1039,8 +1045,8 @@ def place_signs(
                 found[i].readings += found[j].readings
                 found[j].readings = []
         found = [each for each in found if each.readings]
-        settle_all(found, bearings)
-    settle_all(found, bearings)
+        settle_all(found, bearings, off)
+    settle_all(found, bearings, off)
     # What only one photograph shows has no place. It is kept if it was read without doubt, and if
     # no sign that has a place is that way.
     for view in alone:
@@ -1130,8 +1136,8 @@ def split_faces(
 
 def confidence(record: Mapping[str, Any]) -> str:
     """In the project's terms. `mapped` is a sign whose face was read without doubt, in two
-    photographs or more, and that is placed to within 4 m. Anything less is `inferred`."""
+    photographs or more, and that is placed to within 6 m. Anything less is `inferred`."""
     front = [face for face in record["faces"] if face["seen"] == "front"]
     sure = any(face["reading"] == "high" for face in front)
-    placed = record.get("error", math.inf) <= 4.0
+    placed = record.get("error", math.inf) <= 6.0
     return "mapped" if sure and placed and len(record["photographs"]) > 1 else "inferred"
