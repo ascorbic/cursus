@@ -1095,11 +1095,15 @@ export class DetailSurfaces {
 					.ElseIf(isSoil, () => {
 						const earthy = picture.mul(light.mul(0.7).add(0.97));
 						// Between the plants of a crop it is bare, and they stand in rows.
-						const row = abs(sward ? sward.rows.div(DRILL).fract().sub(0.5) : float(0)).mul(2);
-						const sharp = sward ? sward.pixel.div(DRILL).mul(1.3).oneMinus().clamp() : float(0);
-						const green = mix(float(0.55), smoothstep(0.35, 0.9, row), sharp)
-							.mul(noise.y.mul(0.5).add(0.85))
-							.mul(0.8);
+						// Without any, `smoothstep` must not be given only numbers: Firefox refuses the whole shader.
+						const rows = sward
+							? mix(
+									float(0.55),
+									smoothstep(0.35, 0.9, abs(sward.rows.div(DRILL).fract().sub(0.5)).mul(2)),
+									sward.pixel.div(DRILL).mul(1.3).oneMinus().clamp(),
+								)
+							: float(0.55);
+						const green = rows.mul(noise.y.mul(0.5).add(0.85)).mul(0.8);
 						const flinted = mix(
 							TILTH.mul(light.mul(1.1).add(0.98)),
 							mix(FLINT, CHALK_BIT, smoothstep(-0.1, 0.25, light)),

@@ -152,11 +152,16 @@ function flowering(at: Node<"vec3">, amount: Node<"float">): Node<"float"> {
 	return smoothstep(needed.sub(0.16), needed.add(0.16), here);
 }
 
+/** Shares of the height between which bark turns from that of the foot to that of the top. */
+const BARK_TURNS = [0.12, 0.6] as const;
+
 /** The colour of a tree's bark at a share of its height. */
-function barkAt(rise: Node<"float">): Node<"vec3"> {
-	return mix(barkLow.xyz, barkHigh.xyz, smoothstep(0.12, 0.6, rise)).mul(
-		wood.w.mul(0.36).add(0.82),
-	);
+function barkAt(rise: Node<"float"> | number): Node<"vec3"> {
+	// A number is worked out here, as Firefox refuses a whole shader that has `smoothstep` of numbers only.
+	const t = typeof rise === "number" ? (rise - BARK_TURNS[0]) / (BARK_TURNS[1] - BARK_TURNS[0]) : 0;
+	const much =
+		typeof rise === "number" ? float(t * t * (3 - 2 * t)) : smoothstep(...BARK_TURNS, rise);
+	return mix(barkLow.xyz, barkHigh.xyz, much).mul(wood.w.mul(0.36).add(0.82));
 }
 
 /** Different at each pixel, and even over any few that are next to each other. */
@@ -596,7 +601,7 @@ export function createTreeCardMaterial(
 	// Together, as there can be only so many values from a corner to a pixel.
 	const tone = fract(own.mul(173)).sub(0.5).mul(CARD_VARIES.tone).mul(far).add(1);
 	const tint = varying(vec4(leafColour(look.xyz).mul(tone), look.w));
-	const bark = varying(vec4(barkAt(float(0.2)), wood.y));
+	const bark = varying(vec4(barkAt(0.2), wood.y));
 	const size = varying(vec2(mesh, radius));
 	const seen = sample(looks);
 	material.colorNode = Fn(() => {
