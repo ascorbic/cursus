@@ -1,0 +1,47 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e3960-n1485",
+				"layer": "osm",
+				"east": -1.78,
+				"north": -0.37,
+				"fit": {
+					"buildings": 24,
+					"spread": [0.31, 0.52],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2018,
+					"held_out": {
+						"standing": 31,
+						"good": 24,
+						"off": [1.85, 0.53],
+						"share": [0.765, 0.913],
+						"below": [0.677, 0.065]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[396000.0, 148500.0],
+						[396000.0, 149000.0],
+						[397000.0, 149000.0],
+						[397000.0, 148000.0],
+						[396500.0, 148000.0],
+						[396500.0, 148500.0],
+						[396000.0, 148500.0]
+					]
+				]
+			}
+		}
+	]
+}

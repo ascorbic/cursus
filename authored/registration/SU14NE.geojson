@@ -1,0 +1,184 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4150-n1450",
+				"layer": "osm",
+				"east": -0.18,
+				"north": -0.78,
+				"fit": {
+					"buildings": 14,
+					"spread": [0.24, 0.38],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 29,
+						"good": 14,
+						"off": [0.81, 0.41],
+						"share": [0.927, 0.952],
+						"below": [0.0, 0.0]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415000.0, 145000.0],
+						[415000.0, 145500.0],
+						[415500.0, 145500.0],
+						[415500.0, 145000.0],
+						[415000.0, 145000.0]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4150-n1465",
+				"layer": "osm",
+				"east": -0.37,
+				"north": -0.18,
+				"fit": {
+					"buildings": 142,
+					"spread": [0.21, 0.21],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 254,
+						"good": 142,
+						"off": [0.48, 0.26],
+						"share": [0.949, 0.956],
+						"below": [0.016, 0.012]
+					},
+					"lean": [0.06, 0.03]
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415000.0, 146500.0],
+						[415000.0, 147500.0],
+						[415500.0, 147500.0],
+						[415500.0, 147000.0],
+						[416000.0, 147000.0],
+						[416000.0, 146500.0],
+						[415000.0, 146500.0]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4150-n1485",
+				"layer": "osm",
+				"east": -0.37,
+				"north": 0.04,
+				"fit": {
+					"buildings": 15,
+					"spread": [0.29, 0.44],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 60,
+						"good": 15,
+						"off": [0.8, 0.45],
+						"share": [0.962, 0.966],
+						"below": [0.05, 0.05]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415000.0, 148500.0],
+						[415000.0, 149000.0],
+						[415500.0, 149000.0],
+						[415500.0, 148500.0],
+						[415000.0, 148500.0]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4155-n1485",
+				"layer": "osm",
+				"east": -0.84,
+				"north": -1.0,
+				"fit": {
+					"buildings": 12,
+					"spread": [0.55, 0.63],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 32,
+						"good": 12,
+						"off": [1.53, 0.74],
+						"share": [0.898, 0.912],
+						"below": [0.094, 0.062]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[415500.0, 148500.0],
+						[415500.0, 149000.0],
+						[416000.0, 149000.0],
+						[416000.0, 148500.0],
+						[415500.0, 148500.0]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4160-n1450",
+				"layer": "osm",
+				"east": -0.43,
+				"north": -0.17,
+				"fit": {
+					"buildings": 35,
+					"spread": [0.22, 0.32],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 66,
+						"good": 35,
+						"off": [0.54, 0.31],
+						"share": [0.933, 0.943],
+						"below": [0.045, 0.045]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[416000.0, 145000.0],
+						[416000.0, 146000.0],
+						[416500.0, 146000.0],
+						[416500.0, 145000.0],
+						[416000.0, 145000.0]
+					]
+				]
+			}
+		}
+	]
+}
