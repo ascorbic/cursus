@@ -190,9 +190,6 @@ interface Detail {
 /** Metres that the noise layer is stretched over: it has to go into `WRAP`, and its jagged features are half a metre. */
 const NOISE_SIZE = 17;
 
-/** What is above the ground has none. */
-const NO_YARD = { concrete: float(0), gravel: float(0), paving: float(0), inside: float(0) };
-
 /** Layer of the texture that is dead leaves, and how far up ground has to face not to be a bank. */
 const LITTER_LAYER = DETAIL_LAYERS.indexOf("litter");
 const BANK_FROM = 0.84;
@@ -751,6 +748,9 @@ export class DetailSurfaces {
 		normal: Node<"vec3">,
 		own?: { shares: Node<"vec4">; sorts: Node<"vec4"> },
 	): Surface {
+		// What a deck has none of is a uniform and not a number. A sum of nothing but numbers can come
+		// out of a shader's builder as a call that Firefox refuses, and the whole deck is then not drawn.
+		const none = uniform(0);
 		const lean = property("vec3", "groundLean");
 		/** Shares of the light of the sky, of the sun beyond the shadows, and of `LEAF_LIGHT`, that reach it. */
 		const open = property("vec3", "groundOpen");
@@ -789,10 +789,10 @@ export class DetailSurfaces {
 			const last = this.#windowAtLayer(square, 3).toVar();
 			const verge = last.x.mul(inWindow).toVar();
 			/** How much grass the nearest track has on it, and how far what it is made of is earth. */
-			const grassy = (own ? float(0) : last.y).toVar();
-			const earthy = (own ? float(0.4) : plain.z).toVar();
+			const grassy = (own ? none : last.y).toVar();
+			const earthy = (own ? uniform(0.4) : plain.z).toVar();
 			/** Metres from the line that a wheel takes along it, below 0 towards its middle. */
-			const wheel = (own ? float(TRACK_REACH) : plain.y.mul(TRACK_REACH).sub(WHEELS)).toVar();
+			const wheel = (own ? uniform(TRACK_REACH) : plain.y.mul(TRACK_REACH).sub(WHEELS)).toVar();
 			const yard = own ? undefined : this.#yard(local, inWindow);
 			const sward = own
 				? undefined
@@ -800,7 +800,7 @@ export class DetailSurfaces {
 						normal,
 						smoothstep(0.3, 0.6, wayShare)
 							.mul(inWindow)
-							.max(yard?.much ?? 0),
+							.max(yard?.much ?? none),
 						verge,
 					);
 			/** Of the soil here, and where turf is scraped away, how much has the chalk showing. */
@@ -820,7 +820,7 @@ export class DetailSurfaces {
 			// particular, where what grows is in several parts.
 			const onWay = wayShare.greaterThanEqual(wild).toVar();
 			/** A road goes on over whatever is beside it. */
-			const yards = (yard ? select(onWay, float(0), yard.much) : float(0)).toVar();
+			const yards = (yard ? select(onWay, float(0), yard.much) : none).toVar();
 			const isYard = yards.greaterThan(0.5).toVar();
 			const isTarmac = onWay.and(shares.z.greaterThanEqual(shares.y)).toVar();
 			const isChalk = onWay.and(shares.z.lessThan(shares.y)).toVar();
@@ -841,7 +841,7 @@ export class DetailSurfaces {
 			const beside = edgeBy(shares.z).toVar();
 			const offRoad = edgeBy(driven).add(noise.x.mul(0.015)).toVar();
 			/** How far what is tarmac here is for walking on, with a kerb along it. */
-			const paved = own ? float(0) : smoothstep(0.3, 0.6, offRoad.sub(beside)).toVar();
+			const paved = own ? none : smoothstep(0.3, 0.6, offRoad.sub(beside)).toVar();
 			/**
 			 * Metres beyond the broken lip of the tarmac, which has crumbled back from its own line by
 			 * up to a hand's width, and more where a track comes out.
@@ -878,7 +878,7 @@ export class DetailSurfaces {
 				.mul(woods)
 				.max(
 					own
-						? float(0)
+						? none
 						: last.w
 								.mul(inWindow)
 								.mul(noise.w.mul(0.3).add(0.72))
@@ -909,7 +909,7 @@ export class DetailSurfaces {
 			// A texture laid from above is drawn out on a bank, so a steep one has it from the side.
 			const sideways = abs(normal.x).greaterThan(abs(normal.z)).toVar();
 			const isBank = own
-				? float(0).greaterThan(1)
+				? none.greaterThan(1)
 				: normal.y.add(noise.x.mul(0.05)).lessThan(BANK_FROM).toVar();
 			const onBank = (along: Node<"vec2">, height: Node<"float">) =>
 				select(isBank, vec2(select(sideways, along.y, along.x), height), along);
@@ -1054,7 +1054,12 @@ export class DetailSurfaces {
 			// Further off there is nothing of it to see.
 			If(amount.greaterThan(0), () => {
 				If(isYard, () => {
-					const { concrete, gravel, paving, inside } = yard ?? NO_YARD;
+					const { concrete, gravel, paving, inside } = yard ?? {
+						concrete: none,
+						gravel: none,
+						paving: none,
+						inside: none,
+					};
 					const pixel = abs(right).add(abs(up)).toVar();
 					/** How much of a pixel is a joint between things this far apart. */
 					const joint = (at: Node<"float">, apart: number, wide: number, blur: Node<"float">) =>
@@ -1107,7 +1112,7 @@ export class DetailSurfaces {
 						// and wetter in some places than in others.
 						const middle = (offset: Node<"vec2">) =>
 							own
-								? float(TRACK_REACH)
+								? uniform(TRACK_REACH)
 								: this.#windowAtLayer(square.add(offset.div(WINDOW)), 2).y.mul(TRACK_REACH);
 						const out = wheel.add(noise.z.mul(0.12)).add(ragged.x.mul(0.3)).toVar();
 						const wide = noise.w.mul(0.22).add(0.34).add(grassy.mul(-0.08)).toVar();
@@ -1203,7 +1208,7 @@ export class DetailSurfaces {
 							.mul(mix(0.34, 0.26, good))
 							.add(noise.z.mul(mix(0.24, 0.16, good)))
 							.add(noise.x.mul(noise.y).mul(0.5))
-							.add(own ? float(0) : wheels.mul(0.15).sub(0.06));
+							.add(own ? none : wheels.mul(0.15).sub(0.06));
 						const road = mix(tarmacs, mix(GRIT, ROADSIDE, noise.y.add(0.5).clamp()), dusty)
 							.mul(light.mul(mix(0.95, 0.85, good).sub(mended.mul(0.2))).add(1))
 							.mul(tone.add(1))
@@ -1230,14 +1235,13 @@ export class DetailSurfaces {
 					.ElseIf(isSoil, () => {
 						const earthy = picture.mul(light.mul(0.7).add(0.97));
 						// Between the plants of a crop it is bare, and they stand in rows.
-						// Without any, `smoothstep` must not be given only numbers: Firefox refuses the whole shader.
 						const rows = sward
 							? mix(
 									float(0.55),
 									smoothstep(0.35, 0.9, abs(sward.rows.div(DRILL).fract().sub(0.5)).mul(2)),
 									sward.pixel.div(DRILL).mul(1.3).oneMinus().clamp(),
 								)
-							: float(0.55);
+							: uniform(0.55);
 						const green = rows.mul(noise.y.mul(0.5).add(0.85)).mul(0.8);
 						const flinted = mix(
 							TILTH.mul(light.mul(1.1).add(0.98)),
@@ -1246,12 +1250,12 @@ export class DetailSurfaces {
 						);
 						const drilled = mix(flinted, SEEDLING.mul(light.mul(0.5).add(1)), green);
 						// Beneath a thick crop hardly any light comes down to it.
-						const sown = mix(flinted.mul(0.55), drilled, sward?.thin ?? float(0));
-						const line = sward?.line ?? float(0);
+						const sown = mix(flinted.mul(0.55), drilled, sward?.thin ?? none);
+						const line = sward?.line ?? none;
 						const soil = mix(
 							earthy,
 							mix(sown, flinted.mul(0.9), line),
-							(sward?.crop ?? float(0)).mul(0.8),
+							(sward?.crop ?? none).mul(0.8),
 						);
 						// Broken chalk and flints trodden into a pale ground, with more earth in some places.
 						const earth = smoothstep(-0.1, 0.5, noise.w.add(noise.x.mul(0.6)));
