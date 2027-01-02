@@ -639,8 +639,9 @@ export function createHouseMaterial(
 					TARRED.mul(slats.mul(2)),
 					select(isBelfry, float(1), float(0)),
 				);
+				// The door of a shed or a porch is never white.
 				const paint = among(
-					select(isModern, tint.mul(0.45), shade),
+					select(isModern, tint.mul(0.45), select(isPlain, shade.mul(0.55).add(0.45), shade)),
 					"#d8d6cf",
 					"#d0cdc4",
 					"#3f5347",

@@ -239,7 +239,7 @@ function openingsOf(house: House, part: RoofPart, edge: Stretch): Openings {
 		: main
 			? dress.storeys
 			: storeysOf(building, part.eaves / 100);
-	const storey = Math.min(part.eaves / storeys, 330);
+	const storey = Math.min(part.eaves / storeys, building.listing ? 450 : 330);
 	const some = (kind: number, bays: number, door = front ? 1 + Math.floor(at(1) * bays) : 0) =>
 		bays > 0 ? { kind, bays: Math.min(bays, 255), storeys, door, storey } : BLANK;
 	const old = dress.age === "old";
@@ -506,6 +506,8 @@ function addToWall(
 	const dress = dressOf(house, edge.home);
 	const { base, id } = building;
 	const main = part === parts[0];
+	// What a shop or a pub paints its boards, which are the brighter paints of `fasciaOf`.
+	const paint = chance(id, 16) * 0.48;
 	const frame = (t: number) => frameAt(between(edge.from, edge.to, t), edge.out, base);
 	if (dress.kind === "church") {
 		if (edge.end || isTower(house, part) || part.eaves < 260 || bays < 2) return;
@@ -516,8 +518,7 @@ function addToWall(
 		return;
 	}
 	if (dress.kind === "shop" && edge.front && bays > 0) {
-		if (part.eaves > 285)
-			addBoard(into, frame(0.5), dress.coverTint, edge.length / 2 - 12, 252, 52);
+		if (part.eaves > 285) addBoard(into, frame(0.5), paint, edge.length / 2 - 12, 252, 52);
 		return;
 	}
 	const doorway = door ? between(edge.from, edge.to, (door - 0.5) / bays) : undefined;
@@ -546,11 +547,11 @@ function addToWall(
 	if (building.use === "pub") {
 		// Above the door and the windows, and below those of the floor above it.
 		if (part.eaves > 300)
-			addBoard(into, frame(0.5), dress.coverTint, Math.min(edge.length * 0.3, 260), 236, 42);
+			addBoard(into, frame(0.5), paint, Math.min(edge.length * 0.3, 260), 236, 42);
 		addHangingSign(
 			into,
 			frame(door > bays / 2 ? 0.06 : 0.94),
-			dress.coverTint,
+			paint,
 			Math.min(part.eaves - 20, 400),
 		);
 		const t = door > bays / 2 ? 0.25 : 0.75;

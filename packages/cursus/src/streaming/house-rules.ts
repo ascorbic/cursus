@@ -300,9 +300,13 @@ export function storeysUnder(eaves: number): number {
 /** A ridge that a guess at a roof has to have over two storeys, in metres. */
 const TWO_STOREYS = 5.25;
 
+/** Metres from floor to floor in a great old house, and how high its eaves are. */
+const GRAND = { storey: 4.3, eaves: 7.5 } as const;
+
 /** The storeys under some eaves of a building: no more than somebody has said that it has. */
-export function storeysOf({ storeys }: BuildingRecord, eaves: number): number {
-	const under = storeysUnder(eaves);
+export function storeysOf({ storeys, listing }: BuildingRecord, eaves: number): number {
+	const isGrand = listing !== null && listing !== undefined && eaves > GRAND.eaves;
+	const under = isGrand ? Math.max(2, Math.round(eaves / GRAND.storey)) : storeysUnder(eaves);
 	return storeys === null ? under : Math.max(1, Math.min(under, Math.floor(storeys / 10)));
 }
 
@@ -335,6 +339,15 @@ function kindOf(building: BuildingRecord, size: Size, amongHouses: boolean): Hou
 		const kind = TYPES[type]!;
 		// A modern barn is a shed.
 		return kind === "barn" && measured && wideAndLow ? "shed" : kind;
+	}
+	// What is listed as a house, a manor or the like is one, however large.
+	if (
+		building.listing &&
+		/\b(house|manor|lodge|cottages?|farmhouse|rectory|vicarage)\b/i.test(
+			building.listing.name ?? "",
+		)
+	) {
+		return "house";
 	}
 	if (name && /church|chapel|hall/i.test(name)) return "hall";
 	// By a house, what is the size of a car or two is mostly for them.
@@ -426,6 +439,8 @@ function choose(
 				["slate", 0.25],
 				["metal", 0.25],
 			]),
+			// Boards are on sheds, which have no white paint.
+			wall !== "weatherboard",
 		);
 	}
 	if (kind === "barn") {
@@ -733,6 +748,8 @@ export function dressBuildings(
 				storeys: low && building.storeys === null ? Math.max(2, under) : under,
 				roomsInRoof: (building.storeys ?? 0) % 10 >= 5,
 			};
+			// Boards that somebody saw are as little painted as those of a guess.
+			if (kind === "outbuilding" && wall === "weatherboard") whole.paleTrim = false;
 			Object.assign(whole, adorn(building, kind, whole));
 			whole.homes = homesOf(building, kind, own, whole);
 			dresses[k] = whole;
