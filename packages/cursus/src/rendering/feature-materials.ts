@@ -17,6 +17,7 @@ import {
 	transformNormalToView,
 	varying,
 	vec3,
+	vec4,
 } from "three/tsl";
 import type { DetailSurfaces } from "./detail-surfaces.ts";
 import { SURFACE } from "../streaming/solid-mesh.ts";
@@ -149,6 +150,18 @@ export function createTreeMaterial(): MeshLambertNodeMaterial {
 	const leaves = select(conifer, NEEDLES, mix(LEAVES, YELLOWER_LEAVES, shape.w.fract()));
 	// Darker underneath, and in the hollows between lumps, where less of the sky reaches.
 	const shade = corner.y.mul(0.3).add(corner.length().sub(1).mul(1.5)).add(0.82).clamp(0.3, 1.3);
-	material.colorNode = varying(select(isCrown, leaves.mul(shade), TRUNK));
+	// Clumps of leaves, lighter and darker, from waves that bend each other.
+	const at = varying(corner.mul(vec3(shape.x, half, shape.x)).add(shape.w.mul(9)));
+	const clumps = (size: number) =>
+		sin(at.x.mul(size).add(sin(at.y.mul(size * 0.8)).mul(1.9)))
+			.mul(sin(at.z.mul(size * 1.1).add(sin(at.x.mul(size * 0.6)).mul(2.2))))
+			.mul(
+				sin(at.y.mul(size * 1.2).add(1))
+					.mul(0.5)
+					.add(0.7),
+			);
+	const leafy = clumps(1.9).mul(0.34).add(clumps(5.3).mul(0.26)).add(1);
+	const tint = varying(vec4(select(isCrown, leaves.mul(shade), TRUNK), select(isCrown, 1, 0)));
+	material.colorNode = tint.xyz.mul(mix(float(1), leafy, tint.w));
 	return material;
 }

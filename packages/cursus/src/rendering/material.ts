@@ -26,6 +26,7 @@ import {
 	positionView,
 	positionWorld,
 	select,
+	sin,
 	sqrt,
 	texture,
 	textureLoad,
@@ -75,7 +76,24 @@ export interface TerrainMaterial {
 export function mottled(place: Node<"vec2">): Node<"float"> {
 	const near = positionView.length().div(60).oneMinus().clamp();
 	const fine = mx_noise_float(place.mul(1.7)).mul(near);
-	return fine.mul(0.3).add(broadlyMottled(place).mul(0.18));
+	const grain = grainOf(place).mul(positionView.length().div(22).oneMinus().clamp());
+	return fine.mul(0.3).add(grain.mul(0.17)).add(broadlyMottled(place).mul(0.18));
+}
+
+/**
+ * An uneven grain about 0, some centimetres across, for where there is no texture: without it the
+ * ground at one's feet is a blur. It is a few waves that bend each other, as noise would cost far more.
+ */
+function grainOf(place: Node<"vec2">): Node<"float"> {
+	// Small enough for the GPU's sines to be exact, and a repeat that nobody could see.
+	const at = place.mod(64).toVar();
+	const waves = (x: Node<"float">, y: Node<"float">, size: number) =>
+		sin(x.mul(size).add(sin(y.mul(size * 0.61)).mul(2.1))).mul(
+			sin(y.mul(size * 1.13).add(sin(x.mul(size * 0.47)).mul(2.3))),
+		);
+	return waves(at.x, at.y, 19)
+		.mul(0.6)
+		.add(waves(at.y, at.x, 47).mul(0.5));
 }
 
 /** The part of it that is broad, before it is scaled. */
