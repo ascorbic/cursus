@@ -102,6 +102,8 @@ export interface BuildingRecord extends BaseRecord {
 	 */
 	wall: string | null;
 	wallSource: "seen" | "mapped" | null;
+	/** Such as `white` or `cream` for render, and `red` or `buff` for brick, if somebody has said. */
+	wallColour: string | null;
 	cover: string | null;
 	coverSource: "seen" | "mapped" | null;
 	/**
@@ -122,6 +124,7 @@ export interface BlockRecord extends Omit<
 	| "open"
 	| "wall"
 	| "wallSource"
+	| "wallColour"
 	| "cover"
 	| "coverSource"
 > {
@@ -359,6 +362,7 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 		building.open ??= false;
 		building.wall ??= null;
 		building.wallSource ??= null;
+		building.wallColour ??= null;
 		building.cover ??= null;
 		building.coverSource ??= null;
 	}

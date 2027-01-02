@@ -16,6 +16,7 @@ import {
 	OPENING,
 	TRIM,
 	WALL,
+	tintOf,
 } from "../src/streaming/house-rules.ts";
 import { postsOf } from "../src/streaming/canopy-posts.ts";
 import { castToSolid } from "../src/streaming/pick.ts";
@@ -70,6 +71,7 @@ function building(
 		open: false,
 		wall: null,
 		wallSource: null,
+		wallColour: null,
 		cover: null,
 		coverSource: null,
 		...more,
@@ -265,6 +267,7 @@ describe("decodeVectors", () => {
 			"open",
 			"wall",
 			"wallSource",
+			"wallColour",
 			"cover",
 			"coverSource",
 		] as const) {
@@ -299,29 +302,68 @@ describe("dressBuildings", () => {
 		}
 	});
 
-	it("varies a village, mostly in brick", () => {
-		const walls = new Map<string, number>();
-		for (let n = 0; n < 400; n++) {
-			const alone = building(HOUSE, [roof()], { id: `f_${n}` });
-			const { wall, kind } = dressBuildings([alone])[0]!.dress;
-			expect(kind).toBe("house");
-			walls.set(wall, (walls.get(wall) ?? 0) + 1);
+	/** The share of some houses, which differ only by their IDs, that come out as something. */
+	const share = (
+		what: "wall" | "cover",
+		value: string,
+		make: (id: string) => BuildingRecord[],
+		count = 400,
+	) => {
+		let found = 0;
+		for (let n = 0; n < count; n++) {
+			if (dressBuildings(make(`f_${n}`))[0]!.dress[what] === value) found++;
 		}
-		expect(walls.get("brick")! / 400).toBeGreaterThan(0.45);
-		expect(walls.get("brick")! / 400).toBeLessThan(0.7);
-		expect(walls.get("render")).toBeGreaterThan(60);
-		expect(walls.get("banded")).toBeGreaterThan(10);
+		return found / count;
+	};
+	const alone =
+		(outer: Position[], more: Partial<BuildingRecord> = {}) =>
+		(id: string) => [building(outer, [roof()], { id, ...more })];
+
+	it("varies a village, with wide houses mostly in brick and rows mostly rendered", () => {
+		const wide = box(1000, 1000, 1200, 950);
+		expect(share("wall", "brick", alone(wide))).toBeGreaterThan(0.65);
+		expect(share("wall", "render", alone(wide))).toBeGreaterThan(0.1);
+		expect(share("wall", "banded", alone(wide))).toBeGreaterThan(0.01);
+		expect(share("wall", "render", alone(HOUSE))).toBeGreaterThan(0.5);
+		const row = (id: string) => terrace(3, 1000, `${id}-`);
+		expect(share("wall", "render", row)).toBeGreaterThan(0.75);
+		expect(share("cover", "brown_tile", row)).toBeGreaterThan(0.7);
 	});
 
-	it("thatches only what is small and steep", () => {
-		const covers = (ridge: number, width = 1200) =>
-			Array.from({ length: 200 }, (_, n) => {
-				const each = building(box(0, 0, width, 800), [roof({ ridge })], { id: `f_${n}` });
-				return dressBuildings([each])[0]!.dress.cover;
-			});
-		expect(covers(900).filter((cover) => cover === "thatch").length).toBeGreaterThan(50);
-		expect(covers(700)).not.toContain("thatch");
-		expect(covers(900, 4000)).not.toContain("thatch");
+	it("thatches most houses that are listed, and hardly any others", () => {
+		const listing = { entry: "1", grade: "II", name: "Invented Cottage" };
+		expect(share("cover", "thatch", alone(HOUSE, { listing }))).toBeGreaterThan(0.75);
+		expect(share("cover", "thatch", alone(HOUSE))).toBe(0);
+		// A manor is not a cottage.
+		expect(share("cover", "thatch", alone(box(0, 0, 4000, 1000), { listing }))).toBe(0);
+	});
+
+	it("takes the walls of a row from one that somebody saw", () => {
+		for (let n = 0; n < 20; n++) {
+			const row = terrace(3, 1000, `${n}-`);
+			Object.assign(row[2]!, { wall: "brick", wallSource: "seen", wallColour: "buff" });
+			const dresses = dressBuildings(row).map(({ dress }) => dress);
+			for (const { wall, wallTint } of dresses) {
+				expect([wall, wallTint]).toEqual(["brick", tintOf("brick", "buff")]);
+			}
+		}
+	});
+
+	it("gives a wall the colour that somebody saw, if it comes in that", () => {
+		const tint = (wall: string, wallColour: string | null) =>
+			dressBuildings([building(HOUSE, [roof()], { wall, wallColour })])[0]!.dress;
+		expect(tint("render", "cream").wallTint).toBe(2.5 / 7);
+		expect(tint("brick", "red").wallTint).toBe(0.125);
+		expect(tint("brick", "tartan")).toEqual(tint("brick", null));
+		expect(tint("stone", "cream")).toMatchObject({ wall: "stone" });
+	});
+
+	it("takes the eaves of a guess at a roof to be lower than they are", () => {
+		const storeys = (source: "measured" | "inferred", ridge: number) =>
+			dressBuildings([building(HOUSE, [roof({ source, eaves: 280, ridge })])])[0]!.dress.storeys;
+		expect(storeys("measured", 560)).toBe(1);
+		expect(storeys("inferred", 560)).toBe(2);
+		expect(storeys("inferred", 480)).toBe(1);
 	});
 
 	it("makes a wide low building a shed without windows", () => {
@@ -585,6 +627,6 @@ describe("buildHouseMesh", () => {
 	});
 
 	it("has a cover for every name in the format", () => {
-		expect(new Set([...Object.values(WALL), ...Object.values(COVER), TRIM, FASCIA]).size).toBe(14);
+		expect(new Set([...Object.values(WALL), ...Object.values(COVER), TRIM, FASCIA]).size).toBe(15);
 	});
 });

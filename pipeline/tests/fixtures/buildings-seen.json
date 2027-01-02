@@ -10,12 +10,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.5,
-			7.9
-		],
+		"roof": ["gabled", "measured", 3.5, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -30,12 +25,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.9,
-			4.6
-		],
+		"roof": ["gabled", "measured", 2.9, 4.6],
 		"use": "outbuilding",
 		"derived": null
 	},
@@ -50,12 +40,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.0,
-			6.5
-		],
+		"roof": ["hipped", "measured", 5.0, 6.5],
 		"use": null,
 		"derived": null
 	},
@@ -70,12 +55,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"mono-pitch",
-			"measured",
-			2.2,
-			4.2
-		],
+		"roof": ["mono-pitch", "measured", 2.2, 4.2],
 		"use": null,
 		"derived": null
 	},
@@ -90,12 +70,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.0,
-			6.9
-		],
+		"roof": ["hipped", "measured", 5.0, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -110,12 +85,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.0,
-			6.8
-		],
+		"roof": ["hipped", "measured", 5.0, 6.8],
 		"use": null,
 		"derived": null
 	},
@@ -130,12 +100,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.4,
-			7.3
-		],
+		"roof": ["hipped", "measured", 5.4, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -150,12 +115,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.6,
-			6.6
-		],
+		"roof": ["hipped", "measured", 4.6, 6.6],
 		"use": null,
 		"derived": null
 	},
@@ -170,12 +130,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.9,
-			6.7
-		],
+		"roof": ["hipped", "measured", 4.9, 6.7],
 		"use": null,
 		"derived": null
 	},
@@ -192,10 +147,7 @@
 		"storeys": 2,
 		"roof": null,
 		"use": "fuel_shop",
-		"derived": [
-			"fuel_shop",
-			"point"
-		]
+		"derived": ["fuel_shop", "point"]
 	},
 	{
 		"feature": "f_80737246595149d4",
@@ -208,17 +160,9 @@
 		"cover": "metal",
 		"form": "flat",
 		"storeys": null,
-		"roof": [
-			"flat",
-			"measured",
-			5.2,
-			5.2
-		],
+		"roof": ["flat", "measured", 5.2, 5.2],
 		"use": "canopy",
-		"derived": [
-			"canopy",
-			"point"
-		]
+		"derived": ["canopy", "point"]
 	},
 	{
 		"feature": "f_f5f1282f1819c189",
@@ -231,12 +175,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.9,
-			5.5
-		],
+		"roof": ["gabled", "measured", 2.9, 5.5],
 		"use": null,
 		"derived": null
 	},
@@ -251,12 +190,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.6,
-			7.5
-		],
+		"roof": ["gabled", "measured", 4.6, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -271,12 +205,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.9,
-			6.6
-		],
+		"roof": ["gabled", "measured", 3.9, 6.6],
 		"use": null,
 		"derived": null
 	},
@@ -291,12 +220,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.3,
-			7.8
-		],
+		"roof": ["gabled", "measured", 4.3, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -311,12 +235,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.7,
-			5.4
-		],
+		"roof": ["gabled", "measured", 3.7, 5.4],
 		"use": null,
 		"derived": null
 	},
@@ -331,12 +250,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			2.7,
-			4.4
-		],
+		"roof": ["hipped", "measured", 2.7, 4.4],
 		"use": null,
 		"derived": null
 	},
@@ -351,12 +265,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			6.2
-		],
+		"roof": ["gabled", "measured", 4.9, 6.2],
 		"use": null,
 		"derived": null
 	},
@@ -371,12 +280,7 @@
 		"cover": "felt",
 		"form": "flat",
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			2.8,
-			2.8
-		],
+		"roof": ["flat", "measured", 2.8, 2.8],
 		"use": null,
 		"derived": null
 	},
@@ -391,12 +295,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.6,
-			7.6
-		],
+		"roof": ["gabled", "measured", 3.6, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -411,12 +310,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.7,
-			6.1
-		],
+		"roof": ["gabled", "inferred", 3.7, 6.1],
 		"use": null,
 		"derived": null
 	},
@@ -431,12 +325,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.7,
-			6.1
-		],
+		"roof": ["gabled", "inferred", 3.7, 6.1],
 		"use": null,
 		"derived": null
 	},
@@ -451,12 +340,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.1,
-			6.3
-		],
+		"roof": ["gabled", "measured", 3.1, 6.3],
 		"use": null,
 		"derived": null
 	},
@@ -471,12 +355,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.3,
-			7.2
-		],
+		"roof": ["gabled", "inferred", 5.3, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -491,12 +370,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			6.0,
-			8.6
-		],
+		"roof": ["gabled", "inferred", 6.0, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -511,12 +385,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.8,
-			4.0
-		],
+		"roof": ["gabled", "measured", 2.8, 4.0],
 		"use": null,
 		"derived": null
 	},
@@ -531,12 +400,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.2,
-			8.5
-		],
+		"roof": ["gabled", "measured", 4.2, 8.5],
 		"use": null,
 		"derived": null
 	},
@@ -551,12 +415,7 @@
 		"cover": "thatch",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.4,
-			6.8
-		],
+		"roof": ["gabled", "measured", 3.4, 6.8],
 		"use": null,
 		"derived": null
 	},
@@ -571,12 +430,7 @@
 		"cover": "thatch",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.3,
-			7.9
-		],
+		"roof": ["gabled", "inferred", 5.3, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -591,12 +445,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.4,
-			7.9
-		],
+		"roof": ["hipped", "measured", 5.4, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -611,12 +460,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.4,
-			4.2
-		],
+		"roof": ["gabled", "measured", 2.4, 4.2],
 		"use": null,
 		"derived": null
 	},
@@ -631,12 +475,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.8,
-			5.9
-		],
+		"roof": ["gabled", "measured", 3.8, 5.9],
 		"use": null,
 		"derived": null
 	},
@@ -651,12 +490,7 @@
 		"cover": "thatch",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			8.8
-		],
+		"roof": ["gabled", "measured", 5.0, 8.8],
 		"use": null,
 		"derived": null
 	},
@@ -671,12 +505,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.7,
-			6.9
-		],
+		"roof": ["gabled", "measured", 4.7, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -691,12 +520,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.7,
-			6.1
-		],
+		"roof": ["gabled", "measured", 3.7, 6.1],
 		"use": null,
 		"derived": null
 	},
@@ -711,12 +535,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.0,
-			6.4
-		],
+		"roof": ["gabled", "measured", 3.0, 6.4],
 		"use": null,
 		"derived": null
 	},
@@ -731,12 +550,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.7,
-			6.0
-		],
+		"roof": ["hipped", "measured", 4.7, 6.0],
 		"use": null,
 		"derived": null
 	},
@@ -751,12 +565,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.5
-		],
+		"roof": ["gabled", "measured", 5.1, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -771,12 +580,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.2,
-			7.6
-		],
+		"roof": ["gabled", "measured", 5.2, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -791,12 +595,7 @@
 		"cover": "metal",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"inferred",
-			1.6,
-			2.9
-		],
+		"roof": ["gabled", "inferred", 1.6, 2.9],
 		"use": null,
 		"derived": null
 	},
@@ -811,12 +610,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.2,
-			7.6
-		],
+		"roof": ["gabled", "measured", 5.2, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -831,12 +625,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.3,
-			5.9
-		],
+		"roof": ["gabled", "inferred", 3.3, 5.9],
 		"use": null,
 		"derived": null
 	},
@@ -851,12 +640,7 @@
 		"cover": "grey_tile",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			2.8,
-			4.8
-		],
+		"roof": ["hipped", "measured", 2.8, 4.8],
 		"use": null,
 		"derived": null
 	},
@@ -871,12 +655,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.3,
-			6.9
-		],
+		"roof": ["gabled", "inferred", 4.3, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -891,12 +670,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			2.8,
-			5.1
-		],
+		"roof": ["hipped", "measured", 2.8, 5.1],
 		"use": null,
 		"derived": null
 	},
@@ -911,12 +685,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.1,
-			6.7
-		],
+		"roof": ["gabled", "inferred", 4.1, 6.7],
 		"use": null,
 		"derived": null
 	},
@@ -931,12 +700,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			9.0
-		],
+		"roof": ["gabled", "measured", 5.4, 9.0],
 		"use": null,
 		"derived": null
 	},
@@ -951,12 +715,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.3,
-			5.5
-		],
+		"roof": ["gabled", "measured", 3.3, 5.5],
 		"use": null,
 		"derived": null
 	},
@@ -971,12 +730,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			8.2
-		],
+		"roof": ["gabled", "measured", 5.0, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -991,12 +745,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.9,
-			7.5
-		],
+		"roof": ["gabled", "inferred", 4.9, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -1011,12 +760,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.2,
-			7.8
-		],
+		"roof": ["gabled", "measured", 4.2, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -1031,12 +775,7 @@
 		"cover": "thatch",
 		"form": "gabled",
 		"storeys": null,
-		"roof": [
-			"gabled",
-			"measured",
-			3.8,
-			8.0
-		],
+		"roof": ["gabled", "measured", 3.8, 8.0],
 		"use": null,
 		"derived": null
 	},
@@ -1051,12 +790,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.9,
-			5.9
-		],
+		"roof": ["gabled", "measured", 3.9, 5.9],
 		"use": null,
 		"derived": null
 	},
@@ -1071,17 +805,9 @@
 		"cover": "thatch",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.5,
-			9.1
-		],
+		"roof": ["gabled", "measured", 5.5, 9.1],
 		"use": "pub",
-		"derived": [
-			"pub",
-			"point"
-		]
+		"derived": ["pub", "point"]
 	},
 	{
 		"feature": "f_c8ba0d888fb1a334",
@@ -1094,12 +820,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			4.6,
-			8.9
-		],
+		"roof": ["gabled", "measured", 4.6, 8.9],
 		"use": "chapel",
 		"derived": null
 	},
@@ -1114,12 +835,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.9,
-			6.5
-		],
+		"roof": ["gabled", "inferred", 3.9, 6.5],
 		"use": null,
 		"derived": null
 	},
@@ -1134,12 +850,7 @@
 		"cover": "thatch",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			2.8,
-			4.7
-		],
+		"roof": ["gabled", "inferred", 2.8, 4.7],
 		"use": null,
 		"derived": null
 	},
@@ -1154,12 +865,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.3,
-			7.9
-		],
+		"roof": ["gabled", "inferred", 5.3, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -1174,17 +880,9 @@
 		"cover": "slate",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"inferred",
-			7.0,
-			8.9
-		],
+		"roof": ["gabled", "inferred", 7.0, 8.9],
 		"use": "hall",
-		"derived": [
-			"hall",
-			"mapped"
-		]
+		"derived": ["hall", "mapped"]
 	},
 	{
 		"feature": "f_9e88452a6ad4abdf",
@@ -1197,12 +895,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.9,
-			7.5
-		],
+		"roof": ["gabled", "measured", 3.9, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -1217,12 +910,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			8.6
-		],
+		"roof": ["gabled", "measured", 5.4, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -1237,12 +925,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.8,
-			7.4
-		],
+		"roof": ["gabled", "inferred", 4.8, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -1257,12 +940,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.0,
-			3.8
-		],
+		"roof": ["gabled", "measured", 2.0, 3.8],
 		"use": "outbuilding",
 		"derived": null
 	},
@@ -1277,12 +955,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.0,
-			6.6
-		],
+		"roof": ["gabled", "inferred", 4.0, 6.6],
 		"use": null,
 		"derived": null
 	},
@@ -1297,12 +970,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 3,
-		"roof": [
-			"gabled",
-			"inferred",
-			7.8,
-			10.4
-		],
+		"roof": ["gabled", "inferred", 7.8, 10.4],
 		"use": null,
 		"derived": null
 	},
@@ -1317,12 +985,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			3.5,
-			6.0
-		],
+		"roof": ["hipped", "measured", 3.5, 6.0],
 		"use": null,
 		"derived": null
 	},
@@ -1337,12 +1000,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.8,
-			8.3
-		],
+		"roof": ["gabled", "measured", 3.8, 8.3],
 		"use": null,
 		"derived": null
 	},
@@ -1357,12 +1015,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.9,
-			6.5
-		],
+		"roof": ["gabled", "inferred", 3.9, 6.5],
 		"use": null,
 		"derived": null
 	},
@@ -1377,12 +1030,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.2
-		],
+		"roof": ["gabled", "measured", 5.1, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -1397,12 +1045,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.6,
-			7.8
-		],
+		"roof": ["gabled", "inferred", 5.6, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -1417,12 +1060,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.6,
-			7.2
-		],
+		"roof": ["gabled", "inferred", 4.6, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -1437,12 +1075,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"mono-pitch",
-			"measured",
-			2.8,
-			5.9
-		],
+		"roof": ["mono-pitch", "measured", 2.8, 5.9],
 		"use": null,
 		"derived": null
 	},
@@ -1457,12 +1090,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.4,
-			4.8
-		],
+		"roof": ["gabled", "measured", 3.4, 4.8],
 		"use": null,
 		"derived": null
 	},
@@ -1477,12 +1105,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.4,
-			7.0
-		],
+		"roof": ["gabled", "inferred", 4.4, 7.0],
 		"use": null,
 		"derived": null
 	},
@@ -1497,12 +1120,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.8,
-			3.8
-		],
+		"roof": ["gabled", "measured", 2.8, 3.8],
 		"use": null,
 		"derived": null
 	},
@@ -1517,12 +1135,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			3.1,
-			6.1
-		],
+		"roof": ["hipped", "measured", 3.1, 6.1],
 		"use": null,
 		"derived": null
 	},
@@ -1537,12 +1150,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.8,
-			7.4
-		],
+		"roof": ["gabled", "inferred", 4.8, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -1557,12 +1165,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.8,
-			7.4
-		],
+		"roof": ["gabled", "inferred", 4.8, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -1577,12 +1180,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			2.4,
-			7.4
-		],
+		"roof": ["gabled", "measured", 2.4, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -1597,12 +1195,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			8.1
-		],
+		"roof": ["gabled", "measured", 5.4, 8.1],
 		"use": null,
 		"derived": null
 	},
@@ -1617,12 +1210,7 @@
 		"cover": "metal",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			7.1
-		],
+		"roof": ["gabled", "measured", 4.9, 7.1],
 		"use": null,
 		"derived": null
 	},
@@ -1637,12 +1225,7 @@
 		"cover": "metal",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			7.4
-		],
+		"roof": ["gabled", "measured", 5.4, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -1657,12 +1240,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.4,
-			8.0
-		],
+		"roof": ["gabled", "inferred", 5.4, 8.0],
 		"use": null,
 		"derived": null
 	},
@@ -1677,12 +1255,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.2,
-			4.6
-		],
+		"roof": ["gabled", "measured", 2.2, 4.6],
 		"use": null,
 		"derived": null
 	},
@@ -1697,12 +1270,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.6,
-			7.4
-		],
+		"roof": ["gabled", "measured", 5.6, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -1717,17 +1285,9 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			7.3
-		],
+		"roof": ["gabled", "measured", 4.9, 7.3],
 		"use": "house",
-		"derived": [
-			"house",
-			"mapped"
-		]
+		"derived": ["house", "mapped"]
 	},
 	{
 		"feature": "f_9ec0f83196b601bf",
@@ -1740,12 +1300,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.7,
-			7.3
-		],
+		"roof": ["gabled", "measured", 4.7, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -1760,17 +1315,9 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			4.3,
-			7.3
-		],
+		"roof": ["gabled", "measured", 4.3, 7.3],
 		"use": "farm_shed",
-		"derived": [
-			"farm_shed",
-			"land"
-		]
+		"derived": ["farm_shed", "land"]
 	},
 	{
 		"feature": "f_4174b3565729fc52",
@@ -1783,12 +1330,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.7,
-			8.4
-		],
+		"roof": ["hipped", "measured", 5.7, 8.4],
 		"use": null,
 		"derived": null
 	},
@@ -1803,12 +1345,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			7.5
-		],
+		"roof": ["gabled", "measured", 4.9, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -1823,12 +1360,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			1.9,
-			4.1
-		],
+		"roof": ["hipped", "measured", 1.9, 4.1],
 		"use": null,
 		"derived": null
 	},
@@ -1843,12 +1375,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"inferred",
-			1.8,
-			4.4
-		],
+		"roof": ["gabled", "inferred", 1.8, 4.4],
 		"use": null,
 		"derived": null
 	},
@@ -1863,12 +1390,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			7.3
-		],
+		"roof": ["gabled", "measured", 5.4, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -1883,12 +1405,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			2.5,
-			5.8
-		],
+		"roof": ["hipped", "measured", 2.5, 5.8],
 		"use": null,
 		"derived": null
 	},
@@ -1903,12 +1420,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.7,
-			6.3
-		],
+		"roof": ["gabled", "inferred", 3.7, 6.3],
 		"use": null,
 		"derived": null
 	},
@@ -1923,12 +1435,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			6.8
-		],
+		"roof": ["gabled", "measured", 4.9, 6.8],
 		"use": null,
 		"derived": null
 	},
@@ -1943,12 +1450,7 @@
 		"cover": "felt",
 		"form": "flat",
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			2.9,
-			2.9
-		],
+		"roof": ["flat", "measured", 2.9, 2.9],
 		"use": null,
 		"derived": null
 	},
@@ -1963,12 +1465,7 @@
 		"cover": "metal",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			4.5,
-			6.5
-		],
+		"roof": ["gabled", "measured", 4.5, 6.5],
 		"use": null,
 		"derived": null
 	},
@@ -1983,12 +1480,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			6.0,
-			8.6
-		],
+		"roof": ["gabled", "inferred", 6.0, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -2003,12 +1495,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.2,
-			7.7
-		],
+		"roof": ["gabled", "inferred", 5.2, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -2023,12 +1510,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.4,
-			7.0
-		],
+		"roof": ["gabled", "inferred", 4.4, 7.0],
 		"use": null,
 		"derived": null
 	},
@@ -2043,12 +1525,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.3,
-			8.0
-		],
+		"roof": ["gabled", "measured", 4.3, 8.0],
 		"use": null,
 		"derived": null
 	},
@@ -2063,12 +1540,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			2.8,
-			5.4
-		],
+		"roof": ["gabled", "inferred", 2.8, 5.4],
 		"use": null,
 		"derived": null
 	},
@@ -2083,12 +1555,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			2.4,
-			5.7
-		],
+		"roof": ["hipped", "measured", 2.4, 5.7],
 		"use": null,
 		"derived": null
 	},
@@ -2118,12 +1585,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.0,
-			6.5
-		],
+		"roof": ["gabled", "measured", 3.0, 6.5],
 		"use": null,
 		"derived": null
 	},
@@ -2138,12 +1600,7 @@
 		"cover": "felt",
 		"form": "flat",
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			4.0,
-			4.0
-		],
+		"roof": ["flat", "measured", 4.0, 4.0],
 		"use": null,
 		"derived": null
 	},
@@ -2158,12 +1615,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			7.0
-		],
+		"roof": ["gabled", "measured", 5.0, 7.0],
 		"use": null,
 		"derived": null
 	},
@@ -2193,12 +1645,7 @@
 		"cover": "thatch",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.8,
-			7.7
-		],
+		"roof": ["gabled", "inferred", 5.8, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -2213,12 +1660,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.1,
-			7.7
-		],
+		"roof": ["gabled", "inferred", 5.1, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -2233,12 +1675,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.9,
-			5.7
-		],
+		"roof": ["gabled", "measured", 2.9, 5.7],
 		"use": null,
 		"derived": null
 	},
@@ -2253,12 +1690,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			7.5,
-			10.1
-		],
+		"roof": ["gabled", "inferred", 7.5, 10.1],
 		"use": "house",
 		"derived": null
 	},
@@ -2273,12 +1705,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			7.5
-		],
+		"roof": ["gabled", "measured", 5.4, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -2293,12 +1720,7 @@
 		"cover": "thatch",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			3.5,
-			9.4
-		],
+		"roof": ["hipped", "measured", 3.5, 9.4],
 		"use": null,
 		"derived": null
 	},
@@ -2313,12 +1735,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.4,
-			7.0
-		],
+		"roof": ["gabled", "inferred", 4.4, 7.0],
 		"use": null,
 		"derived": null
 	},
@@ -2333,17 +1750,9 @@
 		"cover": "metal",
 		"form": "flat",
 		"storeys": null,
-		"roof": [
-			"flat",
-			"measured",
-			4.4,
-			4.4
-		],
+		"roof": ["flat", "measured", 4.4, 4.4],
 		"use": "canopy",
-		"derived": [
-			"canopy",
-			"mapped"
-		]
+		"derived": ["canopy", "mapped"]
 	},
 	{
 		"feature": "f_2547b7d9f1ec3db2",
@@ -2356,17 +1765,9 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.1,
-			7.7
-		],
+		"roof": ["gabled", "measured", 3.1, 7.7],
 		"use": "industrial_shed",
-		"derived": [
-			"industrial_shed",
-			"mapped"
-		]
+		"derived": ["industrial_shed", "mapped"]
 	},
 	{
 		"feature": "f_224e0aea270f2841",
@@ -2379,12 +1780,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.1,
-			5.6
-		],
+		"roof": ["gabled", "measured", 3.1, 5.6],
 		"use": null,
 		"derived": null
 	},
@@ -2399,17 +1795,9 @@
 		"cover": null,
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"mono-pitch",
-			"measured",
-			3.2,
-			4.9
-		],
+		"roof": ["mono-pitch", "measured", 3.2, 4.9],
 		"use": "fuel_shop",
-		"derived": [
-			"fuel_shop",
-			"mapped"
-		]
+		"derived": ["fuel_shop", "mapped"]
 	},
 	{
 		"feature": "f_56413dcd1cb97cc1",
@@ -2422,12 +1810,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.7,
-			5.4
-		],
+		"roof": ["gabled", "measured", 2.7, 5.4],
 		"use": null,
 		"derived": null
 	},
@@ -2442,12 +1825,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.3,
-			7.9
-		],
+		"roof": ["gabled", "inferred", 5.3, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -2464,10 +1842,7 @@
 		"storeys": 1,
 		"roof": null,
 		"use": "school",
-		"derived": [
-			"school",
-			"mapped"
-		]
+		"derived": ["school", "mapped"]
 	},
 	{
 		"feature": "f_45fcf678a2a8155e",
@@ -2480,12 +1855,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			3.2,
-			4.5
-		],
+		"roof": ["hipped", "measured", 3.2, 4.5],
 		"use": null,
 		"derived": null
 	},
@@ -2500,12 +1870,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			3.0,
-			6.6
-		],
+		"roof": ["hipped", "measured", 3.0, 6.6],
 		"use": null,
 		"derived": null
 	},
@@ -2520,12 +1885,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.7,
-			7.1
-		],
+		"roof": ["gabled", "measured", 4.7, 7.1],
 		"use": null,
 		"derived": null
 	},
@@ -2540,12 +1900,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.6,
-			7.3
-		],
+		"roof": ["gabled", "measured", 3.6, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -2560,12 +1915,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.7,
-			5.7
-		],
+		"roof": ["gabled", "measured", 2.7, 5.7],
 		"use": null,
 		"derived": null
 	},
@@ -2580,12 +1930,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.6,
-			7.8
-		],
+		"roof": ["gabled", "measured", 4.6, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -2600,12 +1945,7 @@
 		"cover": "red_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.7,
-			6.3
-		],
+		"roof": ["gabled", "inferred", 3.7, 6.3],
 		"use": null,
 		"derived": null
 	},
@@ -2620,12 +1960,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.9,
-			6.0
-		],
+		"roof": ["gabled", "measured", 2.9, 6.0],
 		"use": null,
 		"derived": null
 	},
@@ -2640,12 +1975,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.5,
-			8.2
-		],
+		"roof": ["gabled", "measured", 3.5, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -2660,12 +1990,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.5,
-			9.0
-		],
+		"roof": ["hipped", "measured", 5.5, 9.0],
 		"use": null,
 		"derived": null
 	},
@@ -2680,12 +2005,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.7,
-			8.4
-		],
+		"roof": ["hipped", "measured", 4.7, 8.4],
 		"use": null,
 		"derived": null
 	},
@@ -2700,12 +2020,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.3,
-			8.3
-		],
+		"roof": ["gabled", "measured", 4.3, 8.3],
 		"use": null,
 		"derived": null
 	},
@@ -2720,12 +2035,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.6,
-			6.7
-		],
+		"roof": ["gabled", "measured", 4.6, 6.7],
 		"use": null,
 		"derived": null
 	},
@@ -2740,12 +2050,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.2,
-			6.6
-		],
+		"roof": ["gabled", "measured", 4.2, 6.6],
 		"use": null,
 		"derived": null
 	},
@@ -2760,12 +2065,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			2.9,
-			6.9
-		],
+		"roof": ["hipped", "measured", 2.9, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -2780,12 +2080,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.3,
-			7.7
-		],
+		"roof": ["hipped", "measured", 5.3, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -2800,12 +2095,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.2,
-			7.9
-		],
+		"roof": ["hipped", "measured", 5.2, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -2820,12 +2110,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.1,
-			6.7
-		],
+		"roof": ["gabled", "inferred", 4.1, 6.7],
 		"use": null,
 		"derived": null
 	},
@@ -2840,12 +2125,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.9,
-			7.4
-		],
+		"roof": ["hipped", "measured", 5.9, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -2860,12 +2140,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.4,
-			8.0
-		],
+		"roof": ["gabled", "inferred", 5.4, 8.0],
 		"use": null,
 		"derived": null
 	},
@@ -2880,12 +2155,7 @@
 		"cover": "felt",
 		"form": "flat",
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			3.3,
-			3.3
-		],
+		"roof": ["flat", "measured", 3.3, 3.3],
 		"use": null,
 		"derived": null
 	},
@@ -2900,12 +2170,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.2,
-			8.6
-		],
+		"roof": ["gabled", "measured", 5.2, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -2922,10 +2187,7 @@
 		"storeys": 2,
 		"roof": null,
 		"use": "shop",
-		"derived": [
-			"shop",
-			"point"
-		]
+		"derived": ["shop", "point"]
 	},
 	{
 		"feature": "f_e26b52d3917e427b",
@@ -2938,12 +2200,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.8,
-			7.5
-		],
+		"roof": ["gabled", "inferred", 5.8, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -2958,12 +2215,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.2,
-			7.8
-		],
+		"roof": ["gabled", "measured", 3.2, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -2978,12 +2230,7 @@
 		"cover": "red_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.9,
-			7.9
-		],
+		"roof": ["hipped", "measured", 4.9, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -2998,12 +2245,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.5,
-			8.0
-		],
+		"roof": ["gabled", "measured", 4.5, 8.0],
 		"use": null,
 		"derived": null
 	},
@@ -3018,12 +2260,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.6,
-			7.7
-		],
+		"roof": ["gabled", "measured", 4.6, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -3038,12 +2275,7 @@
 		"cover": "red_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.9,
-			8.1
-		],
+		"roof": ["hipped", "measured", 4.9, 8.1],
 		"use": null,
 		"derived": null
 	},
@@ -3058,12 +2290,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.9,
-			10.2
-		],
+		"roof": ["gabled", "measured", 6.9, 10.2],
 		"use": null,
 		"derived": null
 	},
@@ -3078,12 +2305,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.2,
-			5.8
-		],
+		"roof": ["gabled", "inferred", 3.2, 5.8],
 		"use": null,
 		"derived": null
 	},
@@ -3098,12 +2320,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.4,
-			8.5
-		],
+		"roof": ["hipped", "measured", 5.4, 8.5],
 		"use": null,
 		"derived": null
 	},
@@ -3118,12 +2335,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.2,
-			6.5
-		],
+		"roof": ["gabled", "inferred", 4.2, 6.5],
 		"use": null,
 		"derived": null
 	},
@@ -3138,12 +2350,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.6,
-			7.9
-		],
+		"roof": ["gabled", "measured", 5.6, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -3158,12 +2365,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.4,
-			7.0
-		],
+		"roof": ["gabled", "inferred", 4.4, 7.0],
 		"use": null,
 		"derived": null
 	},
@@ -3178,12 +2380,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.4,
-			4.0
-		],
+		"roof": ["gabled", "measured", 2.4, 4.0],
 		"use": null,
 		"derived": null
 	},
@@ -3198,12 +2395,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.4,
-			8.9
-		],
+		"roof": ["hipped", "measured", 5.4, 8.9],
 		"use": null,
 		"derived": null
 	},
@@ -3218,12 +2410,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.7,
-			6.3
-		],
+		"roof": ["gabled", "inferred", 3.7, 6.3],
 		"use": null,
 		"derived": null
 	},
@@ -3238,12 +2425,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.1,
-			6.3
-		],
+		"roof": ["gabled", "measured", 3.1, 6.3],
 		"use": null,
 		"derived": null
 	},
@@ -3258,12 +2440,7 @@
 		"cover": "thatch",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			8.5
-		],
+		"roof": ["gabled", "measured", 5.1, 8.5],
 		"use": null,
 		"derived": null
 	},
@@ -3278,12 +2455,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.3,
-			7.6
-		],
+		"roof": ["gabled", "measured", 4.3, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -3298,12 +2470,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.7,
-			6.3
-		],
+		"roof": ["gabled", "inferred", 3.7, 6.3],
 		"use": null,
 		"derived": null
 	},
@@ -3318,12 +2485,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.6,
-			6.2
-		],
+		"roof": ["gabled", "inferred", 3.6, 6.2],
 		"use": null,
 		"derived": null
 	},
@@ -3338,12 +2500,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			9.1
-		],
+		"roof": ["gabled", "measured", 5.4, 9.1],
 		"use": null,
 		"derived": null
 	},
@@ -3358,12 +2515,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.2,
-			8.0
-		],
+		"roof": ["gabled", "measured", 4.2, 8.0],
 		"use": null,
 		"derived": null
 	},
@@ -3378,12 +2530,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.9,
-			6.4
-		],
+		"roof": ["gabled", "inferred", 3.9, 6.4],
 		"use": null,
 		"derived": null
 	},
@@ -3398,12 +2545,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": null,
-		"roof": [
-			"hipped",
-			"measured",
-			4.0,
-			5.6
-		],
+		"roof": ["hipped", "measured", 4.0, 5.6],
 		"use": null,
 		"derived": null
 	},
@@ -3418,12 +2560,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.7,
-			7.4
-		],
+		"roof": ["gabled", "measured", 4.7, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -3438,12 +2575,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.7,
-			8.6
-		],
+		"roof": ["gabled", "measured", 5.7, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -3458,12 +2590,7 @@
 		"cover": "red_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"mono-pitch",
-			"measured",
-			2.4,
-			5.0
-		],
+		"roof": ["mono-pitch", "measured", 2.4, 5.0],
 		"use": null,
 		"derived": null
 	},
@@ -3478,12 +2605,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.3,
-			5.4
-		],
+		"roof": ["gabled", "measured", 3.3, 5.4],
 		"use": null,
 		"derived": null
 	},
@@ -3498,12 +2620,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.8,
-			7.2
-		],
+		"roof": ["gabled", "measured", 4.8, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -3518,12 +2635,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.4,
-			4.0
-		],
+		"roof": ["gabled", "measured", 2.4, 4.0],
 		"use": null,
 		"derived": null
 	},
@@ -3538,12 +2650,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.7,
-			4.2
-		],
+		"roof": ["gabled", "measured", 2.7, 4.2],
 		"use": null,
 		"derived": null
 	},
@@ -3558,12 +2665,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.2,
-			7.2
-		],
+		"roof": ["gabled", "measured", 5.2, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -3578,12 +2680,7 @@
 		"cover": "red_tile",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.2,
-			7.7
-		],
+		"roof": ["hipped", "measured", 4.2, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -3598,12 +2695,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.2,
-			6.8
-		],
+		"roof": ["gabled", "inferred", 4.2, 6.8],
 		"use": null,
 		"derived": null
 	},
@@ -3618,12 +2710,7 @@
 		"cover": "thatch",
 		"form": "hipped",
 		"storeys": null,
-		"roof": [
-			"hipped",
-			"measured",
-			2.9,
-			10.8
-		],
+		"roof": ["hipped", "measured", 2.9, 10.8],
 		"use": null,
 		"derived": null
 	},
@@ -3638,12 +2725,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.7,
-			7.4
-		],
+		"roof": ["gabled", "measured", 4.7, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -3658,12 +2740,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 3,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.5,
-			8.1
-		],
+		"roof": ["gabled", "inferred", 5.5, 8.1],
 		"use": null,
 		"derived": null
 	},
@@ -3678,12 +2755,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.5,
-			6.2
-		],
+		"roof": ["gabled", "inferred", 4.5, 6.2],
 		"use": null,
 		"derived": null
 	},
@@ -3698,12 +2770,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.5,
-			6.2
-		],
+		"roof": ["hipped", "measured", 4.5, 6.2],
 		"use": null,
 		"derived": null
 	},
@@ -3718,12 +2785,7 @@
 		"cover": "thatch",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.8,
-			8.6
-		],
+		"roof": ["gabled", "measured", 3.8, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -3738,12 +2800,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.3,
-			6.9
-		],
+		"roof": ["gabled", "inferred", 4.3, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -3758,12 +2815,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"flat",
-			"measured",
-			5.7,
-			5.7
-		],
+		"roof": ["flat", "measured", 5.7, 5.7],
 		"use": null,
 		"derived": null
 	},
@@ -3778,12 +2830,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.3,
-			5.9
-		],
+		"roof": ["gabled", "inferred", 3.3, 5.9],
 		"use": null,
 		"derived": null
 	},
@@ -3798,12 +2845,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.0,
-			8.0
-		],
+		"roof": ["gabled", "measured", 6.0, 8.0],
 		"use": null,
 		"derived": null
 	},
@@ -3818,12 +2860,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			3.2,
-			8.1
-		],
+		"roof": ["hipped", "measured", 3.2, 8.1],
 		"use": null,
 		"derived": null
 	},
@@ -3838,12 +2875,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			1.6,
-			4.2
-		],
+		"roof": ["gabled", "inferred", 1.6, 4.2],
 		"use": null,
 		"derived": null
 	},
@@ -3858,12 +2890,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.8,
-			6.7
-		],
+		"roof": ["gabled", "measured", 2.8, 6.7],
 		"use": null,
 		"derived": null
 	},
@@ -3878,12 +2905,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.1,
-			7.9
-		],
+		"roof": ["gabled", "measured", 4.1, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -3898,12 +2920,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			7.5
-		],
+		"roof": ["gabled", "measured", 5.0, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -3918,12 +2935,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.8,
-			7.4
-		],
+		"roof": ["gabled", "inferred", 4.8, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -3938,12 +2950,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			8.6
-		],
+		"roof": ["gabled", "measured", 4.9, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -3958,12 +2965,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.0,
-			7.6
-		],
+		"roof": ["gabled", "inferred", 5.0, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -3978,12 +2980,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			9.4
-		],
+		"roof": ["gabled", "measured", 5.1, 9.4],
 		"use": null,
 		"derived": null
 	},
@@ -3998,12 +2995,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.6,
-			7.7
-		],
+		"roof": ["gabled", "measured", 4.6, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -4018,12 +3010,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			1.8,
-			7.4
-		],
+		"roof": ["gabled", "measured", 1.8, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -4038,12 +3025,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.9,
-			8.5
-		],
+		"roof": ["gabled", "inferred", 5.9, 8.5],
 		"use": null,
 		"derived": null
 	},
@@ -4058,12 +3040,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.7,
-			6.0
-		],
+		"roof": ["gabled", "inferred", 3.7, 6.0],
 		"use": null,
 		"derived": null
 	},
@@ -4078,12 +3055,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.9,
-			9.4
-		],
+		"roof": ["gabled", "measured", 6.9, 9.4],
 		"use": null,
 		"derived": null
 	},
@@ -4098,12 +3070,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.5,
-			4.8
-		],
+		"roof": ["gabled", "measured", 2.5, 4.8],
 		"use": null,
 		"derived": null
 	},
@@ -4118,12 +3085,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.2,
-			7.2
-		],
+		"roof": ["gabled", "inferred", 5.2, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -4138,12 +3100,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.5,
-			8.4
-		],
+		"roof": ["hipped", "measured", 5.5, 8.4],
 		"use": null,
 		"derived": null
 	},
@@ -4158,12 +3115,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			2.6,
-			5.7
-		],
+		"roof": ["hipped", "measured", 2.6, 5.7],
 		"use": null,
 		"derived": null
 	},
@@ -4178,12 +3130,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.2,
-			8.2
-		],
+		"roof": ["hipped", "measured", 5.2, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -4198,12 +3145,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.0,
-			5.7
-		],
+		"roof": ["gabled", "measured", 2.0, 5.7],
 		"use": null,
 		"derived": null
 	},
@@ -4218,12 +3160,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.1,
-			9.3
-		],
+		"roof": ["hipped", "measured", 5.1, 9.3],
 		"use": null,
 		"derived": null
 	},
@@ -4238,12 +3175,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.6,
-			6.8
-		],
+		"roof": ["gabled", "inferred", 4.6, 6.8],
 		"use": null,
 		"derived": null
 	},
@@ -4258,12 +3190,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.8,
-			5.1
-		],
+		"roof": ["gabled", "measured", 2.8, 5.1],
 		"use": null,
 		"derived": null
 	},
@@ -4278,12 +3205,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.1,
-			7.2
-		],
+		"roof": ["gabled", "measured", 4.1, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -4298,12 +3220,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.3,
-			5.2
-		],
+		"roof": ["gabled", "measured", 2.3, 5.2],
 		"use": null,
 		"derived": null
 	},
@@ -4318,12 +3235,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.2,
-			5.2
-		],
+		"roof": ["gabled", "measured", 3.2, 5.2],
 		"use": null,
 		"derived": null
 	},
@@ -4338,12 +3250,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.7,
-			6.6
-		],
+		"roof": ["hipped", "measured", 4.7, 6.6],
 		"use": null,
 		"derived": null
 	},
@@ -4358,12 +3265,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.4,
-			4.9
-		],
+		"roof": ["gabled", "measured", 2.4, 4.9],
 		"use": null,
 		"derived": null
 	},
@@ -4378,12 +3280,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.4,
-			8.2
-		],
+		"roof": ["hipped", "measured", 5.4, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -4413,12 +3310,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.2,
-			5.8
-		],
+		"roof": ["gabled", "inferred", 3.2, 5.8],
 		"use": null,
 		"derived": null
 	},
@@ -4433,12 +3325,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.0,
-			5.3
-		],
+		"roof": ["gabled", "measured", 3.0, 5.3],
 		"use": null,
 		"derived": null
 	},
@@ -4453,12 +3340,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.2,
-			6.4
-		],
+		"roof": ["gabled", "inferred", 4.2, 6.4],
 		"use": null,
 		"derived": null
 	},
@@ -4473,12 +3355,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.1,
-			8.1
-		],
+		"roof": ["hipped", "measured", 5.1, 8.1],
 		"use": null,
 		"derived": null
 	},
@@ -4493,12 +3370,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"mono-pitch",
-			"measured",
-			2.6,
-			6.9
-		],
+		"roof": ["mono-pitch", "measured", 2.6, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -4513,12 +3385,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.6,
-			5.5
-		],
+		"roof": ["gabled", "measured", 2.6, 5.5],
 		"use": null,
 		"derived": null
 	},
@@ -4533,12 +3400,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.6,
-			5.3
-		],
+		"roof": ["gabled", "measured", 2.6, 5.3],
 		"use": null,
 		"derived": null
 	},
@@ -4553,12 +3415,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.6,
-			7.5
-		],
+		"roof": ["gabled", "measured", 4.6, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -4573,12 +3430,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.5,
-			8.1
-		],
+		"roof": ["gabled", "inferred", 5.5, 8.1],
 		"use": null,
 		"derived": null
 	},
@@ -4593,12 +3445,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.5,
-			9.1
-		],
+		"roof": ["hipped", "measured", 5.5, 9.1],
 		"use": null,
 		"derived": null
 	},
@@ -4613,12 +3460,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.3,
-			7.6
-		],
+		"roof": ["gabled", "measured", 5.3, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -4633,12 +3475,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.6,
-			6.2
-		],
+		"roof": ["gabled", "inferred", 3.6, 6.2],
 		"use": null,
 		"derived": null
 	},
@@ -4653,12 +3490,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.7,
-			8.3
-		],
+		"roof": ["gabled", "measured", 5.7, 8.3],
 		"use": null,
 		"derived": null
 	},
@@ -4673,12 +3505,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.1,
-			7.7
-		],
+		"roof": ["gabled", "inferred", 5.1, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -4693,12 +3520,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.3,
-			5.8
-		],
+		"roof": ["gabled", "measured", 3.3, 5.8],
 		"use": null,
 		"derived": null
 	},
@@ -4713,12 +3535,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.7,
-			7.3
-		],
+		"roof": ["gabled", "inferred", 4.7, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -4733,12 +3550,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.2,
-			5.3
-		],
+		"roof": ["gabled", "measured", 2.2, 5.3],
 		"use": null,
 		"derived": null
 	},
@@ -4753,12 +3565,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.1,
-			5.4
-		],
+		"roof": ["gabled", "measured", 3.1, 5.4],
 		"use": null,
 		"derived": null
 	},
@@ -4773,12 +3580,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.6,
-			6.2
-		],
+		"roof": ["gabled", "measured", 3.6, 6.2],
 		"use": null,
 		"derived": null
 	},
@@ -4793,12 +3595,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.1,
-			7.6
-		],
+		"roof": ["hipped", "measured", 5.1, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -4813,12 +3610,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.1,
-			7.0
-		],
+		"roof": ["gabled", "measured", 3.1, 7.0],
 		"use": null,
 		"derived": null
 	},
@@ -4833,12 +3625,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.2,
-			7.7
-		],
+		"roof": ["gabled", "measured", 5.2, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -4853,12 +3640,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.1,
-			6.7
-		],
+		"roof": ["gabled", "inferred", 4.1, 6.7],
 		"use": null,
 		"derived": null
 	},
@@ -4873,12 +3655,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.7,
-			7.5
-		],
+		"roof": ["gabled", "measured", 4.7, 7.5],
 		"use": null,
 		"derived": null
 	},
@@ -4893,12 +3670,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.7,
-			8.6
-		],
+		"roof": ["hipped", "measured", 4.7, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -4913,12 +3685,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.3,
-			6.9
-		],
+		"roof": ["gabled", "inferred", 4.3, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -4933,12 +3700,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			7.4
-		],
+		"roof": ["gabled", "measured", 5.0, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -4953,12 +3715,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.0,
-			6.6
-		],
+		"roof": ["gabled", "inferred", 4.0, 6.6],
 		"use": null,
 		"derived": null
 	},
@@ -4973,12 +3730,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": null,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.4,
-			5.5
-		],
+		"roof": ["gabled", "inferred", 3.4, 5.5],
 		"use": null,
 		"derived": null
 	},
@@ -4993,12 +3745,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.7,
-			7.3
-		],
+		"roof": ["gabled", "inferred", 4.7, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -5013,12 +3760,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.0,
-			6.6
-		],
+		"roof": ["gabled", "inferred", 4.0, 6.6],
 		"use": null,
 		"derived": null
 	},
@@ -5033,12 +3775,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.7
-		],
+		"roof": ["gabled", "measured", 5.1, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -5053,12 +3790,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			7.4
-		],
+		"roof": ["gabled", "measured", 4.9, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -5073,12 +3805,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.3
-		],
+		"roof": ["gabled", "measured", 5.1, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -5093,12 +3820,7 @@
 		"cover": null,
 		"form": "flat",
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			2.3,
-			2.3
-		],
+		"roof": ["flat", "measured", 2.3, 2.3],
 		"use": null,
 		"derived": null
 	},
@@ -5113,12 +3835,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.8,
-			4.0
-		],
+		"roof": ["gabled", "measured", 2.8, 4.0],
 		"use": null,
 		"derived": null
 	},
@@ -5133,12 +3850,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.4,
-			7.0
-		],
+		"roof": ["gabled", "inferred", 4.4, 7.0],
 		"use": null,
 		"derived": null
 	},
@@ -5153,12 +3865,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"inferred",
-			2.3,
-			4.9
-		],
+		"roof": ["gabled", "inferred", 2.3, 4.9],
 		"use": null,
 		"derived": null
 	},
@@ -5173,12 +3880,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.8,
-			7.4
-		],
+		"roof": ["gabled", "measured", 3.8, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -5193,12 +3895,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.2,
-			7.7
-		],
+		"roof": ["gabled", "measured", 5.2, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -5213,12 +3910,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.8,
-			6.4
-		],
+		"roof": ["gabled", "inferred", 3.8, 6.4],
 		"use": null,
 		"derived": null
 	},
@@ -5233,12 +3925,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.6
-		],
+		"roof": ["gabled", "measured", 5.1, 7.6],
 		"use": "house",
 		"derived": null
 	},
@@ -5253,12 +3940,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			2.5,
-			8.3
-		],
+		"roof": ["gabled", "measured", 2.5, 8.3],
 		"use": null,
 		"derived": null
 	},
@@ -5288,12 +3970,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			3.1,
-			6.6
-		],
+		"roof": ["hipped", "measured", 3.1, 6.6],
 		"use": null,
 		"derived": null
 	},
@@ -5308,12 +3985,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.3,
-			7.8
-		],
+		"roof": ["gabled", "measured", 5.3, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -5328,12 +4000,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			6.2,
-			8.4
-		],
+		"roof": ["hipped", "measured", 6.2, 8.4],
 		"use": null,
 		"derived": null
 	},
@@ -5348,12 +4015,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.3,
-			6.9
-		],
+		"roof": ["gabled", "inferred", 4.3, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -5368,12 +4030,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.3,
-			6.9
-		],
+		"roof": ["gabled", "inferred", 4.3, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -5388,12 +4045,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			3.1,
-			5.9
-		],
+		"roof": ["hipped", "measured", 3.1, 5.9],
 		"use": null,
 		"derived": null
 	},
@@ -5408,12 +4060,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			4.1,
-			9.1
-		],
+		"roof": ["hipped", "measured", 4.1, 9.1],
 		"use": null,
 		"derived": null
 	},
@@ -5428,12 +4075,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.6,
-			7.9
-		],
+		"roof": ["gabled", "measured", 2.6, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -5448,12 +4090,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.8,
-			8.2
-		],
+		"roof": ["gabled", "measured", 5.8, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -5468,12 +4105,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.8,
-			5.2
-		],
+		"roof": ["gabled", "measured", 2.8, 5.2],
 		"use": null,
 		"derived": null
 	},
@@ -5488,12 +4120,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.9,
-			7.3
-		],
+		"roof": ["gabled", "measured", 2.9, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -5508,12 +4135,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.3,
-			8.0
-		],
+		"roof": ["gabled", "measured", 5.3, 8.0],
 		"use": null,
 		"derived": null
 	},
@@ -5528,12 +4150,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			2.8,
-			8.1
-		],
+		"roof": ["gabled", "measured", 2.8, 8.1],
 		"use": null,
 		"derived": null
 	},
@@ -5548,12 +4165,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.1,
-			2.6
-		],
+		"roof": ["gabled", "measured", 2.1, 2.6],
 		"use": null,
 		"derived": null
 	},
@@ -5568,12 +4180,7 @@
 		"cover": "brown_tile",
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			2.2,
-			4.8
-		],
+		"roof": ["gabled", "inferred", 2.2, 4.8],
 		"use": null,
 		"derived": null
 	},
@@ -5588,12 +4195,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			1.6,
-			3.7
-		],
+		"roof": ["gabled", "inferred", 1.6, 3.7],
 		"use": null,
 		"derived": null
 	},
@@ -5608,12 +4210,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			2.4,
-			5.0
-		],
+		"roof": ["gabled", "inferred", 2.4, 5.0],
 		"use": null,
 		"derived": null
 	},
@@ -5628,12 +4225,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.4,
-			7.3
-		],
+		"roof": ["gabled", "measured", 4.4, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -5648,12 +4240,7 @@
 		"cover": "metal",
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			2.2,
-			2.2
-		],
+		"roof": ["flat", "measured", 2.2, 2.2],
 		"use": null,
 		"derived": null
 	},
@@ -5668,12 +4255,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			2.8,
-			5.4
-		],
+		"roof": ["gabled", "inferred", 2.8, 5.4],
 		"use": null,
 		"derived": null
 	},
@@ -5688,12 +4270,7 @@
 		"cover": "metal",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.6,
-			4.4
-		],
+		"roof": ["gabled", "measured", 3.6, 4.4],
 		"use": null,
 		"derived": null
 	},
@@ -5708,12 +4285,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			7.2
-		],
+		"roof": ["gabled", "measured", 5.0, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -5728,12 +4300,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.2
-		],
+		"roof": ["gabled", "measured", 5.1, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -5748,12 +4315,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			7.6
-		],
+		"roof": ["gabled", "measured", 4.9, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -5768,12 +4330,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			5.7,
-			7.6
-		],
+		"roof": ["gabled", "inferred", 5.7, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -5788,12 +4345,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.3
-		],
+		"roof": ["gabled", "measured", 5.1, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -5808,12 +4360,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.3,
-			8.9
-		],
+		"roof": ["gabled", "measured", 5.3, 8.9],
 		"use": null,
 		"derived": null
 	},
@@ -5828,12 +4375,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.3
-		],
+		"roof": ["gabled", "measured", 5.1, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -5848,12 +4390,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			7.3
-		],
+		"roof": ["gabled", "measured", 5.0, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -5868,12 +4405,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.2,
-			6.5
-		],
+		"roof": ["gabled", "measured", 4.2, 6.5],
 		"use": null,
 		"derived": null
 	},
@@ -5888,12 +4420,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			7.3
-		],
+		"roof": ["gabled", "measured", 5.0, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -5908,12 +4435,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			1.6,
-			3.5
-		],
+		"roof": ["gabled", "inferred", 1.6, 3.5],
 		"use": null,
 		"derived": null
 	},
@@ -5928,12 +4450,7 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.3,
-			7.2
-		],
+		"roof": ["gabled", "measured", 3.3, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -5948,12 +4465,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.5,
-			6.8
-		],
+		"roof": ["gabled", "measured", 4.5, 6.8],
 		"use": null,
 		"derived": null
 	},
@@ -5968,12 +4480,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.4,
-			6.9
-		],
+		"roof": ["gabled", "measured", 4.4, 6.9],
 		"use": null,
 		"derived": null
 	},
@@ -5988,17 +4495,9 @@
 		"cover": "metal",
 		"form": "flat",
 		"storeys": null,
-		"roof": [
-			"flat",
-			"measured",
-			4.9,
-			4.9
-		],
+		"roof": ["flat", "measured", 4.9, 4.9],
 		"use": "canopy",
-		"derived": [
-			"canopy",
-			"mapped"
-		]
+		"derived": ["canopy", "mapped"]
 	},
 	{
 		"feature": "f_144f187afd181f0a",
@@ -6011,17 +4510,9 @@
 		"cover": "felt",
 		"form": "flat",
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			3.2,
-			3.2
-		],
+		"roof": ["flat", "measured", 3.2, 3.2],
 		"use": "fuel_shop",
-		"derived": [
-			"fuel_shop",
-			"mapped"
-		]
+		"derived": ["fuel_shop", "mapped"]
 	},
 	{
 		"feature": "f_ab8a9955e3879f5b",
@@ -6034,12 +4525,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.3,
-			7.8
-		],
+		"roof": ["gabled", "measured", 5.3, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -6054,17 +4540,9 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			6.8
-		],
+		"roof": ["gabled", "measured", 5.0, 6.8],
 		"use": "house",
-		"derived": [
-			"house",
-			"mapped"
-		]
+		"derived": ["house", "mapped"]
 	},
 	{
 		"feature": "f_a92d38409f3a7ec2",
@@ -6077,12 +4555,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			1.9,
-			4.3
-		],
+		"roof": ["gabled", "measured", 1.9, 4.3],
 		"use": null,
 		"derived": null
 	},
@@ -6097,12 +4570,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			8.3
-		],
+		"roof": ["gabled", "measured", 5.0, 8.3],
 		"use": null,
 		"derived": null
 	},
@@ -6117,12 +4585,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			6.8
-		],
+		"roof": ["gabled", "measured", 5.1, 6.8],
 		"use": null,
 		"derived": null
 	},
@@ -6137,12 +4600,7 @@
 		"cover": "slate",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			2.5,
-			6.0
-		],
+		"roof": ["hipped", "measured", 2.5, 6.0],
 		"use": null,
 		"derived": null
 	},
@@ -6157,12 +4615,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			6.7
-		],
+		"roof": ["gabled", "measured", 5.0, 6.7],
 		"use": null,
 		"derived": null
 	},
@@ -6177,12 +4630,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			6.8
-		],
+		"roof": ["gabled", "measured", 4.9, 6.8],
 		"use": null,
 		"derived": null
 	},
@@ -6197,12 +4645,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			5.2,
-			6.7
-		],
+		"roof": ["hipped", "measured", 5.2, 6.7],
 		"use": null,
 		"derived": null
 	},
@@ -6217,12 +4660,7 @@
 		"cover": "red_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			2.9,
-			6.4
-		],
+		"roof": ["hipped", "measured", 2.9, 6.4],
 		"use": null,
 		"derived": null
 	},
@@ -6237,12 +4675,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.3,
-			7.3
-		],
+		"roof": ["gabled", "measured", 3.3, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -6259,10 +4692,7 @@
 		"storeys": 2,
 		"roof": null,
 		"use": "pub",
-		"derived": [
-			"pub",
-			"mapped"
-		]
+		"derived": ["pub", "mapped"]
 	},
 	{
 		"feature": "f_da83ea94d6432d5e",
@@ -6275,12 +4705,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.8,
-			7.0
-		],
+		"roof": ["gabled", "measured", 4.8, 7.0],
 		"use": null,
 		"derived": null
 	},
@@ -6295,12 +4720,7 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			3.7,
-			7.3
-		],
+		"roof": ["gabled", "measured", 3.7, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -6315,12 +4735,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			7.2
-		],
+		"roof": ["gabled", "measured", 4.9, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -6335,12 +4750,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			7.3
-		],
+		"roof": ["gabled", "measured", 4.9, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -6355,12 +4765,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.2
-		],
+		"roof": ["gabled", "measured", 5.1, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -6375,12 +4780,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			7.2
-		],
+		"roof": ["gabled", "measured", 5.0, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -6395,12 +4795,7 @@
 		"cover": "slate",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			2.7,
-			4.4
-		],
+		"roof": ["hipped", "measured", 2.7, 4.4],
 		"use": null,
 		"derived": null
 	},
@@ -6415,17 +4810,9 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.6,
-			8.2
-		],
+		"roof": ["gabled", "measured", 4.6, 8.2],
 		"use": "shop",
-		"derived": [
-			"shop",
-			"point"
-		]
+		"derived": ["shop", "point"]
 	},
 	{
 		"feature": "f_b3a35ec51db43fe1",
@@ -6438,17 +4825,9 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.4,
-			9.6
-		],
+		"roof": ["gabled", "measured", 6.4, 9.6],
 		"use": "shop",
-		"derived": [
-			"shop",
-			"point"
-		]
+		"derived": ["shop", "point"]
 	},
 	{
 		"feature": "f_f3fb1654ca20100b",
@@ -6461,12 +4840,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			7.4
-		],
+		"roof": ["gabled", "measured", 5.4, 7.4],
 		"use": null,
 		"derived": null
 	},
@@ -6481,17 +4855,9 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			6.6,
-			9.2
-		],
+		"roof": ["gabled", "inferred", 6.6, 9.2],
 		"use": "shop",
-		"derived": [
-			"shop",
-			"point"
-		]
+		"derived": ["shop", "point"]
 	},
 	{
 		"feature": "f_2de4660a635ff09f",
@@ -6504,17 +4870,9 @@
 		"cover": null,
 		"form": "flat",
 		"storeys": 2,
-		"roof": [
-			"flat",
-			"measured",
-			6.1,
-			6.1
-		],
+		"roof": ["flat", "measured", 6.1, 6.1],
 		"use": "shop",
-		"derived": [
-			"shop",
-			"point"
-		]
+		"derived": ["shop", "point"]
 	},
 	{
 		"feature": "f_3c814c0f97accba2",
@@ -6527,12 +4885,7 @@
 		"cover": "brown_tile",
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"hipped",
-			"measured",
-			6.0,
-			10.2
-		],
+		"roof": ["hipped", "measured", 6.0, 10.2],
 		"use": null,
 		"derived": null
 	},
@@ -6549,10 +4902,7 @@
 		"storeys": null,
 		"roof": null,
 		"use": "church",
-		"derived": [
-			"church",
-			"mapped"
-		]
+		"derived": ["church", "mapped"]
 	},
 	{
 		"feature": "f_46e6d80957ed1e7a",
@@ -6565,12 +4915,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.3
-		],
+		"roof": ["gabled", "measured", 5.1, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -6585,12 +4930,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			4.9,
-			7.3
-		],
+		"roof": ["gabled", "measured", 4.9, 7.3],
 		"use": null,
 		"derived": null
 	},
@@ -6605,12 +4945,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.1,
-			7.2
-		],
+		"roof": ["gabled", "measured", 5.1, 7.2],
 		"use": null,
 		"derived": null
 	},
@@ -6625,12 +4960,7 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.3,
-			7.7
-		],
+		"roof": ["gabled", "measured", 5.3, 7.7],
 		"use": null,
 		"derived": null
 	},
@@ -6645,12 +4975,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.0,
-			8.6
-		],
+		"roof": ["gabled", "measured", 6.0, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -6665,12 +4990,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.6,
-			8.4
-		],
+		"roof": ["gabled", "measured", 5.6, 8.4],
 		"use": null,
 		"derived": null
 	},
@@ -6685,12 +5005,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.4,
-			9.1
-		],
+		"roof": ["gabled", "measured", 6.4, 9.1],
 		"use": null,
 		"derived": null
 	},
@@ -6705,12 +5020,7 @@
 		"cover": "metal",
 		"form": "flat",
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			4.8,
-			4.8
-		],
+		"roof": ["flat", "measured", 4.8, 4.8],
 		"use": "canopy",
 		"derived": null
 	},
@@ -6725,12 +5035,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.5,
-			8.2
-		],
+		"roof": ["gabled", "measured", 5.5, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -6745,12 +5050,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			7.9
-		],
+		"roof": ["gabled", "measured", 5.4, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -6765,12 +5065,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.5,
-			7.8
-		],
+		"roof": ["gabled", "measured", 5.5, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -6785,12 +5080,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.2,
-			8.6
-		],
+		"roof": ["gabled", "measured", 6.2, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -6805,12 +5095,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			7.9
-		],
+		"roof": ["gabled", "measured", 5.4, 7.9],
 		"use": null,
 		"derived": null
 	},
@@ -6825,12 +5110,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.5,
-			9.0
-		],
+		"roof": ["gabled", "measured", 6.5, 9.0],
 		"use": null,
 		"derived": null
 	},
@@ -6845,12 +5125,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			8.2
-		],
+		"roof": ["gabled", "measured", 5.4, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -6865,12 +5140,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.8,
-			8.4
-		],
+		"roof": ["gabled", "measured", 5.8, 8.4],
 		"use": null,
 		"derived": null
 	},
@@ -6885,12 +5155,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.9,
-			8.2
-		],
+		"roof": ["gabled", "measured", 5.9, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -6905,12 +5170,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.3,
-			8.2
-		],
+		"roof": ["gabled", "measured", 5.3, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -6925,12 +5185,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.7,
-			8.1
-		],
+		"roof": ["gabled", "measured", 5.7, 8.1],
 		"use": null,
 		"derived": null
 	},
@@ -6945,12 +5200,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.7,
-			8.1
-		],
+		"roof": ["gabled", "measured", 5.7, 8.1],
 		"use": null,
 		"derived": null
 	},
@@ -6965,12 +5215,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.9,
-			8.7
-		],
+		"roof": ["gabled", "measured", 5.9, 8.7],
 		"use": null,
 		"derived": null
 	},
@@ -6985,12 +5230,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.9,
-			8.4
-		],
+		"roof": ["gabled", "measured", 5.9, 8.4],
 		"use": null,
 		"derived": null
 	},
@@ -7005,12 +5245,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.8,
-			8.4
-		],
+		"roof": ["gabled", "measured", 5.8, 8.4],
 		"use": null,
 		"derived": null
 	},
@@ -7025,12 +5260,7 @@
 		"cover": "grey_tile",
 		"form": "hipped",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			3.3,
-			4.3
-		],
+		"roof": ["hipped", "measured", 3.3, 4.3],
 		"use": null,
 		"derived": null
 	},
@@ -7045,12 +5275,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.5,
-			8.0
-		],
+		"roof": ["gabled", "measured", 5.5, 8.0],
 		"use": null,
 		"derived": null
 	},
@@ -7065,12 +5290,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.2,
-			8.4
-		],
+		"roof": ["gabled", "measured", 6.2, 8.4],
 		"use": null,
 		"derived": null
 	},
@@ -7085,12 +5305,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.5,
-			7.6
-		],
+		"roof": ["gabled", "measured", 5.5, 7.6],
 		"use": null,
 		"derived": null
 	},
@@ -7105,12 +5320,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			6.0,
-			8.8
-		],
+		"roof": ["gabled", "measured", 6.0, 8.8],
 		"use": null,
 		"derived": null
 	},
@@ -7125,12 +5335,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.4,
-			7.8
-		],
+		"roof": ["gabled", "measured", 5.4, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -7145,12 +5350,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.5,
-			7.8
-		],
+		"roof": ["gabled", "measured", 5.5, 7.8],
 		"use": null,
 		"derived": null
 	},
@@ -7165,12 +5365,7 @@
 		"cover": "red_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.6,
-			8.6
-		],
+		"roof": ["gabled", "measured", 5.6, 8.6],
 		"use": null,
 		"derived": null
 	},
@@ -7185,12 +5380,7 @@
 		"cover": "grey_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.9,
-			8.2
-		],
+		"roof": ["gabled", "measured", 5.9, 8.2],
 		"use": null,
 		"derived": null
 	},
@@ -7205,12 +5395,7 @@
 		"cover": null,
 		"form": "flat",
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			5.2,
-			5.2
-		],
+		"roof": ["flat", "measured", 5.2, 5.2],
 		"use": "utility",
 		"derived": null
 	},
@@ -7225,17 +5410,9 @@
 		"cover": null,
 		"form": null,
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			2.6,
-			3.5
-		],
+		"roof": ["gabled", "measured", 2.6, 3.5],
 		"use": "farm_shed",
-		"derived": [
-			"farm_shed",
-			"land"
-		]
+		"derived": ["farm_shed", "land"]
 	},
 	{
 		"feature": "f_a1fbc3f18b91db7f",
@@ -7250,10 +5427,7 @@
 		"storeys": 2,
 		"roof": null,
 		"use": "pub",
-		"derived": [
-			"pub",
-			"mapped"
-		]
+		"derived": ["pub", "mapped"]
 	},
 	{
 		"feature": "f_1e1faba13cbbf65e",
@@ -7268,10 +5442,7 @@
 		"storeys": null,
 		"roof": null,
 		"use": "canopy",
-		"derived": [
-			"shop",
-			"point"
-		]
+		"derived": ["shop", "point"]
 	},
 	{
 		"feature": "f_3d51b6669032a4b3",
@@ -7284,17 +5455,9 @@
 		"cover": "felt",
 		"form": "flat",
 		"storeys": 1,
-		"roof": [
-			"flat",
-			"measured",
-			3.0,
-			3.0
-		],
+		"roof": ["flat", "measured", 3.0, 3.0],
 		"use": "utility",
-		"derived": [
-			"utility",
-			"mapped"
-		]
+		"derived": ["utility", "mapped"]
 	},
 	{
 		"feature": "f_d849853b82c3cbf5",
@@ -7309,10 +5472,7 @@
 		"storeys": 1,
 		"roof": null,
 		"use": "school",
-		"derived": [
-			"school",
-			"mapped"
-		]
+		"derived": ["school", "mapped"]
 	},
 	{
 		"feature": "f_3bbe9c07224698dc",
@@ -7325,17 +5485,9 @@
 		"cover": null,
 		"form": null,
 		"storeys": null,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.4,
-			7.0
-		],
+		"roof": ["gabled", "inferred", 4.4, 7.0],
 		"use": "shop",
-		"derived": [
-			"shop",
-			"point"
-		]
+		"derived": ["shop", "point"]
 	},
 	{
 		"feature": "f_bb397956027f2251",
@@ -7348,17 +5500,9 @@
 		"cover": null,
 		"form": null,
 		"storeys": null,
-		"roof": [
-			"gabled",
-			"inferred",
-			4.2,
-			6.8
-		],
+		"roof": ["gabled", "inferred", 4.2, 6.8],
 		"use": "shop",
-		"derived": [
-			"shop",
-			"point"
-		]
+		"derived": ["shop", "point"]
 	},
 	{
 		"feature": "f_5dbfa03ece2d8c70",
@@ -7371,17 +5515,9 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"hipped",
-			"measured",
-			2.4,
-			5.8
-		],
+		"roof": ["hipped", "measured", 2.4, 5.8],
 		"use": "shop",
-		"derived": [
-			"shop",
-			"point"
-		]
+		"derived": ["shop", "point"]
 	},
 	{
 		"feature": "f_7346d66bfc4f3194",
@@ -7394,17 +5530,9 @@
 		"cover": null,
 		"form": "hipped",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"inferred",
-			3.5,
-			6.1
-		],
+		"roof": ["gabled", "inferred", 3.5, 6.1],
 		"use": "pub",
-		"derived": [
-			"pub",
-			"point"
-		]
+		"derived": ["pub", "point"]
 	},
 	{
 		"feature": "f_b0475f8ca8dfa994",
@@ -7417,17 +5545,9 @@
 		"cover": null,
 		"form": null,
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.3,
-			8.7
-		],
+		"roof": ["gabled", "measured", 5.3, 8.7],
 		"use": "barracks",
-		"derived": [
-			"barracks",
-			"land"
-		]
+		"derived": ["barracks", "land"]
 	},
 	{
 		"feature": "f_8adea8ef4b9db4ee",
@@ -7440,17 +5560,9 @@
 		"cover": "brown_tile",
 		"form": "gabled",
 		"storeys": 2,
-		"roof": [
-			"gabled",
-			"measured",
-			5.0,
-			7.3
-		],
+		"roof": ["gabled", "measured", 5.0, 7.3],
 		"use": "house",
-		"derived": [
-			"house",
-			"mapped"
-		]
+		"derived": ["house", "mapped"]
 	},
 	{
 		"feature": "f_ae83d4522f3dd6ee",
@@ -7463,12 +5575,7 @@
 		"cover": null,
 		"form": "gabled",
 		"storeys": 1,
-		"roof": [
-			"gabled",
-			"measured",
-			3.0,
-			4.8
-		],
+		"roof": ["gabled", "measured", 3.0, 4.8],
 		"use": "bungalow",
 		"derived": null
 	}

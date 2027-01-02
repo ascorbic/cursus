@@ -102,10 +102,12 @@ export function createHouseMaterial(
 			.and(what.lessThan(int(TRIM)))
 			.toVar();
 		const isBanded = is(WALL.banded).toVar();
+		const isStone = is(WALL.stone).toVar();
+		const isWall = what.lessThanEqual(int(WALL.metal)).or(isStone).toVar();
 
 		// Every sample that depends on how far apart pixels are is taken before any branch.
 		const layer = select(
-			is(WALL.brick),
+			is(WALL.brick).or(isStone),
 			int(LAYER.brick),
 			select(
 				isBanded,
@@ -122,7 +124,12 @@ export function createHouseMaterial(
 			),
 		).toVar();
 		// The tiles of this century are large and flat, and lie in straight rows.
-		const scale = select(is(COVER.grey_tile), vec2(0.55, 0.36), vec2(1, 1));
+		// Blocks of stone are laid as bricks are, and are larger.
+		const scale = select(
+			is(COVER.grey_tile),
+			vec2(0.55, 0.36),
+			select(isStone, vec2(0.52, 0.42), vec2(1, 1)),
+		);
 		const at = vec2(u, v)
 			.mul(scale)
 			.add(vec2(shade.mul(5), 0))
@@ -183,6 +190,16 @@ export function createHouseMaterial(
 						.mul(light.mul(0.5).add(1))
 						.mul(line.oneMinus()),
 				);
+			})
+			.ElseIf(isStone, () => {
+				face.assign(
+					mix(
+						among(tint, "#b3aa94", "#a8a08d", "#b5a787").mul(light.mul(0.8).add(1)),
+						LIME,
+						near.w.mul(0.6),
+					),
+				);
+				bump.assign(0.5);
 			})
 			.ElseIf(is(WALL.metal), () => {
 				const sheet = among(tint, "#55634f", "#7c8674", "#a3a8a5", "#4b5a52", "#b3ad98")
@@ -256,7 +273,7 @@ export function createHouseMaterial(
 				face.assign(mix(colour("#3b3631"), colour("#dcdad1"), fabric.w.div(255)));
 			});
 
-		If(what.lessThanEqual(int(WALL.metal)), () => {
+		If(isWall, () => {
 			// Damp at the foot, and less of the sky beneath the eaves. The sun's shadows are real.
 			const foot = smoothstep(0.9, -0.1, v.add(stain.mul(0.6)));
 			face.mulAssign(mix(vec3(1), vec3(0.62, 0.64, 0.56), foot));
@@ -269,9 +286,22 @@ export function createHouseMaterial(
 				const storey = fabric.z.mul(0.02).max(1).toVar();
 				const wide = long.div(bays).toVar();
 				const bay = u.div(wide).floor().clamp(0, bays.sub(1)).toVar();
-				const level = v.div(storey).floor().toVar();
+				// Under low eaves the ground floor is as high as a door needs, and the one above it is low.
+				const ground = select(
+					opening.z.add(0.5).floor().equal(2),
+					storey.max(2.25).min(storey.mul(1.6)),
+					storey,
+				).toVar();
+				const above = storey.mul(2).sub(ground).toVar();
+				const isUpper = opening.z.add(0.5).floor().equal(2).and(v.greaterThanEqual(ground)).toVar();
+				const level = select(
+					isUpper,
+					v.sub(ground).div(above).floor().add(1),
+					v.div(ground).floor(),
+				).toVar();
+				const room = select(isUpper, above, ground).toVar();
 				const x = u.sub(bay.add(0.5).mul(wide)).toVar();
-				const y = v.sub(level.mul(storey)).toVar();
+				const y = select(isUpper, v.sub(ground), v.sub(level.mul(ground))).toVar();
 				const random = hash(bay.add(level.mul(17)).add(tint.mul(4096).floor())).toVar();
 				const isModern = isKind(OPENING.modern).toVar();
 				const isChurch = isKind(OPENING.church).toVar();
@@ -305,12 +335,16 @@ export function createHouseMaterial(
 				const sill = select(
 					isDoor,
 					float(-1),
-					select(isShop, float(0.5), select(isHall, float(1.25), float(0.95))),
+					select(isShop, float(0.5), select(isHall, float(1.25), room.mul(0.36).min(0.95))),
 				).toVar();
 				const head = select(
 					isWide,
 					storey.sub(0.35).min(select(isKind(OPENING.shed), float(4.2), float(2.1))),
-					select(isHall.and(isDoor.not()), storey.sub(0.45).min(4.2), storey.sub(0.3).min(2.08)),
+					select(
+						isHall.and(isDoor.not()),
+						storey.sub(0.45).min(4.2),
+						room.sub(room.mul(0.13)).min(2.08),
+					),
 				).toVar();
 				const there = level
 					.greaterThanEqual(0)
@@ -344,8 +378,8 @@ export function createHouseMaterial(
 					.mul(around);
 				const lintel = strip(head, head.add(0.21), 0.1).mul(around);
 				const isBrick = is(WALL.brick).or(isBanded);
-				const above = select(isBrick, brickwork.mul(0.84), face);
-				face.assign(mix(mix(face, above, lintel), SILL, ledge.mul(0.85)));
+				const header = select(isBrick, brickwork.mul(0.84), face);
+				face.assign(mix(mix(face, header, lintel), SILL, ledge.mul(0.85)));
 
 				// Bars are fainter from far off, as a pixel has more than a bar in it.
 				const bar = (off: Node<"float">, thick: number) =>

@@ -2,12 +2,35 @@ import type { BuildingRecord, Position, WayRecord } from "../data/vectors.ts";
 import { polygonArea, polygonDistance, segmentDistance } from "./polygon.ts";
 import { type RoofPart, roofParts, topOf } from "./roof-shape.ts";
 
-// What buildings are made of is invented here, except where a record says. The shares are those of
-// about sixty buildings that street-level photographs show in Tilshead and Larkhill: see
-// `pipeline/tests/building_checks.py`. A building always comes out the same, whatever else is loaded.
+// What buildings are made of is invented here, except where a record says. The shares come from
+// buildings that street-level photographs show in Tilshead, Shrewton, Winterbourne Stoke and
+// Larkhill: see `pipeline/tests/building_checks.py`. They lean towards what is likeliest for each
+// sort of building, as that is right more often than variety is. A building always comes out the
+// same, whatever else is loaded.
 
 /** What walls are made of, as a byte. The material of the houses reads it. */
-export const WALL = { brick: 0, render: 1, banded: 2, weatherboard: 3, metal: 4 } as const;
+export const WALL = {
+	brick: 0,
+	render: 1,
+	banded: 2,
+	weatherboard: 3,
+	metal: 4,
+	stone: 14,
+} as const;
+
+/** The colours that walls come in, in the order that the material has them, each as wide as the next. */
+export const WALL_COLOURS = {
+	brick: ["red", "russet", "brown", "buff"],
+	render: ["white", "ivory", "cream", "yellow", "blue", "pink", "green"],
+} as const;
+
+/** The tint that gives a wall a colour, or nothing if it does not come in that. */
+export function tintOf(wall: string, name: string | null): number | undefined {
+	const colours: readonly string[] =
+		wall === "brick" || wall === "render" ? WALL_COLOURS[wall] : [];
+	const at = name === null ? -1 : colours.indexOf(name);
+	return at < 0 ? undefined : (at + 0.5) / colours.length;
+}
 /** What roofs are covered with, following on from `WALL`. */
 export const COVER = {
 	red_tile: 5,
@@ -215,9 +238,12 @@ function sizeOf(building: BuildingRecord, parts: readonly RoofPart[]): Size {
 
 /** Storeys under eaves at a height in metres, going by houses whose storeys can be seen. */
 export function storeysUnder(eaves: number): number {
-	if (eaves < 3.75) return 1;
+	if (eaves < 3.25) return 1;
 	return eaves < 6.75 ? 2 : 2 + Math.ceil((eaves - 6.75) / 2.8);
 }
+
+/** A ridge that a guess at a roof has to have over two storeys, in metres. */
+const TWO_STOREYS = 5.25;
 
 /** The storeys under some eaves of a building: no more than somebody has said that it has. */
 export function storeysOf({ storeys }: BuildingRecord, eaves: number): number {
@@ -266,6 +292,8 @@ function kindOf(building: BuildingRecord, size: Size, amongHouses: boolean): Hou
 const TOUCHING = 0.35;
 /** How alike footprints on an estate are, in metres, and how near each other, and how many. */
 const ALIKE = { size: 0.6, reach: 150, count: 4 } as const;
+/** How near houses are that may be made of the same things, in metres. */
+const NEIGHBOURS = 45;
 /** How many buildings mapped as houses, how near, show that one not mapped as one is not. */
 const MAPPED = { reach: 200, count: 4 } as const;
 
@@ -279,11 +307,21 @@ function touches(a: BuildingRecord, b: BuildingRecord): boolean {
 	return reaches(a, b) || reaches(b, a);
 }
 
-/** Chooses for a row of buildings at once, going by the largest of them. */
-function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKind): Dress {
+/**
+ * Chooses for a row of buildings at once, going by the largest of them. `row` is how many there
+ * are, and `seed` is an ID to choose by, which houses near each other can share.
+ */
+function choose(
+	lead: BuildingRecord,
+	size: Size,
+	estate: boolean,
+	kind: HouseKind,
+	row: number,
+	seed: string,
+): Dress {
 	// Houses of one shape are of one build, so the shape decides, and each row picks a colour.
 	const shape = `${Math.round(size.length)}/${Math.round(size.width)}`;
-	const at = (salt: number) => chance(lead.id, salt);
+	const at = (salt: number) => chance(seed, salt);
 	const storeys = storeysUnder(size.eaves);
 	const made = (wall: Wall, cover: Cover, paleTrim = true): Dress => ({
 		kind,
@@ -306,8 +344,8 @@ function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKi
 	if (kind === "utility") return made("brick", level ? "felt" : "brown_tile", false);
 	if (kind === "outbuilding") {
 		const wall = pick<Wall>(at(1), [
-			["brick", 0.55],
-			["weatherboard", 0.3],
+			["brick", 0.6],
+			["weatherboard", 0.25],
 			["render", 0.15],
 		]);
 		if (level) return made(wall, "felt", false);
@@ -353,44 +391,86 @@ function choose(lead: BuildingRecord, size: Size, estate: boolean, kind: HouseKi
 		// Married quarters. Those of this century have higher rooms than those built after the war.
 		const recent = size.eaves > 5.35;
 		const wall = pick<Wall>(at(1), [
-			["brick", recent ? 0.72 : 0.82],
-			["render", recent ? 0.24 : 0.18],
-			["banded", 0.04],
+			["brick", recent ? 0.78 : 0.94],
+			["render", recent ? 0.2 : 0.06],
+			["banded", 0.02],
 		]);
 		const cover: Cover = recent ? (at(2) < 0.76 ? "grey_tile" : "red_tile") : "brown_tile";
 		const dress = made(wall, cover);
 		// Only the new ones come in colours.
-		if (wall === "render") dress.wallTint = recent ? 0.25 + 0.75 * at(3) : 0.15 + 0.3 * at(3);
+		if (wall === "render") {
+			const colours = recent ? ["ivory", "cream", "yellow", "blue"] : ["white", "ivory"];
+			const colour = colours[Math.floor(at(3) * colours.length)]!;
+			dress.wallTint = tintOf(wall, colour)!;
+		}
 		dress.chimney = !recent;
 		if (!recent) dress.coverTint = chance(shape, 4);
 		return dress;
 	}
-	// The villages. Thatch needs a steep roof, and is on small old houses.
-	const thatched = size.pitch > 0.8 && size.width < 9 && size.area < 230 && at(5) < 0.5;
+	// The villages. Houses that are listed are old, and nearly all of those here are thatched.
+	const thatched = lead.listing
+		? size.area < 350 && at(5) < 0.85
+		: size.pitch > 1 && size.width < 7 && size.area < 130 && at(5) < 0.3;
+	if (thatched) {
+		const wall = pick<Wall>(at(1), [
+			["render", 0.45],
+			["brick", 0.3],
+			["banded", 0.25],
+		]);
+		return { ...made(wall, "thatch"), wallTint: tintFrom(wall, at(3)) };
+	}
+	// Rows are mostly rendered, and so are narrow houses. Wide ones that stand alone are of brick.
 	const wall = pick<Wall>(
 		at(1),
-		thatched
+		row > 2
 			? [
-					["render", 0.7],
-					["brick", 0.3],
+					["render", 0.85],
+					["brick", 0.12],
+					["banded", 0.03],
 				]
-			: [
-					["brick", 0.58],
-					["render", 0.31],
-					["banded", 0.11],
-				],
+			: row === 1 && size.width >= 8.5
+				? [
+						["brick", 0.78],
+						["render", 0.18],
+						["banded", 0.04],
+					]
+				: [
+						["render", 0.6],
+						["brick", 0.36],
+						["banded", 0.04],
+					],
 	);
-	if (thatched) return { ...made(wall, "thatch"), wallTint: at(3) * 0.4 };
-	// Slate can lie less steeply than tiles can.
-	const slate = size.pitch < 0.6 ? 0.4 : 0.15;
+	// Slate lies less steeply than tiles do, and is on rows more than on houses by themselves.
+	const slate = size.pitch > 0.8 ? 0.02 : row > 1 ? 0.16 : 0.08;
 	const cover = pick<Cover>(at(2), [
 		["slate", slate],
-		["red_tile", 0.3],
-		["brown_tile", 0.7 - slate],
+		["red_tile", row > 1 ? 0.04 : 0.1],
+		["brown_tile", 1],
 	]);
-	const dress = made(wall, cover, at(6) < 0.8);
-	if (wall === "render") dress.wallTint *= 0.6;
-	return dress;
+	return { ...made(wall, cover, at(6) < 0.8), wallTint: tintFrom(wall, at(3)) };
+}
+
+/** The shares of the colours that walls in the villages have, as `WALL_COLOURS` names them. */
+const SHARES: Readonly<Record<"brick" | "render", readonly (readonly [string, number])[]>> = {
+	brick: [
+		["red", 0.66],
+		["russet", 0.06],
+		["brown", 0.1],
+		["buff", 0.18],
+	],
+	render: [
+		["white", 0.56],
+		["ivory", 0.06],
+		["cream", 0.33],
+		["yellow", 0.03],
+		["blue", 0.02],
+	],
+};
+
+/** The tint of a wall in a village, by a number from 0 to 1. */
+function tintFrom(wall: Wall, at: number): number {
+	if (wall !== "brick" && wall !== "render") return at;
+	return tintOf(wall, pick(at, SHARES[wall])) ?? at;
 }
 
 /** What covers a roof: what the record says, or else `choice`. */
@@ -457,6 +537,19 @@ export function dressBuildings(
 			houses.filter((house) => isNear(k, house, MAPPED.reach)).length >= MAPPED.count;
 		return kindOf(building, sizes[k]!, amongHouses);
 	});
+	/**
+	 * The house whose ID a lone house or a row goes by: half of them go by another that is near, so
+	 * that neighbours are often alike, as houses that were built together are.
+	 */
+	const seedOf = (k: number): number => {
+		if (chance(buildings[k]!.id, 10) < 0.5) return k;
+		let found = k;
+		for (const other of order) {
+			if (kinds[other] !== "house" || !isNear(k, other, NEIGHBOURS)) continue;
+			if (chance(buildings[other]!.id, 11) < chance(buildings[found]!.id, 11)) found = other;
+		}
+		return found;
+	};
 	const dresses: Dress[] = [];
 	for (const group of rows.values()) {
 		// The largest, or of those the same size the first by ID, so that the order is no matter.
@@ -468,6 +561,10 @@ export function dressBuildings(
 		const size = sizes[lead]!;
 		const estate = size.area > 36 && countAlike(lead) >= ALIKE.count;
 		const made = new Map<HouseKind, Dress>();
+		const seed = buildings[seedOf(lead)]!.id;
+		// What was seen of one house of a row goes for the others that nobody saw.
+		const seen = (what: "wall" | "cover", kind: HouseKind) =>
+			group.find((k) => kinds[k] === kind && buildings[k]![`${what}Source`] === "seen");
 		for (const k of group) {
 			const building = buildings[k]!;
 			const own = sizes[k]!;
@@ -475,19 +572,35 @@ export function dressBuildings(
 			let dress = made.get(kind);
 			if (!dress) {
 				// A garage goes with its house, as far as it can.
-				dress = choose(buildings[lead]!, kind === kinds[lead] ? size : own, estate, kind);
+				const like = kind === kinds[lead] ? size : own;
+				dress = choose(buildings[lead]!, like, estate, kind, group.length, seed);
+				if (kind === "house") {
+					const [wall, cover] = [seen("wall", kind), seen("cover", kind)].map((other) =>
+						other === undefined ? undefined : buildings[other]!,
+					);
+					if (wall?.wall && Object.hasOwn(WALL, wall.wall)) {
+						const made = wall.wall as Wall;
+						const tint = tintOf(made, wall.wallColour) ?? tintFrom(made, chance(seed, 3));
+						dress = { ...dress, wall: made, wallTint: tint };
+					}
+					if (cover) dress = { ...dress, cover: coverOf(cover, dress.cover) };
+				}
 				made.set(kind, dress);
 			}
 			const level = own.pitch < 0.09;
 			const cover: Cover = level && dress.cover !== "metal" ? "felt" : dress.cover;
+			const wall =
+				building.wall && Object.hasOwn(WALL, building.wall) ? (building.wall as Wall) : dress.wall;
+			const tint = tintOf(wall, building.wallColour);
+			const under = storeysOf(building, own.eaves);
+			// The eaves of a guess are only as far down as most are.
+			const low = kind === "house" && !own.measured && own.ridge >= TWO_STOREYS;
 			dresses[k] = {
 				...dress,
 				cover: coverOf(building, cover),
-				wall:
-					building.wall && Object.hasOwn(WALL, building.wall)
-						? (building.wall as Wall)
-						: dress.wall,
-				storeys: storeysOf(building, own.eaves),
+				wall,
+				wallTint: tint ?? (wall === dress.wall ? dress.wallTint : tintFrom(wall, chance(seed, 3))),
+				storeys: low && building.storeys === null ? Math.max(2, under) : under,
 				roomsInRoof: (building.storeys ?? 0) % 10 >= 5,
 			};
 		}

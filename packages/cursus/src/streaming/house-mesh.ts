@@ -170,7 +170,8 @@ function openingsOf(house: House, part: RoofPart, edge: Edge, front: boolean): O
 	if (edge.beside !== "open") return BLANK;
 	const at = (salt: number) =>
 		chance(`${building.id}/${Math.round(edge.out[0] * 2)}/${Math.round(edge.out[1] * 2)}`, salt);
-	const storeys = storeysOf(building, part.eaves / 100);
+	const main = part === house.parts[0];
+	const storeys = main ? dress.storeys : storeysOf(building, part.eaves / 100);
 	const storey = Math.min(part.eaves / storeys, 330);
 	const some = (kind: number, bays: number, door = front ? 1 + Math.floor(at(1) * bays) : 0) =>
 		bays > 0 ? { kind, bays: Math.min(bays, 255), storeys, door, storey } : BLANK;
