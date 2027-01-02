@@ -195,8 +195,8 @@ export class CloseDetail {
 		made.surfaces.update(terrain.originEast, terrain.originNorth, seconds);
 		this.#trees?.update(eye, seconds, camera);
 		this.#options.features?.barriers.setLeaves(this.#trees?.leaves);
-		// Until then there are the plain ones.
-		if (this.#trees?.ready) this.#options.features?.showTrees(false);
+		// Plain ones until then would all turn into others at once, so there are none.
+		if (this.#trees) this.#options.features?.showTrees(this.#trees.failed);
 	}
 
 	dispose(): void {
@@ -218,7 +218,8 @@ export class CloseDetail {
 		features.barriers.setTier(DETAIL_TIERS[this.#level].barriers, jobs);
 		const tier = DETAIL_TIERS[this.#level].trees;
 		if (this.#trees) return this.#trees.setTier(tier);
-		this.#trees = new TreeRenderer({ trees: features.features.trees, jobs, terrain, tier, light });
+		const { trees, vectors } = features.features;
+		this.#trees = new TreeRenderer({ trees, vectors, jobs, terrain, tier, light });
 		this.object.add(this.#trees.object);
 	}
 

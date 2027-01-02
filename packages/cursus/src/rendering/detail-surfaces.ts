@@ -125,8 +125,10 @@ const SARSEN_BUFF = colour("#8e826c");
 const LICHEN = colour("#737c5f");
 const PALE_LICHEN = colour("#9e9f90");
 const OCHRE_LICHEN = colour("#957935");
-const BLUESTONE = colour("#4e5659");
-const BLUESTONE_SPOT = colour("#777d7c");
+/** Spotted dolerite is grey-green to blue-grey, and weathers pale, with lichen over it. */
+const BLUESTONE = colour("#626b69");
+const BLUESTONE_SPOT = colour("#848c89");
+const BLUESTONE_LICHEN = colour("#8f9588");
 const SANDSTONE = colour("#737c6c");
 const STONE = colour("#7e7c76");
 /** Grass that is left to grow beneath trees. */
@@ -1067,9 +1069,13 @@ export class DetailSurfaces {
 				ochre.mul(smoothstep(0.2, 0.5, coarse.w)),
 			);
 			const bluestone = mix(
-				select(isSandstone, SANDSTONE, BLUESTONE),
-				BLUESTONE_SPOT,
-				middle.w.mul(0.22).add(fine.w.mul(0.2)),
+				mix(
+					select(isSandstone, SANDSTONE, BLUESTONE),
+					BLUESTONE_SPOT,
+					middle.w.mul(0.22).add(fine.w.mul(0.2)),
+				),
+				BLUESTONE_LICHEN,
+				smoothstep(-0.06, 0.16, coarse.x.sub(MIDDLE).add(middle.x.sub(MIDDLE))).mul(0.42),
 			).mul(light.mul(0.85).add(1));
 			const leaning = coarse.yz
 				.sub(MIDDLE)

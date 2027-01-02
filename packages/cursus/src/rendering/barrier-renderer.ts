@@ -280,13 +280,22 @@ export class BarrierRenderer {
 	#start(patch: Patch, key: string): void {
 		const { chunk, east, north } = patch;
 		this.#patches.set(key, patch);
-		const near = chunk.data!.records.barriers.filter((each) => reaches(each, east, north));
+		const { records, plan } = chunk.data!;
+		const near = records.barriers.flatMap((each, k) =>
+			reaches(each, east, north) ? [[each, plan.hedges[k]] as const] : [],
+		);
 		if (near.length === 0) {
 			patch.parts = [];
 			return;
 		}
 		this.#running++;
-		this.#jobs!.run("barrier-detail", { barriers: near, east, north })
+		this.#jobs!.run("barrier-detail", {
+			barriers: near.map(([barrier]) => barrier),
+			hedges: near.map(([, name]) => name),
+			gates: plan.gates,
+			east,
+			north,
+		})
 			.then(
 				(detail) => {
 					if (this.#disposed || this.#patches.get(key) !== patch || !this.#leafMaterial) return;
@@ -386,11 +395,13 @@ export class BarrierRenderer {
 function reaches({ bounds }: BarrierRecord, east: number, north: number): boolean {
 	const [west, south, right, top] = bounds;
 	const size = BARRIER_PATCH * 100;
+	// Half of a gate beyond its end is enough for the gate to be in this patch.
+	const more = 200;
 	return (
-		right >= east * 100 &&
-		west <= east * 100 + size &&
-		top >= north * 100 &&
-		south <= north * 100 + size
+		right >= east * 100 - more &&
+		west <= east * 100 + size + more &&
+		top >= north * 100 - more &&
+		south <= north * 100 + size + more
 	);
 }
 

@@ -1,5 +1,6 @@
 import RAPIER, { type Collider, type World as RapierWorld } from "@dimforge/rapier3d-compat";
 import type { BarrierRecord } from "../data/vectors.ts";
+import { MOVED_TRUNK, type RoadPiece, roadPieces, standClear } from "../streaming/roadside.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import { segmentDistance } from "../streaming/polygon.ts";
 import { extrudeSolid } from "../streaming/solid-mesh.ts";
@@ -76,6 +77,7 @@ const BARRIER_FOOT = 50;
 export class CollisionFeatures {
 	readonly #options: CollisionFeaturesOptions;
 	readonly #placed = new Map<string, Placed>();
+	readonly #pieces = new WeakMap<object, readonly RoadPiece[]>();
 	#pending: Obstacle[] = [];
 	#easting = Infinity;
 	#northing = Infinity;
@@ -283,30 +285,50 @@ export class CollisionFeatures {
 		}
 	}
 
+	/** The roads of the chunk that has a place, as far as is known yet. */
+	#roads(easting: number, northing: number): readonly RoadPiece[] {
+		const { vectors } = this.#options.features;
+		const { x, y } = vectors.grid.chunkAt(easting, northing);
+		const data = vectors.chunk(x, y)?.data;
+		if (!data) return [];
+		let found = this.#pieces.get(data);
+		if (!found) this.#pieces.set(data, (found = roadPieces(data.records.ways)));
+		return found;
+	}
+
 	/** Trees whose trunks are within reach. */
 	*#trees(easting: number, northing: number, reach: number): Generator<Obstacle> {
 		const layer = this.#options.features.trees;
 		const { grid } = layer;
-		const span = reach + WIDEST_TRUNK;
+		const span = reach + WIDEST_TRUNK + MOVED_TRUNK;
 		const first = grid.chunkAt(easting - span, northing - span);
 		const last = grid.chunkAt(easting + span, northing + span);
 		for (let y = first.y; y <= last.y; y++) {
 			for (let x = first.x; x <= last.x; x++) {
 				const trees = layer.chunk(x, y)?.data?.trees;
 				if (!trees) continue;
+				const roads = this.#roads(grid.toEasting(x, 1), grid.toNorthing(y, 1));
 				const east = (easting - grid.toEasting(x, 0)) * 100;
 				const north = (northing - grid.toNorthing(y, 0)) * 100;
 				for (let k = firstTree(trees.north, north - span * 100); k < trees.count; k++) {
 					if (trees.north[k]! > north + span * 100) break;
-					const away = Math.hypot(trees.east[k]! - east, trees.north[k]! - north) / 100;
-					if (away > span) continue;
+					// Where it is drawn, which can be a little way off where it was found.
+					if (Math.abs(trees.east[k]! - east) > span * 100) continue;
+					const [atEast, atNorth] = standClear(
+						roads,
+						trees.east[k]! / 100,
+						trees.north[k]! / 100,
+					).map((metres) => Math.round(metres * 100)) as [number, number];
+					const away = Math.hypot(atEast - east, atNorth - north) / 100;
+					if (away > reach + WIDEST_TRUNK) continue;
 					const height = trees.height[k]! / 100;
 					const { trunkRadius } = treeShape(height, trees.crown[k]! / 100, trees.type[k]!);
 					const distance = Math.max(0, away - trunkRadius);
 					if (distance > reach) continue;
 					const ground = trees.ground[k]! / 100;
 					yield {
-						key: `tree/${x}/${y}/${k}`,
+						// Made again if it turns out that there is a road where it was.
+						key: `tree/${x}/${y}/${k}/${atEast},${atNorth}`,
 						distance,
 						bottom: -Infinity,
 						top: ground + height,
@@ -314,8 +336,8 @@ export class CollisionFeatures {
 						reaches: () => true,
 						create: () => ({
 							description: RAPIER.ColliderDesc.cylinder(height / 2, trunkRadius),
-							easting: grid.toEasting(x, trees.east[k]!),
-							northing: grid.toNorthing(y, trees.north[k]!),
+							easting: grid.toEasting(x, atEast),
+							northing: grid.toNorthing(y, atNorth),
 							height: ground + height / 2,
 						}),
 					};

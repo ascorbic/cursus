@@ -35,8 +35,8 @@ import {
 	vec3,
 	vec4,
 } from "three/tsl";
-import { BARRIER_SURFACE } from "../streaming/barrier-mesh.ts";
-import { LEAF_PICTURES } from "../streaming/tree-models.ts";
+import { BARRIER_SURFACE, HEDGE_PICTURES } from "../streaming/barrier-mesh.ts";
+import { IVY_SPRAY_LAYER, LEAF_PICTURES } from "../streaming/tree-models.ts";
 import { FoliageMaterial } from "./foliage-light.ts";
 import { leafColour } from "./tree-materials.ts";
 import { gustAt } from "./wind.ts";
@@ -61,6 +61,9 @@ const MORTAR = colour("#827b6e");
 
 /** Share of the light that walls and fences give back of what their colours say, as houses have it. */
 const BUILT = 0.62;
+
+/** How light a hedge is behind its sprays of leaves. Any darker, and every gap between them is a hole. */
+const INSIDE_LIGHT = 0.5;
 
 /** Metres to which a patch has all of its instances, as a share of the reach. */
 const FULL = 0.14;
@@ -127,7 +130,7 @@ export function createBarrierMaterial({
 	const white = look.w.mul(mix(float(0.55), smoothstep(0.5, 0.62, coarse.add(fine).div(2)), close));
 	const leaves = mix(tint, mix(BLOSSOM_SHADE, BLOSSOM, float(0.6)), white.mul(covered))
 		.mul(mottled)
-		.mul(mix(float(0.45), float(1), covered));
+		.mul(mix(float(INSIDE_LIGHT), float(1), covered));
 
 	// Courses of brick or stone, which fade out before they are too fine to draw.
 	const along = select(abs(normal.x).greaterThan(abs(normal.z)), at.z, at.x);
@@ -172,7 +175,7 @@ export function createHedgeLeafMaterial(
 	const distance = root.distance(viewer);
 	const share = kept(distance, reach);
 	// Instances are in order of rank, so this is the rank that `barriersWithin` goes by.
-	const random = second.w;
+	const random = fract(second.w);
 	const near = reach.mul(FULL).div(distance.max(0.01)).min(1);
 	const ending = distance.div(reach.max(0.01)).oneMinus().div(0.25).clamp();
 	const size = first.w
@@ -217,8 +220,19 @@ export function createHedgeLeafMaterial(
 	material.normalNode = transformNormalToView(varying(out.add(vec3(0, 0.25, 0)))).normalize();
 
 	const place = varying(corner.xy.mul(0.5).add(0.5));
-	const layer = LEAF_PICTURES.indexOf("thorn");
-	const seen = texture(leaves, place).depth(int(layer)) as unknown as Node<"vec4">;
+	// Each says which picture it has with the whole part of its number.
+	const layers = HEDGE_PICTURES.map((name) =>
+		float(name === "ivy" ? IVY_SPRAY_LAYER : LEAF_PICTURES.indexOf(name)),
+	);
+	const layer = varying(
+		layers
+			.slice(0, -1)
+			.reduceRight<Node<"float">>(
+				(rest, each, k) => select(second.w.lessThan(k + 1), each, rest),
+				layers.at(-1)!,
+			),
+	);
+	const seen = texture(leaves, place).depth(int(layer.add(0.5))) as unknown as Node<"vec4">;
 	const tint = varying(leafColour(own.xyz));
 	// Some sprays are in flower and others are not.
 	const flowers = varying(smoothstep(0, 0.25, own.w.mul(1.35).sub(fract(random.mul(911)))));

@@ -1,27 +1,33 @@
 import type { TreeKind, TreeKinds } from "../data/manifest.ts";
 import { TREE_TYPES, type TreeChunk } from "../data/trees.ts";
+import { cutBack, type RoadPiece, standClear } from "./roadside.ts";
 import { scatter, smoothScatter } from "./scatter.ts";
 import { BARK_NAMES, BARKS, barkOf, ivyOf } from "./tree-barks.ts";
 import { treeShape } from "./tree-instances.ts";
 import { kindOf, lookOf, typeOf } from "./tree-kinds.ts";
 
 /**
- * Shapes of tree: a grown beech or oak, an ash, a plantation conifer, a small or
- * open-grown tree with a low wide crown, and hawthorn or blackthorn.
+ * Shapes of tree: a grown beech or oak, an ash, a spruce or fir, a small or
+ * open-grown tree with a low wide crown, hawthorn or blackthorn, a Scots pine,
+ * and a larch.
  */
-export const TREE_FORMS = ["broad", "tall", "conifer", "open", "thorn"] as const;
+export const TREE_FORMS = ["broad", "tall", "conifer", "open", "thorn", "pine", "larch"] as const;
 export type TreeForm = (typeof TREE_FORMS)[number];
 
-/** The form of each model. Forms that are seen by themselves have two, and the rest have one. */
+/** The form of each model, in the order of `TREE_FORMS`. Forms that are seen in rows or alone have two. */
 export const TREE_MODELS = [
 	"broad",
 	"broad",
+	"tall",
 	"tall",
 	"conifer",
 	"open",
 	"open",
 	"thorn",
 	"thorn",
+	"pine",
+	"pine",
+	"larch",
 ] as const satisfies readonly TreeForm[];
 export const MODEL_COUNT = TREE_MODELS.length;
 /** Height of the crown's base in a model, as a share of the tree's. Each tree has its own. */
@@ -73,6 +79,48 @@ function grown(height: number, crown: number): TreeForm {
 	return height < GROWN || crown / height > SPREAD.open ? "open" : "broad";
 }
 
+/** Metres of height below which a crown that is wider than `spread` times that, from its middle, is several bushes. */
+const CLUMP = { height: 8, spread: 1.15, most: 5 } as const;
+
+/** One of the bushes that a wide, low record is drawn as: its middle from the record's, and its size. */
+export interface Bush {
+	east: number;
+	north: number;
+	height: number;
+	crown: number;
+}
+
+/**
+ * Bushes that fill the outline of a crown that is too wide for its height to be
+ * one tree's, in metres, or `undefined` if it need not be more than one. One is as high as the
+ * record says. `random` gives numbers from 0 to 1 that are the record's own.
+ */
+export function clumpOf(
+	height: number,
+	crown: number,
+	random: (salt: number) => number,
+): Bush[] | undefined {
+	if (height >= CLUMP.height || crown <= height * CLUMP.spread) return undefined;
+	const around = Math.min(CLUMP.most - 1, Math.max(3, Math.round(crown / height + 1)));
+	const turn = random(40) * 2 * Math.PI;
+	const middle = { east: 0, north: 0, height, crown: crown * 0.6 };
+	return [
+		middle,
+		...Array.from({ length: around }, (_, k) => {
+			const size = crown * (0.5 + 0.08 * random(41 + k));
+			const angle = turn + ((k + 0.5 * random(51 + k)) / around) * 2 * Math.PI;
+			// Out to the edge that was measured, and no further.
+			const out = crown - size;
+			return {
+				east: Math.cos(angle) * out,
+				north: Math.sin(angle) * out,
+				height: height * (0.62 + 0.34 * random(61 + k)),
+				crown: size,
+			};
+		}),
+	];
+}
+
 /** Trees of a chunk, ready for the detailed renderer. Columns have four values for each tree. */
 export interface TreeLayout {
 	count: number;
@@ -103,6 +151,8 @@ export interface TreeLayoutInput {
 	/** The chunk's south-west corner in centimetres on the grid of chunks. */
 	east: number;
 	north: number;
+	/** The chunk's roads, which trees stand clear of and are cut back from. */
+	roads?: readonly RoadPiece[];
 }
 
 type Colour = readonly [red: number, green: number, blue: number];
@@ -130,6 +180,14 @@ const LEAVES: Readonly<Record<TreeForm, Leaves>> = {
 		[0.08, 0.15, 0.036],
 		[0.14, 0.205, 0.052],
 	],
+	pine: [
+		[0.032, 0.062, 0.034],
+		[0.06, 0.092, 0.05],
+	],
+	larch: [
+		[0.1, 0.195, 0.04],
+		[0.165, 0.265, 0.062],
+	],
 };
 
 /** Metres over which thorns are alike in how much they are in flower. */
@@ -151,7 +209,10 @@ function crownBase(form: TreeForm, height: number, chance: number): number {
 			// Its leaves start below this, as the model has them.
 			return height * MODEL_BASE;
 		case "conifer":
+		case "larch":
 			return height * (0.1 + 0.16 * chance);
+		case "pine":
+			return height * (0.3 + 0.2 * chance);
 		case "open":
 			return Math.min(height * 0.36, Math.max(height * (0.2 + 0.1 * chance), 1.9));
 		default:
@@ -160,9 +221,20 @@ function crownBase(form: TreeForm, height: number, chance: number): number {
 	}
 }
 
+/** Radius of a trunk as a share of its crown's. That of a thorn is of its thickest stem. */
+const TRUNKS: Readonly<Record<TreeForm, number>> = {
+	broad: 0.058,
+	tall: 0.058,
+	conifer: 0.035,
+	open: 0.058,
+	thorn: 0.045,
+	pine: 0.045,
+	larch: 0.035,
+};
+
 /** Radius of a trunk that could hold up its crown, in metres. What the player walks into is `treeShape`'s. */
 function trunkOf(form: TreeForm, height: number, crown: number): number {
-	const wide = form === "conifer" ? 0.035 : form === "thorn" ? 0.05 : 0.058;
+	const wide = TRUNKS[form];
 	return Math.min(0.7, height * 0.05, Math.max(0.07, height * 0.019, crown * wide));
 }
 
@@ -175,9 +247,23 @@ export function buildTreeLayout({
 	kinds,
 	east,
 	north,
+	roads = [],
 }: TreeLayoutInput): TreeLayout | undefined {
-	const { count } = trees;
-	if (count === 0) return undefined;
+	if (trees.count === 0) return undefined;
+	// A record is one tree, or several bushes.
+	const drawn: { record: number; bush?: Bush }[] = [];
+	for (let record = 0; record < trees.count; record++) {
+		const [x, y] = [east + trees.east[record]!, north + trees.north[record]!];
+		const [height, crown] = [trees.height[record]! / 100, trees.crown[record]! / 100];
+		const kind = kindOf(kinds, trees.kind[record]!);
+		const conifer = TREE_TYPES[typeOf(kind, trees.type[record]!)] === "conifer";
+		const bushes = conifer
+			? undefined
+			: clumpOf(height, crown, (salt) => scatter(x, y, 200 + salt));
+		if (bushes) for (const bush of bushes) drawn.push({ record, bush });
+		else drawn.push({ record });
+	}
+	const count = drawn.length;
 	const feet = new Float32Array(count * 4);
 	const shapes = new Float32Array(count * 4);
 	const looks = new Uint8Array(count * 4);
@@ -185,24 +271,32 @@ export function buildTreeLayout({
 	const low = [Infinity, Infinity, Infinity];
 	const high = [-Infinity, -Infinity, -Infinity];
 	for (let k = 0; k < count; k++) {
-		const [x, y] = [east + trees.east[k]!, north + trees.north[k]!];
+		const { record, bush } = drawn[k]!;
+		const atEast = trees.east[record]! + Math.round((bush?.east ?? 0) * 100);
+		const atNorth = trees.north[record]! + Math.round((bush?.north ?? 0) * 100);
+		// What is random about it goes by where it was found.
+		const [x, y] = [east + atEast, north + atNorth];
+		const stands = standClear(roads, atEast / 100, atNorth / 100);
 		const random = (salt: number) => scatter(x, y, 200 + salt);
-		const height = trees.height[k]! / 100;
-		const kind = kindOf(kinds, trees.kind[k]!);
+		const height = bush?.height ?? trees.height[record]! / 100;
+		const crown = bush?.crown ?? trees.crown[record]! / 100;
+		const kind = kindOf(kinds, trees.kind[record]!);
 		const look = lookOf(kind);
-		const type = trees.type[k]!;
-		const { crownRadius } = treeShape(height, trees.crown[k]! / 100, typeOf(kind, type));
-		const form = treeForm(height, trees.crown[k]! / 100, type, random(0), kind);
+		const type = trees.type[record]!;
+		const { crownRadius: measured } = treeShape(height, crown, typeOf(kind, type));
+		const { crown: crownRadius, lowest } = cutBack(roads, ...stands, height, measured);
+		const form = bush ? "thorn" : treeForm(height, crown, type, random(0), kind);
 		const models = modelsOf(form);
 		const model = models.first + Math.floor(random(1) * models.count);
-		const foot = [trees.east[k]! / 100, trees.ground[k]! / 100, -trees.north[k]! / 100] as const;
+		const foot = [stands[0], trees.ground[record]! / 100, -stands[1]] as const;
 		feet.set([...foot, height], k * 4);
 		// Kept from the ends, where rounding could make it another model.
 		const own = 0.001 + 0.998 * random(2);
 		const trunk = trunkOf(form, height, crownRadius);
-		const base = look?.base
+		const grown = look?.base
 			? height * look.base * (0.85 + 0.3 * random(3))
 			: crownBase(form, height, random(3));
+		const base = Math.max(grown, lowest);
 		shapes.set([crownRadius, trunk, base, model + own], k * 4);
 		const [deep, bright] = look?.leaves ?? LEAVES[form];
 		// Neighbours are often one kind, and come into leaf together.

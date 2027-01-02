@@ -25,6 +25,7 @@ import {
 	type GroundSurfaces,
 } from "./ground-surfaces.ts";
 import { buildTraitPicture, type TraitPictureInput } from "./ground-traits.ts";
+import { type BarrierPlan, planBarriers } from "./hedge-styles.ts";
 import { buildHouseMesh, type HouseMeshData } from "./house-mesh.ts";
 import { buildHouseTextures } from "./house-textures.ts";
 import { buildSoftStones, type SoftStoneData } from "./soft-stones.ts";
@@ -42,6 +43,8 @@ export interface VectorChunkData {
 	mesh: SolidMeshData | undefined;
 	/** Its hedges and walls, ready to draw. */
 	barriers: BarrierMeshData | undefined;
+	/** What is made up about them, for what is drawn near the viewer. */
+	plan: BarrierPlan;
 }
 
 /** A chunk's trees, and the same ready to draw. */
@@ -116,14 +119,15 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		case "vectors": {
 			const records = decodeVectors(job.input.buffer);
 			const mesh = buildSolidMesh(records, job.input.chunkSize);
-			const barriers = buildBarrierMesh(records.barriers);
+			const plan = planBarriers(records);
+			const barriers = buildBarrierMesh(records.barriers, plan);
 			const transfer = [
 				...(mesh ? [mesh.positions, mesh.surfaces, mesh.index] : []),
 				...(barriers
 					? [barriers.positions, barriers.surfaces, barriers.looks, barriers.near, barriers.far]
 					: []),
 			].map(({ buffer }) => buffer);
-			return { output: { records, mesh, barriers }, transfer };
+			return { output: { records, mesh, barriers, plan }, transfer };
 		}
 		case "backdrop": {
 			const { edge, land, layout } = job.input;

@@ -8,6 +8,13 @@ import {
 	buildBarrierMesh,
 	sectionsOf,
 } from "../src/streaming/barrier-mesh.ts";
+import {
+	gatesOf,
+	HEDGE_STYLES,
+	hedgeName,
+	planBarriers,
+	unmeasured,
+} from "../src/streaming/hedge-styles.ts";
 import { keptRank } from "../src/rendering/barrier-materials.ts";
 
 /** A barrier from west to east, 40 m long, up a slope, in the middle of two patches. */
@@ -73,7 +80,7 @@ describe("the mesh of a chunk's barriers", () => {
 		expect(wide).toBeGreaterThan(1.3);
 		expect(wide).toBeLessThan(2.2);
 		expect(Math.max(...axis(1))).toBeGreaterThan(101.8);
-		expect(Math.max(...axis(1))).toBeLessThan(104.5);
+		expect(Math.max(...axis(1))).toBeLessThan(105.4);
 		// Nothing shows under it.
 		expect(Math.min(...axis(1))).toBeLessThan(99.7);
 		expect(facing(data, data.near)).toBeGreaterThan(0.97);
@@ -92,6 +99,68 @@ describe("the mesh of a chunk's barriers", () => {
 	});
 });
 
+describe("sorts of hedge", () => {
+	const named = (k: number, village: boolean, height = 180) =>
+		hedgeName(barrier("hedge", { id: `f_${k}`, heights: [height, height, height] }), village);
+	const shares = (village: boolean, height?: number) => {
+		const all = Array.from({ length: 2000 }, (_, k) => named(k, village, height));
+		return (name: string) => all.filter((each) => each === name).length / all.length;
+	};
+
+	it("go by the place and the height, and are the same on every visit", () => {
+		const [village, field, tall] = [shares(true), shares(false), shares(false, 450)];
+		expect(village("beech")).toBeGreaterThan(0.08);
+		expect(village("beech")).toBeLessThan(0.2);
+		expect(field("beech") + field("evergreen")).toBe(0);
+		expect(field("trimmed")).toBeGreaterThan(0.3);
+		expect(tall("overgrown")).toBeGreaterThan(0.6);
+		expect(tall("trimmed")).toBe(0);
+		expect(named(5, true)).toBe(named(5, true));
+	});
+
+	it("are those of a garden only near a building", () => {
+		const hedges = Array.from({ length: 200 }, (_, k) => barrier("hedge", { id: `f_${k}` }));
+		const at = (north: number) => {
+			const outer = [
+				[2_000, north],
+				[3_000, north],
+				[3_000, north + 800],
+				[2_000, north + 800],
+			] as [number, number][];
+			const bounds = [2_000, north, 3_000, north + 800];
+			const building = { footprint: { outer, holes: [] }, bounds };
+			return planBarriers({ barriers: hedges, buildings: [building] as never }).hedges;
+		};
+		expect(at(2_400)).toContain("beech");
+		expect(at(5_000)).not.toContain("beech");
+	});
+
+	it("have outlines that go from foot to foot", () => {
+		for (const { section } of Object.values(HEDGE_STYLES)) {
+			expect(section).toHaveLength(8);
+			for (const [k, [out, up]] of section.entries()) {
+				const [other, same] = section.at(-1 - k)!;
+				expect(out).toBe(-other);
+				expect(up).toBe(same);
+			}
+		}
+	});
+
+	it("are drawn higher than lidar had them if they are low, and never the other way round", () => {
+		expect(unmeasured(180, "measured")).toBe(70);
+		expect(unmeasured(400, "measured")).toBe(0);
+		expect(unmeasured(180, "mapped")).toBe(0);
+		let before = 0;
+		for (let height = 80; height < 600; height += 5) {
+			const drawn = height + unmeasured(height, "measured");
+			expect(drawn).toBeGreaterThan(before);
+			before = drawn;
+		}
+		expect(sectionsOf(barrier("fence"), 2)[0]!.height).toBe(2);
+		expect(sectionsOf(barrier("hedge"), 2)[0]!.height).toBeCloseTo(2.7, 6);
+	});
+});
+
 describe("what is near the viewer", () => {
 	const patch = (barriers: BarrierRecord[], n: number) =>
 		buildBarrierDetail({ barriers, east: n * BARRIER_PATCH, north: 0 });
@@ -100,18 +169,58 @@ describe("what is near the viewer", () => {
 		const hedge = barrier("hedge");
 		const patches = [0, 1].map((n) => patch([hedge], n)!.leaves!);
 		const count = patches[0]!.count + patches[1]!.count;
-		// About 30 for each square metre of the outside of 40 m of hedge.
-		expect(count).toBeGreaterThan(40 * 5.6 * 30 * 0.9);
-		expect(count).toBeLessThan(40 * 5.6 * 30 * 1.12);
+		// About 26 for each square metre of the outside of 40 m of hedge, which is drawn 2.7 m high.
+		expect(count).toBeGreaterThan(40 * 7 * 26 * 0.8);
+		expect(count).toBeLessThan(40 * 7 * 26 * 1.12);
 		expect(patch([hedge], 2)).toBeUndefined();
 		for (const { columns } of patches) {
-			for (let k = 0; k < columns.first.length; k += 4) {
-				const [x, y, z] = columns.first.subarray(k, k + 3) as unknown as [number, number, number];
-				expect(Math.abs(z + 16)).toBeLessThan(1.5);
-				expect(y - (100 + (x - 12) * 0.05)).toBeGreaterThan(-0.5);
-				expect(y - (100 + (x - 12) * 0.05)).toBeLessThan(2.9);
-			}
+			const leaves = Array.from({ length: columns.first.length / 4 }, (_, k) =>
+				columns.first.subarray(k * 4, k * 4 + 3),
+			);
+			const above = leaves.map(([x, y]) => y! - (100 + (x! - 12) * 0.05));
+			expect(Math.max(...leaves.map(([, , z]) => Math.abs(z! + 16)))).toBeLessThan(1.5);
+			expect(Math.min(...above)).toBeGreaterThan(-0.5);
+			expect(Math.max(...above)).toBeLessThan(3.9);
 		}
+	});
+
+	it("has a gate in a gap of the width of a mapped one, in one patch, and in no other gap", () => {
+		const half = (part: number, from: number, more: Partial<BarrierRecord> = {}) => {
+			const line = [0, 400, 800].map((along): [number, number, number] => [
+				from + along,
+				1_600,
+				10_000,
+			]);
+			const flat = { heights: [120, 120, 120], widths: [10, 10, 10] };
+			const bounds: BarrierRecord["bounds"] = [from, 1_600, from + 800, 1_600];
+			return barrier("fence", { part, line, bounds, ...flat, ...more });
+		};
+		const gap = (width: number, more: Partial<BarrierRecord> = {}) => [
+			half(0, 2_200),
+			half(1, 3_000 + width, more),
+		];
+		expect(gatesOf(gap(360))).toEqual([{ from: [30, 100, -16], to: [33.6, 100, -16] }]);
+		// A path, a road, a stile, another fence, and parts that do not follow on.
+		for (const width of [250, 560, 120]) expect(gatesOf(gap(width))).toEqual([]);
+		expect(gatesOf(gap(360, { id: "f_2" }))).toEqual([]);
+		expect(gatesOf(gap(360, { part: 2 }))).toEqual([]);
+		// Nor one that a track goes through, but a path may have a gate.
+		const way = (width: number) => ({
+			width,
+			line: [
+				[3_180, 900, 0],
+				[3_180, 2_500, 0],
+			] as never,
+		});
+		expect(gatesOf(gap(360), [way(300)])).toEqual([]);
+		expect(gatesOf(gap(360), [way(150)])).toHaveLength(1);
+		// It is across the edge of two patches, and belongs to the one that has its middle.
+		const pieces = [0, 1].map((n) => {
+			const all = patch(gap(360), n)?.pieces?.count ?? 0;
+			return all - (patch(gap(250), n)?.pieces?.count ?? 0);
+		});
+		expect(Math.max(...pieces)).toBeGreaterThanOrEqual(10);
+		expect(Math.min(...pieces)).toBeLessThan(5);
 	});
 
 	it("has posts and wires, or rails, and keeps posts furthest", () => {

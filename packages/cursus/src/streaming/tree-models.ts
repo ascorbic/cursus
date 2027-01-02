@@ -4,7 +4,7 @@ import { MODEL_BASE, TREE_FORMS, type TreeForm } from "./tree-forms.ts";
 import { FOLIAGE, MESH_SHARES } from "./tree-levels.ts";
 
 /** Layers of the leaf texture: sprays of leaves, one of ivy, the patterns of bark, and ivy that covers bark. */
-export const LEAF_PICTURES = ["broad", "tall", "conifer", "thorn"] as const;
+export const LEAF_PICTURES = ["broad", "tall", "conifer", "thorn", "pine"] as const;
 export type LeafPicture = (typeof LEAF_PICTURES)[number];
 export const IVY_SPRAY_LAYER = LEAF_PICTURES.length;
 /** The first of them. In a model all wood has this one, and a tree's own bark is counted from it. */
@@ -16,6 +16,8 @@ const PICTURE: Readonly<Record<TreeForm, LeafPicture>> = {
 	conifer: "conifer",
 	open: "broad",
 	thorn: "thorn",
+	pine: "pine",
+	larch: "conifer",
 };
 
 /**
@@ -130,9 +132,17 @@ interface Habit {
 	crooked: number;
 	/** Radius of the main boughs, as a share of the trunk's where they leave it. */
 	thick: number;
+	/** How many of the main boughs are stems of their own, out of the ground beside the first. */
+	stems?: number;
+	/** How far the crown keeps its width down to its base, 0 for a ball and 1 for a dome that sits on the ground. */
+	skirt?: number;
+	/** How much masses are squashed, on top of what all are. */
+	flat?: number;
 }
 
-const HABITS: Readonly<Record<Exclude<TreeForm, "conifer">, Habit>> = {
+type Leafy = Exclude<TreeForm, "conifer" | "larch">;
+
+const HABITS: Readonly<Record<Leafy, Habit>> = {
 	broad: {
 		masses: 30,
 		size: 0.32,
@@ -175,19 +185,38 @@ const HABITS: Readonly<Record<Exclude<TreeForm, "conifer">, Habit>> = {
 		crooked: 0.08,
 		thick: 0.66,
 	},
+	// Many stems that wind about, and leaves down to the ground.
 	thorn: {
-		masses: 22,
-		size: 0.3,
+		masses: 26,
+		size: 0.29,
 		out: 0.72,
-		widest: -0.2,
-		limbs: 6,
-		base: 0.08,
-		fork: 0.03,
-		top: 0.5,
-		spread: 0.3,
-		steep: 0.55,
-		crooked: 0.14,
+		widest: -0.25,
+		limbs: 8,
+		base: 0,
+		fork: 0.06,
+		top: 0.72,
+		spread: 0.5,
+		steep: 0.66,
+		crooked: 0.1,
 		thick: 0.8,
+		stems: 6,
+		skirt: 0.75,
+	},
+	// A bare pole, and crooked boughs that hold up flat clumps of needles well apart.
+	pine: {
+		masses: 19,
+		size: 0.36,
+		out: 0.62,
+		widest: 0.15,
+		limbs: 7,
+		base: 0.27,
+		fork: 0.3,
+		top: 0.9,
+		spread: 0.8,
+		steep: 0.3,
+		crooked: 0.075,
+		thick: 0.5,
+		flat: 0.62,
 	},
 };
 
@@ -199,6 +228,12 @@ function masses(habit: Habit, tall: number, random: Random): Mass[] {
 	const turn = random(0, 99) * 6;
 	const found: Mass[] = Array.from({ length: habit.masses }, (_, k) => {
 		const way = around(k, habit.masses, random(k, 1), turn);
+		if (way[1] < 0 && habit.skirt) {
+			const now = Math.hypot(way[0], way[2]) || 1;
+			const wanted = mixed(now, 0.95, habit.skirt);
+			way[0] *= wanted / now;
+			way[2] *= wanted / now;
+		}
 		const reach = habit.out * (0.7 + 0.5 * random(k, 2));
 		const radius = habit.size * (0.6 + 0.75 * random(k, 3));
 		const width = 1 - 0.36 * Math.abs(way[1] - habit.widest) ** 2;
@@ -209,7 +244,7 @@ function masses(habit: Habit, tall: number, random: Random): Mass[] {
 				way[2] * reach * width,
 			],
 			radius,
-			flat: way[1] < -0.3 ? 0.65 : 0.85,
+			flat: (way[1] < -0.3 && !habit.skirt ? 0.65 : 0.85) * (habit.flat ?? 1),
 		};
 	});
 	found.push({ at: [0, middle + half * 0.3, 0], radius: 0.42, flat: 1 });
@@ -219,6 +254,9 @@ function masses(habit: Habit, tall: number, random: Random): Mass[] {
 /** The corners of a trunk and of a main bough, and of each from further away. */
 const SIDES = { trunk: [12, 6], limb: [8, 4], branch: [3, 3], twig: [3, 3] } as const;
 
+/** Shares of the way along a branch, and along a main bough or stem, which has more where it starts. */
+const ALONG = { branch: [0, 1 / 3, 2 / 3, 1], limb: [0, 0.06, 0.14, 0.3, 0.5, 0.74, 1] } as const;
+
 /**
  * Points along a curve that leaves `from` and arches over to `to`, and that winds
  * about a little in between. The steeper it is, the further it goes up at first.
@@ -226,7 +264,7 @@ const SIDES = { trunk: [12, 6], limb: [8, 4], branch: [3, 3], twig: [3, 3] } as 
 function arch(
 	from: Vector,
 	to: Vector,
-	points: number,
+	shares: readonly number[],
 	steep: number,
 	crooked: number,
 	random: (n: number) => number,
@@ -238,12 +276,12 @@ function arch(
 		mixed(from[2], to[2], 1 - steep),
 	];
 	const turns = [random(0), random(1), random(2)];
-	return Array.from({ length: points }, (_, k) => {
-		const t = k / (points - 1);
-		const wave = Math.sin(t * Math.PI) * length * crooked;
+	return shares.map((t) => {
+		// It dies away at both ends, or they would be bent.
+		const wave = Math.sin(t * Math.PI) ** 2 * length * crooked;
 		return [0, 1, 2].map((n) => {
 			const smooth = from[n]! * (1 - t) ** 2 + by[n]! * 2 * t * (1 - t) + to[n]! * t * t;
-			return smooth + wave * Math.sin(t * 7 + turns[n]! * 2 * Math.PI);
+			return smooth + wave * Math.sin(t * 4 + turns[n]! * 2 * Math.PI);
 		}) as Vector;
 	});
 }
@@ -324,25 +362,42 @@ function limbs(habit: Habit, tall: number, all: readonly Mass[], random: Random)
 		rest.sort((a, b) => worth(b) - worth(a));
 		const mass = rest.shift()!;
 		// They leave at different heights, or they would be the ribs of an umbrella.
-		const from = trunkAt(mixed(fork, last, (k + random(k, 85) * 0.7) / habit.limbs));
-		const thick = Math.min(from.radius, habit.thick * mixed(0.85, 1.1, random(k, 86)));
+		const own = k < (habit.stems ?? 0);
+		const from = own
+			? {
+					at: [
+						Math.cos(angle) * mixed(0.05, 0.16, random(k, 85)),
+						levels[0]!,
+						Math.sin(angle) * mixed(0.05, 0.16, random(k, 85)),
+					] as Vector,
+					radius: 1,
+				}
+			: trunkAt(mixed(fork, last, (k + random(k, 85) * 0.7) / habit.limbs));
+		const thick = Math.min(from.radius, habit.thick * mixed(own ? 0.6 : 0.85, 1.1, random(k, 86)));
 		boughs.push({
-			path: arch(from.at, mass.at, 6, habit.steep, habit.crooked, (n) => random(k, 87 + n)),
-			// It starts at the middle of the trunk and no thicker, so its cut end is inside.
-			radii: [1, 0.84, 0.66, 0.5, 0.33, 0.14].map((share) => share * thick),
-			light: [0.4, 0.58, 0.72, 0.74, 0.7, 0.66],
+			path: arch(from.at, mass.at, ALONG.limb, habit.steep, habit.crooked, (n) =>
+				random(k, 87 + n),
+			),
+			// It starts at the middle of the trunk and no thicker, so its cut end is inside. It swells
+			// where it comes out, so that the two run into each other.
+			radii: [1.42, 1.34, 1.1, 0.9, 0.7, 0.42, 0.14].map((share) =>
+				Math.min(from.radius, share * thick),
+			),
+			light: own
+				? [0.42, 0.5, 0.58, 0.62, 0.64, 0.66, 0.66]
+				: [0.4, 0.5, 0.6, 0.72, 0.74, 0.7, 0.66],
 			rank: 0.01 + 0.01 * k,
 			sides: SIDES.limb[0],
 			coarse: SIDES.limb[1],
-			skip: [2, 4],
-			parent: 0,
+			skip: [1, 2, 4],
+			parent: own ? undefined : 0,
 		});
 		ends.push({ parent: k + 1, mass, radius: 0.14 * thick });
 	}
 	const starts = boughs.flatMap(({ path: along, radii: widths }, parent) =>
 		parent === 0
 			? [0.35, 0.7, 1.2].map((t) => ({ parent, ...trunkAt(Math.min(top * 0.9, last * t)) }))
-			: [2, 3, 4].map((n) => ({ parent, at: along[n]!, radius: widths[n]! })),
+			: [3, 4, 5].map((n) => ({ parent, at: along[n]!, radius: widths[n]! })),
 	);
 	for (const [k, mass] of rest.entries()) {
 		const to = mass.at;
@@ -352,7 +407,9 @@ function limbs(habit: Habit, tall: number, all: readonly Mass[], random: Random)
 		const from = starts.reduce((best, each) => (away(each) < away(best) ? each : best));
 		const thick = Math.min(0.26, from.radius * 0.75);
 		boughs.push({
-			path: arch(from.at, to, 4, habit.steep * 0.7, habit.crooked, (n) => random(k, 100 + n)),
+			path: arch(from.at, to, ALONG.branch, habit.steep * 0.7, habit.crooked, (n) =>
+				random(k, 100 + n),
+			),
 			radii: [1, 0.72, 0.48, 0.22].map((share) => share * thick),
 			light: [0.5, 0.66, 0.66, 0.64],
 			rank: 0.08 + 0.1 * (k / rest.length),
@@ -371,7 +428,7 @@ function limbs(habit: Habit, tall: number, all: readonly Mass[], random: Random)
 		for (let n = 0; n < twigs; n++) {
 			// One goes on, and the others leave to either side.
 			const turned = unit([0, 1, 2].map((a) => random(k * 4 + n, 110 + a) - 0.5) as Vector);
-			const out = unit(add(way, turned, n === 0 ? 0.35 : 1.1));
+			const out = unit(add(way, turned, n === 0 ? 0.35 : 0.85));
 			const reach = mass.radius * mixed(0.55, 0.85, random(k * 4 + n, 113));
 			boughs.push({
 				path: [end, add(end, [out[0], out[1] * mass.flat, out[2]], reach)],
@@ -403,7 +460,7 @@ export function tipsOf(boughs: readonly Bough[]): Vector[] {
 	return boughs.map(({ path }) => path.at(-1)!).filter((end) => !carried.has(end));
 }
 
-function leafy(form: Exclude<TreeForm, "conifer">, count: number, random: Random): Grown {
+function leafy(form: Leafy, count: number, random: Random): Grown {
 	const tall = FOLIAGE[form].proportion;
 	const habit = HABITS[form];
 	const all = masses(habit, tall, random);
@@ -465,22 +522,51 @@ function leafy(form: Exclude<TreeForm, "conifer">, count: number, random: Random
 	return { sprays, boughs };
 }
 
-/** Whorls of boughs on a conifer, and how many boughs there are in each. */
-const WHORLS = 15;
-const WHORL = 7;
+interface Spire {
+	/** Whorls of boughs, and how many boughs there are in each. */
+	whorls: number;
+	whorl: number;
+	/** Shape of the outline: 1 for a straight-sided cone, and less for one that bulges. */
+	outline: number;
+	/** How much boughs hang down. */
+	droop: number;
+	/** How closely sprays keep to the whorls, 0 to 1. */
+	gather: number;
+}
+
+const SPIRES: Readonly<Record<"conifer" | "larch", Spire>> = {
+	conifer: { whorls: 15, whorl: 7, outline: 0.72, droop: 0.3, gather: 0.5 },
+	larch: { whorls: 19, whorl: 5, outline: 0.86, droop: 0.1, gather: 0.42 },
+};
+
+/**
+ * The sprays of lowest rank are all that is left of a tree further away. Those of
+ * a spire are spread through it and larger, or it would be a pole with shelves.
+ */
+const BACKBONE = { most: 0.16, gone: 0.32, larger: 1.4 } as const;
 
 /** Length and direction of a conifer's bough, for a height that is a share of the crown's. */
-function whorled(whorl: number, bough: number, up: number, random: Random) {
+function whorled(
+	{ whorl: many, outline }: Spire,
+	whorl: number,
+	bough: number,
+	up: number,
+	random: Random,
+) {
+	// The lowest have less light, and are shorter than those above them.
+	const low = mixed(0.66, 1, Math.min(1, up / 0.16));
 	return {
-		limit: (1 - up) ** 0.72 * mixed(0.82, 1.1, random(whorl, 60)) + 0.03,
-		turn: ((bough + random(whorl * 10 + bough, 61) * 0.8) / WHORL) * 2 * Math.PI + whorl,
+		limit: (1 - up) ** outline * mixed(0.8, 1.12, random(whorl, 60)) * low + 0.03,
+		turn: ((bough + random(whorl * 10 + bough, 61) * 0.8) / many) * 2 * Math.PI + whorl,
 		own: mixed(0.72, 1.08, random(whorl * 10 + bough, 62)),
 	};
 }
 
 /** A spire of whorls of boughs, each a fan of sprays that droops away from the trunk. */
-function spire(count: number, random: Random): Grown {
-	const tall = FOLIAGE.conifer.proportion;
+function spire(form: "conifer" | "larch", count: number, random: Random): Grown {
+	const shape = SPIRES[form];
+	const { whorls: WHORLS, whorl: WHORL, droop: hang } = shape;
+	const tall = FOLIAGE[form].proportion;
 	const base = MODEL_BASE * tall;
 	const sprays: Spray[] = [];
 	for (let k = 0; k < count; k++) {
@@ -489,18 +575,21 @@ function spire(count: number, random: Random): Grown {
 		// A few are kept for the tip, which would otherwise be a bare pole.
 		const t = r(8) < 0.05 ? mixed(0.8, 0.99, r(9)) : 1 - Math.sqrt(1 - r(0) * 0.995);
 		const whorl = Math.floor(t * WHORLS);
-		const up = mixed(t, (whorl + 0.5) / WHORLS, 0.65);
+		const rank = (k + 0.5) / count;
+		const backbone =
+			1 - Math.min(1, Math.max(0, (rank - BACKBONE.most) / (BACKBONE.gone - BACKBONE.most)));
+		const up = mixed(t, (whorl + 0.5) / WHORLS, shape.gather * (1 - backbone * 0.8));
 		const bough = Math.floor(r(1) * WHORL);
-		const { limit, turn, own } = whorled(whorl, bough, up, random);
-		const out = limit * own * mixed(0.18, 1, Math.sqrt(r(2)));
-		const angle = turn + (r(3) - 0.5) * 0.62;
+		const { limit, turn, own } = whorled(shape, whorl, bough, up, random);
+		const out = limit * own * mixed(mixed(0.18, 0.06, backbone), 1, Math.sqrt(r(2)));
+		const angle = turn + (r(3) - 0.5) * mixed(0.62, 1.3, backbone);
 		const way: Vector = [Math.cos(angle), 0, Math.sin(angle)];
 		const at: Vector = [
 			way[0] * out,
-			mixed(base, tall * 0.985, up) - out * 0.3 + (r(4) - 0.5) * 0.1,
+			mixed(base, tall * 0.985, up) - out * hang + (r(4) - 0.5) * 0.1,
 			way[2] * out,
 		];
-		const droop = -0.35 - 0.3 * r(5);
+		const droop = -hang - 0.05 - 0.3 * r(5);
 		const along = unit([way[0], droop, way[2]]);
 		const level = unit(cross([0, 1, 0], along));
 		const tilt = (r(6) - 0.5) * 2.2;
@@ -510,7 +599,7 @@ function spire(count: number, random: Random): Grown {
 			lift,
 			Math.sin(tilt),
 		);
-		const own2 = (0.7 + 0.5 * r(7)) * mixed(1, 0.62, up);
+		const own2 = (0.7 + 0.5 * r(7)) * mixed(1, 0.62, up) * mixed(1, BACKBONE.larger, backbone);
 		const normal = unit(add([0, 0.5, 0], way));
 		const light = mixed(0.38, 1.1, out / (limit * own)) * mixed(0.8, 1.1, up);
 		sprays.push({
@@ -552,7 +641,7 @@ function spire(count: number, random: Random): Grown {
 	for (let k = 0; k < seen * WHORL; k++) {
 		const [whorl, bough] = [Math.floor(k / WHORL), k % WHORL];
 		const up = (whorl + 0.5) / WHORLS;
-		const { limit, turn, own } = whorled(whorl, bough, up, random);
+		const { limit, turn, own } = whorled(shape, whorl, bough, up, random);
 		const out = limit * own * 0.86;
 		const [x, z] = [Math.cos(turn), Math.sin(turn)];
 		const y = mixed(base, tall * 0.985, up);
@@ -560,7 +649,7 @@ function spire(count: number, random: Random): Grown {
 		const at = (share: number): Vector => [
 			mixed(from[0], x * out, share),
 			// It droops with its own weight, and its end turns up to the light.
-			y - out * (0.44 * share - 0.16 * share * share),
+			y - out * hang * (1.47 * share - 0.53 * share * share),
 			mixed(from[2], z * out, share),
 		];
 		const low = whorl < 4;
@@ -658,6 +747,8 @@ class Mesh {
 		rank: number,
 		layer: number,
 		moves: readonly [foot: number, top: number],
+		/** How far all of it is moved from there, in half-widths of a spray. */
+		[east, above, south]: Vector = [0, 0, 0],
 	) {
 		const first = this.count;
 		for (const [u, v] of [
@@ -667,7 +758,8 @@ class Mesh {
 			[1, 1],
 		] as const) {
 			this.centres.push(...middle);
-			this.corners.push(...add([across[0] * u, across[1] * u, across[2] * u], along, v), rank);
+			const from: Vector = [across[0] * u + east, across[1] * u + above, across[2] * u + south];
+			this.corners.push(...add(from, along, v), rank);
 			this.normals.push(...normal, light);
 			this.uvs.push((u + 1) / 2, (v + 1) / 2, layer, v < 0 ? moves[0] : moves[1]);
 		}
@@ -680,6 +772,8 @@ class Mesh {
 
 /** Sprays of ivy around a trunk, which only trees that have ivy show. */
 const IVY_SPRAYS = 44;
+/** How far the middle of one is from the bark at most, in half-widths of a spray. */
+const IVY_OUT = 0.95;
 /** How high they go, as a share of the tree's height: `ivyOf` never goes higher. */
 const IVY_TOP = 0.56;
 
@@ -687,7 +781,9 @@ const IVY_TOP = 0.56;
 export function growTree(form: TreeForm, variant: number, count: number): Grown {
 	const seed = 300 + TREE_FORMS.indexOf(form) * 2 + variant;
 	const random: Random = (k, n) => scatter(k, n, seed);
-	return form === "conifer" ? spire(count, random) : leafy(form, count, random);
+	return form === "conifer" || form === "larch"
+		? spire(form, count, random)
+		: leafy(form, count, random);
 }
 
 /**
@@ -702,7 +798,8 @@ export function buildTreeModel(form: TreeForm, variant: number, count: number): 
 
 	// Fitted so that the crown is as wide and as high as the record says, near enough.
 	const across = sprays.map(({ at }) => Math.hypot(at[0], at[2])).sort((a, b) => a - b);
-	const widest = across[Math.floor(across.length * 0.97)]! + (form === "conifer" ? 0 : 0.06);
+	const spiky = form === "conifer" || form === "larch";
+	const widest = across[Math.floor(across.length * 0.97)]! + (spiky ? 0 : 0.06);
 	const highest = Math.max(
 		...boughs.flatMap(({ path }) => path.map(([, y]) => y)),
 		...sprays.map(
@@ -730,16 +827,25 @@ export function buildTreeModel(form: TreeForm, variant: number, count: number): 
 			const angle = k * 2.399963 + random(k, 1);
 			const out: Vector = [Math.cos(angle), 0, Math.sin(angle)];
 			// Against the trunk, or standing out from it a little, so that its outline is leafy.
-			const face = unit(add(out, unit([random(k, 2) - 0.5, 0.3, random(k, 3) - 0.5]), 0.8));
+			const face = unit(add(out, unit([random(k, 2) - 0.5, 0.3, random(k, 3) - 0.5]), 1.25));
 			const side = unit(cross([0, 1, 0], face));
 			const up = cross(face, side);
-			const own = mixed(0.75, 1.3, random(k, 4));
+			const own = mixed(0.6, 1.3, random(k, 4));
 			const scaled = (way: Vector): Vector => [way[0] * own, way[1] * own, way[2] * own];
 			const light = mixed(0.75, 1.1, random(k, 5));
 			const leaves = { across: scaled(side), along: scaled(up), normal: out, light };
 			// Half are there in the meshes for further away too, but few conifers have any.
-			const rank = k % 2 === 0 && form !== "conifer" ? 0.02 : 0.14 + 0.24 * random(k, 6);
-			mesh.spray(fit(at), leaves, rank, IVY_SPRAY_LAYER, [radius, radius]);
+			const rank = k % 2 === 0 && !spiky ? 0.02 : 0.14 + 0.24 * random(k, 6);
+			// Some lie against the bark, and others are shoots that stand well out from it.
+			const stands = IVY_OUT * random(k, 7) ** 1.4;
+			mesh.spray(
+				fit(at),
+				leaves,
+				rank,
+				IVY_SPRAY_LAYER,
+				[radius, radius],
+				[out[0] * stands, -0.3 * stands, out[2] * stands],
+			);
 		}
 	}
 	const index: number[] = [];

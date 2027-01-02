@@ -6,6 +6,7 @@ import { buildCanopy, LITTER, underCanopy } from "../src/streaming/canopy.ts";
 import {
 	blossomOf,
 	buildTreeLayout,
+	clumpOf,
 	MODEL_COUNT,
 	TREE_FORMS,
 	TREE_MODELS,
@@ -26,7 +27,7 @@ import {
 	SPRAYS,
 	spraySize,
 } from "../src/streaming/tree-levels.ts";
-import { GENUS_LOOKS } from "../src/streaming/tree-kinds.ts";
+import { CONIFERS, GENUS_LOOKS } from "../src/streaming/tree-kinds.ts";
 import { BARK_NAMES, BARKS, barkOf, ivyOf } from "../src/streaming/tree-barks.ts";
 import {
 	BARK_LAYER,
@@ -38,6 +39,7 @@ import {
 } from "../src/streaming/tree-models.ts";
 import { buildLeafTextures, LEAF_LAYERS } from "../src/streaming/tree-textures.ts";
 import { TreeSelection } from "../src/streaming/tree-selection.ts";
+import { cutBack, type RoadPiece, roadPieces, standClear } from "../src/streaming/roadside.ts";
 import { scatter } from "../src/streaming/scatter.ts";
 
 const [UNKNOWN, BROADLEAVED, CONIFER, MIXED] = [0, 1, 2, 3];
@@ -218,8 +220,107 @@ describe("buildTreeLayout", () => {
 		for (let k = 0; k < others.count; k++) expect(others.looks[k * 4 + 3]).toBe(0);
 	});
 
+	it("draws a low crown that is too wide for one tree as several bushes inside its outline", () => {
+		const random = (salt: number) => scatter(7, 9, salt);
+		for (const [height, crown] of [
+			[3, 8],
+			[5, 7.5],
+			[6.5, 7.9],
+		] as const) {
+			const bushes = clumpOf(height, crown, random)!;
+			expect(bushes.length).toBeGreaterThanOrEqual(3);
+			expect(Math.max(...bushes.map((bush) => bush.height))).toBe(height);
+			const reaches = bushes.map(({ east, north, crown: own }) => Math.hypot(east, north) + own);
+			expect(Math.max(...reaches)).toBeCloseTo(crown, 5);
+			// Most of the circle that was measured is under one or another.
+			let [under, all] = [0, 0];
+			for (let x = -crown; x <= crown; x += 0.25) {
+				for (let y = -crown; y <= crown; y += 0.25) {
+					if (Math.hypot(x, y) > crown) continue;
+					all++;
+					if (bushes.some((each) => Math.hypot(x - each.east, y - each.north) < each.crown)) {
+						under++;
+					}
+				}
+			}
+			expect(under / all).toBeGreaterThan(0.7);
+		}
+		expect(clumpOf(18, 7, random)).toBeUndefined();
+		expect(clumpOf(4, 3, random)).toBeUndefined();
+		expect(clumpOf(9, 12, random)).toBeUndefined();
+		const wide = chunkOf([
+			[50, 50, 4, 8, UNKNOWN],
+			[80, 50, 4, 8, CONIFER],
+			[20, 50, 15, 5, UNKNOWN],
+		]);
+		const { count, shapes, feet } = buildTreeLayout({ trees: wide, east: 0, north: 0 })!;
+		const forms = Array.from(
+			{ length: count },
+			(_, k) => TREE_MODELS[Math.floor(shapes[k * 4 + 3]!)],
+		);
+		expect(forms.slice(-2)).toEqual(["conifer", "broad"]);
+		expect(new Set(forms.slice(0, -2))).toEqual(new Set(["thorn"]));
+		expect(new Set(forms.slice(0, -2).map((_, k) => feet[k * 4])).size).toBe(count - 2);
+	});
+
 	it("gives nothing for an empty chunk", () => {
 		expect(buildTreeLayout({ trees: new TreeChunk(0), east: 0, north: 0 })).toBeUndefined();
+	});
+});
+
+describe("trees beside a road", () => {
+	/** From west to east along 50 m north, 7 m wide. */
+	const way = (more: object = {}) =>
+		({
+			class: "way.road.major",
+			line: [
+				[0, 5_000, 0],
+				[10_000, 5_000, 0],
+			],
+			width: 700,
+			sidewalk: "left",
+			ground: "tarmac",
+			speedLimit: null,
+			highway: "primary",
+			tunnel: false,
+			...more,
+		}) as never;
+	const roads = roadPieces([way()]);
+
+	it("stand clear of it, and of a pavement where there is one", () => {
+		// The pavement is to the north, 1.7 m wide.
+		expect(standClear(roads, 40, 54)).toEqual([40, expect.closeTo(50 + 3.5 + 1.7 + 0.5, 6)]);
+		expect(standClear(roads, 40, 46)).toEqual([40, expect.closeTo(50 - 3.5 - 0.5, 6)]);
+		for (const north of [57, 43]) expect(standClear(roads, 40, north)).toEqual([40, north]);
+		// In the middle of it is too far to move.
+		expect(standClear(roads, 40, 50.5)).toEqual([40, 50.5]);
+		// Only roads do this, and not those in a tunnel.
+		expect(roadPieces([way({ class: "way.path" }), way({ tunnel: true })])).toEqual([]);
+	});
+
+	it("are cut back to let lorries by, high up if they are tall and at the edge if not", () => {
+		const over = (height: number, crown: number, pieces: RoadPiece[] = roads) =>
+			cutBack(pieces, 40, 55.5, height, crown);
+		expect(over(16, 6)).toEqual({ crown: 6, lowest: 5.2 });
+		expect(over(8, 6).lowest).toBeCloseTo(4.64, 6);
+		expect(over(5, 4)).toEqual({ crown: expect.closeTo(2.2, 6), lowest: 0 });
+		expect(over(16, 1.5)).toEqual({ crown: 1.5, lowest: 0 });
+		expect(over(16, 6, roadPieces([way({ class: "way.road.service" })])).lowest).toBe(0);
+	});
+
+	it("reach the layout, and nothing else about a tree changes", () => {
+		const rows = [
+			[40, 54, 16, 6, UNKNOWN],
+			[40, 80, 16, 6, UNKNOWN],
+		];
+		const input = { trees: chunkOf(rows), east: 0, north: 0 };
+		const [before, after] = [buildTreeLayout(input)!, buildTreeLayout({ ...input, roads })!];
+		expect(after.feet[2]).toBeCloseTo(-55.7, 4);
+		expect(after.shapes[2]).toBeCloseTo(5.2, 4);
+		expect(after.shapes[3]).toBe(before.shapes[3]);
+		expect([...after.looks]).toEqual([...before.looks]);
+		expect([...after.feet.subarray(4)]).toEqual([...before.feet.subarray(4)]);
+		expect([...after.shapes.subarray(4)]).toEqual([...before.shapes.subarray(4)]);
 	});
 });
 
@@ -289,8 +390,8 @@ describe("kinds of tree", () => {
 				["oak", "broad"],
 				["ash", "tall"],
 				["maple", "tall"],
-				["larch", "conifer"],
-				["pine", "conifer"],
+				["larch", "larch"],
+				["pine", "pine"],
 				["spruce", "conifer"],
 				["hawthorn", "thorn"],
 				["blackthorn", "thorn"],
@@ -567,6 +668,51 @@ describe("models", () => {
 		}
 	});
 
+	it("have boughs without a sharp bend, which swell where they leave the trunk", () => {
+		for (const form of TREE_FORMS) {
+			for (const variant of [0, 1]) {
+				for (const { path, radii, parent, sides } of growTree(form, variant, 400).boughs) {
+					for (let n = 2; n < path.length; n++) {
+						const [a, b] = [path[n - 2]!, path[n - 1]!];
+						const [u, v] = [a, b].map((from, k) =>
+							path[n - 1 + k]!.map((value, axis) => value - from[axis]!),
+						);
+						const cosine =
+							u!.reduce((sum, value, axis) => sum + value * v![axis]!, 0) /
+							(Math.hypot(...u!) * Math.hypot(...v!));
+						expect(cosine).toBeGreaterThan(Math.cos((50 * Math.PI) / 180));
+					}
+					if (parent === 0 && sides > 3) expect(radii[0]! / radii[3]!).toBeGreaterThan(1.05);
+				}
+			}
+		}
+	});
+
+	it("give a thorn many stems out of the ground and leaves down to it, and a pine a bare trunk", () => {
+		const lowest = (form: "thorn" | "pine") => {
+			const { sprays, boughs } = growTree(form, 0, SPRAYS);
+			const heights = sprays.map(({ at }) => at[1] / FOLIAGE[form].proportion);
+			const stems = boughs.filter(({ parent, path }) => parent === undefined && path[0]![1] < 0);
+			return { leaf: heights.toSorted((a, b) => a - b)[SPRAYS * 0.03]!, stems: stems.length };
+		};
+		expect(lowest("thorn").stems).toBeGreaterThanOrEqual(5);
+		expect(lowest("thorn").leaf).toBeLessThan(0.12);
+		expect(lowest("pine").stems).toBe(1);
+		expect(lowest("pine").leaf).toBeGreaterThan(0.25);
+	});
+
+	it("keep a conifer whole when few of its sprays are left", () => {
+		/** Share of the bands up its crown that have something on both sides of the trunk. */
+		const { sprays } = growTree("conifer", 0, SPRAYS);
+		const left = sprays.slice(0, SPRAYS * 0.1);
+		const bands = Array.from({ length: 16 }, () => [0, 0]);
+		for (const { at } of left) {
+			const up = at[1] / FOLIAGE.conifer.proportion;
+			bands[Math.min(15, Math.max(0, Math.floor(up * 16)))]![at[0] < 0 ? 0 : 1]!++;
+		}
+		expect(bands.slice(3, 14).every(([a, b]) => a! > 0 && b! > 0)).toBe(true);
+	});
+
 	it("come with cards that have something in every picture and nothing at the sides", async () => {
 		const kit = { sprays: 300, leafSize: 64, cell: 32 };
 		const { cards, models } = await new InlineJobRunner().run("tree-kit", kit);
@@ -602,7 +748,7 @@ describe("bark", () => {
 		// Every genus that has leaves of its own has a bark that suits its form.
 		for (const [genus, { form }] of Object.entries(GENUS_LOOKS)) {
 			const own = barkOf("broad", { ...sure, genus });
-			if (form === "conifer") expect(["pine", "spruce", "larch"]).toContain(own);
+			if (form && CONIFERS.includes(form)) expect(["pine", "spruce", "larch"]).toContain(own);
 			if (form === "thorn") expect(own).toBe("thorn");
 		}
 	});

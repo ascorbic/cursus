@@ -28,7 +28,7 @@ function colour(css: string) {
 const WALL = colour("#8b8273");
 const STONE = colour("#7e7c76");
 const SARSEN = colour("#86837a");
-const BLUESTONE = colour("#4e5659");
+const BLUESTONE = colour("#6c7572");
 const SANDSTONE = colour("#737c6c");
 const TRUNK = colour("#6b5b49");
 const LEAVES = colour("#4e6334");

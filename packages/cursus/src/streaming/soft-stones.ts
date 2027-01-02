@@ -37,6 +37,14 @@ const SPACING: Record<StoneForm, { along: number; up: number; least: number }> =
 const CORNER = Math.cos((25 * Math.PI) / 180);
 /** Centimetres by which a lintel can miss the top of a stone and still be on it. */
 const RESTING = 2;
+/** How much rounder than sarsens bluestones are: most were never dressed, and they are weathered like cobbles. */
+const COBBLE = { corner: 1.75, edge: 2.6, rough: 1.7, top: 1.6 } as const;
+/**
+ * A stone that stands or lies on the ground spreads a little at its foot, where turf has grown
+ * up around what is broken and packed there: how far out, as a share of its width, and how
+ * many metres up.
+ */
+const FOOT = { out: 0.05, up: 0.28 } as const;
 /** What a held-up stone has for its height above the ground, which is far enough not to matter. */
 const HELD_UP = 9;
 
@@ -192,18 +200,25 @@ function addStone(into: Builder, block: BlockRecord, form: StoneForm, carries: b
 	const width = Math.min(1.7, thickness);
 	// Lintels were dressed square, and the rest is rougher.
 	const dressed = raised ? 0.5 : 1;
-	const radius = (form === "fine" ? 0.2 : 0.12) * width * dressed;
-	const rough = 0.05 * width * dressed;
+	const cobble = block.material === "bluestone" && !raised;
+	const radius = (form === "fine" ? 0.2 : 0.12) * width * dressed * (cobble ? COBBLE.corner : 1);
+	const rough = 0.05 * width * dressed * (cobble ? COBBLE.rough : 1);
 	/** How far the middle of its faces stands out from a straight line between foot and top. */
 	const belly = raised ? 0 : Math.min(0.03 * width, height * 0.03);
-	const uneven = carries || raised ? 0 : Math.min(0.11 * Math.min(1, width), height * 0.15);
+	const uneven =
+		carries || raised
+			? 0
+			: Math.min(0.11 * Math.min(1, width) * (cobble ? COBBLE.top : 1), height * 0.15);
 	const seed = seedOf(block);
 
 	const ring = soften(foot, radius, form);
 	if (ring.length < 3) return;
 	const ways = outward(ring);
 	// The top's edge is worn round by as much as its outline can be drawn in by without crossing itself.
-	let edge = Math.min(0.12 * width * dressed, (height - bottom) * 0.35);
+	let edge = Math.min(
+		0.12 * width * dressed * (cobble ? COBBLE.edge : 1),
+		(height - bottom) * 0.35,
+	);
 	while (edge > 0.01 && crossesItself(ring, ways, edge)) edge *= 0.7;
 	const count = ring.length;
 	const points: Point[] = [];
@@ -243,6 +258,10 @@ function addStone(into: Builder, block: BlockRecord, form: StoneForm, carries: b
 	}
 	for (let k = 0; k <= mids; k++) {
 		levels.push({ share: k / mids, inset: 0, rise: raised && k === 0 ? edge : 0 });
+		// Where the spread of the foot has gone, for what is tall enough to have one.
+		if (!raised && k === 0 && form === "fine" && height / mids > FOOT.up * 1.5) {
+			levels.push({ share: FOOT.up / height, inset: 0, rise: 0 });
+		}
 	}
 	if (form === "fine") levels.push({ share: 1, inset: edge * 0.3, rise: edge * 0.7 });
 	levels.push({ share: 1, inset: edge * (form === "fine" ? 1 : 0.6), rise: edge });
@@ -259,7 +278,15 @@ function addStone(into: Builder, block: BlockRecord, form: StoneForm, carries: b
 			const bump =
 				noise(fromX / 0.9 + 9.1, fromNorth / 0.9 + 9.7, y / 0.9 + 9.3, seed) * 0.7 +
 				noise(fromX / 0.35 + 9.1, fromNorth / 0.35 + 9.7, y / 0.35 + 9.3, seed + 2) * 0.3;
-			const out = bump * rough + belly * Math.sin(Math.PI * Math.max(0, portion)) - inset;
+			// More in some places than others, and none where there is nothing above it to have spread.
+			const spread = raised || share < 0 ? 0 : Math.max(0, 1 - y / FOOT.up) ** 2;
+			const packed =
+				spread *
+				FOOT.out *
+				width *
+				Math.min(1, height / 0.8) *
+				(1 + 0.9 * noise(fromX / 0.28 + 4.3, fromNorth / 0.28 + 4.9, 0.5, seed + 3));
+			const out = bump * rough + packed + belly * Math.sin(Math.PI * Math.max(0, portion)) - inset;
 			const [wayX, wayNorth] = ways[k]!;
 			points.push(place([x + wayX * out, north + wayNorth * out], y));
 			// Up the face by the way that the surface goes, so that the texture is not drawn out

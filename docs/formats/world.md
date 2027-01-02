@@ -242,7 +242,7 @@ Besides the fields that every record has, with a `class` of `barrier.hedge`, `ba
 
 **Compatibility.** A client from before barriers were added ignores the list. It shows nothing of them, and a player walks through where they are.
 
-How the client in this repository treats them: hedges and walls stop a player. Fences do not, as they can be climbed, and where the gates are is often not known.
+How the client in this repository treats them: hedges and walls stop a player. Fences do not, as they can be climbed, and where the gates are is often not known. Gates are not in the data. The client draws one in each gap of `3.6` m between parts of a hedge or fence that follow on, which is what the pipeline leaves for a mapped gate. It draws low hedges with `heightSource` `measured` up to `0.7` m higher than `heights` says, because lidar flown before there are leaves comes out low.
 
 ### Redirect table
 

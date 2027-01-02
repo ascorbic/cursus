@@ -18,7 +18,7 @@ interface Found extends RoadWay {
  * what they are made of has only their classes: its roads are taken to be
  * sealed, which the classes of the ground then have to bear out.
  */
-function madeOf({ ground, class: kind }: WayRecord): "good" | "worn" | undefined {
+export function madeOf({ ground, class: kind }: WayRecord): "good" | "worn" | undefined {
 	if (ground === "tarmac") return "good";
 	if (ground === "worn_tarmac") return "worn";
 	if (ground !== null) return undefined;

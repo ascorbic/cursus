@@ -43,13 +43,7 @@ import {
 	vec3,
 	vec4,
 } from "three/tsl";
-import {
-	MODEL_BASE,
-	MODEL_COUNT,
-	modelsOf,
-	TREE_FORMS,
-	type TreeForm,
-} from "../streaming/tree-forms.ts";
+import { MODEL_BASE, MODEL_COUNT, TREE_MODELS } from "../streaming/tree-forms.ts";
 import {
 	CARD_FADE,
 	FOLIAGE,
@@ -63,6 +57,17 @@ import { CARD, CARD_ANGLES } from "../streaming/tree-textures.ts";
 import { FoliageMaterial } from "./foliage-light.ts";
 import { gustAt } from "./wind.ts";
 
+/**
+ * How unlike each other cards are far off, as shares of a crown's width, but for
+ * `lean`, which is of the height, and `tone`, which is of its light: how much wider or
+ * narrower, how much wider they all are, how far over the top is, how uneven the outline,
+ * and how much lighter or darker.
+ */
+const CARD_VARIES = { width: 0.56, overlap: 0.14, lean: 0.18, bulge: 0.18, tone: 0.34 } as const;
+
+/** Share of the way from one picture's angle to the next's over which a card changes. */
+const CHANGING = 0.25;
+
 /** What all the trees' materials read, which changes from frame to frame or with the tier. */
 export interface TreeUniforms {
 	/** Lattice position of the scene's origin. */
@@ -72,6 +77,8 @@ export interface TreeUniforms {
 	most: Node<"float">;
 	/** Metres beyond which a tree is a card. */
 	reach: Node<"float">;
+	/** How much of every tree there is, from 0 to 1, as they first appear. */
+	shown: Node<"float">;
 	/** Where the viewer is in the scene, whatever is being drawn. */
 	viewer: Node<"vec3">;
 }
@@ -119,13 +126,14 @@ const own = shape.w.fract();
 const second = fract(own.mul(37));
 const third = fract(own.mul(911));
 
-/** One of some values, by the tree's form. */
-function byForm(values: Readonly<Record<TreeForm, Node<"vec3">>>): Node<"vec3"> {
-	return TREE_FORMS.slice(0, -1).reduceRight<Node<"vec3">>((rest, form) => {
-		const { first, count } = modelsOf(form);
-		return select(model.lessThan(first + count - 0.5), values[form], rest);
-	}, values[TREE_FORMS.at(-1)!]);
-}
+/** Proportion, size of a spray and cover of each model, as `FOLIAGE` has them. */
+const FOLIAGE_OF = uniformArray<"vec4">(
+	TREE_MODELS.map((form) => {
+		const { proportion, spray, cover } = FOLIAGE[form];
+		return new Vector4(proportion, spray, cover, 0);
+	}),
+	"vec4",
+);
 
 /**
  * How much of a place on a thorn is in flower, if `amount` of it is: some parts
@@ -238,17 +246,7 @@ function treeShape({ origin, full, most, viewer }: TreeUniforms) {
 	const root = modelWorldMatrix.mul(vec4(foot.xyz, 1)).xyz;
 	const distance = root.distance(viewer);
 	// As `foliageOf` has it.
-	const numbers = (form: TreeForm) => {
-		const { proportion, spray, cover } = FOLIAGE[form];
-		return vec3(proportion, spray, cover);
-	};
-	const foliage = byForm({
-		broad: numbers("broad"),
-		tall: numbers("tall"),
-		conifer: numbers("conifer"),
-		open: numbers("open"),
-		thorn: numbers("thorn"),
-	});
+	const foliage = FOLIAGE_OF.element(int(model)) as unknown as Node<"vec4">;
 	const scale = radius
 		.mul(radius)
 		.mul(height)
@@ -348,7 +346,7 @@ export function createTreeMeshMaterial(
 	leaves: DataArrayTexture,
 	uniforms: TreeUniforms,
 ): MeshLambertNodeMaterial {
-	const { reach } = uniforms;
+	const { reach, shown } = uniforms;
 	const shaped = treeShape(uniforms);
 	const { facing, place, centre, isWood, isIvy, distance, scale, up, outward } = shaped;
 	const material = createMaterial();
@@ -399,7 +397,7 @@ export function createTreeMeshMaterial(
 			.depth(layer)
 			.grad(steps[0].mul(scale), steps[1].mul(scale)) as unknown as Node<"vec4">;
 	material.colorNode = Fn(() => {
-		Discard(pixelNoise.greaterThanEqual(grown.x));
+		Discard(pixelNoise.greaterThanEqual(grown.x.mul(shown)));
 		const colour = treeColour(seen.xyz, leaf.xyz, leaf.w, bark.xyz).toVar();
 		If(isBark, () => {
 			// Patches that are larger than the texture, so that it is not seen to repeat.
@@ -445,7 +443,11 @@ const rootOf = () => modelWorldMatrix.mul(vec4(foot.xyz, 1)).xyz;
  * its picture a pixel is. `chance` is from 0 to 1, and picks between the two pictures
  * from nearest the angle that it is seen from.
  */
-function cardShape(origin: Node<"vec2">, facingTo: Node<"vec3">, chance: Node<"float">) {
+function cardShape(
+	{ origin, reach, viewer }: TreeUniforms,
+	facingTo: Node<"vec3">,
+	chance: Node<"float">,
+) {
 	const height = foot.w;
 	const radius = shape.x;
 	const towards = facingTo.toVar();
@@ -464,17 +466,31 @@ function cardShape(origin: Node<"vec2">, facingTo: Node<"vec3">, chance: Node<"f
 	const along = mix(low, high, corner.y);
 	const gust = gustAt(rootOf(), origin, second.mul(1.5));
 	const bend = corner.y.mul(corner.y).mul(height).mul(gust.mul(0.011).add(0.006));
-	const wide = third.sub(0.5).mul(0.12).add(1);
+	// Far off a row of trees would be a string of beads, if each were not more or less unlike
+	// the next, and did not run into it. Nearer, it has to match the mesh that it takes over from.
+	const far = smoothstep(reach, reach.mul(2.5), rootOf().distance(viewer));
+	const wide = third
+		.sub(0.5)
+		.mul(mix(float(0.16), CARD_VARIES.width, far))
+		.add(far.mul(CARD_VARIES.overlap))
+		.add(1);
+	const lean = second
+		.sub(0.5)
+		.mul(mix(float(0.06), CARD_VARIES.lean, far))
+		.mul(corner.y)
+		.mul(corner.y)
+		.mul(height);
 
 	const offset = right
-		.mul(corner.x.mul(CARD.wide).mul(radius).mul(wide))
+		.mul(corner.x.mul(CARD.wide).mul(radius).mul(wide).add(lean))
 		.add(upward.mul(along))
 		.add(vec3(bend, 0, bend.mul(0.5)));
 	/** How far to bring it forward, as its foot would otherwise be underground when seen from above. */
 	const forward = sine.mul(radius).mul(CARD.wide);
 
 	const flip = select(second.greaterThan(0.5), float(1), float(-1));
-	// Each tree changes from one picture to the next at angles of its own, and pixel by pixel.
+	// Each tree changes from one picture to the next at an angle of its own, and pixel by pixel.
+	// It does so quickly, as two pictures at once look like hatching.
 	const degrees = angle.mul(180 / Math.PI);
 	const picture = CARD_ANGLES.slice(1).reduce<Node<"float">>(
 		(sum, to, k) =>
@@ -482,12 +498,15 @@ function cardShape(origin: Node<"vec2">, facingTo: Node<"vec3">, chance: Node<"f
 				degrees
 					.sub(CARD_ANGLES[k]!)
 					.div(to - CARD_ANGLES[k]!)
+					.sub(third.mul(0.5).add(0.15))
+					.div(CHANGING)
 					.clamp(),
 			),
 		float(0),
 	);
 	// Together, as there can be only so many values from a corner to a pixel.
 	const which = varying(vec3(corner.x.mul(flip).mul(0.5).add(0.5), model, picture));
+	const warp = varying(vec3(own.mul(40), third.mul(29), far.mul(0.75).add(0.25)));
 	const [across, column, wanted] = [which.x, which.y, which.z];
 	// The height that a pixel is at, and how much of the picture's height is the tree's.
 	const span = varying(
@@ -512,7 +531,14 @@ function cardShape(origin: Node<"vec2">, facingTo: Node<"vec3">, chance: Node<"f
 				.add(MODEL_BASE),
 		);
 		const fitted = select(rise.greaterThan(0).and(rise.lessThan(1)), model, rise);
-		return vec2(across, fitted.mul(whole).add(foots)).clamp(0.004, 0.996);
+		// Its outline bulges in places of its own, more towards the top.
+		const bulge = sin(rise.mul(8).add(warp.x))
+			.add(sin(rise.mul(17).add(warp.y)).mul(0.5))
+			.mul(CARD_VARIES.bulge)
+			.mul(warp.z)
+			.mul(rise.clamp());
+		const bulged = across.sub(0.5).mul(bulge.add(1)).add(0.5);
+		return vec2(bulged, fitted.mul(whole).add(foots)).clamp(0.004, 0.996);
 	})().toVar();
 	const cells = vec2(MODEL_COUNT, CARD_ANGLES.length);
 	const row = wanted
@@ -525,21 +551,22 @@ function cardShape(origin: Node<"vec2">, facingTo: Node<"vec3">, chance: Node<"f
 			dFdx(local).div(cells),
 			dFdy(local).div(cells),
 		) as unknown as Node<"vec4">;
-	return { offset, forward, facing, right, upward, flip, across, rise, sample };
+	return { offset, forward, facing, right, upward, flip, across, rise, sample, far };
 }
 
 /** Material for the cards that stand in for trees further away, for what `buildTreeCards` makes. */
 export function createTreeCardMaterial(
 	looks: DataTexture,
 	normals: DataTexture,
-	{ origin, reach, viewer }: TreeUniforms,
+	uniforms: TreeUniforms,
 ): MeshLambertNodeMaterial {
+	const { reach, viewer, shown } = uniforms;
 	const [height, radius] = [foot.w, shape.x];
 	const root = rootOf();
 	const mesh = meshShare(root.distance(viewer), reach);
 	const chance = fract(pixelNoise.mul(7.13).add(0.31));
-	const card = cardShape(origin, viewer.sub(root.add(vec3(0, height.mul(0.5), 0))), chance);
-	const { facing, right, upward, flip, across, rise, sample } = card;
+	const card = cardShape(uniforms, viewer.sub(root.add(vec3(0, height.mul(0.5), 0))), chance);
+	const { facing, right, upward, flip, across, rise, sample, far } = card;
 
 	const material = createMaterial();
 	material.positionNode = foot.xyz.add(
@@ -548,12 +575,13 @@ export function createTreeCardMaterial(
 			.mul(select(mesh.greaterThanEqual(1), float(0), float(1))),
 	);
 	// Together, as there can be only so many values from a corner to a pixel.
-	const tint = varying(vec4(leafColour(look.xyz), look.w));
+	const tone = fract(own.mul(173)).sub(0.5).mul(CARD_VARIES.tone).mul(far).add(1);
+	const tint = varying(vec4(leafColour(look.xyz).mul(tone), look.w));
 	const bark = varying(vec4(barkAt(float(0.2)), wood.y));
 	const size = varying(vec2(mesh, radius));
 	const seen = sample(looks);
 	material.colorNode = Fn(() => {
-		Discard(pixelNoise.lessThan(size.x));
+		Discard(pixelNoise.lessThan(size.x).or(pixelNoise.greaterThanEqual(shown)));
 		const at = vec3(across.sub(0.5).mul(2 * CARD.wide), rise.clamp(), 0);
 		const climbed = ivied(bark.w, rise, pixelNoise.sub(0.5).mul(0.05));
 		const covered = mix(bark.xyz, IVY, climbed);
@@ -591,18 +619,20 @@ export function createTreeMeshCaster(
 	const { position, place } = treeShape(uniforms);
 	const at = varying(place.xyz);
 	const seen = texture(leaves, at.xy).depth(int(at.z.add(0.5))) as unknown as Node<"vec4">;
-	return createCaster(position, isBarkLayer(at.z).or(seen.w.greaterThan(0.4)));
+	const solid = isBarkLayer(at.z).or(seen.w.greaterThan(0.4));
+	return createCaster(position, solid.and(uniforms.shown.greaterThan(0.5)));
 }
 
 /** For the shadows of trees further away: cards that face the sun. `sun` is the way to it. */
 export function createTreeCardCaster(
 	looks: DataTexture,
-	{ origin }: TreeUniforms,
+	uniforms: TreeUniforms,
 	sun: Node<"vec3">,
 ): NodeMaterial {
-	const card = cardShape(origin, sun, second);
+	const card = cardShape(uniforms, sun, second);
 	// How near it is to the sun makes no difference to where its shadow falls, but leaves that are
 	// nearer than it are lit.
 	const position = foot.xyz.add(card.offset).sub(sun.mul(shape.x.mul(0.25)));
-	return createCaster(position, card.sample(looks).w.greaterThan(0.35));
+	const solid = card.sample(looks).w.greaterThan(0.35);
+	return createCaster(position, solid.and(uniforms.shown.greaterThan(0.5)));
 }

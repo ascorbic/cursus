@@ -35,6 +35,8 @@ export const FOLIAGE: Readonly<Record<TreeForm, Foliage>> = {
 	conifer: { proportion: 3, spray: 0.42, cover: 88 },
 	open: { proportion: 1.6, spray: 0.36, cover: 50 },
 	thorn: { proportion: 1.5, spray: 0.26, cover: 54 },
+	pine: { proportion: 3.4, spray: 0.35, cover: 42 },
+	larch: { proportion: 3.4, spray: 0.36, cover: 62 },
 };
 
 /**

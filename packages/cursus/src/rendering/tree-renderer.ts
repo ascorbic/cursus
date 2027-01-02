@@ -23,7 +23,8 @@ import { uniform } from "three/tsl";
 import type { ChunkLayer, LayerChunk } from "../streaming/chunk-layer.ts";
 import { FrameBudget } from "../streaming/frame-budget.ts";
 import type { JobRunner } from "../streaming/job-runner.ts";
-import type { TreeChunkData } from "../streaming/jobs.ts";
+import type { TreeChunkData, VectorChunkData } from "../streaming/jobs.ts";
+import { roadPieces } from "../streaming/roadside.ts";
 import type { TreeLayout } from "../streaming/tree-forms.ts";
 import { MESH_SHARES, SPRAYS } from "../streaming/tree-levels.ts";
 import { type PlacedTrees, type TreeBatch, TreeSelection } from "../streaming/tree-selection.ts";
@@ -55,6 +56,9 @@ export interface TreeStats {
 /** Sizes of the models and textures, which are the same for every tier. */
 const KIT = { sprays: SPRAYS, leafSize: 256, cell: 128 } as const;
 
+/** Seconds over which trees appear, once there is something to draw them with. */
+const APPEARING = 1.5;
+
 interface Cards {
 	placed: PlacedTrees;
 	mesh: Mesh<BufferGeometry, NodeMaterial>;
@@ -79,12 +83,14 @@ const CASTING = { full: 9, most: 0.4 } as const;
 const SHARED = ["position", "treeCorner", "treeNormal", "treePlace"] as const;
 
 /**
- * Draws trees with leaves and boughs near the viewer, and as cards further away.
- * It takes the place of the plain trees of a `FeatureRenderer` once it is `ready`.
+ * Draws trees with leaves and boughs near the viewer, and as cards further away,
+ * in place of the plain trees of a `FeatureRenderer`. Until it is `ready` there are
+ * none, and then they all fade in. If it has `failed`, the plain ones are all there are.
  */
 export class TreeRenderer {
 	readonly object = new Group();
 	readonly #trees: ChunkLayer<TreeChunkData>;
+	readonly #vectors: ChunkLayer<VectorChunkData>;
 	readonly #jobs: JobRunner;
 	readonly #terrain: TerrainRenderer;
 	readonly #layouts = new Map<LayerChunk<TreeChunkData>, { layout?: TreeLayout | undefined }>();
@@ -98,6 +104,7 @@ export class TreeRenderer {
 	readonly #full = uniform(1);
 	readonly #most = uniform(1);
 	readonly #reach = uniform(1);
+	readonly #shown = uniform(0);
 	readonly #frustum = new Frustum();
 	readonly #matrix = new Matrix4();
 	readonly #sphere = new Sphere();
@@ -133,6 +140,8 @@ export class TreeRenderer {
 
 	constructor(options: {
 		trees: ChunkLayer<TreeChunkData>;
+		/** Whose roads the trees stand beside. */
+		vectors: ChunkLayer<VectorChunkData>;
 		jobs: JobRunner;
 		terrain: TerrainRenderer;
 		tier: DetailTier["trees"];
@@ -140,6 +149,7 @@ export class TreeRenderer {
 	}) {
 		this.#light = options.light;
 		this.#trees = options.trees;
+		this.#vectors = options.vectors;
 		this.#jobs = options.jobs;
 		this.#terrain = options.terrain;
 		this.#tier = options.tier;
@@ -162,6 +172,11 @@ export class TreeRenderer {
 		return this.#ready;
 	}
 
+	/** Whether the models could not be made, so that nothing will ever be drawn. */
+	get failed(): boolean {
+		return this.#failed;
+	}
+
 	/** Pictures of sprays of leaves, for hedges to share, once they have been made. */
 	get leaves(): DataArrayTexture | undefined {
 		return this.#made?.leaves;
@@ -170,7 +185,7 @@ export class TreeRenderer {
 	/** Chunks that have yet to be laid out or sent to the GPU, and the models until they are made. */
 	get waiting(): number {
 		if (!this.#made) return this.#failed ? 0 : 1;
-		let waiting = 0;
+		let waiting = [...this.#trees.loaded].filter((chunk) => !this.#layouts.has(chunk)).length;
 		for (const [chunk, entry] of this.#layouts) {
 			if (!("layout" in entry) || (entry.layout && !this.#cards.has(chunk))) waiting++;
 		}
@@ -225,8 +240,10 @@ export class TreeRenderer {
 		}
 		if (!this.#ready) {
 			const laidOut = [...this.#layouts.values()].every((each) => "layout" in each);
-			this.#ready = laidOut && !waiting && this.#layouts.size > 0;
+			const all = [...this.#trees.loaded].every((chunk) => this.#layouts.has(chunk));
+			this.#ready = all && laidOut && !waiting && this.#layouts.size > 0;
 		}
+		if (this.#ready) this.#shown.value = Math.min(1, this.#shown.value + seconds / APPEARING);
 		this.#select(eye, seconds, camera);
 	}
 
@@ -253,6 +270,15 @@ export class TreeRenderer {
 		const { chunkSize } = { chunkSize: this.#trees.grid.size };
 		for (const chunk of this.#trees.loaded) {
 			if (this.#layouts.has(chunk)) continue;
+			// The two layers have the same chunks, and the trees wait for the roads in theirs.
+			const { grid } = this.#trees;
+			const middle = [
+				grid.toEasting(chunk.x, chunkSize * 50),
+				grid.toNorthing(chunk.y, chunkSize * 50),
+			] as const;
+			if (!this.#vectors.settledAt(...middle)) continue;
+			const cell = this.#vectors.grid.chunkAt(...middle);
+			const ways = this.#vectors.chunk(cell.x, cell.y)?.data?.records.ways ?? [];
 			const entry: { layout?: TreeLayout | undefined } = {};
 			this.#layouts.set(chunk, entry);
 			const { count, east, north, ground, height, crown, type, kind } = chunk.data!.trees;
@@ -261,6 +287,7 @@ export class TreeRenderer {
 				kinds: chunk.data!.kinds,
 				east: Math.round(chunk.x * chunkSize * 100),
 				north: Math.round(chunk.y * chunkSize * 100),
+				roads: roadPieces(ways),
 			};
 			this.#jobs.run("tree-layout", input).then(
 				(layout) => (entry.layout = layout),
@@ -294,6 +321,7 @@ export class TreeRenderer {
 			full: this.#full,
 			most: this.#most,
 			reach: this.#reach,
+			shown: this.#shown,
 			viewer: this.#terrain.viewer,
 		};
 		const light = this.#light;

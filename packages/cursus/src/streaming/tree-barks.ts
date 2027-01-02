@@ -137,6 +137,8 @@ const BY_FORM: Readonly<Record<TreeForm, BarkName>> = {
 	open: "sycamore",
 	conifer: "spruce",
 	thorn: "thorn",
+	pine: "pine",
+	larch: "larch",
 };
 
 /** The bark of a tree's genus if the world says what that is, and otherwise of its form. */

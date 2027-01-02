@@ -108,6 +108,31 @@ function drawSpray(form: LeafPicture, picture: Picture): void {
 		shoot(0.5, 0.03, up, 0.88, 20);
 		return;
 	}
+	if (form === "pine") {
+		// Tufts of long needles at the ends of short twigs, which all point out and up.
+		const tufts = 15;
+		for (let k = 0; k < tufts; k++) {
+			const { x, y, angle } = place(k, 0.33);
+			const turn = angle * 0.35 + (Math.PI / 2) * 0.65 + (random(k, 2) - 0.5) * 1.2;
+			const length = between(0.12, 0.2, random(k, 3));
+			const light = between(0.34, 0.6, k / tufts);
+			picture.leaf(x, y, turn, length, 0.014, 0.42, "wood");
+			for (let n = 0; n < 64; n++) {
+				const r = (salt: number) => random(k * 100 + n, salt);
+				const t = between(0.25, 1, r(4));
+				const fan = (r(5) - 0.5) * between(2.9, 1.9, t);
+				const at = [x + Math.cos(turn) * length * t, y + Math.sin(turn) * length * t] as const;
+				picture.leaf(
+					...at,
+					turn + fan,
+					between(0.075, 0.125, r(6)),
+					0.011,
+					light + 0.2 * (r(7) - 0.5),
+				);
+			}
+		}
+		return;
+	}
 	if (form === "tall") {
 		for (let k = 0; k < 7; k++) {
 			const angle = (k / 7) * 2 * Math.PI + random(k, 8);
@@ -165,16 +190,22 @@ function drawSpray(form: LeafPicture, picture: Picture): void {
 			x: bunch.x + Math.cos(along) * off + (random(k, 5) - 0.5) * 0.05,
 			y: bunch.y + Math.sin(along) * off + (random(k, 6) - 0.5) * 0.05,
 		};
-		const radius = between(0.026, 0.046, random(k, 13));
-		for (let n = 0; n < 17; n++) {
-			const angle = n * 2.399963;
-			const out = radius * Math.sqrt((n + 0.5) / 17) * between(0.8, 1.35, random(k * 40 + n, 14));
+		const radius = between(0.022, 0.046, random(k, 13));
+		const florets = 15;
+		for (let n = 0; n < florets; n++) {
+			const r = (salt: number) => random(k * 40 + n, salt);
+			const angle = n * 2.399963 + r(17);
+			// A few have come away from the rest, so that a head has no edge.
+			const out = radius * Math.sqrt((n + 0.5) / florets) * between(0.75, 1.5, r(14) ** 1.5);
 			const [x, y] = [head.x + Math.cos(angle) * out, head.y + Math.sin(angle) * out];
-			const light = between(0.36, 0.56, random(k * 40 + n, 15));
-			for (const turn of [0, Math.PI / 2]) {
-				const from = [x - Math.cos(turn) * 0.008, y - Math.sin(turn) * 0.008] as const;
-				picture.leaf(...from, turn, 0.016, 0.012, light, "blossom");
+			const light = between(0.34, 0.6, r(15));
+			// Five round petals with green between them, about a darker middle.
+			for (let petal = 0; petal < 5; petal++) {
+				const turn = (petal / 5) * 2 * Math.PI + r(16) * 6;
+				const own = light + 0.05 * Math.sin(turn);
+				picture.leaf(x, y, turn, 0.0125, 0.0095, own, "blossom");
 			}
+			picture.leaf(x - 0.002, y, 0, 0.004, 0.004, light * 0.62);
 		}
 	}
 }

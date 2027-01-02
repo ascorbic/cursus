@@ -68,7 +68,9 @@ export type Pavement = "yes" | "if built up" | "no";
  * main roads have seldom been seen to have any. Which side a street has one on is
  * not to be told from what is beside it: see `test/fixtures/pavement-checks.json`.
  */
-export function pavementsOf(way: RoadWay): [left: Pavement, right: Pavement] {
+export function pavementsOf(
+	way: Pick<RoadWay, "sidewalk" | "class" | "speedLimit" | "highway" | "good">,
+): [left: Pavement, right: Pavement] {
 	const { sidewalk } = way;
 	if (sidewalk !== null) {
 		const has = (side: string) => (sidewalk === side || sidewalk === "both" ? "yes" : "no");

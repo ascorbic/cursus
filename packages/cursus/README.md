@@ -79,7 +79,7 @@ light.update(camera, terrain);
 
 Beyond the shadows, ground beneath trees is darkened instead. Grass and flowers take shadows and cast none. Ground casts them only where a tile is somewhere steeper than the sun's rays. A material of your own in the same scene must measure distances from `terrain.viewer`, and not from three.js's `cameraPosition`, which is the sun's while shadows are drawn. Have a mesh of your own cast shadows with `inSunlight(mesh)`.
 
-`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges and uneven faces, within about a decimetre of their recorded shapes, and dims the light of the sky at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and dims the light of the sky beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
+`CloseDetail` adds grass, flowers and close-up texture near the viewer, made in the client from the ground classes and the stones' materials. Near the viewer it also gives stones worn edges, uneven faces and a slight spread at the foot, within about a decimetre of their recorded shapes, with bluestones worn rounder than sarsens, and dims the light of the sky at their feet, where no plants grow. What the player collides with is the recorded shape. With a `FeatureRenderer`, it also draws trees with leaves and boughs in place of the plain ones, and thins the grass and dims the light of the sky beneath them. Give it a level, `off` (which draws stones as plain blocks, and plain trees), `low` or `high`:
 
 ```ts
 import { CloseDetail } from "@ascorbic/cursus/rendering";
@@ -132,14 +132,17 @@ How much of the pattern shows, and what grows, goes by the class of the ground. 
 
 Besides the grass, which reaches 45 m (`high`) or 20 m (`low`), there is a sparser layer of what stands out of it, such as tussocks, seed heads, cow parsley, bushes and anthills, to 200 m or 90 m. It goes by the classes alone, and keeps 2.5 m away from any road or track.
 
-Each tree is one of five forms, stretched to fit its height and crown radius and varied by a hash of its position. `treeForm` in `streaming/tree-forms.ts` is the one place where the form is chosen:
+Each tree is one of seven forms, stretched to fit its height and crown radius and varied by a hash of its position. `treeForm` in `streaming/tree-forms.ts` is the one place where the form is chosen:
 
 - As its genus, if the world says what that is, as it does for many trees in woods. The genus gives the colour of its leaves too. If only the habit is known, an evergreen is a conifer and a deciduous tree is one of the others.
+  Pines have a bare trunk and flat clumps of needles high up, as Scots pines do, a larch is a lighter and more open cone than a spruce, and a thorn has many stems and leaves down to the ground.
 - Otherwise conifer, if its type says so, and for some of the trees of a mixed wood.
 - Otherwise tall and narrow, such as ash, if its crown's radius is less than about 0.29 of its height.
 - Otherwise a thorn, if it is under 5 m high and its crown is no more than 4 m in radius, or if it is under 4 m high.
 - Otherwise a small or open-grown tree, with a low wide crown on a short trunk, if it is under 9 m high or its crown's radius is more than half its height.
 - Otherwise a beech or oak.
+
+A record under 8 m high with a crown whose radius is more than 1.15 times its height is most likely several bushes that were measured as one. It is drawn as four or five thorns that fill most of its outline (`clumpOf`), one of them of the recorded height. What the player collides with is one trunk, at the middle.
 
 Sprays of leaves are a fixed size in metres for each form, so a larger tree has more of them and not larger ones, up to the 2,000 that a model has. Only the largest trees have larger sprays, of up to 1.4 m across. Only thorns have blossom, over part of the crown: about a third have none, and few are white over.
 
@@ -161,6 +164,28 @@ So about three in five trees like those of the avenue have ivy, fewer in woods, 
 Every building that is loaded has its published roof, and walls with windows and doors, in place of a plain solid. Apart from the shape of the roof, and materials where the record gives them, all of that is invented: it goes by what the map says that the building is, by its size and roof, by whether its neighbours are alike, and by its ID, so it is always the same. A row of houses that touch is of one build (unless a chunk's edge cuts the row), a big low building is a metal shed, a low building among others that are mapped as houses is a barn or an outbuilding unless it is mapped as a house too, and only small steep roofs are thatched. The shares of each material are those that photographs show in Tilshead and Larkhill. With detail `off`, buildings are level solids. Collision follows the walls and the slopes of the roof, without the overhang, at every level.
 
 Close to, a tree has all its leaves; they thin out and grow larger with distance, and beyond 200 m (`high`) or 90 m (`low`) it is a card, drawn in the client from the same model. Where trees are very thick, cards start nearer, so that there are never more than 1,800 or 400 of the detailed ones. The camera is only used to leave out trees that are not in view.
+
+Lidar finds the middle of a crown, and not the trunk, and it does not know of pavements. So trunks are moved off roads and the pavements that are drawn beside them, by up to 3 m, and what the player collides with moves too. Over a road that goes through, a tree of 8 m or more has no leaves below about 5 m, as lorries break them off, and a lower one is narrower, so that it stops near the edge. The rules are in `streaming/roadside.ts`. They know only the roads of the tree's own chunk.
+
+Until the models are made, in the first seconds, no trees are drawn. Then they fade in over 1.5 seconds. Cards differ more from each other with distance, in width, lean, outline and tone, so that a row of trees on a ridge is a ragged line.
+
+Hedges are of several sorts, in `streaming/hedge-styles.ts`. Which one comes from a hash of the hedge's ID, and its share from whether it is within 18 m of a building in the same chunk, and whether it is over 3.2 m high and so has not been cut:
+
+| Sort                                        | Near buildings | Elsewhere | Over 3.2 m |
+| ------------------------------------------- | -------------- | --------- | ---------- |
+| Trimmed thorn, with a summer's shoots       | 30%            | 42%       |            |
+| Trimmed, and bare stems at the foot         |                | 16%       |            |
+| Mixed, with broader leaves                  | 18%            | 26%       | 16%        |
+| Overgrown                                   |                | 10%       | 72%        |
+| With ivy over much of it                    | 17%            | 6%        | 12%        |
+| Evergreen, clipped                          | 22%            |           |            |
+| Beech, with last year's copper leaves on it | 13%            |           |            |
+
+The sorts are those that photographs on Mapillary show here. The shares are estimates from about 20 of them, and nothing says what any one hedge is. Trimmed, with long shoots: `1373600350958529` (August 2026) and `672708958835525` (October 2025). Bare at the foot: `334245128575353` (April 2022). Ivy in a village hedge: `661160093185793` (March 2025). Mixed beside a lane: `1494693087528452` (August 2020). The beech is from an earlier survey of the villages.
+
+**Hedges are drawn higher than they are recorded**, by 0.7 m up to 2 m, and by less above that, down to nothing at 3.5 m. This is only for heights from lidar, which was flown early in April and misses the tops of twigs. Of 37 hedges that were also judged by eye in photographs, the middle one is 0.7 m higher there, those recorded under 1.6 m are 1.15 m higher, and those over 3 m are no higher. Collision goes by the recorded height.
+
+There is a field gate, of galvanised tube or timber, in each gap of 3.6 m between two parts of one hedge or fence, as that is what the pipeline leaves for a gate on the map. A gap where a wider way passes through a gate, a gap at the edge of a chunk, and a narrower one for a stile or kissing gate have none. Gates do not stop a player, as fences do not.
 
 `features.index` has every feature that is loaded, by ID. It holds each one once, though a building is in every chunk that it touches, and `wayLines` joins up a way that was cut at the edges of chunks.
 

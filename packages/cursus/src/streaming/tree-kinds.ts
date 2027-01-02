@@ -87,8 +87,9 @@ export const GENUS_LOOKS: Readonly<Record<string, GenusLook>> = {
 		],
 	},
 	// Conifers. Pines lose their lower boughs, spruces keep theirs, and a larch has new needles.
+	// What grows here as pine is nearly all Scots pine.
 	pine: {
-		form: "conifer",
+		form: "pine",
 		base: 0.42,
 		leaves: [
 			[0.032, 0.062, 0.034],
@@ -120,7 +121,7 @@ export const GENUS_LOOKS: Readonly<Record<string, GenusLook>> = {
 		],
 	},
 	larch: {
-		form: "conifer",
+		form: "larch",
 		base: 0.2,
 		leaves: [
 			[0.1, 0.195, 0.04],
@@ -166,6 +167,9 @@ export const GENUS_LOOKS: Readonly<Record<string, GenusLook>> = {
 	},
 };
 
+/** Forms that are of conifers. */
+export const CONIFERS: readonly TreeForm[] = ["conifer", "pine", "larch"];
+
 /** What is said of a tree, if its world says anything. */
 export function kindOf(kinds: TreeKinds | undefined, code: number): TreeKind | undefined {
 	return code === 0 ? undefined : kinds?.[code];
@@ -183,7 +187,7 @@ export function lookOf(kind: TreeKind | undefined): GenusLook | undefined {
  */
 export function typeOf(kind: TreeKind | undefined, type: number): number {
 	const look = lookOf(kind);
-	if (look) return look.form === "conifer" ? CONIFER : BROADLEAVED;
+	if (look) return look.form && CONIFERS.includes(look.form) ? CONIFER : BROADLEAVED;
 	if (kind?.habit === "evergreen") return CONIFER;
 	return kind?.habit === "deciduous" ? BROADLEAVED : type;
 }

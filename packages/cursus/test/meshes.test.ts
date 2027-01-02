@@ -441,6 +441,25 @@ describe("buildSoftStones", () => {
 		expect(highest([upright])).toBeLessThan(13.999);
 	});
 
+	it("spreads a stone at its foot, and wears a bluestone rounder than a sarsen", () => {
+		/** Mean distance outside the recorded outline, between two heights in metres above the base. */
+		const outside = (stone: BlockRecord, low: number, high: number) => {
+			const data = buildSoftStones([stone], 1024)!;
+			const found = [...new Set(only(data, "fine"))].flatMap((n) => {
+				const [x, y, z] = [0, 1, 2].map((axis) => data.positions[n * 3 + axis]!) as number[];
+				if (y! - 10 < low || y! - 10 > high) return [];
+				const [dx, dy] = [Math.abs(x! - 2) - 1, Math.abs(-z! - 1.5) - 0.5];
+				return [Math.max(dx, dy)];
+			});
+			return found.reduce((sum, each) => sum + each, 0) / found.length;
+		};
+		const straight = { ...upright, taper: 0, material: "sarsen" };
+		expect(outside(straight, -0.01, 0.01)).toBeGreaterThan(outside(straight, 0.25, 1) + 0.02);
+		const narrowest = (material: string) =>
+			outside({ ...straight, material } as BlockRecord, 3.4, 4);
+		expect(narrowest("bluestone")).toBeLessThan(narrowest("sarsen") - 0.02);
+	});
+
 	it("leaves out what another chunk draws", () => {
 		expect(
 			buildSoftStones(
