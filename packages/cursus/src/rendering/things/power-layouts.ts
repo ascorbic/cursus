@@ -21,7 +21,7 @@ export const POWER_LAYOUTS = {
 		height: 41.6,
 	},
 	"132": {
-		tips: [[0, 0], ...both([3.6, 3.8], [4.3, 7.8], [3.9, 11.8])],
+		tips: [[0, 0], ...both([4.3, 3.7], [5.2, 7.8], [4.5, 11.7])],
 		string: 1.6,
 		name: "132,000 volt",
 		height: 25.6,

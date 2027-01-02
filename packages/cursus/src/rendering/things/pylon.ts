@@ -30,9 +30,9 @@ interface Design {
 
 const DESIGNS: Readonly<Record<PylonModel["kind"], Design>> = {
 	"400": {
-		waist: 1.3,
-		neck: 0.8,
-		splay: 0.12,
+		waist: 1.35,
+		neck: 1.1,
+		splay: 0.118,
 		rise: 1.75,
 		leg: 0.17,
 		brace: 0.085,
@@ -42,9 +42,9 @@ const DESIGNS: Readonly<Record<PylonModel["kind"], Design>> = {
 		foot: 0.45,
 	},
 	"132": {
-		waist: 0.85,
-		neck: 0.5,
-		splay: 0.132,
+		waist: 1.3,
+		neck: 0.7,
+		splay: 0.094,
 		rise: 1.15,
 		leg: 0.12,
 		brace: 0.06,
