@@ -21,10 +21,10 @@ const STEEP = 1.15;
 /** What an upper floor needs beneath the thatch, from the ground to the top of a small window. */
 export const UPPER = 405;
 /** The sides of the pieces that it is drawn in. */
-const PIECE = 74;
+const PIECE = 92;
 /** How round the corners of its edge are, and how far apart the places along that are. */
 const CORNER = 72;
-const STEP = 46;
+const STEP = 72;
 
 /** How one end of a ridge comes down: to the eaves, part of the way, or not at all. */
 export type End = "hip" | "half" | "gable";
@@ -182,8 +182,17 @@ export function makeThatch(part: RoofPart, sides: ThatchSide[], lift: Lift, seed
 	return { part, sides, lift, top };
 }
 
+/** A place on the edge of a roof. */
+interface Edging {
+	at: Position;
+	out: Position;
+	over: number;
+	/** Whether it is on a corner that is rounded off. */
+	round: boolean;
+}
+
 /** The edge of the roof, with its corners rounded, as places not far apart. */
-function rim(sides: readonly ThatchSide[]): { at: Position; out: Position; over: number }[] {
+function rim(sides: readonly ThatchSide[]): Edging[] {
 	const corners = sides.map((side, k): Position => {
 		const before = sides[(k || sides.length) - 1]!;
 		const turn = before.out[0] * side.out[1] - before.out[1] * side.out[0];
@@ -197,7 +206,7 @@ function rim(sides: readonly ThatchSide[]): { at: Position; out: Position; over:
 		const less = Math.min(1, Math.hypot(before.over, side.over) / (Math.hypot(east, north) || 1));
 		return [x + east * less, y + north * less];
 	});
-	const found: { at: Position; out: Position; over: number }[] = [];
+	const found: Edging[] = [];
 	for (const [k, side] of sides.entries()) {
 		const before = sides[(k || sides.length) - 1]!;
 		const next = sides[(k + 1) % sides.length]!;
@@ -217,6 +226,7 @@ function rim(sides: readonly ThatchSide[]): { at: Position; out: Position; over:
 				at: [from[0] + way[0] * t, from[1] + way[1] * t],
 				out: side.out,
 				over: side.over,
+				round: false,
 			});
 		}
 		if (end === 0) continue;
@@ -238,6 +248,7 @@ function rim(sides: readonly ThatchSide[]): { at: Position; out: Position; over:
 				at: [one[0] * p + to[0] * q + two[0] * r, one[1] * p + to[1] * q + two[1] * r],
 				out: [x / size, y / size],
 				over: side.over * (1 - t) + next.over * t,
+				round: true,
 			});
 		}
 	}
@@ -248,10 +259,9 @@ function rim(sides: readonly ThatchSide[]): { at: Position; out: Position; over:
 const ROLL = [
 	[0, 0],
 	[0.2, 0.12],
-	[0.34, 0.36],
-	[0.3, 0.66],
-	[0.08, 0.95],
-	[-0.25, 1.06],
+	[0.34, 0.38],
+	[0.24, 0.78],
+	[-0.15, 1.04],
 ] as const;
 
 /** Draws a thatched roof over a part, from its ridge to where it turns under at the eaves. */
@@ -321,7 +331,7 @@ export function addThatch(into: Builder, thatch: Thatch, base: number, dress: Dr
 		}
 	}
 	// Its edge, rounded and a little ragged, and its underside back to the wall.
-	const rows2 = edge.map(({ at, out, over }, k) => {
+	const rolls = edge.map(({ at, out, over, round }, k) => {
 		if (over === 0) return undefined;
 		const height = top(at);
 		const ragged = 1 + 0.07 * Math.sin(k * 2.3) + 0.05 * Math.sin(k * 5.1);
@@ -339,15 +349,17 @@ export function addThatch(into: Builder, thatch: Thatch, base: number, dress: Dr
 				0,
 			]);
 		});
-		const wall: Position = [at[0] - out[0] * (over + 6), at[1] - out[1] * (over + 6)];
+		// Not so far in at a corner that what is either side of it would cross.
+		const inset = round ? over * 0.6 : over + 6;
+		const wall: Position = [at[0] - out[0] * inset, at[1] - out[1] * inset];
 		const under = Math.max(height - thick, top(wall) - DEEP - 4);
 		line.push(
 			into.add(wall, base + Math.min(under, height + 30), [0, -1, 0], [(k * STEP) / 100, -9, 0, 0]),
 		);
 		return line;
 	});
-	for (let k = 0; k < rows2.length; k++) {
-		const [one, two] = [rows2[k], rows2[(k + 1) % rows2.length]];
+	for (let k = 0; k < rolls.length; k++) {
+		const [one, two] = [rolls[k], rolls[(k + 1) % rolls.length]];
 		if (!one || !two) continue;
 		for (let n = 1; n < one.length; n++) {
 			const [a, b, c, d] = [one[n]!, two[n]!, two[n - 1]!, one[n - 1]!];

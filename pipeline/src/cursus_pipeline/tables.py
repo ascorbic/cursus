@@ -208,9 +208,9 @@ WALLS = (
 WALL_COLOURS = ("white", "cream", "yellow", "pink", "blue", "green", "red", "brown", "buff")
 COVERS = ("tile", "red_tile", "brown_tile", "grey_tile", "slate", "thatch", "metal", "felt")
 FABRIC: Mapping[str, tuple[str, ...]] = {"wall": WALLS, "cover": COVERS}
-# What somebody saw on the front of a building, which its outline and its roof do not show. The ends
-# of a thatched roof are too round for the lidar to tell, so `gabled`, `half_hipped` and `hipped` are
-# of those, and so are `dark_thatch` and `new_thatch`.
+# What somebody saw on the front of a building, which its outline and its roof do not show. The
+# ends of a thatched roof are too round for the lidar to tell, so `gabled`, `half_hipped` and
+# `hipped` are of those, and so are `dark_thatch` and `new_thatch`.
 DETAILS = (
     "bay_window",
     "central_chimney",

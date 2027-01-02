@@ -383,7 +383,7 @@ function addThatchedWalls(
 		const plinth = hasPlinth(house) ? 0 : 1;
 		into.set(WALL[dress.wall], dress.wallTint, plinth, openings);
 		const normal = [stretch.out[0], 0, -stretch.out[1]];
-		const count = Math.max(1, Math.round(stretch.length / 55));
+		const count = Math.max(1, Math.round(stretch.length / 80));
 		const points = Array.from({ length: count + 1 }, (_, n) =>
 			between(stretch.from, stretch.to, n / count),
 		);
