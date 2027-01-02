@@ -1,5 +1,5 @@
 import type { ThingRecord } from "../../data/vectors.ts";
-import { defineForm, numberOf } from "./form.ts";
+import { defineForm, type Level, numberOf, wordOf } from "./form.ts";
 import { type Look, Shape, type Vector } from "./shape.ts";
 
 /**
@@ -7,6 +7,7 @@ import { type Look, Shape, type Vector } from "./shape.ts";
  * every way. Nothing says what its sides are like, so they are plain.
  */
 interface PillboxModel {
+	kind: "pillbox";
 	/** Decimetres from the middle of one side to that of the other, and to the top. */
 	wide: number;
 	high: number;
@@ -31,17 +32,81 @@ const halfOf = (thing: ThingRecord) =>
 	(Math.max(320, numberOf(thing, "width", 520)) / 200) * SIX_SIDES;
 const highOf = (thing: ThingRecord) => Math.max(1.2, (thing.height ?? 210) / 100);
 
-export const pillbox = defineForm<PillboxModel>({
+/**
+ * What shows of a bunker that is beneath the ground: the shaft that led down to it, closed with a
+ * concrete obstacle for tanks that stands on it, a pyramid without its point, and a drum of
+ * concrete beside it.
+ */
+interface ShaftModel {
+	kind: "shaft";
+}
+
+/** Concrete that was limewashed once, most of which has gone. */
+const LIMEWASHED: Look = { finish: "concrete", colour: [0.33, 0.325, 0.29] };
+/** In metres: sizes along x, up and along z, and how far off the drum is. */
+const SHAFT = { size: [1.25, 0.95, 1.05], lid: 0.2 } as const;
+const PYRAMID = { foot: 1.12, top: 0.42, high: 1.45 } as const;
+const DRUM = { at: [0.5, 2.6], radius: 0.43, high: 0.5 } as const;
+const SHAFT_TOP = SHAFT.size[1] + PYRAMID.high;
+
+/** The corners of a square at a height, anticlockwise from above. */
+const square = (half: number, y: number): Vector[] => [
+	[half, y, half],
+	[half, y, -half],
+	[-half, y, -half],
+	[-half, y, half],
+];
+
+function buildShaft(shape: Shape, level: Level): void {
+	const [x, y, z] = SHAFT.size;
+	const body = y - SHAFT.lid;
+	shape.box([0, (body - FOOT) / 2, 0], [x, body + FOOT, z], LIMEWASHED);
+	shape.box([0, y - SHAFT.lid / 2, 0], [x + 0.03, SHAFT.lid, z + 0.03], CONCRETE);
+	const [foot, top] = [square(PYRAMID.foot / 2, y), square(PYRAMID.top / 2, SHAFT_TOP)];
+	// Narrower than the shaft is one way, and as wide as it the other.
+	const narrow = ([a, up, b]: Vector): Vector => [a, up, b * Math.min(1, z / PYRAMID.foot)];
+	const [low, high] = [foot.map(narrow), top.map(narrow)];
+	for (let k = 0; k < 4; k++) {
+		const next = (k + 1) % 4;
+		shape.face([low[k]!, low[next]!, high[next]!, high[k]!], LIMEWASHED);
+	}
+	shape.face(high, LIMEWASHED);
+	const [a, b] = DRUM.at;
+	shape.tube(
+		[
+			[a, -FOOT, b],
+			[a, DRUM.high, b],
+		],
+		DRUM.radius,
+		LIMEWASHED,
+		{
+			sides: level === "near" ? 24 : 8,
+		},
+	);
+}
+
+const isShaft = (thing: ThingRecord) => wordOf(thing, "variant") === "underground";
+
+export const pillbox = defineForm<PillboxModel | ShaftModel>({
 	classes: ["bunker"],
 	near: 110,
 	reach: 1800,
 	material: "concrete",
-	model: (thing) => ({
-		wide: Math.round(halfOf(thing) * 20),
-		high: Math.round(highOf(thing) * 10),
-	}),
-	build({ wide, high }) {
+	model: (thing) =>
+		isShaft(thing)
+			? { kind: "shaft" }
+			: {
+					kind: "pillbox",
+					wide: Math.round(halfOf(thing) * 20),
+					high: Math.round(highOf(thing) * 10),
+				},
+	build(model, level) {
 		const shape = new Shape();
+		if (model.kind === "shaft") {
+			buildShaft(shape, level);
+			return shape.finish();
+		}
+		const { wide, high } = model;
 		const [half, top] = [wide / 20, high / 10];
 		const [foot, edge, rim] = [
 			corners(half, -FOOT),
@@ -61,12 +126,25 @@ export const pillbox = defineForm<PillboxModel>({
 		return shape.finish();
 	},
 	blocks(thing) {
+		if (isShaft(thing)) {
+			const [x, , z] = SHAFT.size;
+			const [a, b] = DRUM.at;
+			const r = DRUM.radius * 0.9;
+			return [
+				{ x: [-x / 2, x / 2], y: [-FOOT, SHAFT_TOP], z: [-z / 2, z / 2] },
+				{ x: [a - r, a + r], y: [-FOOT, DRUM.high], z: [b - r, b + r] },
+			];
+		}
 		const side = halfOf(thing) * 0.94;
 		return [{ x: [-side, side], y: [-FOOT, highOf(thing)], z: [-side, side] }];
 	},
 	outline(thing) {
+		if (isShaft(thing)) {
+			const [x, , z] = SHAFT.size;
+			return { x: [-x / 2, x / 2], y: [0, SHAFT_TOP], z: [-z / 2, z / 2] };
+		}
 		const half = halfOf(thing);
 		return { x: [-half, half], y: [0, highOf(thing)], z: [-half, half] };
 	},
-	describe: () => "pillbox",
+	describe: (thing) => (isShaft(thing) ? "bunker, underground" : "pillbox"),
 });

@@ -163,6 +163,31 @@ def test_a_pillbox_is_as_big_as_its_lump() -> None:
     assert found.attrs == {"variant": "pillbox", "width": 564}
 
 
+def test_a_bunker_beneath_the_ground_is_where_it_is_mapped() -> None:
+    tags = {"military": "bunker", "bunker_type": "observation", "location": "underground"}
+    (found,) = [attributes(role, tags) for role, _ in roles(tags) if role == "thing"]
+    assert found == {"variant": "underground"}
+    # A bush near by is not taken for it.
+    above = lidar((slice(52, 56), slice(71, 75), 2.4))
+    placed = stand(thing("bunker", (70, 50), variant="underground"), lidar=above)["f"]
+    assert at(placed) == (70, 50)
+    assert placed.attrs == {"variant": "underground"}
+    assert (placed.height, placed.facing) == (None, None)
+
+
+def test_a_point_that_is_called_a_building_is_only_a_bunker() -> None:
+    node = {
+        "type": "node",
+        "id": 1,
+        "version": 1,
+        "lon": -1.9,
+        "lat": 51.2,
+        "tags": {"building": "bunker", "military": "bunker", "location": "underground"},
+    }
+    (row,) = observations({"node/1": node}, "2026-12-01", Notes())
+    assert (row.obs_id, row.role, row.class_) == ("osm:node/1", "thing", "thing.bunker")
+
+
 def test_other_bunkers_are_left_out() -> None:
     above = lidar((slice(48, 53), slice(68, 73), 2.1))
     assert stand(thing("bunker", (70, 50), variant="observation"), lidar=above) == {}

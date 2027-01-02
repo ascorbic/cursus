@@ -312,8 +312,8 @@ And of those of the ranges:
 | Classes                      | Attribute       | Value                                                                                                  |
 | ---------------------------- | --------------- | ------------------------------------------------------------------------------------------------------ |
 | `hulk`, of a tracked vehicle | `variant`       | `large` or `small`, by what the lidar measured. `facing` is the line that it lies along, under `1800`. |
-| `bunker`                     | `variant`       | `pillbox`.                                                                                             |
-|                              | `width`         | How far across it is.                                                                                  |
+| `bunker`                     | `variant`       | `pillbox`, or `underground` for the way in to one that is beneath the ground.                          |
+|                              | `width`         | How far across a pillbox is.                                                                           |
 | `flagpole`                   | `variant`       | `warning` for one that has the red flag of a danger area.                                              |
 |                              | `variantSource` | With `variant`: `inferred`, as it is worked out from where the pole is.                                |
 | `marker_post`                | `material`      | `concrete`, if the map says.                                                                           |

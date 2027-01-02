@@ -124,7 +124,9 @@ def observe(tags: Mapping[str, str]) -> tuple[str, Attributes] | None:
     if tags.get("historic") == "tank":
         return "hulk", {}
     if tags.get("military") == "bunker":
-        return "bunker", {"variant": "pillbox" if tags.get("bunker_type") == "pillbox" else None}
+        pillbox = "pillbox" if tags.get("bunker_type") == "pillbox" else None
+        underground = tags.get("location") == "underground"
+        return "bunker", {"variant": "underground" if underground else pillbox}
     if tags.get("man_made") == "flagpole":
         return "flagpole", {}
     if tags.get("historic") == "marker" and tags.get("marker") == "post":
@@ -176,7 +178,10 @@ def place_hulk(hulk: Version, around: Around) -> Placed | None:
 
 
 def place_bunker(bunker: Version, around: Around) -> Placed | None:
-    """Put a pillbox where its lump is. Others are left out, as nothing says what they are like."""
+    """Put a pillbox where its lump is. Of what is beneath the ground only the way in shows, and it
+    is where it is mapped. Others are left out, as nothing says what they are like."""
+    if bunker.attrs.get("variant") == "underground":
+        return Placed(bunker.geometry.x, bunker.geometry.y, attrs={"variant": "underground"})
     if bunker.attrs.get("variant") != "pillbox":
         return None
     lump = lump_at(around.canopy, bunker.geometry)

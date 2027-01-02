@@ -94,6 +94,24 @@ describe("a pillbox", () => {
 	});
 });
 
+describe("a bunker beneath the ground", () => {
+	const bunker = thing({ class: "bunker", facing: null, attrs: { variant: "underground" } });
+
+	it("shows only the way in, and what stands beside that", () => {
+		for (const level of ["near", "far"] as const) {
+			const { x, y, z } = extent(whole(bunker, level));
+			expect(y[1]).toBeCloseTo(2.4, 1);
+			expect(x[1] - x[0]).toBeLessThan(2);
+			expect(z[1]).toBeCloseTo(3, 0);
+		}
+		expect(form(bunker).blocks!(bunker)).toHaveLength(2);
+	});
+
+	it("is called no more than the map calls it", () => {
+		expect(describeThing(bunker)).toBe("bunker, underground");
+	});
+});
+
 describe("a flagpole", () => {
 	const pole = (attrs = {}) => thing({ class: "flagpole", facing: null, attrs });
 
