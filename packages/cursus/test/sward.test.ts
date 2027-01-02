@@ -3,7 +3,7 @@ import type { GroundClass } from "../src/data.ts";
 import { DETAIL_TIERS } from "../src/rendering/detail-tiers.ts";
 import { groundPalette } from "../src/rendering/palette.ts";
 import { PLANTS } from "../src/streaming.ts";
-import { COVER_RULES, coverTable, OPEN_RANGE } from "../src/streaming/cover-rules.ts";
+import { COVER_RULES, coverTable, OPEN_RANGE, PICTURED } from "../src/streaming/cover-rules.ts";
 import {
 	buildGroundCover,
 	CLUMP_PATCH,
@@ -11,6 +11,7 @@ import {
 	type CoverInput,
 	countWithin,
 	PATCH,
+	PICTURED_PATCH,
 	PATCH_MARGIN,
 } from "../src/streaming/ground-cover.ts";
 import { buildTraitPicture, traitTable } from "../src/streaming/ground-traits.ts";
@@ -64,13 +65,16 @@ const EVERYWHERE: OpenRange = {
 	values: new Uint8Array(4).fill(255),
 };
 
+const patchOf = (layer: CoverInput["layer"]) =>
+	layer === "clumps" ? CLUMP_PATCH : layer === "pictured" ? PICTURED_PATCH : PATCH;
+
 /** A level patch at 1 m a sample, whose class is as `classAt` says for a place in metres on the lattice. */
 function input(
 	classAt: (east: number, north: number) => string,
 	options: Partial<CoverInput> & { i?: number; j?: number } = {},
 ): CoverInput {
 	const { i = 3200, j = 1600, ...rest } = options;
-	const size = (rest.layer === "clumps" ? CLUMP_PATCH : PATCH) + 1 + 2 * PATCH_MARGIN;
+	const size = patchOf(rest.layer) + 1 + 2 * PATCH_MARGIN;
 	const [west, south] = [i - PATCH_MARGIN, j - PATCH_MARGIN];
 	const codes = Uint8Array.from({ length: size * size }, (_, k) =>
 		NAMES.indexOf(classAt(west + (k % size), south + Math.floor(k / size))),
@@ -98,23 +102,32 @@ function grown(
 	options: Partial<CoverInput> = {},
 	patches = 6,
 ) {
-	const size = options.layer === "clumps" ? CLUMP_PATCH : PATCH;
+	const size = patchOf(options.layer);
 	return Array.from({ length: patches }, (_, n) => {
 		const i = 3200 + n * size;
-		return list(buildGroundCover(input(classAt, { ...options, i })), i, 1600);
+		const names = options.layer === "pictured" ? PICTURED : PLANTS;
+		return list(buildGroundCover(input(classAt, { ...options, i })), i, 1600, names);
 	}).flat();
 }
 
-function list(data: CoverData | undefined, i: number, j: number) {
+function list(
+	data: CoverData | undefined,
+	i: number,
+	j: number,
+	names: readonly string[] = PLANTS,
+) {
 	return Array.from({ length: data?.count ?? 0 }, (_, n) => ({
 		east: i + data!.feet[n * 4]!,
 		north: j - data!.feet[n * 4 + 2]!,
 		height: data!.feet[n * 4 + 3]!,
-		plant: PLANTS[data!.kinds[n * 4 + 2]!]!,
+		plant: names[data!.kinds[n * 4 + 2]!]!,
 		/** Linear light. */
 		ground: [0, 1, 2].map((channel) => (data!.ground[n * 4 + channel]! / 255) ** 2),
 	}));
 }
+
+/** Height of the ground at the first plant of a patch. */
+const surfaceOf = (data: CoverData | undefined) => data?.feet[1];
 
 const mean = (values: number[]) => values.reduce((sum, each) => sum + each, 0) / values.length;
 const isFlower = (plant: string): plant is keyof typeof DRIFTS => plant in DRIFTS;
@@ -222,8 +235,10 @@ describe("what grows by the pattern", () => {
 			const found = grown(() => name, { range }, 1);
 			expect(found.length).toBeGreaterThan(1000);
 			for (const { east, north, ground } of found.slice(0, 500)) {
-				const swath = swathAt(acrossRows(east, north));
-				const expected = swardColour(NUMBERS, plain, traits, swardAt(east, north), 0, swath);
+				const pattern = swardAt(east, north);
+				const swath = swathAt(acrossRows(east, north), pattern.sweep);
+				const varies = groundPalette(TABLE)[code * 8 + 3]!;
+				const expected = swardColour(NUMBERS, plain, traits, pattern, 0, swath, varies);
 				for (const [n, value] of expected.entries()) {
 					expect(Math.abs(ground[n]! - value)).toBeLessThan(0.012);
 				}
@@ -294,7 +309,7 @@ describe("clumps", () => {
 	it("are never on a road, a track, a building or water, nor right beside a way", () => {
 		for (const name of ["tarmac", "chalk_track", "building", "water"]) {
 			const on = (east: number) => east % 30 >= 10 && east % 30 <= 15;
-			for (const around of ["chalk_grassland", "scrub", "oilseed_rape"]) {
+			for (const around of ["chalk_grassland", "scrub", "grassland"]) {
 				for (const layer of ["grass", "clumps"] as const) {
 					const found = grown((east) => (on(east) ? name : around), { ...clumps, layer }, 3);
 					expect(found.length).toBeGreaterThan(10);
@@ -306,11 +321,36 @@ describe("clumps", () => {
 
 	it("have cow parsley beside a sealed road, whatever is grown there", () => {
 		const beside = (way: string) =>
-			grown((east) => (east % 64 < 6 ? way : "winter_cereal"), { layer: "clumps" }, 4).filter(
-				({ plant }) => plant === "umbel",
-			);
+			grown((east) => (east % 64 < 6 ? way : "winter_cereal"), { layer: "pictured" }, 12);
 		expect(beside("tarmac").length).toBeGreaterThan(20);
 		expect(beside("chalk_track")).toEqual([]);
+	});
+
+	it("are rape, as thick as it is sown, and nothing else beneath it", () => {
+		const crop = grown(() => "oilseed_rape", { layer: "pictured" }, 2);
+		const ground = 2 * PICTURED_PATCH ** 2;
+		expect(new Set(crop.map(({ plant }) => plant))).toEqual(new Set(["rape"]));
+		expect(crop.length / ground).toBeGreaterThan(2.5);
+		expect(crop.every(({ height }) => height > 1 && height < 1.7)).toBe(true);
+		expect(grown(() => "oilseed_rape")).toEqual([]);
+	});
+
+	it("come up to the edge of water and into its shallows, whatever is beside it", () => {
+		// Level ground at 100 m, and water at a height above or below that, over its western half.
+		const wet = (level: number, name: string) => {
+			const samples = Array.from({ length: 9 * 17 }, (_, k) => [k % 9, Math.floor(k / 9), level]);
+			const waters = new Float32Array(samples.flat());
+			return grown(() => name, { waters }, 4).filter(({ east }) => (east - 3200) % PATCH < 8);
+		};
+		const ground = surfaceOf(buildGroundCover(input(() => "grassland")))!;
+		const reeds = (found: ReturnType<typeof wet>) =>
+			found.filter(({ plant }) => plant === "reed").length;
+		for (const name of ["temporary_grass", "woodland", "built_up", "water"]) {
+			expect(reeds(wet(ground - 0.1, name)), `bank in ${name}`).toBeGreaterThan(20);
+			expect(reeds(wet(ground + 0.15, name)), `shallows in ${name}`).toBeGreaterThan(20);
+			expect(reeds(wet(ground + 0.6, name)), `deep in ${name}`).toBe(0);
+			expect(reeds(wet(ground - 1.5, name)), `high above in ${name}`).toBe(0);
+		}
 	});
 });
 

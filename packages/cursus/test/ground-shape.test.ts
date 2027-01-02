@@ -54,8 +54,17 @@ describe("relief", () => {
 				30,
 				30,
 			);
-			expect(even).toEqual({ mound: 0, ditch: 0, bank: 0 });
+			expect(even).toEqual({ mound: 0, ditch: 0, heap: 0, bank: 0 });
 		}
+	});
+
+	it("tells a heap of spoil from a barrow, which is not as sharp", () => {
+		const heap = heights((east, north) => {
+			const away = Math.hypot(east - 1650, north - 1650);
+			return 100 + 1.5 * Math.max(0, 1 - away / 5);
+		});
+		expect(at(heap, 1650).heap).toBe(1);
+		expect(at(heights(barrow(2.5)), 1650).heap).toBe(0);
 	});
 
 	it("finds a mound and its ditch, even a low one", () => {
@@ -63,8 +72,13 @@ describe("relief", () => {
 			const window = heights(barrow(top));
 			expect(at(window, 1650).mound, `top of ${top} m`).toBeGreaterThan(0.5);
 			expect(at(window, 1650).ditch).toBe(0);
-			expect(at(window, 1665).ditch, `ditch of ${top} m`).toBeGreaterThan(0.3);
-			expect(at(window, 1700)).toEqual({ mound: 0, ditch: 0, bank: 0 });
+			const ring = Array.from({ length: 24 }, (_, n) => {
+				const turn = (n / 24) * 2 * Math.PI;
+				return at(window, 1650 + 15 * Math.cos(turn), 1650 + 15 * Math.sin(turn)).ditch;
+			});
+			expect(Math.max(...ring), `ditch of ${top} m`).toBeGreaterThan(0.2);
+			expect(Math.min(...ring)).toBeLessThan(Math.max(...ring) / 2);
+			expect(at(window, 1700)).toEqual({ mound: 0, ditch: 0, heap: 0, bank: 0 });
 		}
 	});
 
@@ -83,7 +97,7 @@ describe("relief", () => {
 	it("is nothing where heights are not known", () => {
 		const window = heights(barrow(3));
 		window.samples.fill(LAYOUT.noData);
-		expect(reliefAt(window, 30, 30)).toEqual({ mound: 0, ditch: 0, bank: 0 });
+		expect(reliefAt(window, 30, 30)).toEqual({ mound: 0, ditch: 0, heap: 0, bank: 0 });
 	});
 });
 
@@ -113,7 +127,14 @@ describe("the traits of ground", () => {
 
 	it("have longer grass on a barrow than around it, and lusher in its ditch", () => {
 		const of = picture(() => "chalk_grassland", heights(barrow(2)));
-		const [top, ditch, around] = [of(35, 35), of(42, 35), of(65, 35)];
+		const [top, around] = [of(35, 35), of(65, 35)];
+		// It is a broken ring, so somewhere in it, and not all the way round.
+		const ring = Array.from({ length: 24 }, (_, n) => {
+			const turn = (n / 24) * 2 * Math.PI;
+			return of(Math.round(35 + 7.5 * Math.cos(turn)), Math.round(35 + 7.5 * Math.sin(turn)));
+		}).toSorted((a, b) => b.rough - a.rough);
+		const ditch = ring[0]!;
+		expect(ring.at(-1)!.rough).toBeLessThan(ditch.rough - 0.15);
 		expect(top.rough).toBeGreaterThan(around.rough + 0.4);
 		expect(ditch.rough).toBeGreaterThan(around.rough + 0.2);
 		expect(ditch.chalky).toBeLessThan(top.chalky - 0.1);
@@ -212,13 +233,13 @@ describe("shrubs", () => {
 
 	it("keep off roads and the trunks of trees, and out of grazed turf", () => {
 		const stems = (input: CoverInput) => {
-			const { first } = buildShrubs(input)!.pieces!.columns;
+			const { first } = buildShrubs(input)!.stems!.columns;
 			return Array.from({ length: first.length / 4 }, (_, n) => first[n * 4]!);
 		};
 		const road = stems(wood({}, (east) => (east > 12 && east < 18 ? "tarmac" : "woodland")));
 		expect(road.filter((x) => x > 12 && x < 18)).toEqual([]);
 		const crowns = new Float32Array([16, 16, 4]);
-		const { first } = buildShrubs(wood({ crowns }))!.pieces!.columns;
+		const { first } = buildShrubs(wood({ crowns }))!.stems!.columns;
 		for (let n = 0; n < first.length; n += 4) {
 			expect(Math.hypot(first[n]! - 16, -first[n + 2]! - 16)).toBeGreaterThan(0.5);
 		}

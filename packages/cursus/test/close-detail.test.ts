@@ -50,7 +50,8 @@ describe("CloseDetail", () => {
 		// The models and textures take seconds to make, and are the same every time.
 		const jobs: JobRunner = {
 			run: ((name, input) => {
-				if (name !== "tree-kit" && name !== "detail-textures") return inline.run(name, input);
+				const slow = ["tree-kit", "detail-textures", "plant-pictures"];
+				if (!slow.includes(name)) return inline.run(name, input);
 				const key = name + JSON.stringify(input);
 				if (!made.has(key)) made.set(key, inline.run(name, input));
 				return made.get(key)!;

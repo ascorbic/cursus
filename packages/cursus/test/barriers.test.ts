@@ -5,6 +5,7 @@ import {
 	BARRIER_PATCH,
 	BARRIER_SURFACE,
 	barriersWithin,
+	ORDINARY,
 	buildBarrierDetail,
 	buildBarrierMesh,
 	sectionsOf,
@@ -191,7 +192,16 @@ describe("what is near the viewer", () => {
 		const west = BARRIER_PATCH - 20;
 		const hedge = barrier("hedge", {}, west * 100);
 		const patches = [0, 1].map((n) => patch([hedge], n)!.leaves!);
-		const count = patches[0]!.count + patches[1]!.count;
+		const within = (rank: number) =>
+			patches.reduce((sum, { counts }) => sum + barriersWithin(counts, rank), 0);
+		const count = within(ORDINARY);
+		// Beside the viewer there are more, which are marked by a size below 0.
+		expect(within(1)).toBeGreaterThan(count * 1.5);
+		for (const { columns, count, counts } of patches) {
+			const more = Array.from({ length: count }, (_, k) => columns.first[k * 4 + 3]! < 0);
+			expect(more.slice(0, barriersWithin(counts, ORDINARY - 1 / 64)).some(Boolean)).toBe(false);
+			expect(more.filter(Boolean).length).toBeGreaterThan(count * 0.3);
+		}
 		// About 26 for each square metre of the outside of 40 m of hedge, which is drawn 2.7 m high.
 		expect(count).toBeGreaterThan(40 * 7 * 26 * 0.8);
 		expect(count).toBeLessThan(40 * 7 * 26 * 1.12);
@@ -205,6 +215,15 @@ describe("what is near the viewer", () => {
 			// Some go down the side of a bank.
 			expect(Math.min(...above)).toBeGreaterThan(-1.1);
 			expect(Math.max(...above)).toBeLessThan(3.9);
+		}
+	});
+
+	it("has stems that get thinner and never thicker", () => {
+		const { first, look } = patch([barrier("hedge")], 0)!.stems!.columns;
+		for (let k = 0; k < first.length; k += 4) {
+			expect(first[k + 3]).toBeGreaterThan(0);
+			expect(first[k + 3]).toBeLessThan(0.05);
+			expect(look[k + 3]).toBeGreaterThan(0);
 		}
 	});
 
