@@ -123,6 +123,7 @@ async function start(): Promise<void> {
 		...(settings.fog !== undefined && { haze: settings.fog }),
 	});
 	scene.add(sky.object);
+	standing?.water.setSky(sky);
 	if (settings.fog !== 0) scene.fogNode = sky.haze;
 	let backdrop: BackdropRenderer | undefined;
 	// Nothing waits for it: the land beyond the edge only adds to the view.

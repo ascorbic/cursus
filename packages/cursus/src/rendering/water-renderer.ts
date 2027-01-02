@@ -35,6 +35,7 @@ import type { LayerChunk } from "../streaming/chunk-layer.ts";
 import type { FeatureStreamer } from "../streaming/feature-streamer.ts";
 import type { VectorChunkData } from "../streaming/jobs.ts";
 import type { WaterMeshData } from "../streaming/water-mesh.ts";
+import { Sky } from "./sky.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
 import { buildRipples, RIPPLE_SIZE } from "../streaming/ripples.ts";
 
@@ -102,6 +103,7 @@ export class WaterRenderer {
 	readonly #drawn = new Map<LayerChunk<VectorChunkData>, Drawn | undefined>();
 	#material: MeshLambertNodeMaterial;
 	#detail: WaterDetail = "plain";
+	#sky: Sky | undefined;
 
 	constructor(features: FeatureStreamer, terrain: TerrainRenderer, sky?: WaterSky) {
 		this.#features = features;
@@ -131,15 +133,24 @@ export class WaterRenderer {
 		return total;
 	}
 
-	/** What it reflects, in linear light. It can change at any time. */
-	setSky({ horizon, zenith }: WaterSky): void {
-		this.#horizon.value.copy(horizon);
-		this.#zenith.value.copy(zenith);
+	/** What it reflects: two colours in linear light, or a sky. */
+	setSky(sky: WaterSky | Sky): void {
+		if (sky instanceof Sky) {
+			this.#sky = sky;
+			this.#remake();
+			return;
+		}
+		this.#horizon.value.copy(sky.horizon);
+		this.#zenith.value.copy(sky.zenith);
 	}
 
 	setDetail(detail: WaterDetail): void {
 		if (detail === this.#detail) return;
 		this.#detail = detail;
+		this.#remake();
+	}
+
+	#remake(): void {
 		this.#material.dispose();
 		this.#material = this.#createMaterial();
 		for (const drawn of this.#drawn.values()) if (drawn) drawn.mesh.material = this.#material;
@@ -319,7 +330,9 @@ export class WaterRenderer {
 		material.emissiveNode = Fn(() => {
 			const back = eye.negate().reflect(normal).toVar();
 			const up = back.y.max(0);
-			const sky = mix(this.#horizon, this.#zenith, up.pow(0.45));
+			const sky = this.#sky
+				? this.#sky.without(back)
+				: mix(this.#horizon, this.#zenith, up.pow(0.45));
 			// Low down it is the banks, and the trees on them, that are seen in it.
 			const clear = smoothstep(0.01, 0.2, up);
 			const seen = mix(

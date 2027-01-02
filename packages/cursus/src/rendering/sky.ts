@@ -182,6 +182,11 @@ export class Sky {
 		return this.#clear(direction, float(HORIZON));
 	}
 
+	/** Colour of the sky in a direction as if there were no clouds, for what reflects it. */
+	without(direction: Node<"vec3">): Node<"vec3"> {
+		return this.#clear(direction, direction.y.max(HORIZON));
+	}
+
 	/** A clear sky's colour in a direction, at the sine of an elevation. */
 	#clear(direction: Node<"vec3">, up: Node<"float">): Node<"vec3"> {
 		const sun = this.#light.towardsSun;
