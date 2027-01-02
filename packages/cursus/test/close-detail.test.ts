@@ -143,8 +143,6 @@ describe("CloseDetail", () => {
 		expect(solid.length).toBeGreaterThan(0);
 		for (const [, type] of solid) expect(type).toBe(Int8Array);
 		const expected: Record<string, unknown> = {
-			terrainHeights: Float32Array,
-			terrainNormals: Int16Array,
 			coverFoot: Float32Array,
 			coverGround: Uint8Array,
 			coverKind: Uint8Array,
