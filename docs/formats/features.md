@@ -402,6 +402,33 @@ Reconstruct moves the `observed` version of each building as it builds the [sele
 
 A reconstruction that admits no observations never reads the areas, as they are fitted to modern lidar.
 
+### Single buildings
+
+An area's shift is right for most of its buildings, and leaves some plainly out of place. Those have a shift of their own, in `authored/building-shifts/<tile>.json`, which takes the place of the area's for that building and all that touch it:
+
+```json
+{
+	"buildings": [
+		{
+			"feature": "f_8a91e061f5716b52",
+			"layer": "osm",
+			"east": -1.25,
+			"north": 2.5,
+			"fit": {
+				"before": 0.61,
+				"after": 0.88,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		}
+	]
+}
+```
+
+`east` and `north` are the whole of the shift, from where the source has the building, and not what is left after the area's. `before` and `after` are how well the footprint and the lidar agree, as a correlation, by the area's shift and by its own.
+
+`cursus registration buildings --tile <tile> --into <directory>` proposes them. Each building, or row of buildings that touch, is slid up to `4` m each way from where it is now, over heights cut off at `3` m, with its neighbours left out of what is compared. It is given a shift only if that is `1` m or more, the correlation comes to at least `0.72` and is better by `0.08`, nothing over `2` m away does nearly as well, and `85%` of it is then on something that stands. A shift that would put it over more of a road or of another building than it is now is never proposed. Read the file before it goes among the hand-made inputs.
+
 ### Proposing and accepting
 
 1. `cursus registration propose --tile <tile> --into <directory>` fits the buildings of a tile to its canopy height model, and writes a file of areas. It never writes to `authored/registration/`. The same inputs always give the same file.
@@ -865,10 +892,11 @@ Where no height can be measured it is the version's `height`, or `3` m for each 
 
 #### Uses
 
-What a building is used for is one of a few words that a client can draw: `house`, `terrace`, `flats`, `bungalow`, `garage`, `outbuilding`, `barn`, `farm_shed`, `industrial_shed`, `shop`, `fuel_shop` (the shop of a petrol station), `pub` (or an inn or a hotel), `church`, `chapel`, `school`, `hall`, `office`, `barracks`, `hangar`, `canopy`, `shelter`, `utility` (such as a substation), `tank` (or a silo) and `ruin`. They are in `tables.USES`, and the rules are in `uses.py`. The best evidence wins:
+What a building is used for is one of a few words that a client can draw: `house`, `terrace`, `flats`, `bungalow`, `garage`, `outbuilding`, `barn`, `farm_shed`, `industrial_shed`, `shop`, `fuel_shop` (the shop of a petrol station), `pub` (or an inn or a hotel), `church`, `chapel`, `school`, `hall`, `office`, `barracks`, `hangar`, `canopy`, `shelter`, `utility` (such as a substation), `tank` (or a silo), `ruin`, `caravan` (one that stays where it is) and `hut` (a small round one with a thatched roof, such as the Neolithic houses at Stonehenge). They are in `tables.USES`, and the rules are in `uses.py`. The best evidence wins:
 
 1. `seen`: an [override](#overrides) that sets `attrs.use`.
 2. `mapped`: the building's own tags. What it was built as goes before what is done in it, so a barn with a shop in it is a barn. But `building=retail`, `commercial` and the like only say how it is used, and there what is in it goes first. The end of a name counts too, such as "Inn" or "Village Hall", unless it has "Old" in it.
+   A building that says nothing of its use, but whose entry on the National Heritage List is called "Church of" something, is a church.
 3. `point`: a place that is mapped as a point inside its footprint. A house stays a house if it only has an office or a small shop in it.
 4. `land`: what it stands in, by the middle of its bounding box: a farmyard (`60` m2 or more), industrial land (`100`), a school's grounds (`60`), a petrol station's (`30`) or barracks (`150`). Smaller buildings there are left alone. Residential, retail and other military land say nothing: photographs show that retail land here is mostly the grounds of pubs.
 
@@ -889,8 +917,9 @@ To say what was seen of a building, write an override of its `observed` version:
 }
 ```
 
+- `attrs.details` is what was seen on the front of a building, such as `porch,chimney`: words from `tables.DETAILS` with commas between them. They are published as a list.
 - `attrs.use` is one of the words above. `attrs.open` is a boolean, and is only needed where it is not what the use says, or to make a point of it. `attrs.levels` is how many storeys there are, where a half is rooms in the roof: `1.5` is one storey with dormers. `attrs.wall` and `attrs.cover` are below.
-- No source sets `use`, `open`, `wall` or `cover`, so an override never conflicts over those, and its digest depends only on which of them it sets. `levels` can be mapped, so the digest covers what it was.
+- No source sets `use`, `open`, `wall`, `cover` or `details`, so an override never conflicts over those, and its digest depends only on which of them it sets. `levels` can be mapped, so the digest covers what it was.
 
 What `tests/fixtures/buildings-seen.json` says of `use` was seen in photographs, and `tests/building_checks.py` compares the map's evidence with it.
 
@@ -898,14 +927,23 @@ What `tests/fixtures/buildings-seen.json` says of `use` was seen in photographs,
 
 A building whose height is measured also gets roofs, from the same first returns with the ground added back. Every number is in `roofs.py`. Each roof in `solids.parquet` has a `form`, a `direction`, `hip_start`, `hip_end`, `eaves` and `ridge` (both above the base), an `outline`, a `source`, and an `error`: the root mean square, in metres, of what the fit leaves of the samples that it explains, or null if the roof is `inferred`.
 
-1. **Parts.** A footprint that fills at least `88%` of the rectangle around it is one part. Another is cut into up to four rectangles along its walls, the largest first, and smaller bits go with what they touch. Where walls run in directions that are `8` degrees apart or more, each rectangle can also go by walls of its own, and that is used if it gives at least `1.1` times as much measured roof. One that is not made of rectangles stays whole.
-2. **Forms.** Each part is compared with a level top, one slope, and two slopes with a ridge along the middle, each way round, with a hip at neither end, either or both. A roof may be up to `1` m from the middle of its part, as footprints are not exact. The worst `15%` of samples are left out of the heights, for chimneys, dormers and boughs, but still count, up to `1` m each, towards which form is best. A less simple form has to be better by `15%`.
-3. **Is it good enough?** The error has to be at most `0.35` m (or `6%` of the rise, if more) and at most `60%` of that of a level top. A level top is believed up to `0.22` m. Eaves are at least `1.6` m up, and slopes are from `0.09` to `1.8`, or `0.6` for a single slope.
-4. **Footprints that miss.** If nothing fits, or the error is over `0.12` m, the footprint is slid up to `3` m each way to where it covers most of what is high, and tried again. Only the shape is used: the building stays where it is.
+1. **Where it is.** An area's [shift](#shift-areas) leaves many footprints out by a metre or two, and one that goes on past its roof makes a gable look like a hip. So every footprint is first slid up to `3` m each way to where it agrees best with what is high and what is not, as a correlation, with `0.01` taken off for each metre. Only the shape is read there: the building stays where it is. Where a part still goes over `1.4` m past its roof, the roof is fitted to what it covers.
+2. **Parts.** A footprint that fills at least `88%` of the rectangle around it is one part. Another is cut into up to four rectangles along its walls, the largest first, and smaller bits go with what they touch. Where walls run in directions that are `8` degrees apart or more, each rectangle can also go by walls of its own, and that is used if it gives at least `1.1` times as much measured roof. One that is not made of rectangles stays whole.
+3. **Forms.** Each part is compared with a level top, one slope, and two slopes with a ridge along the middle, each way round, with a hip at neither end, either or both. The worst `15%` of samples are left out of the heights, for chimneys, dormers and boughs, but still count, up to `1` m each, towards which form is best. A less simple form has to be better by `15%`.
+4. **Is it good enough?** The error has to be at most `0.35` m (or `6%` of the rise, if more) and at most `60%` of that of a level top. A level top is believed up to `0.22` m. Eaves are at least `1.6` m up, and slopes are from `0.09` to `1.8`, or `0.6` for a single slope.
 5. **Sheds with several ridges.** A rectangle that still has no roof is cut into `2` to `4` equal strips, if every one of them is a gable.
-6. **Guesses.** If the largest part fits, a wing that does not has a gable about the height of what is over it, and no higher than the `90`th percentile of that. If nothing fits, but the largest part is from `3.5` to `13` m wide and its top is not level, it is taken to be a house with a gable along it, from the building's height down. Photographs show that such buildings nearly always have pitched roofs. All of these are `inferred`.
+6. **Rough fits.** Large old houses have valleys, several ridges and trees over them, and no simple form fits them well. Each part then takes the form that is the least badly out, if that explains `70%` of its samples to within `0.9` m. It is never one slope, and is level only if that is nearly right or the part is over `400` m2. These are `inferred`.
+7. **Guesses.** If the largest part fits, a wing that does not has a gable about the height of what is over it. If nothing fits at all, but the largest part is from `3.5` to `13` m wide and its top is not level, it is taken to be a house with a gable along it. These are `inferred` too.
+8. **Limits on both.** No roof that is `inferred` is over `1.15` times the building's height. Where somebody has said how many storeys there are, its eaves are at most `2.7` m for each, and `0.6` m more. That does not hold for a church or a chapel.
+
+Two kinds of building are read in another way:
+
+- **Towers.** In the footprint of a `church`, squares from `3.5` to `8` m wide are tried everywhere, and the one that stands the furthest over all that is around it is the tower, if that is `1.5` m or more. It is a part of its own with a level top, or comes to a point if its heights differ by over `2.5` m. What is left is cut into nave, chancel, aisles and porch, and none of those has a hip.
+- **What is round,** which is a footprint of eight or more sides with at least `93%` of the area of a circle as long around, and every `hut`. It has a `conical` roof, or a level one if that rises by less than `0.4` m.
 
 Anything else has no roofs, and is drawn level.
+
+A building of `200` m2 or more whose height is over `1.6` times its median, and over `8` m more than it, has a tree over it, and is taken to be `1.25` times the median. Smaller ones need not be that far over.
 
 **What was seen.** What a building is made of cannot be measured. An [override](#overrides) can say it, by `attrs.wall`, `attrs.wall_colour` (such as `white` or `cream` for render, or `buff` for brick: see `tables.WALL_COLOURS`) and `attrs.cover`, with what it was seen in as its `note`. It is then published as `seen`, and clients use it in place of their own choice. The words are in `tables.FABRIC`.
 

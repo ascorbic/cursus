@@ -810,8 +810,10 @@ def _tower(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> Roof
             apart = np.abs(lines - edge)
             nearest = int(np.argmin(np.round(apart, 3)))
             edges.append(float(lines[nearest]) if apart[nearest] <= options.snap else float(edge))
-    square = outline(*edges).intersection(polygon)
-    if square.geom_type != "Polygon" or square.area < 0.5 * side**2:
+    # It can touch the walls beside it along a line, which is no part of it.
+    pieces = tables.polygons(outline(*edges).intersection(polygon))
+    square = max(pieces, key=lambda each: round(each.area, 6), default=None)
+    if square is None or square.area < 0.4 * side**2:
         return None
     pointed = high - low > options.spire
     return Roof(

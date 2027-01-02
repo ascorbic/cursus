@@ -1,0 +1,28 @@
+{
+	"buildings": [
+		{
+			"feature": "f_bb83ffa246f47400",
+			"layer": "osm",
+			"east": -1.0,
+			"north": -0.5,
+			"fit": {
+				"before": 0.668,
+				"after": 0.866,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_c4f3cc7257ca7f78",
+			"layer": "osm",
+			"east": -1.0,
+			"north": -0.5,
+			"fit": {
+				"before": 0.754,
+				"after": 0.911,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		}
+	]
+}

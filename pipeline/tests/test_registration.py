@@ -19,13 +19,15 @@ from cursus_pipeline import registration
 from cursus_pipeline.authored import (
     Authored,
     AuthoredError,
+    BuildingShift,
     ShiftArea,
     check_shift_areas,
+    read_building_shifts,
     read_shift_areas,
 )
 from cursus_pipeline.cli import main
-from cursus_pipeline.rasters import Mosaic, tile_box, write_raster
-from cursus_pipeline.registration import Fit, fit_buildings, propose
+from cursus_pipeline.rasters import Box, Mosaic, tile_box, write_raster
+from cursus_pipeline.registration import Fit, fit_buildings, fit_single, propose
 from cursus_pipeline.store import LayeredStore, LocalStore
 from cursus_pipeline.tables import Observation, Solid, Version, read
 from cursus_pipeline.tiles import TILE_SIZE, parse_tile
@@ -562,3 +564,76 @@ def test_proposing_changes_nothing_that_is_in_use(
     # One cottage is too few to go by.
     written = json.loads((tmp_path / "proposals" / "SU14SW.geojson").read_text())
     assert written["features"] == [] and written["review"]["buildings"] == 1
+
+
+# Single buildings.
+
+
+class Flat(Mosaic):
+    """A canopy with something six metres high over one shape."""
+
+    def __init__(self, shape: shapely.Geometry) -> None:
+        super().__init__({})
+        self._shape = shape
+
+    def read(self, box: Box) -> Any:  # noqa: ANN401
+        over = shapely.contains_xy(self._shape, *np.meshgrid(*box.positions()))
+        return np.where(over, 6.0, 0.0).astype(np.float32)
+
+
+NOTHING = shapely.Polygon()
+STANDS = shapely.box(X + 100, Y + 100, X + 112, Y + 108)
+
+
+def test_a_building_plainly_out_of_place_is_moved_to_where_it_is() -> None:
+    drawn = translate(STANDS, -2, 1.5)
+    found = fit_single(drawn, NOTHING, NOTHING, Flat(STANDS))
+    assert found is not None
+    east, north, before, after = found
+    assert (east, north) == (2, -1.5)
+    assert after > 0.95 > before
+    # One that is nearly right is left alone.
+    assert fit_single(translate(STANDS, 0.5, 0), NOTHING, NOTHING, Flat(STANDS)) is None
+    # So is one that the lidar does not show.
+    assert fit_single(drawn, NOTHING, NOTHING, Flat(NOTHING)) is None
+
+
+def test_a_building_is_never_moved_on_to_a_road_or_another_building() -> None:
+    drawn = translate(STANDS, -2, 1.5)
+    road = shapely.box(X + 111, Y, X + 117, Y + 300)
+    assert fit_single(drawn, NOTHING, road, Flat(STANDS)) is None
+    # It may be moved off one.
+    under = shapely.box(X + 90, Y, X + 99.5, Y + 300)
+    assert fit_single(drawn, NOTHING, under, Flat(STANDS)) is not None
+
+
+def test_a_shift_of_its_own_takes_the_place_of_the_areas() -> None:
+    """And moves what touches it too."""
+    one, beside, alone = house(1, 100, 100), house(2, 110, 100), house(3, 200, 100)
+    single = BuildingShift(one.feature, "osm", 2, -1, "authored/building-shifts/T.json#one")
+    report = Report()
+    table = shift_buildings(
+        version_table([one, beside, alone]), [LEFT, RIGHT], set(), report, [single]
+    )
+    assert moved(one, table) == moved(beside, table) == (2, -1)
+    assert moved(alone, table) == (-1, 0.5)
+    assert table[one.feature, "observed"].evidence[-1] == single.source
+    assert report.shifted == {"single buildings": 2, "left": 1}
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [({"east": 9.0}, "cannot be moved"), ({"fit": {"before": 0.9, "after": 0.8}}, "fit better")],
+)
+def test_shifts_of_buildings_are_checked(
+    change: dict[str, Any], message: str, tmp_path: Path
+) -> None:
+    fit = {"before": 0.6, "after": 0.9, "snapshot": "s", "survey": 2021}
+    entry: dict[str, Any] = {"feature": "f_1", "layer": "osm", "east": 1, "north": 1, "fit": fit}
+    path = tmp_path / "T.json"
+    path.write_text(json.dumps({"buildings": [entry]}))
+    assert [each.feature for each in read_building_shifts(path)] == ["f_1"]
+    changed = {**entry, **change, "fit": {**fit, **change.get("fit", {})}}
+    path.write_text(json.dumps({"buildings": [changed]}))
+    with pytest.raises(AuthoredError, match=message):
+        list(read_building_shifts(path))

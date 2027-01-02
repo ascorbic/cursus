@@ -1,0 +1,460 @@
+{
+	"buildings": [
+		{
+			"feature": "f_02459193e8b6da7c",
+			"layer": "osm",
+			"east": -0.11,
+			"north": 0.95,
+			"fit": {
+				"before": 0.717,
+				"after": 0.879,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_0bc2bca02399371a",
+			"layer": "osm",
+			"east": -1.57,
+			"north": -0.78,
+			"fit": {
+				"before": 0.73,
+				"after": 0.812,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_1868c1a962db763d",
+			"layer": "osm",
+			"east": 0.0,
+			"north": 2.5,
+			"fit": {
+				"before": 0.59,
+				"after": 0.761,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_18faf61e7d61afd7",
+			"layer": "osm",
+			"east": -0.11,
+			"north": 0.45,
+			"fit": {
+				"before": 0.679,
+				"after": 0.894,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_1ce07bfa6d4ba479",
+			"layer": "osm",
+			"east": -0.61,
+			"north": -2.05,
+			"fit": {
+				"before": 0.766,
+				"after": 0.904,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_1ced8b42814a4cf2",
+			"layer": "osm",
+			"east": -2.0,
+			"north": -0.5,
+			"fit": {
+				"before": 0.687,
+				"after": 0.834,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_1f44260df7ac17c1",
+			"layer": "osm",
+			"east": -0.5,
+			"north": -1.0,
+			"fit": {
+				"before": 0.703,
+				"after": 0.811,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_2062b044c5795bea",
+			"layer": "osm",
+			"east": 1.5,
+			"north": 1.0,
+			"fit": {
+				"before": 0.647,
+				"after": 0.734,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_32d6a3c271e05db4",
+			"layer": "osm",
+			"east": -1.07,
+			"north": -0.28,
+			"fit": {
+				"before": 0.784,
+				"after": 0.919,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_34d141c9dbb7b13a",
+			"layer": "osm",
+			"east": 0.0,
+			"north": 1.5,
+			"fit": {
+				"before": 0.793,
+				"after": 0.895,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_421be23edd006763",
+			"layer": "osm",
+			"east": -1.0,
+			"north": -1.5,
+			"fit": {
+				"before": 0.584,
+				"after": 0.749,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_4dfcb2642371b948",
+			"layer": "osm",
+			"east": 0.39,
+			"north": -0.55,
+			"fit": {
+				"before": 0.698,
+				"after": 0.797,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_65d5909ceb7c2053",
+			"layer": "osm",
+			"east": -0.61,
+			"north": 0.95,
+			"fit": {
+				"before": 0.669,
+				"after": 0.918,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_6c05376a70ffddaa",
+			"layer": "osm",
+			"east": -1.5,
+			"north": 0.5,
+			"fit": {
+				"before": 0.696,
+				"after": 0.804,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_6c0da3c4ff1153ae",
+			"layer": "osm",
+			"east": -0.61,
+			"north": -2.05,
+			"fit": {
+				"before": 0.764,
+				"after": 0.949,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_743140cb7d6aef52",
+			"layer": "osm",
+			"east": -1.61,
+			"north": 0.45,
+			"fit": {
+				"before": 0.804,
+				"after": 0.901,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_757aa6f98840a109",
+			"layer": "osm",
+			"east": 0.93,
+			"north": 0.22,
+			"fit": {
+				"before": 0.679,
+				"after": 0.809,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_77b25a9217822607",
+			"layer": "osm",
+			"east": 0.43,
+			"north": 0.72,
+			"fit": {
+				"before": 0.633,
+				"after": 0.74,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_7a5356362bd41d92",
+			"layer": "osm",
+			"east": 1.0,
+			"north": 1.0,
+			"fit": {
+				"before": 0.688,
+				"after": 0.88,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_7f377bfb08c71e95",
+			"layer": "osm",
+			"east": -0.11,
+			"north": -1.55,
+			"fit": {
+				"before": 0.644,
+				"after": 0.744,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_838b22465232116b",
+			"layer": "osm",
+			"east": 0.39,
+			"north": -0.55,
+			"fit": {
+				"before": 0.658,
+				"after": 0.741,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_a208c26e710b579f",
+			"layer": "osm",
+			"east": -1.61,
+			"north": 0.95,
+			"fit": {
+				"before": 0.511,
+				"after": 0.741,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_a2ce8dedf9fc785f",
+			"layer": "osm",
+			"east": -1.0,
+			"north": -1.0,
+			"fit": {
+				"before": 0.586,
+				"after": 0.786,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_a35402355dd86a58",
+			"layer": "osm",
+			"east": -1.07,
+			"north": -0.78,
+			"fit": {
+				"before": 0.642,
+				"after": 0.769,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_a902c86bfb8d6cb6",
+			"layer": "osm",
+			"east": -1.61,
+			"north": 0.45,
+			"fit": {
+				"before": 0.811,
+				"after": 0.897,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_ac6688c1b5c359ef",
+			"layer": "osm",
+			"east": -0.11,
+			"north": 0.45,
+			"fit": {
+				"before": 0.706,
+				"after": 0.915,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_b1f6adbc5ca24cae",
+			"layer": "osm",
+			"east": 0.0,
+			"north": 1.0,
+			"fit": {
+				"before": 0.73,
+				"after": 0.819,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_b578fddcc8573130",
+			"layer": "osm",
+			"east": -0.5,
+			"north": -1.0,
+			"fit": {
+				"before": 0.724,
+				"after": 0.848,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_c571004a35afe751",
+			"layer": "osm",
+			"east": -1.07,
+			"north": -0.78,
+			"fit": {
+				"before": 0.666,
+				"after": 0.899,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_c5e31f9146d7eb76",
+			"layer": "osm",
+			"east": -1.0,
+			"north": 1.0,
+			"fit": {
+				"before": 0.573,
+				"after": 0.734,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_c8ba0d888fb1a334",
+			"layer": "osm",
+			"east": 1.43,
+			"north": -2.78,
+			"fit": {
+				"before": 0.445,
+				"after": 0.824,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_c98e1b3965a10942",
+			"layer": "osm",
+			"east": 0.39,
+			"north": -0.55,
+			"fit": {
+				"before": 0.842,
+				"after": 0.939,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_d0cb9097aeeca6c5",
+			"layer": "osm",
+			"east": -1.0,
+			"north": -0.5,
+			"fit": {
+				"before": 0.62,
+				"after": 0.885,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_d3e4fca54296ff4c",
+			"layer": "osm",
+			"east": 0.39,
+			"north": 0.45,
+			"fit": {
+				"before": 0.735,
+				"after": 0.895,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_e5ff237c3fc0d053",
+			"layer": "osm",
+			"east": -0.61,
+			"north": -1.55,
+			"fit": {
+				"before": 0.797,
+				"after": 0.898,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_e7b670446bb6e7dc",
+			"layer": "osm",
+			"east": -1.07,
+			"north": -0.78,
+			"fit": {
+				"before": 0.799,
+				"after": 0.889,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_ee66eb2064e9ca2f",
+			"layer": "osm",
+			"east": 1.39,
+			"north": -0.55,
+			"fit": {
+				"before": 0.628,
+				"after": 0.813,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		},
+		{
+			"feature": "f_f5ad7f901bffb020",
+			"layer": "osm",
+			"east": 0.39,
+			"north": 0.95,
+			"fit": {
+				"before": 0.711,
+				"after": 0.847,
+				"snapshot": "geofabrik-england-2026-12-31",
+				"survey": 2021
+			}
+		}
+	]
+}

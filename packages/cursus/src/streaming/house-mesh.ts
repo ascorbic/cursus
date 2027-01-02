@@ -673,7 +673,12 @@ function addPosts(into: Builder, { building }: House): void {
 			const to = corners[(k + 1) % 4]!;
 			const normal = [(to[1] - from[1]) / posts.width, 0, (to[0] - from[0]) / posts.width];
 			const corner = ([x, y]: Position, height: number) =>
-				into.add([x + (height > 0 ? lean[0] : 0), y + (height > 0 ? lean[1] : 0)], building.base + height, normal, [0, height / 100, 0, 0]);
+				into.add(
+					[x + (height > 0 ? lean[0] : 0), y + (height > 0 ? lean[1] : 0)],
+					building.base + height,
+					normal,
+					[0, height / 100, 0, 0],
+				);
 			// A little way into the roof, so that none of it shows between them.
 			const [low, high] = [-FOOTING, building.minHeight + 5];
 			const [a, b, c, d] = [

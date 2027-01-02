@@ -9,7 +9,15 @@ import shapely
 from numpy.typing import NDArray
 
 from cursus_pipeline.rasters import Box, Mosaic
-from cursus_pipeline.roofs import FITTING, _directions, _largest, main_angle, roofs_of, wings
+from cursus_pipeline.roofs import (
+    FITTING,
+    _directions,
+    _largest,
+    is_round,
+    main_angle,
+    roofs_of,
+    wings,
+)
 from cursus_pipeline.tables import Roof
 from cursus_pipeline.tiles import AREA_EAST, AREA_NORTH
 
@@ -76,6 +84,8 @@ def roofs(
     over: shapely.Polygon | None = None,
     trees: Shape | None = None,
     height: float = 9,
+    use: str | None = None,
+    storeys: float | None = None,
 ) -> tuple[Roof, ...]:
     """What is made of a building whose roof, above its base, is some shape `over` somewhere."""
     roof = over or footprint
@@ -93,7 +103,9 @@ def roofs(
     def under(easting: Metres, northing: Metres) -> Metres:
         return ground(easting - EAST, northing - NORTH)
 
-    return roofs_of(footprint, Painted(under), Painted(above), BASE, height)
+    return roofs_of(
+        footprint, Painted(under), Painted(above), BASE, height, use=use, storeys=storeys
+    )
 
 
 def only(found: tuple[Roof, ...]) -> Roof:
@@ -295,3 +307,75 @@ def test_ties_do_not_go_by_the_last_digits(noise: float) -> None:
     level = shapely.Polygon([(0, 0), (10, noise), (10, 5), (0, 5)])
     assert main_angle(level) == pytest.approx(0, abs=1e-8)
     assert _directions(level, FITTING) == [0]
+
+
+def test_a_church_has_a_tower_of_its_own() -> None:
+    """A square at the west end stands over the nave, whose ridge it does not raise."""
+    nave = shapely.box(EAST - 6, NORTH - 4, EAST + 12, NORTH + 4)
+    tower = shapely.box(EAST - 12, NORTH - 3, EAST - 6, NORTH + 3)
+
+    def shape(x: Metres, y: Metres) -> Metres:
+        return np.where(x < -6, 14.0, 5 + 4 * (1 - np.abs(y) / 4))
+
+    church = nave.union(tower)
+    found = roofs(church, shape, height=14, use="church")
+    assert [each.form for each in found] == ["gabled", "flat"]
+    assert found[1].eaves == pytest.approx(14, abs=0.1)
+    assert found[1].outline.area == pytest.approx(36, rel=0.05)
+    assert found[0].ridge == pytest.approx(9, abs=0.4)
+    assert shapely.union_all([each.outline for each in found]).area == pytest.approx(
+        church.area, rel=0.01
+    )
+    # It is only looked for in a church.
+    assert "flat" not in [each.form for each in roofs(nave, shape, height=9, use="house")]
+
+
+def test_what_is_round_has_a_cone() -> None:
+    silo = shapely.Point(EAST, NORTH).buffer(7)
+
+    def cone(x: Metres, y: Metres) -> Metres:
+        return 14 + 4 * (1 - np.hypot(x, y) / 7)
+
+    roof = only(roofs(silo, cone, height=18))
+    assert roof.form == "conical"
+    assert (roof.eaves, roof.ridge) == pytest.approx((14, 18), abs=0.4)
+    level = only(roofs(silo, lambda x, y: np.full_like(x, 9.0), height=9))
+    assert level.form == "flat"
+    # A house is not round, however many corners it has.
+    assert not is_round(l_shape())
+
+
+def test_a_great_house_that_no_form_fits_has_a_rough_one() -> None:
+    """Two ridges side by side with a valley between them, which is not what one roof comes to."""
+    house = rectangle(22, 15)
+
+    def shape(x: Metres, y: Metres) -> Metres:
+        return 6 + 2.6 * (1 - np.abs(np.abs(y) - 3.75) / 3.75) + 0.5 * np.cos(x)
+
+    (roof, *_) = roofs(house, shape, height=8.6)
+    assert roof.ridge <= 8.6 * FITTING.over
+    assert roof.form != "mono-pitch"
+
+
+def test_what_is_guessed_is_no_higher_than_its_storeys() -> None:
+    def tree(x: Metres, y: Metres) -> Metres:
+        bumps = 2.5 * np.sin(x * 2.1) * np.cos(y * 1.7)
+        boughs: Metres = np.where(x > -3, 10 - 0.15 * x**2 + bumps, 0)
+        return boughs
+
+    hall = rectangle(14, 7)
+    (roof,) = roofs(hall, pitched(3, 5, 14, 7, 90), trees=tree, height=9, storeys=1)
+    assert roof.source == "inferred"
+    assert roof.eaves <= FITTING.storey + FITTING.plinth + 1e-6
+
+
+def test_a_footprint_that_goes_on_past_its_roof_has_a_gable() -> None:
+    """As an area's shift leaves many: the house is two metres short of the end of it."""
+
+    def shape(x: Metres, y: Metres) -> Metres:
+        return np.where(x < 5, pitched(5, 8, 10, 8, 90)(x, y), 0)
+
+    roof = only(
+        roofs(rectangle(14, 8), shape, over=shapely.box(EAST - 7, NORTH - 4, EAST + 5, NORTH + 4))
+    )
+    assert roof.form == "gabled"

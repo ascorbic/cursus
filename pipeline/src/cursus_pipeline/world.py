@@ -392,7 +392,7 @@ class World:
         with Mosaic(paths) as canopy:
             for single in registration.singles(near, owned, roads, canopy):
                 version, east, north, before, after = single
-                row = mapped.get(version.evidence[0].partition(":")[2])
+                row = mapped.get(version.evidence[0])
                 if row is None:
                     continue
                 # From where the source has it, whatever shift it has now.
