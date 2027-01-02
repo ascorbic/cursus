@@ -259,6 +259,40 @@
 		},
 		{
 			"type": "way",
+			"id": 9080,
+			"timestamp": "2026-11-01T12:00:00Z",
+			"version": 1,
+			"changeset": 1,
+			"user": "invented",
+			"uid": 1,
+			"bounds": {
+				"minlat": 51.1775532,
+				"minlon": -1.7894773,
+				"maxlat": 51.1775844,
+				"maxlon": -1.7840698
+			},
+			"nodes": [800081, 800082, 800083],
+			"geometry": [
+				{
+					"lat": 51.1775532,
+					"lon": -1.7840698
+				},
+				{
+					"lat": 51.1775844,
+					"lon": -1.7863585
+				},
+				{
+					"lat": 51.177554,
+					"lon": -1.7894773
+				}
+			],
+			"tags": {
+				"waterway": "stream",
+				"name": "Pretend Brook"
+			}
+		},
+		{
+			"type": "way",
 			"id": 9090,
 			"timestamp": "2026-11-01T12:00:00Z",
 			"version": 1,

@@ -1,5 +1,6 @@
 """What is on the land beyond a world, and the cut of the map that it is from."""
 
+from collections.abc import Mapping
 from itertools import pairwise
 from pathlib import Path
 
@@ -89,6 +90,13 @@ def test_fields_go_by_where_they_are() -> None:
     assert (codes[:, 1:] == codes[:, :-1]).mean() > 1 - 3 * 10 / FIELD
 
 
+def piece_of(record: Mapping[str, object]) -> np.ndarray:
+    """The places along a line, in metres from the world's first sample."""
+    steps = np.array(record["points"], dtype=np.int64).reshape(-1, 2)
+    found: np.ndarray = np.cumsum(steps, axis=0) / 10
+    return found
+
+
 def test_roads_start_at_the_edge_and_go_outwards() -> None:
     road = shapely.LineString([(WEST + 300, SOUTH + 1_000), (WEST - 400, SOUTH + 1_100),
                                (WEST - 9_000, SOUTH + 4_000)])  # fmt: skip
@@ -96,8 +104,7 @@ def test_roads_start_at_the_edge_and_go_outwards() -> None:
     records = lines_of(FRAME, [Line("trunk", False, road), Line("minor", False, lane)])
     by_ground = {name: [each for each in records if each["ground"] == CODES[name]]
                  for name in ("dark_tarmac", "tarmac")}  # fmt: skip
-    pieces = [np.cumsum(np.reshape(each["points"], (-1, 2)), axis=0) / 10
-              for each in by_ground["dark_tarmac"]]  # fmt: skip
+    pieces = [piece_of(each) for each in by_ground["dark_tarmac"]]
     places = sorted((tuple(point) for piece in pieces for point in piece), reverse=True)
     assert places[0][0] == pytest.approx(0, abs=0.06), "it meets the road that the world has"
     assert places[0][1] == pytest.approx(1_000 + 300 / 7, abs=0.2)
@@ -106,8 +113,7 @@ def test_roads_start_at_the_edge_and_go_outwards() -> None:
     ends = sorted((tuple(piece[index]) for piece in pieces for index in (0, -1)), reverse=True)
     for one, other in pairwise(ends[1:-1:1]):
         assert np.hypot(one[0] - other[0], one[1] - other[1]) < 0.2 or one in places
-    lanes = [np.cumsum(np.reshape(each["points"], (-1, 2)), axis=0) / 10
-             for each in by_ground["tarmac"]]  # fmt: skip
+    lanes = [piece_of(each) for each in by_ground["tarmac"]]
     assert min(piece[:, 0].min() for piece in lanes) == pytest.approx(-5_000, abs=0.2)
 
 

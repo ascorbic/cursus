@@ -67,6 +67,10 @@ NODES: dict[int, Point] = {
     62: (298, 165),
     71: (64, 146),
     72: (90, 146),
+    # A stream, along the south of both tiles.
+    81: (390, 8),
+    82: (230, 11),
+    83: (12, 7),
     31: (20, 20),
     32: (380, 30),
 }
@@ -98,6 +102,7 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     9005: ([51, 52], {"highway": "track", "tunnel": "yes", "layer": "-1"}),
     9061: ([61, 62], {"barrier": "fence", "fence_type": "split_rail"}),
     9071: ([71, 72], {"barrier": "wall", "wall": "brick", "height": "1.4"}),
+    9080: ([81, 82, 83], {"waterway": "stream", "name": "Pretend Brook"}),
     9090: ([31, 32], {"highway": "proposed", "proposed": "trunk"}),
 }
 

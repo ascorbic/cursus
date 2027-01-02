@@ -438,7 +438,8 @@ def test_what_covers_what() -> None:
     names = [None, *(each.name for each in TABLE)]
     assert [names[codes[1150, column]] for column in range(550, 1300, 100)] == [
         None, "arable", "temporary_grass", "built_up", "chalk_grassland", "woodland",
-        "rough_grassland", "water",
+        # Water is not put down with the rest: see `waters`.
+        "rough_grassland", "rough_grassland",
     ]  # fmt: skip
 
 

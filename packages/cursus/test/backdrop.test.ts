@@ -35,19 +35,22 @@ beforeAll(async () => {
 	data = (await loadBackdrop(world, jobs, { fetch: fixtureFetch }))!;
 });
 
+/** The edge of the synthetic world: two source tiles in the middle of the area, side by side. */
+const FRAME = { west: 25_000, south: 5_000, width: 9_999, height: 4_999 };
+
 const reach = () => world.manifest.backdrop!.land.rows.at(-1)!;
 
-/** Vertices of a side as world positions, with how far out of the lattice each is. */
+/** Vertices of a side as world positions, with how far outside the edge each is. */
 function vertices({ positions }: BackdropMeshData["sides"][number]) {
 	const { grid } = world;
 	return Array.from({ length: positions.length / 3 }, (_, k) => {
-		const i = positions[k * 3]! + (grid.width - 1) / 2;
-		const j = (grid.height - 1) / 2 - positions[k * 3 + 2]!;
+		const a = positions[k * 3]! + FRAME.width / 2;
+		const b = FRAME.height / 2 - positions[k * 3 + 2]!;
 		return {
-			easting: grid.toEasting(i),
-			northing: grid.toNorthing(j),
+			easting: grid.toEasting(FRAME.west + a),
+			northing: grid.toNorthing(FRAME.south + b),
 			height: positions[k * 3 + 1]!,
-			out: Math.max(-i, -j, i - grid.width + 1, j - grid.height + 1),
+			out: Math.max(-a, -b, a - FRAME.width, b - FRAME.height),
 		};
 	});
 }
@@ -70,10 +73,10 @@ describe("a world's backdrop", () => {
 			}
 		}
 		expect(seen).toEqual({
-			west: 385000.5 - reach(),
-			east: 429999.5 + reach(),
-			south: 135000.5 - reach(),
-			north: 159999.5 + reach(),
+			west: 410000.5 - reach(),
+			east: 419999.5 + reach(),
+			south: 140000.5 - reach(),
+			north: 144999.5 + reach(),
 		});
 	});
 
@@ -92,8 +95,8 @@ describe("a world's backdrop", () => {
 			}
 		}
 		const sheet = 256;
-		const outer = (44999 + 2 * reach()) * (24999 + 2 * reach());
-		const inner = (44999 - 2 * sheet) * (24999 - 2 * sheet);
+		const outer = (9999 + 2 * reach()) * (4999 + 2 * reach());
+		const inner = (9999 - 2 * sheet) * (4999 - 2 * sheet);
 		expect(area / (outer - inner)).toBeCloseTo(1, 5);
 	});
 
@@ -146,9 +149,9 @@ describe("a world's backdrop", () => {
 			const viewer = { easting, northing: 150000, height: 100, viewportHeight: 720, seconds: 0 };
 			terrain.update(camera, viewer);
 			backdrop.update();
-			terrain.toScene(385000.5, 135000.5, 0, corner);
-			expect(backdrop.object.position.x - 44999 / 2).toBe(corner.x);
-			expect(backdrop.object.position.z + 24999 / 2).toBe(corner.z);
+			terrain.toScene(410000.5, 140000.5, 0, corner);
+			expect(backdrop.object.position.x - 9999 / 2).toBe(corner.x);
+			expect(backdrop.object.position.z + 4999 / 2).toBe(corner.z);
 		}
 		expect(backdrop.object.children).toHaveLength(4);
 	});
@@ -232,7 +235,14 @@ describe("the manifest's entry", () => {
 
 	it("is kept as it is", () => {
 		expect(change(() => {})().backdrop).toEqual(world.manifest.backdrop);
-		expect(backdropLayout(world.manifest)).toMatchObject({ width: 44999, height: 24999 });
+		expect(world.manifest.backdrop!.frame).toEqual(FRAME);
+		expect(backdropLayout(world.manifest)).toMatchObject(FRAME);
+	});
+
+	it("is around the whole lattice in a world from before it said where its edge was", () => {
+		const old = change((b) => delete b.frame)();
+		expect(old.backdrop).not.toHaveProperty("frame");
+		expect(backdropLayout(old)).toMatchObject({ west: 0, south: 0, width: 44999, height: 24999 });
 	});
 
 	it.each<[string, (backdrop: Record<string, any>) => void]>([
@@ -245,6 +255,8 @@ describe("the manifest's entry", () => {
 		["rows out of order", (b) => (b.land.rows = [0, 100, 50])],
 		["no row at the edge", (b) => (b.land.rows = [-64, 50])],
 		["nothing outside", (b) => (b.land.rows = [-64, 0])],
+		["an edge that is not on the lattice", (b) => (b.frame.width = 44_999)],
+		["ground in an unknown form", (b) => (b.ground = { encoding: "uint16" })],
 	])("is rejected with %s", (_, edit) => {
 		expect(change(edit)).toThrow(ManifestError);
 	});

@@ -16,7 +16,17 @@ from boundaries import check_boundaries
 from fakes import FakeS3Client
 from synthetic import EAST, WEST, Metres
 
-from cursus_pipeline import classes, config, decks, heights, identity, tables, vectors, way_profiles
+from cursus_pipeline import (
+    classes,
+    config,
+    decks,
+    heights,
+    identity,
+    tables,
+    vectors,
+    waters,
+    way_profiles,
+)
 from cursus_pipeline.authored import Authored
 from cursus_pipeline.cli import main
 from cursus_pipeline.heights import TileId
@@ -627,10 +637,20 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "decks",
             "heights",
             "tables",
+            "water_courses",
             "way_profiles",
             *shared,
         },
-        "reconstruct-ground": {"way_profiles", "decks", "heights", "tables", *shared},
+        "reconstruct-courses": {"water_courses", "heights", "tables", *shared},
+        "reconstruct-waters": {
+            "waters",
+            "water_courses",
+            "heights",
+            "tables",
+            "way_widths",
+            *shared,
+        },
+        "reconstruct-ground": {"way_profiles", "decks", "heights", "tables", "waters", *shared},
         "reconstruct-solids": {"solids", "uses", "decks", "roofs", "tables", *shared},
         "reconstruct-classes": {
             "way_widths",
@@ -638,6 +658,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "decks",
             "heights",
             "tables",
+            "waters",
             "way_profiles",
             "worn",
             *shared,
@@ -665,6 +686,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "bake-vectors": {"vectors", "classes", "heights", "tables"},
         "bake-trees": {"vectors", "heights", "tables"},
         "observe-terrain50": {"backdrop", "os_terrain50", "tiles"},
+        "reconstruct-edge": {"backdrop", "heights", *shared},
         "bake-backdrop": {"backdrop", "heights", *shared},
         "bake-redirects": {"world", "heights", "identity"},
     }
@@ -734,6 +756,10 @@ def test_a_junction_at_the_edge_of_a_tile(
         shaping = way_profiles.Shaping(shaped, closed, lines, shapes, way_profiles.PROFILES)
         whole = shaping.finished(box, [slab], found)
     assert found.changed > 1000
+    for tile in tiles:
+        cells, _ = waters.read_cells(fresh.local_path(waters.waters_key("present", tile)))
+        assert len(cells) > 500, "the brook is in both"
+        whole = waters.carve(whole, box, tile, cells)
     assert np.array_equal(whole.astype(np.float32), apart, equal_nan=True)
 
 

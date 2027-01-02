@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { decodeVectors, type WaterRecord } from "../src/data/vectors.ts";
+import { fullManifest } from "../src/data/chunks.ts";
+import { decodeVectors, loadVectorChunk, type WaterRecord } from "../src/data/vectors.ts";
 import { buildWaterMesh } from "../src/streaming/water-mesh.ts";
+import { fixtureFetch, fixtureWorld } from "./helpers.ts";
 
 const LATTICE = { spacing: 1, scale: 0.005, offset: 0 };
 
@@ -81,5 +83,35 @@ describe("decodeVectors", () => {
 		expect(decodeVectors(encode({ ...none, waters: [water] })).waters).toEqual([water]);
 		const short = { ...water, depths: water.depths.slice(1) };
 		expect(() => decodeVectors(encode({ ...none, waters: [short] }))).toThrow(/do not fill/);
+	});
+});
+
+describe("the synthetic world's brook", () => {
+	it("runs east to west over both source tiles, falling all the way", async () => {
+		const world = await fixtureWorld();
+		const classes = fullManifest(world)!.classes.table;
+		expect(Object.values(classes).find(({ name }) => name === "water")!.surface).toBe(true);
+		const { waters } = (await loadVectorChunk(world, 29, 6, { fetch: fixtureFetch }))!;
+		expect(waters.map(({ name, flow }) => [name, flow])).toEqual([["Pretend Brook", "steady"]]);
+		const { positions, looks } = buildWaterMesh(waters, LATTICE)!;
+		/** The highest and the lowest that it is in each metre along. */
+		const along = new Map<number, [number, number]>();
+		for (let k = 0; k < positions.length; k += 3) {
+			const [low, high] = along.get(positions[k]!) ?? [Infinity, -Infinity];
+			const height = positions[k + 1]!;
+			along.set(positions[k]!, [Math.min(low, height), Math.max(high, height)]);
+			expect(looks[(k / 3) * 4 + 1]).toBeLessThan(-0.9);
+		}
+		expect(along.size).toBeGreaterThan(370);
+		const sections = [...along].sort(([a], [b]) => a - b).map(([, range]) => range);
+		for (const [low, high] of sections) expect(high - low).toBeLessThan(0.05);
+		expect(sections.at(-1)![0] - sections[0]![0]).toBeGreaterThan(2);
+	});
+
+	it("is not in a reconstruction that admits nothing from the map", async () => {
+		const past = await fixtureWorld("past");
+		const classes = fullManifest(past)!.classes.table;
+		expect(Object.values(classes).some(({ surface }) => surface)).toBe(false);
+		expect((await loadVectorChunk(past, 29, 6, { fetch: fixtureFetch }))!.waters).toEqual([]);
 	});
 });
