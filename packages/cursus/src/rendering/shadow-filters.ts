@@ -19,17 +19,19 @@ function lit({ depthTexture, shadowCoord }: FilterInput, offset?: Node<"vec2">):
 
 /**
  * Four looks, at places that are the same for every pixel, which together have smooth
- * edges some three pixels of the map wide. Moving the places about at random would give
- * softer ones for as much work, but with a grain in them.
+ * edges some three pixels of the map wide. They are a pixel apart, so that what the GPU
+ * blends for each meets that of the next: any further, and a spot of light one pixel wide
+ * between leaves would come out as four. Moving the places about at random would give
+ * softer edges for as much work, but with a grain in them.
  */
 export const softEdges = Fn((input: unknown) => {
 	const from = input as FilterInput;
 	const pixel = vec2(1).div(vec2(textureSize(texture(from.depthTexture), 0) as never));
 	const corner = (x: number, y: number) => lit(from, pixel.mul(vec2(x, y)));
-	return corner(-0.9, -0.5)
-		.add(corner(0.5, -0.9))
-		.add(corner(0.9, 0.5))
-		.add(corner(-0.5, 0.9))
+	return corner(-0.5, -0.5)
+		.add(corner(0.5, -0.5))
+		.add(corner(0.5, 0.5))
+		.add(corner(-0.5, 0.5))
 		.div(4);
 }) as unknown as Filter;
 
