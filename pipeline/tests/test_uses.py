@@ -142,7 +142,9 @@ def test_only_buildings_are_given_a_use() -> None:
 
 def test_places_are_observed_if_they_say_something() -> None:
     assert list(roles({"shop": "bakery"})) == [("place", "place")]
-    assert list(roles({"amenity": "bench"})) == []
+    assert list(roles({"amenity": "waste_basket"})) == []
+    # A bench is a thing, and says nothing of what goes on there.
+    assert list(roles({"amenity": "bench"})) == [("thing", "thing.bench")]
     # Its own tags say it already.
     assert list(roles({"building": "yes", "shop": "bakery"})) == [("building", "building")]
 
