@@ -114,6 +114,10 @@ class Fitting:
     # no higher than this for each, and this much more.
     storey: float = 2.7
     plinth: float = 0.6
+    # Nor are they lower than this for each. The roof of a home that is a guess falls by no more
+    # than this for each metre, or by `tall`.
+    lowest: float = 2.25
+    fall: float = 0.8
     # How much higher than the building is taken to be the top of a guess may be.
     over: float = 1.15
     # The tower of a church: squares with sides from and to these lengths are tried, in steps. One
@@ -706,11 +710,13 @@ def roofs_of(
         or _guessed(polygon, placed, height, options)
     )
     storeys = None if use in ("church", "chapel") else storeys
-    return tuple(_lowered(each, height, storeys, options) for each in found)
+    return tuple(_lowered(each, height, storeys, options, home=use in HOMES) for each in found)
 
 
-def _lowered(roof: Roof, height: float, storeys: float | None, options: Fitting) -> Roof:
-    """A roof that is a guess, brought down to where it can be."""
+def _lowered(
+    roof: Roof, height: float, storeys: float | None, options: Fitting, *, home: bool
+) -> Roof:
+    """A roof that is a guess, brought to where it can be."""
     if roof.source != "inferred":
         return roof
     down = max(0.0, roof.ridge - max(options.over * height, options.eaves))
@@ -718,7 +724,16 @@ def _lowered(roof: Roof, height: float, storeys: float | None, options: Fitting)
         most = int(max(1, storeys)) * options.storey + options.plinth
         down = max(down, roof.eaves - most)
     eaves = max(roof.eaves - down, min(options.eaves, roof.eaves))
-    return replace(roof, eaves=eaves, ridge=max(roof.ridge - down, eaves))
+    ridge = max(roof.ridge - down, eaves)
+    if home and roof.form in ("gabled", "hipped"):
+        # A lean-to behind a house reads as one long slope down to its eaves. No roof of a home
+        # rises as far as that, and there is room under it for as many storeys as it has.
+        angle = np.pi / 2 - np.radians(roof.direction)
+        reach = frame_of(roof.outline, angle).across
+        eaves = max(eaves, ridge - max(options.tall, options.fall * reach))
+        if storeys:
+            eaves = max(eaves, min(int(max(1, storeys)) * options.lowest, ridge - 1.0))
+    return replace(roof, eaves=eaves, ridge=ridge)
 
 
 # What is round.

@@ -7,6 +7,7 @@ import {
 	type House,
 	FASCIA,
 	OPENING,
+	paintOf,
 	storeysOf,
 	tintOf,
 	TRIM,
@@ -507,7 +508,7 @@ function addToWall(
 	const { base, id } = building;
 	const main = part === parts[0];
 	// What a shop or a pub paints its boards, which are the brighter paints of `fasciaOf`.
-	const paint = chance(id, 16) * 0.48;
+	const paint = paintOf(id);
 	const frame = (t: number) => frameAt(between(edge.from, edge.to, t), edge.out, base);
 	if (dress.kind === "church") {
 		if (edge.end || isTower(house, part) || part.eaves < 260 || bays < 2) return;

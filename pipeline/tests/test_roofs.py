@@ -379,3 +379,20 @@ def test_a_footprint_that_goes_on_past_its_roof_has_a_gable() -> None:
         roofs(rectangle(14, 8), shape, over=shapely.box(EAST - 7, NORTH - 4, EAST + 5, NORTH + 4))
     )
     assert roof.form == "gabled"
+
+
+def test_a_guess_at_a_home_has_room_for_its_storeys() -> None:
+    """A lean-to along the back of a terrace, which reads as one long slope down to three metres."""
+    terrace = rectangle(18, 11)
+
+    def shape(x: Metres, y: Metres) -> Metres:
+        rough = 0.5 * np.cos(x * 1.9) * np.cos(y * 1.7)
+        heights: Metres = np.where(y > 1, 2.9, 5 + 3 * (1 - np.abs(y + 2.2) / 3.3)) + rough
+        return heights
+
+    for storeys in (None, 2):
+        (roof, *_) = roofs(terrace, shape, height=7.8, use="terrace", storeys=storeys)
+        if roof.source == "inferred" and roof.form != "flat":
+            assert roof.ridge - roof.eaves <= 0.8 * 5.5 + 1e-6
+        if storeys:
+            assert roof.eaves >= 2 * FITTING.lowest - 1e-6

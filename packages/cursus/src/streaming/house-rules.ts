@@ -241,6 +241,9 @@ export function chance(text: string, salt: number): number {
 	return ((hash ^ (hash >>> 16)) >>> 0) / 2 ** 32;
 }
 
+/** One of the three brighter paints of the six that the material has, for a board or a canopy. */
+export const paintOf = (id: string): number => (Math.floor(chance(id, 16) * 3) + 0.5) / 6;
+
 /** Picks from some choices by their shares, which add up to 1. */
 function pick<T>(at: number, choices: readonly (readonly [T, number])[]): T {
 	let left = at;
@@ -420,7 +423,7 @@ function choose(
 	// Those in a yard are of one make, and all as grey.
 	if (kind === "tank") return { ...made("metal", "metal", false), wallTint: 0.5, coverTint: 0.1 };
 	// Its edge is one of the brighter paints.
-	if (kind === "canopy") return { ...made("metal", "metal", true), coverTint: at(4) * 0.48 };
+	if (kind === "canopy") return { ...made("metal", "metal", true), coverTint: paintOf(lead.id) };
 	if (kind === "bunker") return made("concrete", level ? "felt" : "metal", false);
 	if (kind === "hut") return made("daub", "thatch", false);
 	if (kind === "caravan") return { ...made("panel", "metal", true), coverTint: 0.1 };
