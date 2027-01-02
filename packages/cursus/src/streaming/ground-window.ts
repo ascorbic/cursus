@@ -38,7 +38,18 @@ export function readGroundWindow(
 			if (!streamer.want(entry, priority)) ready = false;
 		}
 	}
-	return ready ? copyWindow(grid, entries, i, j, size) : undefined;
+	if (!ready) return undefined;
+	const window = copyWindow(grid, entries, i, j, size);
+	// What a world has is always what is there, and never the land that is made to meet it.
+	streamer.beyond?.fill(
+		{ i, j, size, step: grid.step(level), metres: grid.spacing },
+		window.codes,
+		{
+			samples: window.samples,
+			encode: (height) => Math.round((height - grid.offset) / grid.scale),
+		},
+	);
+	return window;
 }
 
 function copyWindow(

@@ -1,7 +1,7 @@
 import type { HeightEncoding, WorldManifest } from "./manifest.ts";
 import { readSamples } from "./tile.ts";
 
-/** A side of the lattice. Its heights are in order of easting, or of northing. */
+/** A side of a world. Its heights are in order of easting, or of northing. */
 export interface BackdropSide {
 	name: "south" | "north" | "west" | "east";
 	/** Whether it runs from south to north, not from west to east. */
@@ -27,7 +27,10 @@ interface HeightLayout {
 /** What is needed to decode a backdrop, as plain values that can be sent to a worker. */
 export interface BackdropLayout {
 	encoding: HeightEncoding;
-	/** Metres from the first to the last sample of the lattice, eastwards and northwards. */
+	/** Metres from the lattice's first sample to that of the world's edge, eastwards and northwards. */
+	west: number;
+	south: number;
+	/** Metres from the first to the last sample of the edge. */
 	width: number;
 	height: number;
 	edge: HeightLayout;
@@ -49,10 +52,14 @@ export function backdropLayout({
 }: Pick<WorldManifest, "lattice" | "backdrop">): BackdropLayout | undefined {
 	if (!backdrop) return undefined;
 	const { encoding, edge, land } = backdrop;
+	const whole = { west: 0, south: 0, width: lattice.width - 1, height: lattice.height - 1 };
+	const { west, south, width, height } = backdrop.frame ?? whole;
 	return {
 		encoding,
-		width: (lattice.width - 1) * lattice.spacing,
-		height: (lattice.height - 1) * lattice.spacing,
+		west: west * lattice.spacing,
+		south: south * lattice.spacing,
+		width: width * lattice.spacing,
+		height: height * lattice.spacing,
 		edge: { spacing: edge.spacing, scale: edge.scale, offset: edge.offset },
 		land: { spacing: land.spacing, scale: land.scale, offset: land.offset, rows: land.rows },
 	};

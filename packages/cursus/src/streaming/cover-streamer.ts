@@ -197,6 +197,13 @@ export class CoverStreamer {
 		}
 	}
 
+	/** Makes every patch again, for when the ground is not what it was. */
+	refresh(): void {
+		for (const patch of this.#patches.values()) {
+			if (patch.state !== "building") this.#patches.delete(patch.key);
+		}
+	}
+
 	dispose(): void {
 		this.#disposed = true;
 		this.#patches.clear();

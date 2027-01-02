@@ -22,6 +22,7 @@ export interface TraitTable {
 	down: Uint8Array<ArrayBuffer>;
 	/** 1 for classes with a verge beside a sealed road. */
 	verged: Uint8Array<ArrayBuffer>;
+	/** 1 for what there is a verge beside: sealed ways, and water. */
 	sealed: Uint8Array<ArrayBuffer>;
 	/** `SHAPED.grass` for grassland whose growth goes by the shape of the ground (see `Relief`), and `SHAPED.sown` for what stops only at a bank. */
 	shaped: Uint8Array<ArrayBuffer>;
@@ -60,7 +61,7 @@ export function traitTable(table: Readonly<Record<string, GroundClass>>): TraitT
 		);
 		made.down[code] = Number(entry.name === "chalk_grassland");
 		made.verged[code] = Number(VERGED.has(entry.name));
-		made.sealed[code] = Number(entry.name === "tarmac");
+		made.sealed[code] = Number(entry.name === "tarmac" || entry.name === "water");
 		made.shaped[code] = SHAPED_CLASSES[entry.name] ?? 0;
 	}
 	return made;

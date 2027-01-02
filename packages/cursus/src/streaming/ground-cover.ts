@@ -212,7 +212,7 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 	const wayDistance = new Float32Array(size * size).fill(PATCH_MARGIN + 1);
 	const sealedDistance = new Float32Array(size * size).fill(PATCH_MARGIN + 1);
 	let ways = false;
-	for (const code of window.codes) ways ||= table.way[code]!;
+	for (const code of window.codes) ways ||= table.way[code]! || table.water[code]!;
 	// A bush can lean a little way out of the patch.
 	for (let b = -2; b <= patch + 2; b++) {
 		for (let a = -2; a <= patch + 2; a++) {
@@ -230,8 +230,10 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 					const out = patch + PATCH_MARGIN;
 					if (Math.min(x, y) < -PATCH_MARGIN || Math.max(x, y) > out) continue;
 					const code = window.codes[at(x, y)]!;
-					if (!table.way[code]) continue;
 					const distance = Math.hypot(da, db);
+					// What grows on a bank is what grows on a verge: nobody mows or ploughs it.
+					if (table.water[code]) sealedDistance[k] = Math.min(sealedDistance[k]!, distance);
+					if (!table.way[code]) continue;
 					wayDistance[k] = Math.min(wayDistance[k]!, distance);
 					if (table.sealed[code]) sealedDistance[k] = Math.min(sealedDistance[k]!, distance);
 				}

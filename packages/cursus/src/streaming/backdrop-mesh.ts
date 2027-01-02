@@ -4,10 +4,11 @@ import {
 	type BackdropSide,
 	backdropStops,
 } from "../data/backdrop.ts";
+import type { BeyondLinesMesh } from "./beyond-lines.ts";
 
 /** Land beyond one side of the world. */
 export interface BackdropSideMesh {
-	/** Metres east of the middle of the lattice, up from the datum, and south of the middle. */
+	/** Metres east of the middle of the world, up from the datum, and south of the middle. */
 	positions: Float32Array<ArrayBuffer>;
 	/**
 	 * Per vertex: its unit normal, then its distance from the edge as a share of
@@ -20,6 +21,8 @@ export interface BackdropSideMesh {
 
 export interface BackdropMeshData {
 	sides: BackdropSideMesh[];
+	/** The roads, railways and rivers on the land, if the world says what there are. */
+	lines?: BeyondLinesMesh | undefined;
 }
 
 /** A side as it is being built, with normals as plain numbers. */

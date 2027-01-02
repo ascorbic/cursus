@@ -322,6 +322,8 @@ export interface CoverTable {
 	sealed: readonly boolean[];
 	/** Classes that are woods, where what grows goes by how much light there is. */
 	woodland: readonly boolean[];
+	/** Classes that are water, whose banks are as rough as a verge. */
+	water: readonly boolean[];
 	/** Classes that are sown, and so do not grow beneath a tree. */
 	sown: readonly boolean[];
 }
@@ -339,6 +341,7 @@ export function coverTable(table: Readonly<Record<string, GroundClass>>): CoverT
 		way: names.map((name) => WAYS.has(name)),
 		sealed: names.map((name) => name === "tarmac"),
 		woodland: names.map((name) => name === "woodland"),
+		water: names.map((name) => name === "water"),
 		sown: names.map((name) => SOWN.has(name)),
 	};
 }

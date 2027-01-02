@@ -240,6 +240,30 @@ export interface BarrierRecord extends BaseRecord {
 	material: string | null;
 }
 
+/**
+ * A stretch of a river, a stream or a pond, as the samples of the lattice that are
+ * water or next to it. It is level from side to side, and a river falls all the way
+ * along. Neighbouring chunks both have the samples on the edge between them.
+ */
+export interface WaterRecord {
+	id: string;
+	part: number;
+	/** `water.` and then the source's word for it, such as `water.river` or `water.pond`. */
+	class: string;
+	name: string | null;
+	/** Whether it runs, and whether it does so all year: a `seasonal` one is dry by late summer. */
+	flow: "still" | "steady" | "seasonal";
+	bounds: [number, number, number, number];
+	/** Where its samples are, in samples from the chunk's corner: a row, the first in it, and how many. */
+	runs: [row: number, first: number, count: number][];
+	/** Height of the surface at each sample, as `DeckRecord.heights` has those of a deck. */
+	levels: number[];
+	/** How deep it is at each, or 0 for one on the bank. */
+	depths: number[];
+	/** Which way it runs at each, in steps of 2 degrees clockwise from north, as the difference from the one before. Empty if it is still. */
+	headings: number[];
+}
+
 export type VectorRecord = BuildingRecord | BlockRecord | SiteRecord | WayRecord | BarrierRecord;
 
 /** The features in a chunk. Each list is in order of ID and then part. */
@@ -251,6 +275,8 @@ export interface VectorChunk {
 	/** Empty for a chunk from before there were any, or that has none. */
 	decks: DeckRecord[];
 	sites: SiteRecord[];
+	/** Empty for a chunk from before there were any, or that has none. */
+	waters: WaterRecord[];
 	ways: WayRecord[];
 }
 
@@ -264,6 +290,18 @@ const FIELDS = {
 	ways: ["line", "nodes", "width", "oneWay", "bridge", "tunnel", "layer"],
 } as const satisfies Record<(typeof KINDS)[number], readonly string[]>;
 const DECK_FIELDS = ["outline", "origin", "columns", "thickness", "carries", "under"];
+const WATER_FIELDS = [
+	"id",
+	"part",
+	"class",
+	"name",
+	"flow",
+	"bounds",
+	"runs",
+	"levels",
+	"depths",
+	"headings",
+];
 const BARRIER_FIELDS = ["line", "heights", "widths", "heightSource"];
 /** Lists that a deck has an entry in for each of its samples. */
 const DECK_SAMPLES = ["heights", "open", "classes"] as const;
@@ -289,13 +327,14 @@ function checkRecords(
 	chunk: Record<string, unknown>,
 	kind: string,
 	fields: readonly string[],
+	common: readonly string[] = COMMON,
 ): void {
 	const records = chunk[kind];
 	if (!Array.isArray(records)) {
 		throw new ChunkDecodeError(`A vector chunk must have a list of ${kind}`);
 	}
 	for (const record of records as Record<string, unknown>[]) {
-		for (const field of [...COMMON, ...fields]) {
+		for (const field of [...common, ...fields]) {
 			if (record[field] === undefined) {
 				throw new ChunkDecodeError(`A record in ${kind} has no "${field}"`);
 			}
@@ -311,8 +350,8 @@ function checkRecords(
  * material of blocks from before there was a `material` is not known. Blocks
  * with no `taper`, `lean` or `slope` are their footprints raised straight up, and
  * so are buildings with no `roofs`. Ways from before there was a `ground`, a
- * `highway` and the fields after them say nothing of those. Only chunks with decks
- * or barriers have a list of them.
+ * `highway` and the fields after them say nothing of those. Only chunks with decks,
+ * barriers or water have a list of them.
  */
 export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	const chunk = parseJson(buffer, "A vector chunk");
@@ -323,7 +362,16 @@ export function decodeVectors(buffer: ArrayBuffer): VectorChunk {
 	checkRecords(chunk, "decks", DECK_FIELDS);
 	chunk.barriers ??= [];
 	checkRecords(chunk, "barriers", BARRIER_FIELDS);
+	chunk.waters ??= [];
+	checkRecords(chunk, "waters", WATER_FIELDS, []);
 	const decoded = chunk as unknown as VectorChunk;
+	for (const { id, runs, levels, depths, headings } of decoded.waters) {
+		const samples = runs.reduce((total, [, , count]) => total + count, 0);
+		const whole = levels.length === samples && depths.length === samples;
+		if (!whole || (headings.length !== 0 && headings.length !== samples)) {
+			throw new ChunkDecodeError(`The samples of the water ${id} do not fill its rows`);
+		}
+	}
 	for (const barrier of decoded.barriers) {
 		const { line, heights, widths } = barrier;
 		if (heights.length !== line.length || widths.length !== line.length || line.length < 2) {

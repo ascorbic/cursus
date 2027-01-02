@@ -52,8 +52,13 @@ export class FeatureStreamer {
 			layer: manifest.vectors,
 			radius: options.featureRadius ?? 3000,
 			memoryBudget: options.featureBudget ?? 24 * 2 ** 20,
-			decode: (buffer) =>
-				jobs.run("vectors", { buffer, chunkSize: manifest.vectors.chunkSize }, [buffer]),
+			decode: (buffer) => {
+				const { chunkSize } = manifest.vectors;
+				const { spacing, scale, offset } = world.grid;
+				return jobs.run("vectors", { buffer, chunkSize, lattice: { spacing, scale, offset } }, [
+					buffer,
+				]);
+			},
 			size: (_, downloaded) => downloaded,
 			onLoad: ({ x, y, data }) => {
 				this.index.add(x, y, data!.records);

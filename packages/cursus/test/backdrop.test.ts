@@ -158,6 +158,8 @@ describe("buildBackdropMesh", () => {
 	// A lattice 20 m by 12 m, small enough to read.
 	const layout: BackdropLayout = {
 		encoding: "uint16-le",
+		west: 0,
+		south: 0,
 		width: 20,
 		height: 12,
 		edge: { spacing: 4, scale: 0.5, offset: 0 },

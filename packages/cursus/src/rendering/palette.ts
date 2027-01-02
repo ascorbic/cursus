@@ -45,8 +45,12 @@ export const GROUND_COLOURS: Readonly<Record<string, GroundColour>> = {
 	bare_ground: { colour: "#9e9580", varies: 0.35 },
 	built_up: { colour: "#696c52", varies: 0.5 },
 	building: { colour: "#79756e", varies: 0.1 },
-	water: { colour: "#34505f", varies: 0 },
+	// Where it has no surface of its own: some of the sky, and some of the bed.
+	water: { colour: "#48606a", varies: 0 },
 };
+
+/** The mud and weed beneath water that `WaterRenderer` draws, and right beside it. */
+const BED: GroundColour = { colour: "#474d38", varies: 0.3 };
 
 /** For ground that has no class, or one that this client does not know. */
 const OTHERWISE = GROUND_COLOURS.grassland!;
@@ -60,7 +64,8 @@ export function groundPalette(
 	const colour = new Color();
 	for (let code = 0; code < 256; code++) {
 		const found = table[String(code)];
-		const entry = (found && forClass(found, colours)) ?? OTHERWISE;
+		const bed = found?.surface && found.name === "water" ? BED : undefined;
+		const entry = bed ?? (found && forClass(found, colours)) ?? OTHERWISE;
 		const at = code * PALETTE_FLOATS;
 		// `Color` converts to linear light, which is what colours are mixed in.
 		colour.set(entry.colour).toArray(palette, at);

@@ -1,6 +1,11 @@
 import type { ShrubDetail } from "./shrubs.ts";
 import { type BackdropLayout, decodeBackdrop } from "../data/backdrop.ts";
-import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/tile.ts";
+import {
+	TileDecodeError,
+	decodeSamples,
+	type DecodedSamples,
+	type TileLayout,
+} from "../data/tile.ts";
 import type { TreeKinds } from "../data/manifest.ts";
 import { decodeTrees, type TreeChunk } from "../data/trees.ts";
 import {
@@ -10,7 +15,13 @@ import {
 	type VectorChunk,
 	type WayRecord,
 } from "../data/vectors.ts";
-import { type BackdropMeshData, buildBackdropMesh } from "./backdrop-mesh.ts";
+import type { BackdropGrid } from "../data/manifest.ts";
+import { type BeyondData, decodeBeyondLines } from "../data/land-beyond.ts";
+import type { BackdropData } from "./backdrop.ts";
+import { buildBackdropMesh } from "./backdrop-mesh.ts";
+import { buildBeyondLines } from "./beyond-lines.ts";
+import { buildWaterMesh, type WaterLattice, type WaterMeshData } from "./water-mesh.ts";
+import { type BeyondPictureInput, buildBeyondPicture } from "./beyond-picture.ts";
 import {
 	type BarrierDetail,
 	type BarrierDetailInput,
@@ -46,6 +57,8 @@ export interface VectorChunkData {
 	barriers: BarrierMeshData | undefined;
 	/** What is made up about them, for what is drawn near the viewer. */
 	plan: BarrierPlan;
+	/** Its water. */
+	water: WaterMeshData | undefined;
 }
 
 /** A chunk's trees, and the same ready to draw. */
@@ -60,15 +73,29 @@ export interface TreeChunkData {
 export interface TerrainJobs {
 	decode: { input: { buffer: ArrayBuffer; layout: TileLayout }; output: DecodedSamples };
 	mesh: { input: TerrainMeshInput; output: TerrainMeshData };
-	vectors: { input: { buffer: ArrayBuffer; chunkSize: number }; output: VectorChunkData };
+	vectors: {
+		input: { buffer: ArrayBuffer; chunkSize: number; lattice?: WaterLattice | undefined };
+		output: VectorChunkData;
+	};
 	trees: {
 		input: { buffer: ArrayBuffer; kinds?: TreeKinds | undefined };
 		output: TreeChunkData;
 	};
 	backdrop: {
-		input: { edge: ArrayBuffer; land: ArrayBuffer; layout: BackdropLayout };
-		output: BackdropMeshData;
+		input: {
+			edge: ArrayBuffer;
+			land: ArrayBuffer;
+			layout: BackdropLayout;
+			cover?: {
+				near: ArrayBuffer;
+				far: ArrayBuffer;
+				grids: { near: BackdropGrid; far: BackdropGrid };
+			};
+			lines?: ArrayBuffer;
+		};
+		output: BackdropData;
 	};
+	"beyond-picture": { input: BeyondPictureInput; output: Uint8Array<ArrayBuffer> };
 	cover: { input: CoverInput; output: CoverData | undefined };
 	shrubs: { input: CoverInput; output: ShrubDetail | undefined };
 	surfaces: { input: GroundSurfaceInput; output: GroundSurfaces };
@@ -123,25 +150,52 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 			const mesh = buildSolidMesh(records, job.input.chunkSize);
 			const plan = planBarriers(records);
 			const barriers = buildBarrierMesh(records.barriers, plan);
+			const { lattice } = job.input;
+			const water = lattice && buildWaterMesh(records.waters, lattice);
 			const transfer = [
 				...(mesh ? [mesh.positions, mesh.surfaces, mesh.index] : []),
+				...(water ? [water.positions, water.looks, water.index] : []),
 				...(barriers
 					? [barriers.positions, barriers.surfaces, barriers.looks, barriers.near, barriers.far]
 					: []),
 			].map(({ buffer }) => buffer);
-			return { output: { records, mesh, barriers, plan }, transfer };
+			return { output: { records, mesh, barriers, plan, water }, transfer };
 		}
 		case "backdrop": {
-			const { edge, land, layout } = job.input;
-			const output = buildBackdropMesh(decodeBackdrop(edge, land, layout));
+			const { edge, land, layout, cover, lines } = job.input;
+			const backdrop = decodeBackdrop(edge, land, layout);
+			const grid = (name: "near" | "far") => {
+				if (!cover) return undefined;
+				const { spacing, start, columns, rows } = cover.grids[name];
+				const codes = new Uint8Array(cover[name]);
+				if (codes.length !== columns * rows) {
+					throw new TileDecodeError(`The ${name} ground of the backdrop is the wrong size`);
+				}
+				return { spacing, start, columns, rows, codes };
+			};
+			const [near, far] = [grid("near"), grid("far")];
+			const beyond: BeyondData = {
+				backdrop,
+				...(near && { near }),
+				...(far && { far }),
+				lines: lines ? decodeBeyondLines(lines) : [],
+			};
+			const ribbons = buildBeyondLines(beyond);
+			const output = { ...buildBackdropMesh(backdrop), lines: ribbons, beyond };
 			return {
 				output,
-				transfer: output.sides.flatMap(({ positions, normals, index }) => [
-					positions.buffer,
-					normals.buffer,
-					index.buffer,
-				]),
+				transfer: [
+					...output.sides.flatMap(({ positions, normals, index }) => [positions, normals, index]),
+					...(ribbons ? [ribbons.positions, ribbons.normals, ribbons.grounds, ribbons.index] : []),
+					...[near, far].flatMap((each) => (each ? [each.codes] : [])),
+					backdrop.edge,
+					backdrop.land,
+				].map(({ buffer }) => buffer),
 			};
+		}
+		case "beyond-picture": {
+			const output = buildBeyondPicture(job.input);
+			return { output, transfer: [output.buffer] };
 		}
 		case "cover": {
 			const output = buildGroundCover(job.input);

@@ -1,5 +1,6 @@
 import { Group, type PerspectiveCamera } from "three/webgpu";
 import { fullManifest } from "../data/chunks.ts";
+import type { LandBeyond } from "../data/land-beyond.ts";
 import { readCrowns } from "../streaming/canopy.ts";
 import { CoverStreamer } from "../streaming/cover-streamer.ts";
 import { traitTable, type TraitTable } from "../streaming/ground-traits.ts";
@@ -100,6 +101,8 @@ export class CloseDetail {
 	#made: Made | undefined;
 	/** Kept from one level to another, as only how much is drawn differs. */
 	#trees: TreeRenderer | undefined;
+	/** The land beyond the edge that what there is was made with. */
+	#beyond: LandBeyond | undefined;
 	/** The same for the whole world, so it is only worked out once. */
 	#openRange: OpenRange | undefined;
 	#lastError: unknown;
@@ -155,6 +158,11 @@ export class CloseDetail {
 		);
 	}
 
+	/** What gives the ground its close-up look, for more ground than the terrain's. */
+	get surfaces(): DetailSurfaces | undefined {
+		return this.#made?.surfaces;
+	}
+
 	get lastError(): unknown {
 		return (
 			this.#made?.layers.map(({ cover }) => cover.lastError).find((error) => error !== undefined) ??
@@ -177,7 +185,7 @@ export class CloseDetail {
 		this.#options.light?.setShadows(world ? DETAIL_TIERS[level].shadows : undefined);
 		if (world) this.#made = this.#make(DETAIL_TIERS[level]);
 		terrain.setDetail(this.#made?.surfaces);
-		features?.setDetail(this.#made?.surfaces);
+		features?.setDetail(this.#made?.surfaces, this.#level === "off" ? "plain" : this.#level);
 		this.#setTrees();
 	}
 
@@ -190,6 +198,12 @@ export class CloseDetail {
 		const made = this.#made;
 		if (!made) return;
 		const { streamer, terrain } = this.#options;
+		if (this.#beyond !== streamer.beyond) {
+			// What is near the edge was made as if there were nothing past it.
+			this.#beyond = streamer.beyond;
+			made.window = made.traits.at = undefined;
+			for (const { cover } of made.layers) cover.refresh();
+		}
 		// High up, only coarse tiles are in memory. Without them it would seem to be at ground level.
 		const ground = streamer.surfaceAt(eye.easting, eye.northing);
 		const above = ground === undefined ? 0 : eye.height - ground;

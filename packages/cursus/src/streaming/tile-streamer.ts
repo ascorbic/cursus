@@ -2,6 +2,7 @@ import { fullManifest } from "../data/chunks.ts";
 import { ClassTile, decodeClasses } from "../data/classes.ts";
 import { type TerrainGrid, tileId } from "../data/grid.ts";
 import { heightAt, type TileSource } from "../data/heights.ts";
+import type { LandBeyond } from "../data/land-beyond.ts";
 import { HeightTile, tileLayout, type TileLayout } from "../data/tile.ts";
 import { type Fetch, fetchBlob, fetchTileBytes, type World } from "../data/world.ts";
 import type { JobRunner } from "./job-runner.ts";
@@ -70,6 +71,7 @@ export class TileStreamer implements TileSource {
 	readonly #now: () => number;
 	readonly #keep: (entry: TileEntry, active: boolean) => boolean;
 	#frame = 0;
+	#beyond: LandBeyond | undefined;
 	#lastError: unknown;
 
 	constructor(options: TileStreamerOptions) {
@@ -139,9 +141,26 @@ export class TileStreamer implements TileSource {
 		return this.#entries.get(tileId(level, x, y))?.tile;
 	}
 
+	/**
+	 * The land beyond the world's edge, once there is any. Heights and windows of the ground
+	 * then go on past the edge, but there are no tiles there.
+	 */
+	get beyond(): LandBeyond | undefined {
+		return this.#beyond;
+	}
+
+	set beyond(land: LandBeyond | undefined) {
+		this.#beyond = land;
+	}
+
 	/** Ground height at level 0; `undefined` for no data or a tile not loaded. */
 	heightAt(easting: number, northing: number): number | undefined {
-		return heightAt(this, easting, northing);
+		return heightAt(this, easting, northing) ?? this.#heightBeyond(easting, northing);
+	}
+
+	#heightBeyond(easting: number, northing: number): number | undefined {
+		const { originE, originN } = this.grid;
+		return this.#beyond?.heightAt(easting - originE, northing - originN);
 	}
 
 	/**
@@ -153,7 +172,7 @@ export class TileStreamer implements TileSource {
 			const height = heightAt(this, easting, northing, level);
 			if (height !== undefined) return height;
 		}
-		return undefined;
+		return this.#heightBeyond(easting, northing);
 	}
 
 	beginFrame(): void {

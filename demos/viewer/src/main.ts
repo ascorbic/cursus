@@ -1,4 +1,4 @@
-import { gridReference, loadWorld } from "@ascorbic/cursus/data";
+import { gridReference, LandBeyond, loadWorld } from "@ascorbic/cursus/data";
 import { Walker, type WalkerInput, type WorldPosition } from "@ascorbic/cursus/physics";
 import {
 	BackdropRenderer,
@@ -129,7 +129,8 @@ async function start(): Promise<void> {
 	loadBackdrop(world, jobs).then(
 		(data) => {
 			if (!data) return;
-			backdrop = new BackdropRenderer({ world, data, terrain, sky });
+			streamer.beyond = new LandBeyond(data.beyond);
+			backdrop = new BackdropRenderer({ world, data, terrain, jobs, sky });
 			scene.add(backdrop.object);
 		},
 		(error: unknown) => console.error("Could not load the land beyond the edge", error),
@@ -398,11 +399,18 @@ async function start(): Promise<void> {
 		daylight.update(camera, terrain);
 		guard.run(() => standing?.update(eye));
 		guard.run(() => detail.update(eye, seconds, camera));
-		guard.run(() => backdrop?.update());
+		guard.run(() => updateBackdrop());
 		streamer.endFrame();
 		// A world of bare ground has no close-up detail, whatever the device could draw.
 		sky.setLevel(features ? detail.level : firstLevel);
 		sky.blow(seconds);
+	}
+
+	function updateBackdrop(): void {
+		if (!backdrop) return;
+		// The level of detail can change at any time.
+		if (backdrop.detail !== detail.surfaces) backdrop.setDetail(detail.surfaces);
+		backdrop.update(eye);
 	}
 
 	function afterDrawing(time: number): void {

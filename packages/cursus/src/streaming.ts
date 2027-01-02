@@ -1,4 +1,4 @@
-export { loadBackdrop } from "./streaming/backdrop.ts";
+export { type BackdropData, loadBackdrop } from "./streaming/backdrop.ts";
 export {
 	type BackdropMeshData,
 	type BackdropSideMesh,

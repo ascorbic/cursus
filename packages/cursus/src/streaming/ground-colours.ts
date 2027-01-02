@@ -30,7 +30,7 @@ function scramble(x: number, y: number): number {
 }
 
 /** Smooth noise from 0 to 1, the same for a place whichever tile asks. */
-function patches(i: number, j: number): number {
+export function patches(i: number, j: number): number {
 	const x = Math.floor(i / PATCH);
 	const y = Math.floor(j / PATCH);
 	const ease = (t: number) => t * t * (3 - 2 * t);
@@ -41,7 +41,8 @@ function patches(i: number, j: number): number {
 	return ease(south * (1 - v) + north * v);
 }
 
-const SRGB = new Uint8Array(4097);
+/** Linear light, in steps of 1/4096, in sRGB. */
+export const SRGB = new Uint8Array(4097);
 for (let k = 0; k <= 4096; k++) {
 	const value = k / 4096;
 	const encoded = value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;

@@ -26,6 +26,7 @@ import {
 } from "./feature-materials.ts";
 import { releaseValues } from "./release.ts";
 import type { TerrainRenderer } from "./terrain-renderer.ts";
+import { type WaterDetail, WaterRenderer } from "./water-renderer.ts";
 
 export interface FeatureRendererOptions {
 	features: FeatureStreamer;
@@ -61,7 +62,7 @@ interface Drawn {
 }
 
 /**
- * Draws the buildings, stones, trees, decks and barriers that a feature streamer has loaded,
+ * Draws the buildings, stones, trees, decks, barriers and water that a feature streamer has loaded,
  * with one mesh for each chunk of each of the first three. Add `object` to the scene, and call
  * `update` in every frame after the terrain's.
  */
@@ -69,6 +70,8 @@ export class FeatureRenderer {
 	readonly object = new Group();
 	/** Hedges, fences and walls. */
 	readonly barriers: BarrierRenderer;
+	/** Rivers, streams and ponds. */
+	readonly water: WaterRenderer;
 	readonly #features: FeatureStreamer;
 	#plainTrees = true;
 	readonly #terrain: TerrainRenderer;
@@ -91,6 +94,8 @@ export class FeatureRenderer {
 		this.object.add(this.#decks.object);
 		this.barriers = new BarrierRenderer(options);
 		this.object.add(this.barriers.object);
+		this.water = new WaterRenderer(options.features, options.terrain);
+		this.object.add(this.water.object);
 	}
 
 	get stats(): Readonly<FeatureStats> {
@@ -101,6 +106,7 @@ export class FeatureRenderer {
 	update(eye?: { easting: number; northing: number; height: number }): void {
 		this.#decks.update();
 		this.barriers.update(eye);
+		this.water.update();
 		this.#finishUploads();
 		this.#uploads.beginFrame();
 		this.#stats.waiting = 0;
@@ -119,8 +125,9 @@ export class FeatureRenderer {
 		this.#trees.clear();
 	}
 
-	/** Gives stones and decks close-up detail, or takes it away; see `CloseDetail`. */
-	setDetail(detail: DetailSurfaces | undefined): void {
+	/** Gives stones, decks and water close-up detail, or takes it away; see `CloseDetail`. */
+	setDetail(detail: DetailSurfaces | undefined, water: WaterDetail = "plain"): void {
+		this.water.setDetail(water);
 		this.#decks.setDetail(detail);
 		this.#solidMaterial.dispose();
 		this.#solidMaterial = createSolidMaterial(detail);
@@ -163,6 +170,7 @@ export class FeatureRenderer {
 	dispose(): void {
 		this.#decks.dispose();
 		this.barriers.dispose();
+		this.water.dispose();
 		for (const drawn of [...this.#solids.values(), ...this.#trees.values()]) this.#drop(drawn);
 		this.#solids.clear();
 		this.#trees.clear();

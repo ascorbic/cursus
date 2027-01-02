@@ -15,8 +15,28 @@ interface BackdropHeights {
 	hash: string;
 }
 
-/** Land beyond the lattice, for the view. See "Backdrop" in docs/formats/terrain.md. */
+/** One grid of ground classes of the land beyond a world. Each row runs from west to east, the south one first. */
+export interface BackdropGrid {
+	/** Metres between samples. */
+	spacing: number;
+	/** Metres from the world's first sample to the grid's, both eastwards and northwards. */
+	start: number;
+	columns: number;
+	rows: number;
+	hash: string;
+}
+
+/** Land beyond a world's edge. See "Backdrop" in docs/formats/terrain.md. */
 export interface BackdropLayer {
+	/**
+	 * The edge that it is around, as a rectangle of the lattice: its first sample, and how many
+	 * intervals it is across. Without one it is the whole lattice.
+	 */
+	frame?: { west: number; south: number; width: number; height: number };
+	/** What the land is covered with: `near` is finer, and by the edge, and `far` is all of it. */
+	ground?: { blobSuffix: string; near: BackdropGrid; far: BackdropGrid };
+	/** Roads, railways and rivers that run on over the land. */
+	lines?: { blobSuffix: string; hash: string };
 	encoding: HeightEncoding;
 	blobSuffix: string;
 	/** The published heights along the edge of the lattice. */
@@ -70,6 +90,8 @@ export interface GroundClass {
 	variant?: string;
 	/** Which class wins where two cover as much of a coarse sample: the higher. */
 	priority: number;
+	/** Whether it has a surface of its own over the ground, in the vector chunks, as water can. */
+	surface?: boolean;
 }
 
 /** A layer stored in square chunks. */
@@ -272,7 +294,47 @@ function backdropLayer(json: Json): BackdropLayer {
 		blobSuffix: string(layer, "blobSuffix"),
 		edge,
 		land: { ...land, rows },
+		...(layer.frame !== undefined && { frame: backdropFrame(json, layer) }),
+		...(layer.ground !== undefined && { ground: backdropGround(layer) }),
+		...(layer.lines !== undefined && {
+			lines: {
+				blobSuffix: string(object(layer, "lines"), "blobSuffix"),
+				hash: hash(object(layer, "lines"), "hash", "the lines of the backdrop"),
+			},
+		}),
 	};
+}
+
+function backdropFrame(json: Json, layer: Json): NonNullable<BackdropLayer["frame"]> {
+	const frame = object(layer, "frame");
+	const lattice = object(json, "lattice");
+	const whole = { min: 0, integer: true };
+	const [west, south] = [number(frame, "west", whole), number(frame, "south", whole)];
+	const size = { min: 1, integer: true };
+	const [width, height] = [number(frame, "width", size), number(frame, "height", size)];
+	if (west + width >= number(lattice, "width") || south + height >= number(lattice, "height")) {
+		throw new ManifestError("The backdrop's frame must be on the lattice");
+	}
+	return { west, south, width, height };
+}
+
+function backdropGround(layer: Json): NonNullable<BackdropLayer["ground"]> {
+	const ground = object(layer, "ground");
+	if (ground.encoding !== "uint8") {
+		throw new ManifestError('The ground of the backdrop must have the encoding "uint8"');
+	}
+	const grid = (name: string): BackdropGrid => {
+		const part = object(ground, name);
+		const size = { min: 1, integer: true };
+		return {
+			spacing: number(part, "spacing", { min: 1 }),
+			start: number(part, "start"),
+			columns: number(part, "columns", size),
+			rows: number(part, "rows", size),
+			hash: hash(part, "hash", `the ${name} ground of the backdrop`),
+		};
+	};
+	return { blobSuffix: string(ground, "blobSuffix"), near: grid("near"), far: grid("far") };
 }
 
 function classLayer(json: Json, extent: Extent): WorldManifestV1["classes"] {
@@ -299,6 +361,7 @@ function classLayer(json: Json, extent: Extent): WorldManifestV1["classes"] {
 			name: string(entry, "name"),
 			...(entry.variant === undefined ? {} : { variant: string(entry, "variant") }),
 			priority: number(entry, "priority"),
+			...(entry.surface === true && { surface: true }),
 		};
 	}
 	return {

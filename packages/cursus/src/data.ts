@@ -7,6 +7,12 @@ export {
 	backdropStops,
 	decodeBackdrop,
 } from "./data/backdrop.ts";
+export {
+	type BeyondData,
+	type BeyondLine,
+	type CoverGrid,
+	LandBeyond,
+} from "./data/land-beyond.ts";
 export { ChunkDecodeError, ChunkGrid } from "./data/chunks.ts";
 export { ClassTile, decodeClasses, loadClassTile } from "./data/classes.ts";
 export { Deck, type DeckPoint } from "./data/deck.ts";
@@ -14,6 +20,7 @@ export { gridReference } from "./data/grid-reference.ts";
 export { TerrainGrid, tileId } from "./data/grid.ts";
 export { heightAt, type TileSource } from "./data/heights.ts";
 export {
+	type BackdropGrid,
 	type BackdropLayer,
 	type ChunkedLayer,
 	type GroundClass,
@@ -54,6 +61,7 @@ export {
 	type SiteRecord,
 	type VectorChunk,
 	type VectorRecord,
+	type WaterRecord,
 	type WayRecord,
 } from "./data/vectors.ts";
 export {

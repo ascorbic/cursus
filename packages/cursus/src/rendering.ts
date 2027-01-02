@@ -38,3 +38,4 @@ export {
 	type TerrainStats,
 	type TerrainViewer,
 } from "./rendering/terrain-renderer.ts";
+export { type WaterDetail, WaterRenderer, type WaterSky } from "./rendering/water-renderer.ts";
