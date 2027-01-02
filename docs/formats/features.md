@@ -37,24 +37,25 @@ Files use **GeoParquet** (Apache Parquet storing geometries as **well-known bina
 
 ### Observation layers
 
-| Layer       | Source                                                | Scope in phase 2                                                                       |
-| ----------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `osm`       | OpenStreetMap                                         | Ways, buildings, woods, sites, barriers, water and land use.                           |
-| `hedges`    | National LIDAR Programme                              | Hedges, found as narrow strips of vegetation: see [Barriers](#barriers).               |
-| `habitat`   | Natural England Priority Habitats Inventory           | Habitat polygons (chalk grassland).                                                    |
-| `landcover` | Natural England Living England                        | Broad land-cover polygons.                                                             |
-| `crops`     | Rural Payments Agency Crop Map of England             | Hexagonal crop-map cells.                                                              |
-| `woods_nfi` | Forestry Commission National Forest Inventory England | Woodland polygons; attributes only (never identities).                                 |
-| `monuments` | Historic England, scheduled monuments                 | Sites, and ground that no way may shape.                                               |
-| `listed`    | Historic England, listed buildings                    | Points; attributes of buildings only.                                                  |
-| `aerial`    | Historic England, Aerial Investigation Mapping        | Banks, ditches and other marks of the past; attributes and outlines of sites only.     |
-| `bareness`  | Copernicus Sentinel-2                                 | How bare the ground is. A raster, not rows: see [Observed rasters](#observed-rasters). |
-| `species`   | Forest Research Tree Species Map England              | The species of each 10 m of woodland. Also a raster.                                   |
-| `greenness` | Copernicus Sentinel-2                                 | How much greenness each place loses in winter. Also a raster.                          |
+| Layer          | Source                                                | Scope in phase 2                                                                       |
+| -------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `osm`          | OpenStreetMap                                         | Ways, buildings, woods, sites, barriers, water and land use.                           |
+| `hedges`       | National LIDAR Programme                              | Hedges, found as narrow strips of vegetation: see [Barriers](#barriers).               |
+| `hardstanding` | National LIDAR Programme, intensity                   | Hard ground beside buildings: see [Plots](#plots).                                     |
+| `habitat`      | Natural England Priority Habitats Inventory           | Habitat polygons (chalk grassland).                                                    |
+| `landcover`    | Natural England Living England                        | Broad land-cover polygons.                                                             |
+| `crops`        | Rural Payments Agency Crop Map of England             | Hexagonal crop-map cells.                                                              |
+| `woods_nfi`    | Forestry Commission National Forest Inventory England | Woodland polygons; attributes only (never identities).                                 |
+| `monuments`    | Historic England, scheduled monuments                 | Sites, and ground that no way may shape.                                               |
+| `listed`       | Historic England, listed buildings                    | Points; attributes of buildings only.                                                  |
+| `aerial`       | Historic England, Aerial Investigation Mapping        | Banks, ditches and other marks of the past; attributes and outlines of sites only.     |
+| `bareness`     | Copernicus Sentinel-2                                 | How bare the ground is. A raster, not rows: see [Observed rasters](#observed-rasters). |
+| `species`      | Forest Research Tree Species Map England              | The species of each 10 m of woodland. Also a raster.                                   |
+| `greenness`    | Copernicus Sentinel-2                                 | How much greenness each place loses in winter. Also a raster.                          |
 
 Deferred beyond phase 2: Trees Outside Woodland.
 
-The `hedges` layer has no pin, as lidar has none: a tile uses the survey that it uses for everything else. Its observations are at `work/observe/hedges/snapshot=<id>/tile=<tile>/observations.parquet`, where the snapshot is that of OpenStreetMap, which says where the buildings, roads, woods and mapped hedges are. There is no `touches` table.
+The `hedges` layer has no pin, as lidar has none: a tile uses the survey that it uses for everything else. Its observations are at `work/observe/hedges/snapshot=<id>/tile=<tile>/observations.parquet`, where the snapshot is that of OpenStreetMap, which says where the buildings, roads, woods and mapped hedges are. There is no `touches` table. `hardstanding` is the same in both ways, at `work/observe/hardstanding/`.
 
 In `osm`, elements tagged as proposed are dropped in Observe: those where `proposed` is the value of one of the keys that the mirror selects by, or that have `proposed=yes`. In `woods_nfi`, the clearings that the inventory draws inside woods (category `Non woodland`) are dropped. Both are counted in the task's record.
 
@@ -743,14 +744,15 @@ One class per sample of the terrain's lattice. Priority, highest first:
 1. building footprints
 2. ways at their class width, or wider for some tracks, by their surface (see [Worn ground and wide tracks](#worn-ground-and-wide-tracks))
 3. (water is not put down here, but last of all: see [water](#water))
-4. woodland: the National Forest Inventory, over the woods of OpenStreetMap. Inventory woods that are felled or being prepared for planting are `rough_grassland`, and its shrub is `scrub`
-5. Priority Habitats Inventory lowland calcareous grassland, as `chalk_grassland`
-6. Living England's built-up land, which it copies from a survey map
-7. Crop Map of England
-8. the rest of Living England
-9. the reconstruction's fallback class
+4. the ground that goes with buildings: see [Plots](#plots). It is under ways and buildings, and over everything below
+5. woodland: the National Forest Inventory, over the woods of OpenStreetMap. Inventory woods that are felled or being prepared for planting are `rough_grassland`, and its shrub is `scrub`
+6. Priority Habitats Inventory lowland calcareous grassland, as `chalk_grassland`
+7. Living England's built-up land, which it copies from a survey map
+8. Crop Map of England
+9. the rest of Living England
+10. the reconstruction's fallback class
 
-Ground that is worn bare goes over grassland and scrub, and under everything from `1` to `4`.
+Ground that is worn bare goes over grassland and scrub, and under everything from `1` to `5`.
 
 Living England's built-up land is above the crop map because crop cells are `69` m across and do not stop at the edge of a village: below them, grass cells covered much of Larkhill. Parts of it narrower than `15` m are left out, as they are the verges of roads.
 
@@ -913,7 +915,9 @@ Anything else has no roofs, and is drawn level.
 Hedges, fences and walls are lines. They come from two places:
 
 - **OpenStreetMap**: ways with `barrier=hedge`, `fence` or `wall`, other than those drawn as areas (`area=yes`), and nodes for gates, stiles and the like (`barrier.gate`). They are `mapped`.
-- **Lidar**, for hedges only (`hedges.py`): `inferred`. Nothing else is made up. Along roads, most fences and walls are not on the map (see [what the photographs say](#what-the-photographs-say)), and the world does without them.
+- **Lidar**, for hedges only (`hedges.py`): `inferred`.
+
+Along roads, most fences and walls are not on the map (see [what the photographs say](#what-the-photographs-say)), and in open country the world does without them. Around the plots of buildings they are made up, and marked: see [Plots](#plots).
 
 A hedge is found in the canopy height model as a place with vegetation of at least `0.7` m along three quarters of a `13` m line, and, `3` to `5` m to each side, almost none. Those places are thinned to lines. Lines are joined across gaps of up to `3` m, and up to `20` m where vegetation goes on between them, as under a tree that stands in the hedge; a wider gap in the open is a gateway. What is left has to be at least `25` m long, with a middle height of `0.9` to `5.5` m and a middle width of up to `6` m, and not wander as the shrubs of a garden do. Anything over `3.5` m high also has to be even along its top, as the crowns of separate trees in a row are not.
 
@@ -926,6 +930,7 @@ Left out are buildings, what is within `1.2` m of the middle of a road, the insi
 - **Tracks.** They are drawn roughly, often along the hedge itself, on one side of it and then the other. So where a track runs along a barrier (within `25` degrees), that stretch is moved to the side that most of it is on already, by up to `4.5` m, and is then narrowed in the same way. It is the track that is more often out of place, so this keeps the track clear at the cost of the hedge's own position. An authored barrier stays where it was drawn.
 - **Paths.** A barrier is kept off a path that runs along it in the same way as off a track.
 - **Surfaces.** Whatever is still on the surface of a way after all that is cut out, bridges too, so that the only things across a way are its own gates. Lidar sees just the top of a bridge, with its parapets and the growth on the banks beside it, so a hedge that was found in lidar also ends `3` m before one. What is in a tunnel cuts nothing, and nor does the last `2` m of a track or path that ends at the barrier.
+- **Buildings.** What is in a building is cut out too, where the building is once it has been [shifted](#shift-areas). Lidar cannot tell the edge of a roof from a hedge, so a hedge that was found in it ends `0.5` m from the walls.
 - **Heights.** A hedge is as high at each vertex as the middle of the highest samples across it for `12` m each way, which passes over trees that stand in it. Where lidar shows no vegetation along half of a hedge or more, its height is what the map says, or `1.8` m. Fences are `1.2` m and walls `1.5` m unless the map says, and fences of mesh or boards `1.8` m.
 - **Widths.** Measured for a hedge, from `1` to `4` m. Otherwise `1.6` m for a hedge, `0.1` m for a fence and `0.4` m for a wall, if the map does not say.
 
@@ -945,6 +950,67 @@ The second row is the fair measure, and it is on few places. In `3` stretches th
 - **Only what is beside a public road has been checked**, and only where lidar is from April 2021. Hedges in fields and gardens, and tiles flown in the winters of 2018 and 2019, have not.
 - **Heights are low.** The hedges looked about 3 m high in photographs from 2020 to 2026 where lidar has 1.8 m, and by 0.7 m at the middle one: the laser goes into the top of a hedge without leaves, and many have grown.
 - **Coverage of the map.** Of `14` fences seen in the two samples OpenStreetMap has `2`, and of `3` walls none. Most of the fences are post and wire.
+
+#### Plots
+
+What surrounds a building: its land, what bounds it, and the hard ground and the flower beds in it. `plots.py` works them out and `gardens.py` puts the boundaries on the ground. They are for a reconstruction that admits both `osm` and `hardstanding`, and no other has any. The best evidence comes first.
+
+1. **`seen`**: what an override of the building says. See [Saying what was seen](#saying-what-was-seen).
+2. **`mapped`**: car parks (`amenity=parking`) and the grounds of churches (`amenity=grave_yard`, `landuse=churchyard`, `cemetery` or `religious`) in OpenStreetMap. Drives that are mapped as ways are ways. Barriers that are mapped are barriers, and nothing is made up within `1.6` m of one.
+3. **`measured`**: hard ground that lidar shows (`hardstanding.py`). Grass gives back the laser strongly, tarmac about a third as much, and concrete and gravel about two thirds. So within `26` m of a building and off every way, what gives back less than `0.72` of the middle value there, and has nothing over `0.3` m standing on it, is hard. Holes the size of a vehicle are filled, and pieces under `14` m2 left out. What gives back less than half is tarmac. Lidar does not tell concrete from gravel or blocks, so which of those it is is made up. Dug ground is dark too, so a piece under `60` m2 that is in no plot and beside no road is left out.
+4. **`inferred`**: everything else here.
+
+**Homes.** A plot is for a `house`, `terrace`, `bungalow` or `flats`, and for a building with no use of `44` to `420` m2 that is on residential land, or that has two others like it within `70` m and a road within `42` m. Farm buildings, barracks and what is alone in a field have none.
+
+**The plot** is the land nearer to a home than to any other building with land of its own, from the edge of the road that it fronts to `26` m behind it (`15` m on an estate), and up to `9` m beside it (`5` m). The line between two neighbours is half way between their walls, straight back from the road. It is worked out from the corners of both buildings and not by a geometry library, and is the same from whichever tile it is asked for. A plot stops at water, woods, mapped farmland and any barrier that there is already. In front there is room for a pavement wherever the client draws one.
+
+**Sorts.** A home on `highway=residential` or `living_street` is on an `estate`, unless it is listed. One on any other road is `old`, and one on military land is `quarters`. Nothing else says how old a building is.
+
+**Boundaries.** What is along the front is chosen by the sort, in the proportions that a survey of 316 buildings found (see `plots.FRONTS`), by a hash of the street's name for half of the homes and of the home's ID for the rest, so a street agrees with itself in part. A wall is more often than not of what its house is of. A strip under `2.4` m deep has no hedge. Sides and backs are mostly of boards. What is at the front goes back along the sides as far as the house on some. The front is open where a drive or a path goes through, with a gate across some of them.
+
+**Inside.** A drive goes to the garage, or beside the house, or in front of it, if no drive is mapped or measured and there is room for one. A path goes to the front of the house. Beds are along the inside of the front and the foot of the house. Shops, pubs, petrol stations, halls, offices and schools have tarmac between them and the road, and farm buildings in a mapped farmyard have concrete or gravel around them. A church has a churchyard with a wall of brick and flint.
+
+**On the ground.** A boundary is cut wherever it would be on a way, in a building, on hard ground, within `0.7` m of another barrier, or within `0.45` m of another plot's.
+
+These are derived and not observed, so they are **not in the identity ledger**. Each has an ID that comes from the building's and from which part of its plot it is, so the same inputs give the same IDs, but a game must not keep anything against them.
+
+How often it is right, on the 169 homes of the survey that have a plot, without the overrides that the survey gave: `113` (two in three) have a boundary along the front where one was seen or none where none was, and `47` (28%) have one of the right kind, which is about what chance would give. So the front of a home that nobody has looked at is only ever typical.
+
+##### Saying what was seen
+
+Nothing names a boundary or a drive. To say what is really there, override the `observed` version of the **building** whose plot it is:
+
+```json
+{
+	"feature": "f_b9ddf7680f131434",
+	"version": "observed",
+	"set": {
+		"attrs.front": "wall",
+		"attrs.front_material": "flint",
+		"attrs.front_form": "banded",
+		"attrs.front_height": 0.9,
+		"attrs.front_over": "hedge",
+		"attrs.drive": "gravel"
+	},
+	"digest": "<sha256>",
+	"note": "What is there, and the photograph and its date."
+}
+```
+
+| Attribute        | Values                                                                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `front`          | What is along the front: `wall`, `hedge`, `fence`, `open` (a lawn or a yard that goes on to the road) or `none` (the building is at the edge of the road)                          |
+| `front_form`     | Of a wall, `banded` (brick with bands of flint). Of a hedge, `privet`, `beech`, `laurel`, `conifer` or `mixed`. Of a fence, `boards`, `pickets`, `rails`, `bars`, `wire` or `mesh` |
+| `front_material` | One of `tables.BARRIER_MATERIALS`: `brick`, `flint`, `stone`, `render`, `cob`, `chalk`, `concrete`, `wood` or `metal`                                                              |
+| `front_height`   | In metres                                                                                                                                                                          |
+| `front_over`     | What stands on a wall, or right behind it: `hedge`, `boards`, `pickets` or `bars`                                                                                                  |
+| `drive`          | What the drive, or a shop's forecourt, is made of: `tarmac`, `concrete`, `gravel` or `paving`, or `none` if there is none                                                          |
+
+- Each is optional, and what is not said is made up as before. No source sets any of them, so such an override never conflicts, and its digest depends only on which of them it sets.
+- It moves nothing. Where the plot is, and where the drive goes, come from the building and the evidence, so to put a wall exactly where it is, map it in OpenStreetMap or write an [authored](#authored-features) barrier.
+- A front that was seen is published as `surveyed`, with its height as `authored`.
+
+`authored/overrides/fronts-seen.json` has the 178 fronts that the survey recorded.
 
 #### Listed buildings
 
@@ -1067,8 +1133,9 @@ Within a reconstruction, derivation runs in a fixed acyclic order:
 4. gaps under decks
 5. way profiles
 6. buildings, and barriers
-7. ground classes
-8. vegetation
+7. plots, and then their boundaries
+8. ground classes
+9. vegetation
 
 Building height is measured against the measured surfaces; placement uses the reconstructed ground.
 

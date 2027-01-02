@@ -47,28 +47,35 @@ Each tile file holds `259` by `259` unsigned 8-bit integers (`uint8`, `67,081` r
 
 The table so far:
 
-| Code | Name              | Priority | What it is                                                                        |
-| ---- | ----------------- | -------- | --------------------------------------------------------------------------------- |
-| `1`  | `building`        | `120`    | Building footprint.                                                               |
-| `2`  | `tarmac`          | `110`    | Sealed way in good repair, or of any sort in a world without `worn_tarmac`.       |
-| `3`  | `chalk_track`     | `100`    | Unsealed way: chalk, stone, gravel or earth.                                      |
-| `4`  | `path`            | `90`     | Trodden footpath.                                                                 |
-| `5`  | `water`           | `80`     | Open water, and its bed where a channel is cut: see [water](#water).              |
-| `6`  | `woodland`        | `70`     | Floor of a wood.                                                                  |
-| `7`  | `chalk_grassland` | `60`     | Lowland calcareous grassland.                                                     |
-| `8`  | `arable`          | `50`     | Farmed land whose crop is not one of those below, or is not known.                |
-| `9`  | `grassland`       | `40`     | Permanent pasture, verges and mown grass.                                         |
-| `10` | `scrub`           | `30`     | Scrub and heath.                                                                  |
-| `11` | `bare_ground`     | `20`     | Bare ground that is not a way.                                                    |
-| `12` | `built_up`        | `10`     | Yards, gardens and the rest of a built-up area.                                   |
-| `13` | `winter_cereal`   | `58`     | Autumn-sown wheat, barley or oats: green in spring.                               |
-| `14` | `spring_cereal`   | `56`     | Spring-sown cereal: bare soil in early spring.                                    |
-| `15` | `oilseed_rape`    | `54`     | Oilseed rape: yellow in late spring.                                              |
-| `16` | `temporary_grass` | `45`     | Grass sown as a crop.                                                             |
-| `17` | `rough_grassland` | `35`     | Unimproved grass, fen and felled woods, with no claim that it is chalk grassland. |
-| `18` | `worn_tarmac`     | `105`    | Sealed way that is cracked and patched. A sort of `tarmac`.                       |
-| `19` | `grassy_track`    | `95`     | Unsealed way with grass between the wheels, all across. A sort of `chalk_track`.  |
-| `20` | `dark_tarmac`     | `108`    | Sealed way in good repair that is darker than the rest. A sort of `tarmac`.       |
+| Code | Name              | Priority | What it is                                                                         |
+| ---- | ----------------- | -------- | ---------------------------------------------------------------------------------- |
+| `1`  | `building`        | `120`    | Building footprint.                                                                |
+| `2`  | `tarmac`          | `110`    | Sealed way in good repair, or of any sort in a world without `worn_tarmac`.        |
+| `3`  | `chalk_track`     | `100`    | Unsealed way: chalk, stone, gravel or earth.                                       |
+| `4`  | `path`            | `90`     | Trodden footpath.                                                                  |
+| `5`  | `water`           | `80`     | Open water, and its bed where a channel is cut: see [water](#water).               |
+| `6`  | `woodland`        | `70`     | Floor of a wood.                                                                   |
+| `7`  | `chalk_grassland` | `60`     | Lowland calcareous grassland.                                                      |
+| `8`  | `arable`          | `50`     | Farmed land whose crop is not one of those below, or is not known.                 |
+| `9`  | `grassland`       | `40`     | Permanent pasture, verges and mown grass.                                          |
+| `10` | `scrub`           | `30`     | Scrub and heath.                                                                   |
+| `11` | `bare_ground`     | `20`     | Bare ground that is not a way.                                                     |
+| `12` | `built_up`        | `10`     | Yards, gardens and the rest of a built-up area.                                    |
+| `13` | `winter_cereal`   | `58`     | Autumn-sown wheat, barley or oats: green in spring.                                |
+| `14` | `spring_cereal`   | `56`     | Spring-sown cereal: bare soil in early spring.                                     |
+| `15` | `oilseed_rape`    | `54`     | Oilseed rape: yellow in late spring.                                               |
+| `16` | `temporary_grass` | `45`     | Grass sown as a crop.                                                              |
+| `17` | `rough_grassland` | `35`     | Unimproved grass, fen and felled woods, with no claim that it is chalk grassland.  |
+| `18` | `worn_tarmac`     | `105`    | Sealed way that is cracked and patched. A sort of `tarmac`.                        |
+| `19` | `grassy_track`    | `95`     | Unsealed way with grass between the wheels, all across. A sort of `chalk_track`.   |
+| `20` | `dark_tarmac`     | `108`    | Sealed way in good repair that is darker than the rest. A sort of `tarmac`.        |
+| `21` | `yard_tarmac`     | `18`     | Tarmac beside a building that is no way, such as a car park. A sort of `built_up`. |
+| `22` | `yard_concrete`   | `17`     | The same, of concrete. A sort of `built_up`.                                       |
+| `23` | `yard_gravel`     | `16`     | The same, of gravel. A sort of `built_up`.                                         |
+| `24` | `yard_paving`     | `15`     | The same, of blocks or slabs. A sort of `built_up`.                                |
+| `25` | `garden`          | `14`     | The rest of the plot of a home. A sort of `built_up`.                              |
+| `26` | `flower_bed`      | `13`     | A bed in a garden. A sort of `built_up`.                                           |
+| `27` | `churchyard`      | `12`     | The ground around a church. A sort of `built_up`.                                  |
 
 A class can be a **sort** of an older one. Its entry in the manifest then has the older class as its `name`, and its own name as its `variant`: code `18` is `{ "name": "tarmac", "priority": 105, "variant": "worn_tarmac" }`. So two codes can have one name. A client looks for the `variant` first and then the `name`, and one that knows neither this sort nor the field draws it as tarmac. In the other direction, a world from before there were two grades has all of its sealed ways under code `2`, which a newer client draws as tarmac in good repair.
 
@@ -98,7 +105,7 @@ JSON for vectors is a phase 2 choice. The plan calls for binary placement record
 
 ### Record types
 
-A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. One that has any [decks](#decks) has a list of them too, `decks`, and one that has any [barriers](#barriers) has `barriers`, and one that has any [water](#water) has `waters`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
+A chunk is an object with four lists, all of which are always there: `blocks`, `buildings`, `sites` and `ways`. One that has any [decks](#decks) has a list of them too, `decks`, and one that has any [barriers](#barriers) has `barriers`, one that has any [water](#water) has `waters`, and one that has any [yards](#yards) has `yards`. Each is ordered by feature ID, then by part. A field that has no value is null, not missing.
 
 Every record has:
 
@@ -237,8 +244,11 @@ Besides the fields that every record has, with a `class` of `barrier.hedge`, `ba
 | `heights`      | For each vertex, how high it is above the ground.                                                               |
 | `widths`       | For each vertex, how wide it is.                                                                                |
 | `heightSource` | `measured` in lidar, `mapped` by the source, `authored`, or `inferred` from what it is.                         |
-| `form`         | Of a fence: `wire`, `mesh`, `rails`, `bars`, `boards`, or null if it is not known, as for most.                 |
-| `material`     | `brick`, `chalk`, `cob`, `concrete`, `flint`, `metal`, `stone`, `wood`, or null if it is not known.             |
+| `form`         | Of a fence: `wire`, `mesh`, `rails`, `bars`, `boards`, `pickets`, or null if it is not known, as for most.      |
+| `material`     | `brick`, `chalk`, `cob`, `concrete`, `flint`, `metal`, `render`, `stone`, `wood`, or null if it is not known.   |
+| `kind`         | `garden` for the boundary of a building's [plot](features.md#plots). Otherwise it is missing.                   |
+
+**Around gardens.** A barrier with a `kind` of `garden` is made up, unless its `confidence` is `surveyed`. Its `form` says more: a hedge is of `privet`, `beech`, `laurel`, `conifer` or `mixed`, and a wall can be `banded`, which is brick with bands of flint. There is also a class of `barrier.gate`, whose `line` is two points, from post to post: its `form` is `garden` for a small gate and `field` for one of five bars. Its ID lasts only as long as what it was made from, as with an `inferred` hedge.
 
 - **Confidence** is in the barrier being there. Those on the map are `mapped`, and hedges that only lidar shows are `inferred`: beside roads, about four in five are hedges. There are many more real fences and walls than the world has.
 - No two vertices are over `4` m apart, so a straight piece between two is near enough to the ground.
@@ -250,6 +260,23 @@ Besides the fields that every record has, with a `class` of `barrier.hedge`, `ba
 **Compatibility.** A client from before barriers were added ignores the list. It shows nothing of them, and a player walks through where they are.
 
 How the client in this repository treats them: hedges and walls stop a player. Fences do not, as they can be climbed, and where the gates are is often not known. Gates are not in the data. The client draws one in each gap of `3.6` m between parts of a hedge or fence that follow on, which is what the pipeline leaves for a mapped gate. It draws low hedges with `heightSource` `measured` up to `0.7` m higher than `heights` says, because lidar flown before there are leaves comes out low.
+
+### Yards
+
+A **yard** is ground that goes with a building and is no way: a drive, a path, a forecourt, a farmyard, a car park or a bed of flowers. The ground classes have all of them too, in samples of `1` m. The outline is for drawing their edges where they are. A chunk without any has no `yards` list, and a client must read a missing list as empty. Like a building, a yard is whole in every chunk that it is in.
+
+| Field        | Value                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| `id`         | Like those of `inferred` hedges, it does not last.                                                     |
+| `part`       | Always `0`.                                                                                            |
+| `class`      | `yard.tarmac`, `yard.concrete`, `yard.gravel`, `yard.paving` or `yard.bed`.                            |
+| `building`   | ID of the building that it goes with, or null.                                                         |
+| `source`     | `seen` by somebody, `mapped`, `measured` in lidar, or `inferred`, which is made up.                    |
+| `confidence` | `surveyed`, `mapped` or `inferred`, to go with that.                                                   |
+| `bounds`     | As for every record.                                                                                   |
+| `outline`    | A polygon, as `footprint` is. It can go on beneath a way or beneath another yard, and ways are on top. |
+
+`measured` says that the ground is hard. Whether it is concrete, gravel or paving is then still made up, and only tarmac can be told.
 
 ### Water
 

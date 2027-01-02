@@ -48,7 +48,7 @@ The per-survey products: DTM (digital terrain model, bare earth), first-return D
 - **Licence:** OGL. Attribution: "© Environment Agency copyright and/or database right 2022. All rights reserved."
 - **Format:** 1 m GeoTIFF in 5 km tiles. Heights are in metres above Ordnance Datum Newlyn. Vertical accuracy is stated as ±15 cm RMSE for the surveys that feed the composite.
 - **Coverage (mirrored 1 January 2027):** every product exists for all 45 tiles, totalling 8.05 GB (terrain 2.71 GB, first-return surface 2.80 GB, intensity 1.55 GB, vegetation object model 0.98 GB). No mirrored raster has more than 1% missing pixels (inside the first tile, the terrain model has none and the first-return surface model is missing 0.11%).
-- **Known gap at source:** the 2021 intensity raster for tile `SU24NE` (`SU2545`) is broken at the Environment Agency: a valid ZIP containing a TIFF of zero bytes. Nothing yet depends on it.
+- **Known gap at source:** the 2021 intensity raster for tile `SU24NE` (`SU2545`) is broken at the Environment Agency: a valid ZIP containing a TIFF of zero bytes. Hard ground beside buildings is found in intensity (see [plots](formats/features.md#plots)), so that tile has none that is measured.
 - **Survey dates and years (tested, from the index and mirrored tiles):**
   - West (9 tiles, survey year 2018): 25 February 2018.
   - North and centre (16 tiles, survey year 2019): 10 December 2018 to 9 January 2019, with one block flown 25–29 April 2019, which may have some leaf on.

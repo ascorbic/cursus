@@ -250,15 +250,15 @@ Until the models are made, in the first seconds, no trees are drawn. Then they f
 
 Hedges are of several sorts, in `streaming/hedge-styles.ts`. Which one comes from a hash of the hedge's ID, and its share from whether it is within 18 m of a building in the same chunk, and whether it is over 3.2 m high and so has not been cut:
 
-| Sort                                        | Near buildings | Elsewhere | Over 3.2 m |
-| ------------------------------------------- | -------------- | --------- | ---------- |
-| Trimmed thorn, with a summer's shoots       | 30%            | 42%       |            |
-| Trimmed, and bare stems at the foot         |                | 16%       |            |
-| Mixed, with broader leaves                  | 18%            | 26%       | 16%        |
-| Overgrown                                   |                | 10%       | 72%        |
-| With ivy over much of it                    | 17%            | 6%        | 12%        |
-| Evergreen, clipped                          | 22%            |           |            |
-| Beech, with last year's copper leaves on it | 13%            |           |            |
+| Sort                                  | Near buildings | Elsewhere | Over 3.2 m |
+| ------------------------------------- | -------------- | --------- | ---------- |
+| Trimmed thorn, with a summer's shoots | 30%            | 42%       |            |
+| Trimmed, and bare stems at the foot   |                | 16%       |            |
+| Mixed, with broader leaves            | 18%            | 26%       | 16%        |
+| Overgrown                             |                | 10%       | 72%        |
+| With ivy over much of it              | 17%            | 6%        | 12%        |
+| Evergreen, clipped                    | 22%            |           |            |
+| Beech, in its first green leaves      | 13%            |           |            |
 
 The sorts are those that photographs on Mapillary show here. The shares are estimates from about 20 of them, and nothing says what any one hedge is. Trimmed, with long shoots: `1373600350958529` (August 2026) and `672708958835525` (October 2025). Bare at the foot: `334245128575353` (April 2022). Ivy in a village hedge: `661160093185793` (March 2025). Mixed beside a lane: `1494693087528452` (August 2020). The beech is from an earlier survey of the villages.
 
@@ -267,6 +267,10 @@ The sorts are those that photographs on Mapillary show here. The shares are esti
 A tree that stands in a hedge is in its published heights too, as a tower. `levelled` takes those off: no part is drawn more than one and a half times as high as the lower parts of the same stretch (or 0.7 m more, if that is higher), and its top rises by no more than 0.35 m for each metre along. Hedges go on for 1.3 m below the ground at their middle, for banks. Near the viewer the body of one shrinks back by 0.24 m and is drawn as twigs, behind the sprays of leaves.
 
 Posts of a fence differ in height, lean, thickness and colour, and where wires end or turn a corner there is a stouter one with struts.
+
+**Gardens.** What is around the plots of buildings has a `kind` of `garden`, and is made up unless somebody saw it. It is only drawn with close detail, to 520 m or 220 m, in squares of 256 m: walls with a coping, and pillars at the ends of some, in brick, brick and flint, render, cob, stone or concrete; close boards between posts; pickets, rails and bars; clipped hedges of privet, beech, laurel and others, which say what they are; and garden gates. With detail off there is none of it. Walls and hedges stop a player, and gates do not.
+
+**Hard ground.** Drives, yards, paths and car parks (`yards` in a chunk) are drawn in the ground's own material from their outlines, in `streaming/yard-picture.ts`, as the classes have them in steps of a metre. Tarmac, concrete with joints, gravel and blocks each have a look of their own, with an edging. Nothing grows on them. Further off, and with detail off, they are the colour of their class. Lawns, beds and churchyards are classes, with plants of their own in `streaming/cover-rules.ts`: a churchyard has headstones in rows, facing east, which are made up and do not stop a player.
 
 There is a field gate, of galvanised tube or timber, in each gap of 3.6 m between two parts of one hedge or fence, as that is what the pipeline leaves for a gate on the map. A gap where a wider way passes through a gate, a gap at the edge of a chunk, and a narrower one for a stile or kissing gate have none. Gates do not stop a player, as fences do not.
 

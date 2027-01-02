@@ -7,8 +7,10 @@ on it and is beside a building is hard ground. Parked vehicles leave holes, whic
 Dug soil is dark too, so what is found is inferred and no more.
 """
 
+import zipfile
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 import numpy as np
 import shapely
@@ -60,6 +62,15 @@ def intensity_surveys(store: LayeredStore, terrain: Mapping[Tile, Survey]) -> di
     """The rasters of intensity that are from the same flights as the terrain."""
     wanted = {tile: Survey(PRODUCTS["intensity"], it.year, tile) for tile, it in terrain.items()}
     return {tile: each for tile, each in wanted.items() if store.exists(mirrored_key(each))}
+
+
+def broken(archive: Path) -> bool:
+    """Whether an archive has a raster of no bytes in it, as the one for SU24NE does."""
+    with zipfile.ZipFile(archive) as opened:
+        return any(
+            each.filename.lower().endswith(".tif") and each.file_size == 0
+            for each in opened.infolist()
+        )
 
 
 def _spread(mask: Mask) -> Mask:
@@ -152,6 +163,9 @@ def observe_task(
 
     def run(context: TaskContext) -> dict[str, Json]:
         rows = tables.read(context.input("osm"), Observation)
+        if broken(context.input("intensity")):
+            tables.write(context.output(key), Observation, [])
+            return {"pieces": 0, "square_metres": 0, "notes": {"broken rasters of intensity": 1}}
         with zipped_raster(context.input("intensity")) as source:
             level = source.read(1).astype(np.float32)[::-1]
             if source.nodata is not None:
