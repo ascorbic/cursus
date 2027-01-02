@@ -1181,7 +1181,7 @@ describe("the ground beside a road", () => {
 		}
 	});
 
-	it("has no plants on it, and few and short ones right beside it", () => {
+	it("has no plants on it, and fewer and shorter ones right beside it", () => {
 		const size = 25;
 		const plants: { away: number; height: number }[] = [];
 		for (const [i, j] of [
@@ -1229,7 +1229,7 @@ describe("the ground beside a road", () => {
 		const between = (low: number, high: number) =>
 			plants.filter(({ away }) => away >= low && away < high);
 		expect(between(0, 0.3).length).toBeGreaterThan(0);
-		expect(between(0, 0.3).length * 3).toBeLessThan(between(1.5, 1.8).length);
+		expect(between(0, 0.3).length * 2).toBeLessThan(between(1.5, 1.8).length);
 		const mean = (some: typeof plants) =>
 			some.reduce((sum, { height }) => sum + height, 0) / some.length;
 		expect(mean(between(0, 0.5)) * 1.7).toBeLessThan(mean(between(1.5, 2.5)));

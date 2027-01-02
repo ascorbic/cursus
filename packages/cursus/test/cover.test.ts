@@ -23,8 +23,8 @@ import {
 	SORTS_PICTURE,
 	SURFACES,
 	surfaceTable,
-	TRACK_REACH,
 } from "../src/streaming/ground-cover.ts";
+import { TRACK_REACH } from "../src/streaming/tracks.ts";
 import { readGroundWindow } from "../src/streaming/ground-window.ts";
 import { fixtureFetch, fixtureWorld, tick } from "./helpers.ts";
 
@@ -275,7 +275,7 @@ describe("buildSurfaces", () => {
 
 	it("finds the middle of a track, whichever way it runs", () => {
 		const middle = (pictures: Uint8Array, a: number, b: number) =>
-			(pictures[(size * size + b * size + a) * 4]! / 255) * TRACK_REACH;
+			(pictures[(size * size * SORTS_PICTURE + b * size + a) * 4 + 1]! / 255) * TRACK_REACH;
 		const straight = build((a) => (a >= 14 && a <= 16 ? "chalk_track" : "grassland"));
 		expect(middle(straight, 15, 16)).toBe(0);
 		for (const a of [14, 16]) expect(Math.abs(middle(straight, a, 16) - 1)).toBeLessThan(0.15);
@@ -285,18 +285,13 @@ describe("buildSurfaces", () => {
 		expect(middle(slanting, 28, 4)).toBe(TRACK_REACH);
 	});
 
-	/** What the third picture has for a place: the share in good repair, and the road's angle. */
-	const road = (pictures: Uint8Array, a: number, b: number) => {
-		const [good, x, y] = pictures.subarray((size * size * SORTS_PICTURE + b * size + a) * 4);
-		return {
-			good: good! / 255,
-			angle: x === 128 && y === 128 ? undefined : Math.atan2(y! - 128, x! - 128) / 2,
-		};
-	};
+	/** The share of a place that is in good repair. */
+	const good = (pictures: Uint8Array, a: number, b: number) =>
+		pictures[(size * size * SORTS_PICTURE + b * size + a) * 4]! / 255;
 
 	it("tells good tarmac from worn, with no gap in the tarmac where they meet", () => {
 		const pictures = build((a) => (a < 16 ? "tarmac" : "worn_tarmac"));
-		expect([14, 15, 16, 17].map((a) => road(pictures, a, 9).good)).toEqual(
+		expect([14, 15, 16, 17].map((a) => good(pictures, a, 9))).toEqual(
 			[1, 0.75, 0.25, 0].map((value) => Math.round(value * 255) / 255),
 		);
 		for (let a = 0; a < size; a++) expect(share(pictures, a, 9, "tarmac")).toBe(1);
@@ -310,7 +305,7 @@ describe("buildSurfaces", () => {
 		expect([12, 15, 16, 19].map((a) => dark(pictures, a))).toEqual(
 			[1, 0.75, 0.25, 0].map((value) => Math.round(value * 255) / 255),
 		);
-		expect(road(pictures, 12, 9).good).toBe(1);
+		expect(good(pictures, 12, 9)).toBe(1);
 	});
 
 	it("has the chalk showing in worn ground, and not in ploughed soil", () => {
@@ -331,14 +326,6 @@ describe("buildSurfaces", () => {
 			[0, 1, 0.75, 0.25, 0].map((value) => Math.round(value * 255) / 255),
 		);
 		for (const a of [14, 15, 16]) expect(share(pictures, a, 9, "chalk")).toBe(1);
-	});
-
-	it("finds which way a road runs, whatever its grade", () => {
-		const east = build((_, b) => (b >= 12 && b <= 17 ? "tarmac" : "grassland"));
-		expect(road(east, 16, 13).angle).toBeCloseTo(0, 1);
-		expect(road(east, 16, 24).angle).toBeUndefined();
-		const slanting = build((a, b) => (Math.abs(a - b) <= 3 ? "worn_tarmac" : "grassland"));
-		expect(road(slanting, 16, 16).angle).toBeCloseTo(Math.PI / 4, 1);
 	});
 
 	it("smooths the steps of a slanting road's edge, but leaves its end where it is", () => {

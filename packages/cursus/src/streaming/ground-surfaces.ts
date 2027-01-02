@@ -147,7 +147,8 @@ function openMouths(
 		for (let b = inside(at[1] - reach); b <= inside(at[1] + reach); b++) {
 			for (let a = inside(at[0] - reach); a <= inside(at[0] + reach); a++) {
 				const k = b * size + a;
-				if (edge[k]! < -0.5 || sorts[opened[k]!] === SORT.sealed) continue;
+				// The class of the road itself can go beyond its edge.
+				if (edge[k]! < -0.5) continue;
 				if (!inSplay(mouth, [a * spacing, b * spacing])) continue;
 				opened[k] = own;
 				splay[k] = 1;

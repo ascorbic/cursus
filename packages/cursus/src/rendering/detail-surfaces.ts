@@ -152,7 +152,8 @@ const PAINT = colour("#cbcac0");
 
 /** Hard stone and earth that is trodden into a track, and grass that wheels go over now and then. */
 const TRACK_STONE = colour("#827c6d");
-const TRODDEN_GRASS = colour("#85805a");
+const DRY_MUD = colour("#6f6659");
+const TRODDEN_GRASS = colour("#7d7c5b");
 /** Metres to which the wheel lines of a way through grass start to fade, and are gone. */
 const REACHES = { ways: [70, 105] } as const;
 
@@ -920,9 +921,10 @@ export class DetailSurfaces {
 			const way = smoothstep(WHEEL_LINE + 0.14, WHEEL_LINE - 0.12, abs(wheel.add(noise.y.mul(0.16))))
 				.mul(shares.y.oneMinus().mul(shares.z.oneMinus()).clamp())
 				.mul(grassy)
+				.mul(noise.w.mul(0.9).add(noise.z.mul(0.5)).add(0.95).clamp())
 				.mul(smoothstep(REACHES.ways[1], REACHES.ways[0], positionView.length()))
 				.mul(inWindow);
-			const rubbed = mix(grown, mix(TRODDEN_GRASS, EARTH, earthy.mul(0.6)), way.mul(0.8));
+			const rubbed = mix(grown, mix(TRODDEN_GRASS, TRACK_STONE, earthy.mul(0.7)), way.mul(0.8));
 			const soiled = mix(rubbed, ROADSIDE.mul(light.mul(0.5).add(0.9)), worn);
 			const picture = mix(soiled, EDGE_GRIT.mul(light.mul(1.3).add(0.95)), gritty.mul(0.85))
 				.mul(deep)
@@ -994,7 +996,7 @@ export class DetailSurfaces {
 							smoothstep(0.45, 1, stain),
 						);
 						// Water stands in the ruts, and what it leaves is dark and smooth.
-						const wet = smoothstep(0.12, 0.42, noise.w.add(noise.z.mul(0.5)))
+						const wet = smoothstep(0.02, 0.6, noise.w.add(noise.z.mul(0.5)))
 							.mul(smoothstep(0.35, 1, rut))
 							.mul(earthy.mul(0.5).add(0.4))
 							.toVar();
@@ -1002,7 +1004,7 @@ export class DetailSurfaces {
 							made.mul(light.mul(wet.mul(-0.5).add(0.75)).add(1)),
 							FLINT.mul(light.mul(0.9).add(1)),
 							mark.mul(rut.mul(0.6).oneMinus()).mul(flinty).mul(earthy.mul(0.5).add(0.55)),
-						).mul(mix(vec3(1), vec3(0.56, 0.51, 0.45), wet));
+						).mul(mix(vec3(1), vec3(0.64, 0.6, 0.55), wet));
 						// Grass creeps in from the sides, other than where wheels go.
 						// It starts in the hollows between the rubble, so the grain of the chalk breaks it up.
 						const creeping = smoothstep(
@@ -1074,7 +1076,8 @@ export class DetailSurfaces {
 						const crumbled = lip.add(light.mul(0.045).mul(paved.oneMinus()));
 						const top = smoothstep(lipBlur, lipBlur.negate(), crumbled).mul(near);
 						const broken = smoothstep(0.05, 0.01, abs(lip.add(0.025))).mul(paved.oneMinus());
-						close.assign(mix(picture, tarmac.mul(broken.mul(0.22).oneMinus()), top));
+						const debris = picture.mul(light.mul(1.2).add(0.8));
+						close.assign(mix(debris, tarmac.mul(broken.mul(0.22).oneMinus()), top));
 					})
 					.ElseIf(isSoil, () => {
 						const earthy = picture.mul(light.mul(0.7).add(0.97));
@@ -1135,7 +1138,7 @@ export class DetailSurfaces {
 				const sides = smoothstep(lipBlur, lipBlur.negate(), lip);
 				ground.mulAssign(painted.z.mul(sides).add(1));
 				// Tar has the look of a wet line, and a crack has dirt in it.
-				const joint = smoothstep(-0.45, 0.1, noise.w.add(noise.x)).mul(0.25).add(0.45);
+				const joint = smoothstep(-0.45, 0.1, noise.w.add(noise.x)).mul(0.3).add(0.5);
 				ground.mulAssign(painted.y.mul(joint).mul(sides).oneMinus());
 				// Mud is in clots, and what is thin is only between the chippings.
 				const mud = smoothstep(
@@ -1145,7 +1148,7 @@ export class DetailSurfaces {
 				)
 					.mul(painted.w.lessThan(-0.01).select(float(1), float(0)))
 					.mul(sides);
-				const dirt = mix(DAMP_CHALK, EARTH, noise.z.add(0.5).clamp()).mul(light.mul(0.5).add(0.95));
+				const dirt = mix(DRY_MUD, TRACK_STONE, noise.z.add(0.5).clamp()).mul(light.mul(0.6).add(0.9));
 				ground.assign(mix(ground, dirt, mud.mul(0.72)));
 				ground.assign(mix(ground, PAINT, painted.x.mul(left).mul(mud.mul(0.6).oneMinus())));
 				ground.assign(mix(ground, KERB.mul(light.mul(0.3).add(1)), painted.w.max(0)));

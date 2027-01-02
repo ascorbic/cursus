@@ -476,12 +476,12 @@ function crackRoad(road: Road, input: LineInput, strokes: Stroke[]): void {
 		const from = beside(road, at, side * (road.half - 0.05));
 		const to = beside(road, inside(at + skew), side * end);
 		const painted = 0.45 + 0.5 * random(6);
-		lay(input, way, strokes, { from, to, half: 0.011, painted, kind: "crack" });
+		lay(input, way, strokes, { from, to, half: 0.014, painted, kind: "crack" });
 		if (random(7) > 0.4) continue;
 		// Some of them fork.
 		const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 		const on = beside(road, inside(at + skew + (random(8) < 0.5 ? 1 : -1) * 1.5), side * end * 0.4);
-		lay(input, way, strokes, { from: middle, to: on, half: 0.008, painted: painted * 0.8, kind: "crack" });
+		lay(input, way, strokes, { from: middle, to: on, half: 0.01, painted: painted * 0.8, kind: "crack" });
 	}
 }
 

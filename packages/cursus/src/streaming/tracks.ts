@@ -21,6 +21,8 @@ export const WHEEL_LINE = 0.26;
 export const TRACK_REACH = 4;
 /** Metres from a track to which what it is like is known. */
 const AROUND = 6;
+/** Metres from where tracks meet within which there is less grass on them. */
+const MEETING = 8;
 /** Metres over which a track changes along its length, and by how much. */
 const CHANGES = { over: 27, by: 0.55 } as const;
 
@@ -190,6 +192,29 @@ export function buildTrackField(input: TrackInput): TrackField {
 				const here = lookAt(looks, openRangeAt(open, i, j), i * spacing, j * spacing);
 				field.grassy[k] = here.grassy;
 				field.earthy[k] = here.earthy;
+			}
+		}
+	}
+	// Where tracks meet, something goes over all of it.
+	const met = new Map<string, Point>();
+	const names = new Set<string>();
+	for (const track of tracks) {
+		for (const { id, at } of track.nodes) {
+			if (names.has(id)) met.set(id, placeAt(track, at).point);
+			names.add(id);
+		}
+	}
+	for (const [x, y] of met.values()) {
+		const range = (at: number) => [
+			Math.max(0, Math.ceil((at - MEETING) / spacing)),
+			Math.min(size - 1, Math.floor((at + MEETING) / spacing)),
+		];
+		const [west, east] = range(x) as [number, number];
+		const [south, north] = range(y) as [number, number];
+		for (let b = south; b <= north; b++) {
+			for (let a = west; a <= east; a++) {
+				const away = Math.hypot(a * spacing - x, b * spacing - y) / MEETING;
+				field.grassy[b * size + a]! *= Math.min(1, Math.max(0, 2 * away - 1));
 			}
 		}
 	}
