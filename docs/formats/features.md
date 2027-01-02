@@ -1007,11 +1007,11 @@ Things come in **families**, each a module that `thing_registry.py` lists. A fam
 
 An element that is mapped as a line or an area is at the middle of its bounding box.
 
-| Family  | Classes                                                                                                                                                       |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `paths` | `gate`, `kissing_gate`, `stile`, `cattle_grid`, `lift_gate` (openings in barriers), `bollard`, `cycle_barrier`, `guidepost`, `board`, `bench`, `picnic_table` |
-| `power` | `pylon`, `power_pole`, `telephone_pole`, `mast`, `tower`, `substation_kit`                                                                                    |
-| `ranges` | `hulk`, `bunker`, `flagpole`, `marker_post` |
+| Family   | Classes                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paths`  | `gate`, `kissing_gate`, `stile`, `cattle_grid`, `lift_gate` (openings in barriers), `bollard`, `cycle_barrier`, `guidepost`, `board`, `bench`, `picnic_table` |
+| `power`  | `pylon`, `power_pole`, `telephone_pole`, `mast`, `tower`, `substation_kit`                                                                                    |
+| `ranges` | `hulk`, `bunker`, `flagpole`, `marker_post`                                                                                                                   |
 
 ##### The ranges
 
