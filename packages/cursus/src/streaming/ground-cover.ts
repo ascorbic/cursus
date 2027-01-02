@@ -674,9 +674,20 @@ function layOut(input: CoverInput): { sown: Sown[]; shrubs: PlacedShrub[] } | un
 					smoothScatter(((west + x) * spacing) / 9, ((south + y) * spacing) / 9, 73),
 				);
 				let chance = scatter(cellX, cellY, 74) * MOST_SHRUBS;
-				for (const { shrub, density: most, edge: atEdge = most, height } of rule.shrubs!) {
+				for (const [kind, rule_] of rule.shrubs!.entries()) {
+					const { shrub, density: most, edge: atEdge = most, height } = rule_;
 					// Nothing is thick beneath a closed canopy, and nowhere is there quite nothing.
-					const inside = most * (0.25 + 1.5 * thicket) * (1.25 - 0.5 * found.shade);
+					const own = smoothScatter(
+						((west + x) * spacing) / 14,
+						((south + y) * spacing) / 14,
+						110 + kind,
+					);
+					// Each sort has places of its own, as most of them spread from one that was there.
+					const inside =
+						most *
+						(0.12 + 1.9 * thicket) *
+						(0.25 + 1.5 * NUMBERS.ramp(0.3, 0.7, own)) *
+						(1.25 - 0.5 * found.shade);
 					chance -= inside + (atEdge - inside) * edge;
 					if (chance >= 0) continue;
 					const ground = surface(x, y);

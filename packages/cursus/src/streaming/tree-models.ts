@@ -773,9 +773,9 @@ class Mesh {
 }
 
 /** Sprays of ivy around a trunk, which only trees that have ivy show. */
-const IVY_SPRAYS = 44;
+const IVY_SPRAYS = 60;
 /** How far the middle of one is from the bark at most, in half-widths of a spray. */
-const IVY_OUT = 0.95;
+const IVY_OUT = 1.1;
 /** How high they go, as a share of the tree's height: `ivyOf` never goes higher. */
 const IVY_TOP = 0.56;
 

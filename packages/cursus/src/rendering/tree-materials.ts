@@ -65,6 +65,11 @@ import { gustAt } from "./wind.ts";
  * and how much lighter or darker.
  */
 const CARD_VARIES = { width: 0.56, overlap: 0.14, lean: 0.18, bulge: 0.18, tone: 0.34 } as const;
+/**
+ * The same for how high spires are, and how much wider they all are. Lidar gives a belt of them even
+ * tops, which are a saw on the skyline, as it seldom meets the one shoot that stands out of each.
+ */
+const SPIRES_VARY = { height: 0.3, wider: 0.3 } as const;
 
 /** Share of the way from one picture's angle to the next's over which a card changes. */
 const CHANGING = 0.25;
@@ -104,11 +109,13 @@ const BARK_HIGH = uniformArray<"vec4">(
 /** Ivy is dark and a little glossy, and algae are a dull yellow green. */
 const IVY = vec3(0.03, 0.046, 0.016);
 const ALGAE = vec3(0.085, 0.115, 0.035);
+/** How much taller the picture of bark is than it is wide. */
+const BARK_TALL = 1.9;
 /** Half the width of a spray of ivy, and how far ivy makes a trunk thicker, in metres. */
-const IVY_SPRAY = 0.3;
+const IVY_SPRAY = 0.36;
 const IVY_DEPTH = 0.045;
 /** Share of a tree's height over which its ivy thins out. */
-const IVY_EDGE = 0.07;
+const IVY_EDGE = 0.11;
 /** Hawthorn in flower is cream, and in the shade it takes up the green of the leaves around it. */
 const BLOSSOM = colour("#cfccba");
 const BLOSSOM_SHADE = colour("#78865b");
@@ -127,11 +134,12 @@ const own = shape.w.fract();
 const second = fract(own.mul(37));
 const third = fract(own.mul(911));
 
-/** Proportion, size of a spray and cover of each model, as `FOLIAGE` has them. */
+/** Proportion, size of a spray and cover of each model, as `FOLIAGE` has them, and 1 for one that comes to a point. */
 const FOLIAGE_OF = uniformArray<"vec4">(
 	TREE_MODELS.map((form) => {
 		const { proportion, spray, cover } = FOLIAGE[form];
-		return new Vector4(proportion, spray, cover, 0);
+		const isSpire = form === "conifer" || form === "larch";
+		return new Vector4(proportion, spray, cover, isSpire ? 1 : 0);
 	}),
 	"vec4",
 );
@@ -404,7 +412,8 @@ function createTreeMeshMaterial(
 			isWood,
 			vec3(
 				place.x.mul(fitted).add(second),
-				place.y.mul(scale).div(barkSize).add(third),
+				// Drawn out along the trunk, as furrows are long, and so that it repeats less often.
+				place.y.mul(scale).div(barkSize.mul(BARK_TALL)).add(third),
 				barkHigh.w.add(BARK_LAYER),
 			),
 			place.xyz,
@@ -425,21 +434,33 @@ function createTreeMeshMaterial(
 		const colour = treeColour(seen.xyz, leaf.xyz, leaf.w, bark.xyz).toVar();
 		If(isBark, () => {
 			// Patches that are larger than the texture, so that it is not seen to repeat.
-			const patch = lookAgain(int(at.z.add(0.5)), 0.37).w.toVar();
+			const larger = lookAgain(int(at.z.add(0.5)), 0.37).toVar();
+			const patch = larger.w.toVar();
 			// And finer grain, for when it is so near that the texture would be a blur.
 			const grain = lookAgain(int(at.z.add(0.5)), 4.3)
 				.x.add(0.5)
 				.toVar();
-			const tone = bark.xyz.mul(seen.x.mul(2)).mul(grain).mul(patch.mul(0.7).add(0.65));
+			const tone = bark.xyz
+				.mul(seen.x.mul(2))
+				.mul(grain)
+				.mul(patch.mul(0.7).add(0.65))
+				// The same pattern at that size too, or the knots of the small one would come in rows.
+				.mul(larger.x.mul(1.1).add(0.45));
 			const green = smoothstep(0.42, 0.72, patch.mul(0.5).add(grown.z.mul(0.6)));
 			colour.assign(mix(tone, ALGAE.mul(seen.x.mul(2)), green.mul(0.6)));
 			// It thins out upwards, and where it is thin there is bark between the leaves.
-			const ivy = smoothstep(-IVY_EDGE, IVY_EDGE, grown.w.add(patch.sub(0.55).mul(0.4)));
+			const ivy = smoothstep(-IVY_EDGE, IVY_EDGE, grown.w.add(patch.sub(0.6).mul(0.62)));
 			If(ivy.greaterThan(0.01), () => {
 				const leafy = lookAgain(int(IVY_LAYER), 1.3).x;
 				const bare = ivy.mul(0.56).oneMinus();
 				const covered = smoothstep(bare.sub(0.04), bare.add(0.04), leafy.add(0.42));
-				colour.assign(mix(colour, IVY.mul(leafy.mul(2.2)).mul(patch.mul(0.9).add(0.55)), covered));
+				colour.assign(
+					mix(
+						colour,
+						IVY.mul(leafy.mul(leafy).mul(5).add(0.25)).mul(patch.mul(1.5).add(0.3)),
+						covered,
+					),
+				);
 			});
 		});
 		return colour.mul(bark.w);
@@ -473,8 +494,16 @@ function cardShape(
 	facingTo: Node<"vec3">,
 	chance: Node<"float">,
 ) {
-	const height = foot.w;
-	const radius = shape.x;
+	// Far off: see `CARD_VARIES`.
+	const far = smoothstep(reach, reach.mul(2.5), rootOf().distance(viewer)).toVar();
+	const spire = (FOLIAGE_OF.element(int(model)) as unknown as Node<"vec4">).w.mul(far).toVar();
+	const height = foot.w.mul(
+		spire
+			.mul(fract(own.mul(613)).sub(0.62))
+			.mul(SPIRES_VARY.height)
+			.add(1),
+	);
+	const radius = shape.x.mul(spire.mul(SPIRES_VARY.wider).add(1));
 	const towards = facingTo.toVar();
 	const length = towards.length().max(0.01);
 	const steepest = (CARD_ANGLES.at(-1)! * Math.PI) / 180;
@@ -493,7 +522,6 @@ function cardShape(
 	const bend = corner.y.mul(corner.y).mul(height).mul(gust.mul(0.011).add(0.006));
 	// Far off a row of trees would be a string of beads, if each were not more or less unlike
 	// the next, and did not run into it. Nearer, it has to match the mesh that it takes over from.
-	const far = smoothstep(reach, reach.mul(2.5), rootOf().distance(viewer));
 	const wide = third
 		.sub(0.5)
 		.mul(mix(float(0.16), CARD_VARIES.width, far))

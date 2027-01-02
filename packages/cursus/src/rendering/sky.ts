@@ -279,14 +279,23 @@ export class Sky {
 		const away = over.abs().max(1).div(direction.y.abs().max(0.005));
 		const at = this.#viewer.xz.add(direction.xz.mul(away));
 		const clouds = this.#light.clouds;
-		const thick = texture(clouds.texture, clouds.place(at)).level(float(0)).r;
+		const look = (metres: Node<"vec2">, times = 1) =>
+			texture(clouds.texture, clouds.place(at.add(metres)).mul(times)).level(float(0)).r;
+		const whole = look(vec2(0)).toVar();
+		// The same clouds, much smaller, break up the edges of the large ones and pile up on them.
+		const lumps = look(vec2(0), 11).sub(0.25).mul(0.45);
+		const thick = whole.add(lumps.mul(smoothstep(0, 0.12, whole))).toVar();
 		const { colour, strength } = DAYLIGHT.sun;
+		// What rises towards the sun is bright and what is behind that is in its shade, as with anything round.
+		const sun = this.#light.towardsSun;
+		const rises = thick.sub(look(sun.xz.normalize().mul(330)).add(lumps));
+		const facing = rises.mul(2.6).add(0.62).sub(whole.mul(0.55)).clamp();
 		const lit = mix(
-			vec3(...shares(colour, (strength / Math.PI) * 0.8)),
-			vec3(...shares([1, 1.05, 1.2], 0.55)),
-			smoothstep(0.05, 0.6, thick),
+			vec3(...shares([1, 1.05, 1.16], 0.78)),
+			vec3(...shares(colour, (strength / Math.PI) * 0.78)),
+			facing,
 		);
-		const hidden = smoothstep(0.03, 0.3, thick)
+		const hidden = smoothstep(0.02, 0.42, thick)
 			.mul(0.92)
 			.mul(exp(away.div(-17_000)))
 			.mul(smoothstep(0.01, 0.04, direction.y.abs()))

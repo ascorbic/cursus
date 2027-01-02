@@ -73,7 +73,7 @@ const AMONG = { from: 100, until: 200 } as const;
 /** Metres from a viewer among the clouds within which they thin out to mist. */
 const MISTY = [40, 420] as const;
 /** Metres over which clouds fade into the haze, and beyond which none are looked for. */
-const FADES = 17_000;
+const FADES = 13_500;
 const FURTHEST = 60_000;
 /** Most of a picture that is kept from the one before, which takes the grain out of both. */
 const KEPT = 0.6;

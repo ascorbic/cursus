@@ -14,7 +14,7 @@ const THROUGH = vec3(0.34, 0.33, 0.1);
  * Light that has come by way of other leaves, as shares of that of the sky: there is most of it in
  * green. A bush has some, and a tree's crown, which is leaves all the way through, has more.
  */
-const AMONG = { bush: vec3(1.45, 1.75, 1.1), tree: vec3(2.15, 2.75, 1.45) } as const;
+const AMONG = { bush: vec3(1.75, 1.98, 1.32), tree: vec3(2.15, 2.75, 1.45) } as const;
 /**
  * The same for the bark in there. It has as much of it, but far less of its colour: most of what gets
  * down to a trunk comes between the leaves, and off the brown floor.

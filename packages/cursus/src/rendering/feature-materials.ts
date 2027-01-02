@@ -8,6 +8,8 @@ import {
 } from "three/webgpu";
 import {
 	attribute,
+	cos,
+	sin,
 	float,
 	mix,
 	positionGeometry,
@@ -100,7 +102,15 @@ export function createTreeGeometry(): BufferGeometry {
 	}
 	const trunk = positions.length / 3;
 	const ball = new IcosahedronGeometry(1, 1).getAttribute("position");
-	for (let k = 0; k < ball.count; k++) positions.push(ball.getX(k), ball.getY(k), ball.getZ(k));
+	for (let k = 0; k < ball.count; k++) {
+		const [x, y, z] = [ball.getX(k), ball.getY(k), ball.getZ(k)];
+		// A few large lumps, in and out, by where it is, so that corners that meet stay together.
+		const out =
+			1 +
+			0.2 * Math.sin(x * 4.1 + y * 2.3 + 1) * Math.cos(z * 3.7 - y * 1.9) +
+			0.09 * Math.sin(y * 7 + x * 5);
+		positions.push(x * out, y * out, z * out);
+	}
 	const crown = new Float32Array(positions.length / 3).fill(1, trunk);
 	const geometry = new BufferGeometry();
 	geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
@@ -113,7 +123,11 @@ export function createTreeMaterial(): MeshLambertNodeMaterial {
 	const foot = attribute<"vec4">("treeFoot", "vec4");
 	const shape = attribute<"vec4">("treeShape", "vec4");
 	const isCrown = attribute<"float">("treeCrown", "float").greaterThan(0.5);
-	const corner = positionGeometry;
+	// Each is turned its own way, and so has an outline of its own.
+	const turn = shape.w.fract().mul(2 * Math.PI);
+	const [cosine, sine] = [cos(turn), sin(turn)];
+	const { x: u, y: v, z: w } = positionGeometry;
+	const corner = vec3(u.mul(cosine).sub(w.mul(sine)), v, u.mul(sine).add(w.mul(cosine)));
 	const height = foot.w;
 	const middle = height.add(shape.z).div(2);
 	const half = height.sub(shape.z).div(2);
@@ -133,8 +147,8 @@ export function createTreeMaterial(): MeshLambertNodeMaterial {
 	).normalize();
 	material.normalNode = transformNormalToView(varying(normal)).normalize();
 	const leaves = select(conifer, NEEDLES, mix(LEAVES, YELLOWER_LEAVES, shape.w.fract()));
-	// Darker underneath, where less of the sky reaches.
-	const shade = corner.y.mul(0.22).add(0.8);
+	// Darker underneath, and in the hollows between lumps, where less of the sky reaches.
+	const shade = corner.y.mul(0.3).add(corner.length().sub(1).mul(1.5)).add(0.82).clamp(0.3, 1.3);
 	material.colorNode = varying(select(isCrown, leaves.mul(shade), TRUNK));
 	return material;
 }

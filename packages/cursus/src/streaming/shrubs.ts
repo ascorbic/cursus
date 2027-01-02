@@ -269,9 +269,10 @@ function addLeaves(at: PlacedShrub, style: ShrubStyle, to: Instance[]): void {
 	const { height, slope } = at;
 	const foot = height * style.bare;
 	const tall = height - foot;
-	const radius = height * style.wide * (0.85 + 0.3 * random(0, 30));
+	// Some are slender and others sprawl, and some have gaps where a bough has died.
+	const radius = height * style.wide * (0.68 + 0.66 * random(0, 30) ** 1.5);
 	const outside = 2 * Math.PI * radius * tall * 0.8 + Math.PI * radius * radius;
-	const count = Math.round(outside * style.sprays);
+	const count = Math.round(outside * style.sprays * (at.shaded ? 0.5 + 0.6 * random(0, 36) : 1));
 	const age = random(0, 31);
 	const own = style.leaves[0].map(
 		(low, n) => low + (style.leaves[1][n]! - low) * age,
@@ -280,7 +281,7 @@ function addLeaves(at: PlacedShrub, style: ShrubStyle, to: Instance[]): void {
 	// It is a few lobes, not a ball: each has its own way out and its own height.
 	const lobes = Array.from({ length: 5 }, (_, n) => ({
 		turn: ((n + random(n, 34)) / 5) * 2 * Math.PI,
-		more: 0.72 + 0.5 * random(n, 35),
+		more: 0.5 + 0.8 * random(n, 35),
 	}));
 	for (let k = 0; k < count; k++) {
 		// Spread evenly, as by chance there would be holes.
@@ -385,4 +386,4 @@ function addStems(at: PlacedShrub, style: ShrubStyle, to: Instance[]): void {
 }
 
 /** Straight lengths that a stem of a bush is made of. */
-const STEM_LENGTHS = 4;
+const STEM_LENGTHS = 3;
