@@ -19,6 +19,7 @@ import {
 	dFdy,
 	float,
 	Fn,
+	hash,
 	If,
 	int,
 	ivec2,

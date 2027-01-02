@@ -244,7 +244,8 @@ export class BarrierRenderer {
 					this.#stats.waiting++;
 					break;
 				}
-				made.hulls.push(this.#createHull(next));
+				// Low walls and fences cast too little to see into a map that reaches far.
+				made.hulls.push(this.#createHull(next, gardens.shadows));
 			}
 			const { grid } = vectors;
 			const x = eye.easting - grid.toEasting(chunk.x, 0);
@@ -403,7 +404,7 @@ export class BarrierRenderer {
 		return { mesh, counts: data.counts, kind, bytes };
 	}
 
-	#createHull(data: BarrierMeshData): Hull {
+	#createHull(data: BarrierMeshData, where: "near" | "everywhere" = "everywhere"): Hull {
 		const geometry = new BufferGeometry();
 		geometry.setAttribute("position", new BufferAttribute(data.positions, 3));
 		geometry.setAttribute("barrierSurface", new BufferAttribute(data.surfaces, 4, true));
@@ -414,7 +415,7 @@ export class BarrierRenderer {
 		const [x, y, z, radius] = data.sphere;
 		geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
 		const mesh = new Mesh(geometry, this.#hullMaterial);
-		inSunlight(mesh);
+		inSunlight(mesh, where);
 		this.#show(mesh, DRAW_ORDER.solids);
 		const bytes = bytesOf(data);
 		this.#stats.gpuBytes += bytes;

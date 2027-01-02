@@ -507,7 +507,7 @@ export function buildGardenMeshes(
 // What is drawn only near the viewer.
 
 /** Metres along a side of the patches that it comes in. */
-export const BARRIER_PATCH = 32;
+export const BARRIER_PATCH = 64;
 /** Sprays of leaves for each square metre of hedge, close to, and half the width of one in metres. */
 const SPRAYS = 26;
 const SPRAY = 0.25;
