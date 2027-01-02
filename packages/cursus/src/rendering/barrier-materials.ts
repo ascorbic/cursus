@@ -160,12 +160,12 @@ export function createBarrierMaterial({
 	// It is laid on from the side, or from above.
 	const flat = abs(normal.y).greaterThan(0.75);
 	const side = abs(normal.x).greaterThan(abs(normal.z));
-	const laid = (of: Node<"vec3">) =>
+	const onto = (of: Node<"vec3">) =>
 		select(flat, of.xz, vec2(select(side, of.z, of.x), of.y)).div(INSIDE.across);
-	const thicketNode = texture(none, laid(at)) as unknown as TextureNode;
+	const thicketNode = texture(none, onto(at)) as unknown as TextureNode;
 	const inner = thicketNode
 		.depth(int(THICKET_LAYER))
-		.grad(laid(dFdx(at)), laid(dFdy(at))) as unknown as Node<"vec4">;
+		.grad(onto(dFdx(at)), onto(dFdy(at))) as unknown as Node<"vec4">;
 	const thicket = mix(tint.mul(INSIDE.leaf), INSIDE.twig, inner.z.mul(0.9))
 		.mul(inner.x.mul(2))
 		.mul(coarse.mul(0.5).add(0.75));

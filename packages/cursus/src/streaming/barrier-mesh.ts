@@ -989,7 +989,12 @@ function gardenGate(
 		from[2] + (end[2] - from[2]) * share,
 	];
 	const piece = (a: number[], b: number[], half: number, rank: number) =>
-		to.push({ rank, first: [...a, half], second: [...b, rank], look: look(colour) });
+		to.push({
+			rank: rank * ORDINARY,
+			first: [...a, half],
+			second: [...b, rank * ORDINARY],
+			look: look(colour),
+		});
 	for (const share of [0.03, 0.97]) piece(at(share, -FOOTING), at(share, height + 0.12), 0.05, 0);
 	for (const up of [0.22, 0.78]) piece(at(0.08, height * up), at(0.92, height * up), 0.022, 0.1);
 	const pales = 7;
