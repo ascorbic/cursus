@@ -277,7 +277,7 @@ def test_things(built: LayeredStore) -> None:
     # What holds the line up faces along it, and is as high as its wires have it.
     assert [each["attrs"]["carries"] for each in poles] == ["11", "11", "11"]
     assert poles[0]["attrs"]["transformer"] is True
-    assert [each["facing"] // 100 for each in poles] == [8, 8, 8]
+    assert [each["facing"] for each in poles] == pytest.approx([787, 805, 822], abs=2)
     assert all(each["heightSource"] == "inferred" and each["height"] >= 920 for each in poles)
     assert ["stay" in each["attrs"] for each in poles] == [True, False, True]
     assert (mast["class"], mast["height"], mast["heightSource"]) == ("mast", 1500, "inferred")
@@ -299,7 +299,8 @@ def test_wires(built: LayeredStore) -> None:
     line = mint("osm:way/9095#line")
     # The last node of the line holds nothing up, so its wires stop at the one before.
     assert {feature for feature, _ in wires} == {line}
-    assert sum(len(each["sags"]) for each in wires.values()) == 2
+    # Each has its middle in another chunk.
+    assert [(part, len(each["sags"])) for (_, part), each in wires.items()] == [(0, 1), (1, 1)]
     for each in wires.values():
         assert (each["class"], each["layout"], each["bundle"]) == ("wire.bare", "11", 1)
         assert len(each["ends"]) == len(each["sags"]) + 1
@@ -405,9 +406,9 @@ def test_a_world_without_decks_barriers_water_or_yards_has_no_word_of_them(
     built: LayeredStore,
 ) -> None:
     """So its files are what they were before there were any."""
-    for name, decked, bounded, yarded in (
-        ("present", {"29,6"}, {"29,6", "29,7"}, {"29,7"}),
-        ("past", set(), set(), set()),
+    for name, decked, bounded, yarded, wired in (
+        ("present", {"29,6"}, {"29,6", "29,7"}, {"29,7"}, {"29,6", "29,7"}),
+        ("past", set(), set(), set(), set()),
     ):
         world = Reader(built, name)
         for key, digest in world.manifest["vectors"]["chunks"].items():
@@ -420,6 +421,8 @@ def test_a_world_without_decks_barriers_water_or_yards_has_no_word_of_them(
                 *(("waters",) if key in decked else ()),
                 # The cottage has a yard.
                 *(("yards",) if key in yarded else ()),
+                # The overhead line has the middle of a span in each.
+                *(("wires",) if key in wired else ()),
                 # Every chunk of a world that says what things there are, even if it has none.
                 *(("things",) if name == "present" else ()),
             }
@@ -777,7 +780,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "bake-heights-coarse": {"terrain", "heights"},
         "bake-classes": {"classes", "heights", *shared},
         "bake-classes-coarse": {"classes", "heights", *shared},
-        "bake-vectors": {"vectors", "classes", "heights", "tables"},
+        "bake-vectors": {"vectors", "classes", "heights", "power", "tables"},
         "bake-trees": {"vectors", "heights", "tables"},
         "observe-terrain50": {"backdrop", "os_terrain50", "tiles"},
         "reconstruct-edge": {"backdrop", "heights", *shared},
@@ -1030,12 +1033,12 @@ def test_the_repository_has_usable_authored_files() -> None:
 
 
 def test_what_is_left_out_is_said(copied: LayeredStore) -> None:
-    """The tunnel belongs to the west tile, so without that one it is not here."""
+    """The tunnel and the overhead line belong to the west tile, which is not here."""
     copied.local.path(synthetic.osm_key(WEST)).unlink()
     told: list[str] = []
     world = World(copied, AUTHORED, "present", Log(), tiles=[EAST], tell=told.append)
     world.graph()
-    assert f"left out: 1 observations of {WEST.ea_name}, not mirrored" in told
+    assert f"left out: 2 observations of {WEST.ea_name}, not mirrored" in told
     assert "proposed: 1" in told
     # Nor can the override of the cottage apply, but that is nothing to settle.
     assert not any("conflict" in line for line in told)

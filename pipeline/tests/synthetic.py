@@ -74,7 +74,7 @@ NODES: dict[int, Point] = {
     31: (20, 20),
     32: (380, 30),
     # An overhead line, over the edge of the tiles and that of a chunk. Its last node is no pole.
-    91: (30, 112),
+    91: (30, 108),
     92: (115, 125),
     93: (210, 138),
     94: (290, 149),
