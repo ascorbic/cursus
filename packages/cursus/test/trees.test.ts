@@ -641,10 +641,12 @@ describe("models", () => {
 			expect(meshes).toHaveLength(MESH_SHARES.length);
 			for (const [n, { start, count }] of meshes.entries()) {
 				const sprays = new Set<number>();
+				let furthest = 0;
 				for (const corner of index.subarray(start, start + count)) {
-					expect(corners[corner * 4 + 3]).toBeLessThanOrEqual(MESH_SHARES[n]! + 1e-6);
+					furthest = Math.max(furthest, corners[corner * 4 + 3]!);
 					if (uvs[corner * 4 + 2]! < IVY_SPRAY_LAYER) sprays.add(corner >> 2);
 				}
+				expect(furthest).toBeLessThanOrEqual(MESH_SHARES[n]! + 1e-6);
 				expect(sprays.size).toBeGreaterThanOrEqual(Math.floor(MESH_SHARES[n]! * SPRAYS));
 			}
 			for (const [n, { count }] of meshes.slice(1).entries()) {
