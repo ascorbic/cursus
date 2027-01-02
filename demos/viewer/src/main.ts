@@ -24,6 +24,8 @@ import { FrameStats } from "./frame-stats.ts";
 import { GpuTime } from "./gpu-time.ts";
 import { bindKeyboardAndMouse } from "./keyboard-mouse.ts";
 import { compactReadout, detailLine, Panels, watchScreenSize } from "./panels.ts";
+import { addressOf } from "./map/memory.ts";
+import { WorldMap } from "./map/world-map.ts";
 import { readSettings } from "./settings.ts";
 import { startingPlace } from "./starting-place.ts";
 import { bindTouch, hasTouch } from "./touch-controls.ts";
@@ -156,6 +158,35 @@ async function start(): Promise<void> {
 		// With the mouse captured, the cross is always being followed.
 		if (document.pointerLockElement !== canvas) pointAt = { x: clientX, y: clientY };
 	});
+	/** Whether the mouse was captured when the large map opened. */
+	let wasLocked = false;
+	const map = new WorldMap({
+		world,
+		parent: document.body,
+		store: localStorage,
+		setting: settings.map,
+		onGo({ easting, northing }) {
+			walker.teleport(easting, northing);
+			flying = false;
+			arriving = true;
+			history.replaceState(
+				null,
+				"",
+				addressOf(location.href, { easting, northing, bearing: controls.bearing }),
+			);
+			showState();
+		},
+		onOpen(open) {
+			viewer.inert = open;
+			if (open) {
+				wasLocked = document.pointerLockElement === canvas;
+				if (wasLocked) document.exitPointerLock();
+			} else if (wasLocked) {
+				// Refused after some keys; a click works.
+				Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+			}
+		},
+	});
 	const panels = new Panels(watchScreenSize(() => showState()));
 	const stats = new FrameStats();
 	const guard = new FrameGuard();
@@ -178,6 +209,8 @@ async function start(): Promise<void> {
 	let lastReadout = 0;
 	let lastPoint = 0;
 	let work = 0;
+	/** Seconds since the frame before. */
+	let mapSeconds = 0;
 
 	/** Makes the page match the state above. */
 	function showState(): void {
@@ -360,6 +393,7 @@ async function start(): Promise<void> {
 			if (governor) detail.setLevel(governor.record(elapsed, detail.level, busy()));
 		}
 		const seconds = Math.min(elapsed / 1000, 0.1);
+		mapSeconds = seconds;
 
 		resize();
 		readWalk(input, controls, { flying, autowalk, runSpeed });
@@ -431,6 +465,17 @@ async function start(): Promise<void> {
 				showMessage(text);
 			}
 		}
+		const ground = streamer.surfaceAt(eye.easting, eye.northing);
+		map.update(
+			{
+				easting: eye.easting,
+				northing: eye.northing,
+				height: ground === undefined ? 0 : eye.height - ground,
+				bearing: controls.bearing,
+				field: 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect),
+			},
+			mapSeconds,
+		);
 		if (time - lastReadout >= READOUT_INTERVAL) {
 			lastReadout = time;
 			updateText();
@@ -460,6 +505,7 @@ async function start(): Promise<void> {
 			stats,
 			fly,
 			governor,
+			map,
 		},
 	});
 }

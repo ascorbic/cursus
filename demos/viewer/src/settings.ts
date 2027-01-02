@@ -1,4 +1,5 @@
 import type { CloudCover, DetailLevel } from "@ascorbic/cursus/rendering";
+import type { MapSetting } from "./map/memory.ts";
 import { WORLD_PATH } from "./world-path.ts";
 
 export interface Settings {
@@ -28,7 +29,17 @@ export interface Settings {
 	detail: DetailLevel | undefined;
 	/** Measures the GPU's time from the start; otherwise a key turns that on. */
 	gpu: boolean;
+	/** Whether there is a small map, and what is at the top of it; as it was last time if not given. */
+	map: MapSetting | undefined;
 }
+
+const MAPS: Readonly<Record<string, MapSetting>> = {
+	"0": "off",
+	off: "off",
+	"1": "north",
+	north: "north",
+	heading: "heading",
+};
 
 /** What `world` is made from, and the values that it has if the address does not say. */
 const WORLD = { game: "patch", style: "plain", reconstruction: "present" } as const;
@@ -68,5 +79,6 @@ export function readSettings(pageUrl: string): Settings {
 		pixelRatio: Math.max(0.25, number("pixelratio") ?? 1.5),
 		detail: detail === "off" || detail === "low" || detail === "high" ? detail : undefined,
 		gpu: flag("gpu"),
+		map: MAPS[query.get("map") ?? ""],
 	};
 }
