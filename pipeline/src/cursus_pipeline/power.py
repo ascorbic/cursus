@@ -7,7 +7,7 @@ only a height that it has at least. It shows few poles and no wires at all.
 
 import math
 from collections import defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from typing import Literal
@@ -616,31 +616,54 @@ def raised(
     A longer pole is what is put up where a line crosses a dip or a tree, so the height that nobody
     knows is the lowest usual one that will do, up to the highest that they come. What lidar shows
     is no more than a height that a pylon has at least.
+
+    What each span needs is found from the usual heights, and a support has the most that any of
+    its spans needs. So how high one is depends on nothing further off than the next ones along.
     """
     supports = dict(supports)
     astray = {line.id: line.astray for line in lines}
-    while True:
-        spans, carried = hang(lines, supports, options)
-        found = [
-            judge(
-                span,
-                astray[span.line][span.part],
-                clearance(span, ground, canopy, options),
-                options,
-            )
-            for span in spans
-        ]
-        higher: dict[str, float] = {}
-        for each in found:
-            layout = LAYOUTS[each.span.layout]
-            if each.refused or not {"low", "through something"} & set(each.notes):
-                continue
-            for end in (each.span.start, each.span.end):
-                support = supports[end.support]
-                height = round(support.height + layout.step, 2)
-                if support.height_source != "mapped" and height <= layout.highest:
-                    higher[end.support] = max(height, higher.get(end.support, 0))
-        if not higher:
-            return found, carried
-        for name, height in higher.items():
-            supports[name] = replace(supports[name], height=height, height_source="inferred")
+
+    def look(span: Span) -> Hung:
+        found = clearance(span, ground, canopy, options)
+        return judge(span, astray[span.line][span.part], found, options)
+
+    more: dict[str, float] = {}
+    for span in hang(lines, supports, options)[0]:
+        for name, metres in _needed(span, supports, look).items():
+            more[name] = max(metres, more.get(name, 0.0))
+    for name, metres in more.items():
+        height = round(supports[name].height + metres, 2)
+        supports[name] = replace(supports[name], height=height, height_source="inferred")
+    spans, carried = hang(lines, supports, options)
+    return [look(span) for span in spans], carried
+
+
+def _needed(
+    span: Span, supports: Mapping[str, Support], look: Callable[[Span], Hung]
+) -> dict[str, float]:
+    """How much higher each support of a span has to be for its wires to be clear of everything, or
+    of the ground if they cannot be of all else. Nothing for one that is high enough or known."""
+    layout = LAYOUTS[span.layout]
+    clear_of_ground: dict[str, float] | None = None
+    for count in range(math.ceil((layout.highest - layout.height) / layout.step) + 1):
+        up = {
+            end.support: min(count * layout.step, max(layout.highest - support.height, 0.0))
+            for end in (span.start, span.end)
+            if (support := supports[end.support]).height_source != "mapped"
+        }
+        start, end = (
+            replace(each, level=each.level + up.get(each.support, 0.0))
+            for each in (span.start, span.end)
+        )
+        found = look(replace(span, start=start, end=end))
+        wanted = {name: metres for name, metres in up.items() if metres > 0}
+        # Higher poles are no answer to one that the map lacks.
+        if "missing support" in found.notes:
+            return {}
+        if not {"low", "through something"} & set(found.notes):
+            return wanted
+        if "low" not in found.notes and clear_of_ground is None:
+            clear_of_ground = wanted
+        if not up:
+            break
+    return clear_of_ground or {}

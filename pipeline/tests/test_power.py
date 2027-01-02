@@ -329,3 +329,29 @@ def test_a_pole_at_an_end_or_a_bend_is_stayed_against_the_pull() -> None:
     assert carried["b"].attrs["stay"] == pytest.approx(157.5, abs=1)
     straight = {each.id: each for each in (pole("a", 10), pole("b", 100), pole("c", 190, 31))}
     assert "stay" not in hang([line(["a", "b", "c"])], straight)[1]["b"].attrs
+
+
+def test_a_pole_is_no_higher_for_a_dip_that_is_further_along() -> None:
+    ground = flat(100, (60, 600))
+    ground[:, 300:340] = 106
+    names = ["a", "b", "c", "d", "e", "f"]
+    supports = {name: pole(name, 10 + 90 * k) for k, name in enumerate(names)}
+    _, carried = raised([line(names)], supports, raster(ground), raster(flat(0, (60, 600))))
+    assert [carried[each].height > 9.2 for each in names] == [
+        False,
+        False,
+        False,
+        True,
+        True,
+        False,
+    ]
+
+
+def test_wires_that_can_never_clear_a_wood_leave_the_poles_as_they_are() -> None:
+    canopy = flat()
+    canopy[:, 40:80] = 25
+    supports = {"a": pole("a", 10), "b": pole("b", 100)}
+    found, carried = raised([line(["a", "b"])], supports, raster(flat(100)), raster(canopy))
+    assert carried["a"].height == 9.2
+    assert found[0].refused is None
+    assert found[0].notes == ("through something",)
