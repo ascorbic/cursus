@@ -31,9 +31,7 @@ export type Action =
 	| "hide"
 	| "help"
 	| "expand"
-	| "show-readout"
-	| "checklist"
-	| "restart";
+	| "show-readout";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 

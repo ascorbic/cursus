@@ -147,22 +147,8 @@ async function start(): Promise<void> {
 	const controls = new Controls((bearing * Math.PI) / 180, runSpeed);
 	bindKeyboardAndMouse(canvas, controls);
 	bindTouch(viewer, canvas, element("stick"), controls, (x, y) => (pointAt = { x, y }));
-	const explorer =
-		features &&
-		new Explorer(
-			features,
-			streamer,
-			{
-				info: element("info"),
-				checklist: element("checklist"),
-				title: element("checklist-title"),
-				items: element("checklist-items"),
-				note: element("checklist-note"),
-			},
-			localStorage,
-		);
+	const explorer = features && new Explorer(features, streamer, element("info"));
 	viewer.classList.toggle("has-features", explorer !== undefined);
-	void explorer?.start();
 	document.addEventListener("pointerlockchange", () => {
 		viewer.classList.toggle("locked", document.pointerLockElement === canvas);
 	});
@@ -210,7 +196,6 @@ async function start(): Promise<void> {
 
 	/** The parts that change without an action: the wheel sets the speed too. */
 	function updateText(): void {
-		explorer?.update(eye, !flying && walker.placed, panels.listOpen);
 		const speed = flying ? controls.flySpeed : controls.autowalkSpeed;
 		speedValue.textContent = `${speed.toFixed(speed < 10 ? 1 : 0)} m/s`;
 		if (!readout.hidden) updateReadout();
@@ -240,8 +225,6 @@ async function start(): Promise<void> {
 		help: () => (panels.help = !panels.help),
 		expand: () => panels.toggleExpanded(),
 		"show-readout": () => (panels.readout = true),
-		checklist: () => panels.toggleList(),
-		restart: () => void explorer?.restart(),
 	};
 	controls.onAction = (action) => {
 		actions[action]();
