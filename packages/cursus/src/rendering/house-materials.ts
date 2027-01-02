@@ -56,8 +56,8 @@ const LAYER = Object.fromEntries(HOUSE_LAYERS.map((name, k) => [name, k])) as Re
 /** Mean of the texture's channels that are about a middle value. */
 const MIDDLE = 128 / 255;
 const MORTAR = colour("#aba08f");
-const LIME = colour("#a29b8b");
-const FLINT = colour("#62645f");
+const LIME = colour("#b0a891");
+const FLINT = colour("#7f7f73");
 const ASHLAR = colour("#b3aa93");
 const PLINTH = colour("#98938a");
 const TARRED = colour("#3a3936");

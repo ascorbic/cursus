@@ -50,6 +50,24 @@
 			"note": "Flint, with a low battlemented west tower that has a tiled pyramid roof. Listed at grade II*."
 		},
 		{
+			"feature": "f_cb2f37f46c99ea74",
+			"version": "observed",
+			"set": {
+				"attrs.wall": "chequer"
+			},
+			"digest": "64ca282ce94a45a59d4f110fc15e8338803044479ce6ce93401d9209c274b9ea",
+			"note": "From the National Heritage List, entry 1023959: flint chequerwork, with a tower of flint rubble partly renewed in ashlar."
+		},
+		{
+			"feature": "f_dd7e84625faa1b09",
+			"version": "observed",
+			"set": {
+				"attrs.cover": "slate"
+			},
+			"digest": "2b762e95366ce8fb9bccf6eeed091024809c05c6a5a836a8db24606e55362754",
+			"note": "From the National Heritage List, entry 1023996: Welsh slate."
+		},
+		{
 			"feature": "f_f79613e8d7df9add",
 			"version": "observed",
 			"set": {

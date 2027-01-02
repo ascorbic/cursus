@@ -592,7 +592,7 @@ function homesOf(building: BuildingRecord, kind: HouseKind, size: Size, dress: D
  * porch or a hood on one in nine, a bay window on one in 25 and dormers on one in 14.
  */
 function adorn(building: BuildingRecord, kind: HouseKind, dress: Dress): Partial<Dress> {
-	const { id, details = [], useSource, wallSource } = building;
+	const { id, details, useSource, wallSource } = building;
 	const has = (name: string) => details.includes(name);
 	const at = (salt: number) => chance(id, salt);
 	const some: Partial<Dress> = {};

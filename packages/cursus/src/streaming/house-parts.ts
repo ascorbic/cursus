@@ -474,7 +474,7 @@ export function addBattlements(into: Builder, { building, dress }: House, part: 
 /** What holds up the wall of a church between its windows. */
 export function addButtress(into: Builder, frame: Frame, dress: Dress, eaves: number): void {
 	const top = eaves * 0.74;
-	setWall(into, { ...dress, wall: "stone" });
+	setWall(into, dress.wall === "brick" ? dress : { ...dress, wall: "stone" });
 	addBox(into, frame, [-26, 0, -30], [26, 62, top * 0.55]);
 	addBox(into, frame, [-26, 0, top * 0.55], [26, 38, top]);
 }

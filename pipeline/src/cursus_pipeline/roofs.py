@@ -56,6 +56,8 @@ class Fitting:
     # share of its samples to within this, as a root mean square. It is marked as inferred.
     rough_share: float = 0.7
     rough: float = 0.9
+    # And for a home, which nobody would believe a level top on.
+    roughest: float = 1.8
     # Each thing that makes such a roof less simple has to take away this share of the error.
     rougher: float = 0.15
     # The share of samples that a roof has to explain. Chimneys, dormers and boughs are the rest.
@@ -133,6 +135,8 @@ class Fitting:
 
 
 FITTING = Fitting()
+# Uses that have a pitched roof if anything does.
+HOMES = ("house", "terrace", "bungalow", "pub")
 # Which ends of a ridge can slope: neither, either or both.
 HIPS = ((False, False), (False, True), (True, False), (True, True))
 
@@ -693,9 +697,12 @@ def roofs_of(
     found = _fitted(polygon, placed, options)
     if not found and (east or north):
         found = _fitted(polygon, returns, options)
+    # The roofs of a great old house are round a court or in rows, and one is the best there is.
+    looser = replace(options, rough=options.roughest) if use in HOMES else options
     found = (
         found
         or _fitted(polygon, placed, options, roughly=True)
+        or _fitted(polygon, placed, looser, roughly=True)
         or _guessed(polygon, placed, height, options)
     )
     storeys = None if use in ("church", "chapel") else storeys
@@ -778,12 +785,10 @@ def _tower(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> Roof
             ]
         )
 
-    best, found = options.proud, None
+    found = []
     for side in np.arange(options.tower[0], options.tower[1] + 0.1, 0.5):
-        reach = [
-            np.arange(-half + side / 2 - 0.5, half - side / 2 + 0.6, 0.5)
-            for half in (frame.along, frame.across)
-        ]
+        # A footprint can stop short of half of it.
+        reach = [np.arange(-half, half + 0.1, 0.5) for half in (frame.along, frame.across)]
         for x, y in product(*reach):
             away = np.maximum(np.abs(u - x), np.abs(v - y))
             inner = heights[away < side / 2 - 0.3]
@@ -792,29 +797,32 @@ def _tower(polygon: shapely.Polygon, returns: Returns, options: Fitting) -> Roof
                 continue
             low, middle, high = np.percentile(inner, [15, 50, 90])
             drop = float(low - np.percentile(ring, 85))
-            score = drop - 0.25 * float(high - low) + 0.1 * float(side)
-            if drop < options.proud or score <= best + 1e-6:
+            if drop < options.proud:
                 continue
-            square = outline(x - side / 2, x + side / 2, y - side / 2, y + side / 2)
-            if square.intersection(polygon).area < options.within * square.area:
-                continue
-            best = score
-            found = (float(x), float(y), float(side), float(low), float(middle), float(high))
-    if found is None:
-        return None
-    x, y, side, low, middle, high = found
+            score = round(drop - 0.25 * float(high - low) + 0.1 * float(side), 6)
+            found.append((score, *map(float, (side, x, y, low, middle, high))))
     walls = frame.local(*shapely.get_coordinates(polygon).T)
-    edges = []
-    for at, lines in ((x, walls[0]), (y, walls[1])):
-        for edge in (at - side / 2, at + side / 2):
-            apart = np.abs(lines - edge)
-            nearest = int(np.argmin(np.round(apart, 3)))
-            edges.append(float(lines[nearest]) if apart[nearest] <= options.snap else float(edge))
-    # It can touch the walls beside it along a line, which is no part of it.
-    pieces = tables.polygons(outline(*edges).intersection(polygon))
-    square = max(pieces, key=lambda each: round(each.area, 6), default=None)
-    if square is None or square.area < 0.4 * side**2:
+    # The best of them that is as much in the footprint as it should be.
+    for _, side, x, y, *tops in sorted(found, reverse=True):
+        whole = outline(x - side / 2, x + side / 2, y - side / 2, y + side / 2)
+        if whole.intersection(polygon).area < options.within * whole.area:
+            continue
+        edges = []
+        for at, lines in ((x, walls[0]), (y, walls[1])):
+            for edge in (at - side / 2, at + side / 2):
+                apart = np.abs(lines - edge)
+                nearest = int(np.argmin(np.round(apart, 3)))
+                is_near = apart[nearest] <= options.snap
+                edges.append(float(lines[nearest]) if is_near else float(edge))
+        # It can touch the walls beside it along a line, which is no part of it.
+        pieces = tables.polygons(outline(*edges).intersection(polygon))
+        square = max(pieces, key=lambda each: round(each.area, 6), default=None)
+        if square is not None and square.area >= 0.4 * side**2:
+            levels = tops
+            break
+    else:
         return None
+    low, middle, high = levels
     pointed = high - low > options.spire
     return Roof(
         form="hipped" if pointed else "flat",

@@ -106,7 +106,7 @@ function isTower({ building, parts, dress }: House, part: RoofPart): boolean {
 	if (dress.kind !== "church" || parts.length < 2 || building.open) return false;
 	const level = part.form === "flat" || (part.form === "hipped" && part.ridge - part.eaves > 250);
 	const others = parts.filter((other) => other !== part);
-	const around = ringArea(part.rings[0]!) / 1e4;
+	const around = ringArea(part.rings[0]!) / 2e4;
 	return (
 		level &&
 		around < 90 &&
@@ -120,6 +120,8 @@ function overhang(house: House, part: RoofPart): Overhang {
 	const { cover } = dress;
 	if (building.open) return { eaves: LIP, end: LIP, thick: thicknessOf(house, part) };
 	if (isTower(house, part)) return { eaves: 4, end: 4, thick: 12 };
+	// Its thatch comes down to where people have to stoop.
+	if (dress.kind === "hut") return { eaves: 62, end: 62, thick: 42 };
 	if (dress.age === "old" && !dress.paleTrim && cover !== "thatch" && cover !== "felt") {
 		return OVERHANG.old;
 	}
@@ -570,7 +572,9 @@ function addRoof(into: Builder, house: House, part: RoofPart, edges: readonly Ed
 	const fabric = COVER[dress.cover];
 	const { base } = building;
 	const thatched = dress.cover === "thatch" && !building.open;
-	const trim = dress.paleTrim || building.open ? TIMBER.pale : TIMBER.dark;
+	// The underside of a great canopy is dark, and that of one over pumps is white.
+	const isGreat = building.open && ringArea(part.rings[0]!) / 2e4 > 800;
+	const trim = (dress.paleTrim || building.open) && !isGreat ? TIMBER.pale : TIMBER.dark;
 	for (const [k, slope] of part.slopes.entries()) {
 		const face = underSlope(outline, part.slopes, k);
 		if (face.length < 3) continue;
@@ -710,7 +714,7 @@ function addPosts(into: Builder, { building }: House): void {
 		// Those of a great roof stand at all angles, like the trunks of a wood.
 		const great = posts.places.length > 40;
 		const lean = [0, 1].map((n) =>
-			great ? (chance(`${building.id}/${at[0]}/${at[1]}`, n) - 0.5) * 130 : 0,
+			great ? (chance(`${building.id}/${at[0]}/${at[1]}`, n) - 0.5) * 70 : 0,
 		) as Position;
 		for (const [k, from] of corners.entries()) {
 			const to = corners[(k + 1) % 4]!;
