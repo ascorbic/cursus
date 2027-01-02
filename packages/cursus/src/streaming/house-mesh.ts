@@ -614,7 +614,8 @@ function addRoof(into: Builder, house: House, part: RoofPart, edges: readonly Ed
 	}
 	if (thatched) return addThatchEdge(into, house, part, edges, thick);
 	const edging = building.open ? FASCIA : dress.cover === "thatch" ? fabric : TRIM;
-	into.set(edging, dress.coverTint, trim);
+	// Only a petrol station paints the edge of its canopy. Any other is grey.
+	into.set(edging, building.open && !house.pumps ? 3.5 / 6 : dress.coverTint, trim);
 	for (const [k, edge] of edges.entries()) {
 		if (edge.over === 0) continue;
 		const [from, to] = [outline[k]!, outline[(k + 1) % outline.length]!];
