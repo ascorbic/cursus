@@ -24,15 +24,16 @@ import math
 import os
 import time
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import httpx
+import numpy as np
 import shapely
 
 from cursus_pipeline import osgb, signs, tables
@@ -52,6 +53,10 @@ PRICES: Mapping[str, tuple[float, float, float]] = {
 SMALL, LARGE = "claude-haiku-5-5", "claude-opus-5-6"
 # How far from the surveyed roads something may be and still be taken for one of their signs.
 BESIDE = 30.0
+# How far apart two places of one sign can be, when drives disagree.
+SAME = 18.0
+# Requests to the model at the same time.
+AT_ONCE = 12
 # Candidates closer than this are looked at as one. Their readings can still show two signs.
 MERGED = 2.5
 # The least part of the photographs that should show a candidate that do.
@@ -365,8 +370,8 @@ def find_candidates(
             wanted.update({each["id"]: "" for each in found})
 
     fields = (
-        "id,captured_at,sequence,is_pano,width,height,camera_type,camera_parameters,"
-        "computed_rotation,computed_geometry,geometry,detections.limit(1000){value,geometry}"
+        "id,captured_at,sequence,is_pano,width,height,camera_parameters,"
+        "computed_rotation,computed_geometry,detections.limit(1000){value,geometry}"
     )
     cameras, boxes = [], {}
     unplaced = 0
@@ -406,10 +411,12 @@ def find_candidates(
                     for each in (photo.get("detections") or {}).get("data", [])
                     if sign_like(each["value"])
                 ]
-    cameras = signs.in_lane(cameras, roads)
     work.write(
         "photographs",
-        {"cameras": [asdict(each) for each in cameras], "boxes": boxes},
+        {
+            "cameras": [asdict(each) for each in signs.in_lane(cameras, roads)],
+            "boxes": boxes,
+        },
     )
     work.count(
         "candidates",
@@ -429,10 +436,12 @@ def resolution(camera: Camera) -> float:
     return camera.lens[0] * max(camera.width, camera.height)
 
 
-def sightings(cameras: Sequence[Camera], boxes: Mapping[str, Sequence[signs.Box]]) -> list[Any]:
+def sightings(
+    cameras: Sequence[Camera], boxes: Mapping[str, Sequence[signs.Box]]
+) -> list[Sighting]:
     found = []
     for camera in cameras:
-        for box in signs.assemblies([tuple(each) for each in boxes[camera.id]]):
+        for box in signs.assemblies([(a, b, c, d) for a, b, c, d in boxes[camera.id]]):
             middle = (box[0] + box[2]) / 2
             bearing, elevation = camera.ray(middle, (box[1] + box[3]) / 2)
             size = camera.ray(middle, box[1])[1] - camera.ray(middle, box[3])[1]
@@ -462,8 +471,9 @@ def group_candidates(work: Work, lines: Sequence[shapely.LineString], views: int
     seen = sightings(list(cameras.values()), stored["boxes"])
     groups, alone = signs.group(seen)
     expected = signs.facing(list(cameras.values()))
+    trusted = signs.trust(groups)
     area = shapely.union_all(list(lines))
-    candidates = []
+    candidates: list[dict[str, Any]] = []
     for found in signs.merged(groups, MERGED):
         shown = len({each.photo for each in found.sightings})
         should = expected(found.east, found.north)
@@ -471,7 +481,7 @@ def group_candidates(work: Work, lines: Sequence[shapely.LineString], views: int
             continue
         if area.distance(shapely.Point(found.east, found.north)) > BESIDE:
             continue
-        chosen = signs.choose_views(found, pixels, views)
+        chosen = signs.choose_views(found, pixels, views, trusted)
         candidates.append(
             {
                 "seen_in": shown,
@@ -618,6 +628,7 @@ def reading_from(answer: Mapping[str, Any], model: str, size: int) -> Reading:
         right=min(max(right, 0), size),
         confidence=answer["confidence"],
         model=model,
+        own=answer.get("own", True),
     )
 
 
@@ -632,6 +643,40 @@ def dollars(usage: Mapping[str, float], model: str, batch: bool) -> float:
         + usage["output"] * out
     ) / 1e6
     return spent / 2 if batch else spent
+
+
+def combine(work: Work, small: str, larger: str) -> dict[str, Any]:
+    """Both models' readings as one: the larger's where it read a crop, and elsewhere the smaller's,
+    corrected by what the larger said of the same side."""
+    one, other, crops = work.read(small), work.read(larger), work.read("crops")
+    cameras = {each["id"]: camera_from(each) for each in work.read("photographs")["cameras"]}
+
+    def direction(name: str) -> float:
+        crop = crops[name]
+        return cameras[crop["photo"]].ray((crop["left"] + crop["right"]) / 2, 0.5)[0]
+
+    again: dict[str, list[str]] = defaultdict(list)
+    for name in sorted(other):
+        again[name.split("-")[0]].append(name)
+    both = {}
+    for name, stored in one.items():
+        if name in other:
+            both[name] = other[name]
+            continue
+        size = crops[name]["pixels"]
+        reading = reading_from(stored, stored["model"], size)
+        if reading.what != "not a sign":
+            same_side = [
+                reading_from(other[each], other[each]["model"], size)
+                for each in again[name.split("-")[0]]
+                if abs(signs.turned(direction(each) - direction(name))) < math.pi / 2
+            ]
+            mended = signs.corrected(reading, same_side)
+            if mended is None:
+                continue
+            stored = asdict(mended)
+        both[name] = stored
+    return both
 
 
 def read_crops(
@@ -698,11 +743,11 @@ def read_crops(
     else:
         # The first alone, to fill the cache for the others, and then in small lots, so that the
         # limit is looked at between them.
-        for some in (todo[:1], *chunks(todo[1:], 24)):
+        for some in (todo[:1], *chunks(todo[1:], 96)):
             if dollars(usage, model, False) > limit:
                 work.write(store, stored)
                 raise SurveyError(f"stopped at the limit of ${limit:.2f}")
-            with ThreadPoolExecutor(6) as pool:
+            with ThreadPoolExecutor(AT_ONCE) as pool:
                 messages = pool.map(
                     lambda name: client.messages.create(**request(name)),
                     some,
@@ -737,6 +782,29 @@ def by_candidate(readings: Mapping[str, Any], crops: Mapping[str, Any]) -> dict[
     return found
 
 
+def largest_views(work: Work, candidates: Collection[str], most: int) -> list[str]:
+    """The crops of some candidates that a larger model should read: of each, those that were cut
+    from most pixels."""
+    crops = work.read("crops")
+    cameras = {each["id"]: each for each in work.read("photographs")["cameras"]}
+    of: dict[str, list[str]] = defaultdict(list)
+    for name in crops:
+        of[name.split("-")[0]].append(name)
+    found = []
+    for candidate in sorted(candidates):
+        names = sorted(of[candidate])
+        # The first two are the best from each side.
+        found += names[:2]
+        found += sorted(
+            names[2:],
+            key=lambda name: (
+                (crops[name]["left"] - crops[name]["right"])
+                * cameras[crops[name]["photo"]]["width"]
+            ),
+        )[: max(0, most - 2)]
+    return found
+
+
 def to_escalate(work: Work, store: str) -> dict[str, str]:
     """The candidates that a larger model should read, and why."""
     stored, crops = work.read(store), work.read("crops")
@@ -757,9 +825,9 @@ def to_escalate(work: Work, store: str) -> dict[str, str]:
 
 @dataclass
 class Found:
-    """A candidate that is a sign, with what was read of it."""
+    """A sign, with every reading of it."""
 
-    candidate: str
+    first: str  # the name of a crop, to find it again during a run
     readings: list[tuple[str, Reading]]  # crop, reading
     place: tuple[float, float, float, int] | None = None
 
@@ -779,30 +847,93 @@ def best_face(readings: Sequence[tuple[str, Reading]], sizes: Mapping[str, float
         alike,
         key=lambda pair: (
             WEIGHT[pair[1].confidence],
+            pair[1].own,
             sum(len(plate.text.replace("...", "")) for plate in pair[1].plates) > 0,
             sizes[pair[0]],
         ),
     )[1]
 
 
-def duplicates(one: Found, other: Found) -> bool:
-    """Whether two candidates are one post: too close for two, and with nothing to say that they
-    are not. The same sign may be a little further off, as its two places each have an error."""
+def bearing_of(name: str, reading: Reading, crops: Mapping[str, Any], camera: Camera) -> float:
+    """The direction of what was read, from where in the crop the model found it."""
+    crop = Crop(**crops[name])
+    across = crop.across((reading.left + reading.right) / 2)
+    return camera.ray(across, (crop.top + crop.bottom) / 2)[0]
+
+
+def apart_if_same(
+    one: Found,
+    other: Found,
+    bearings: Mapping[str, tuple[Camera, float]],
+    roads: Sequence[Road],
+) -> float | None:
+    """How far apart two places are, if they could be of one sign, and otherwise None.
+
+    A drive can be further out along the road than the others allow for, and then what it saw has a
+    place of its own. Across the road it is never far out. So two places some way apart are one sign
+    if they read alike, are on the same side of the road, and were not seen side by side.
+    """
     if one.place is None or other.place is None:
-        return False
+        return None
     away = math.dist(one.place[:2], other.place[:2])
-    if away < 1.5:
-        return True
-    fronts = [
-        {signs.key_of(r) for _, r in each.readings if r.side == "front"} for each in (one, other)
-    ]
-    reach = min(max(one.place[2], other.place[2]) * 1.2, 8.0)
-    return away < reach and bool(fronts[0] & fronts[1]) and not shared_photo(one, other)
+    if away > SAME:
+        return None
+    alike = 0.0
+    for name, reading in one.readings:
+        camera, bearing = bearings[name]
+        for name2, reading2 in other.readings:
+            camera2, bearing2 = bearings[name2]
+            turn = abs(float(signs.turned(bearing - bearing2)))
+            if camera.id == camera2.id and turn > math.radians(1.5):
+                return None
+            if turn < math.pi / 2:
+                alike = max(alike, signs.likeness(reading, reading2, True))
+    if away < 2.0:
+        return away
+    if alike < 1.0 and not (alike >= 0.5 and away < 5.0):
+        return None
+    if away > 6.0:
+        drives = [
+            {bearings[name][0].sequence for name, _ in each.readings} for each in (one, other)
+        ]
+        if drives[0] & drives[1] and away > 10.0:
+            return None
+        middle = ((one.place[0] + other.place[0]) / 2, (one.place[1] + other.place[1]) / 2)
+        road = signs.nearest_road(roads, *middle)
+        if road is not None:
+            sides = [signs.offset(road[0].line, *each.place[:2])[1] for each in (one, other)]  # type: ignore[index]
+            if min(sides) < 0 < max(sides):
+                return None
+    return away
 
 
-def shared_photo(one: Found, other: Found) -> bool:
-    """Two signs side by side in one photograph are two signs."""
-    return bool({name for name, _ in one.readings} & {name for name, _ in other.readings})
+def explains(
+    each: Found, view: Sighting, reading: Reading, bearings: Mapping[str, tuple[Camera, float]]
+) -> bool:
+    """Whether a sign that has a place is what a lone sighting saw."""
+    if each.place is None:
+        return False
+    east, north = each.place[0] - view.east, each.place[1] - view.north
+    away = math.hypot(east, north)
+    off = abs(signs.turned(math.atan2(east, north) - view.bearing))
+    return off < math.hypot(math.radians(3), 5 / max(away, 5)) and any(
+        signs.likeness(reading, other, abs(signs.turned(bearings[name][1] - view.bearing)) < 1.5)
+        >= 0.5
+        for name, other in each.readings
+    )
+
+
+def settle_all(
+    found: Sequence[Found],
+    bearings: Mapping[str, tuple[Camera, float]],
+    misplaced: float = 1.0,
+) -> signs.Settled:
+    """Give every sign its place."""
+    rows = [(i, *bearings[name]) for i, each in enumerate(found) for name, _ in each.readings]
+    settled = signs.settle(rows, misplaced=misplaced)
+    for index, each in enumerate(found):
+        each.place = settled.places.get(index)
+    return settled
 
 
 def place_signs(
@@ -811,55 +942,105 @@ def place_signs(
     """Everything that was read, put in its place, as GeoJSON."""
     stored, crops = work.read(store), work.read("crops")
     cameras = {each["id"]: camera_from(each) for each in work.read("photographs")["cameras"]}
-    found: list[Found] = []
-    sizes = {}
-    for candidate, names in by_candidate(stored, crops).items():
-        readings = []
-        for name in names:
-            crop = Crop(**crops[name])
-            reading = reading_from(stored[name], stored[name]["model"], crop.pixels)
-            if reading.what != "not a sign":
-                readings.append((name, reading))
-            camera = cameras[crop.photo]
-            share = (reading.right - reading.left) / crop.pixels * (crop.right - crop.left)
-            sizes[name] = share * camera.width
-        if readings and len(readings) * 2 > len(names):
-            found.append(Found(candidate, readings))
-
-    def bearings(each: Found) -> Iterator[tuple[Camera, float]]:
-        for name, reading in each.readings:
-            crop = Crop(**crops[name])
-            camera = cameras[crop.photo]
-            across = crop.across((reading.left + reading.right) / 2)
-            yield camera, camera.ray(across, (crop.top + crop.bottom) / 2)[0]
-
-    def settle() -> None:
-        rows = [(i, camera, b) for i, each in enumerate(found) for camera, b in bearings(each)]
-        places = signs.settle(rows) if rows else {}
-        for index, each in enumerate(found):
-            each.place = places.get(index)
-
-    settle()
-    while True:
-        pair = next(
-            (
-                (i, j)
-                for i in range(len(found))
-                for j in range(i + 1, len(found))
-                if duplicates(found[i], found[j])
-            ),
-            None,
+    sizes, bearings, readings = {}, {}, {}
+    seen: list[Sighting] = []
+    by_photo: dict[str, list[str]] = defaultdict(list)
+    order = {"high": 0, "medium": 1, "low": 2}
+    for name in sorted(stored, key=lambda each: (order[stored[each]["confidence"]], each)):
+        crop = Crop(**crops[name])
+        reading = reading_from(stored[name], stored[name]["model"], crop.pixels)
+        if reading.what == "not a sign":
+            continue
+        camera = cameras[crop.photo]
+        bearing = bearing_of(name, reading, crops, camera)
+        # Two candidates can share a crop's sign: one reading of it in one photograph is enough.
+        if any(
+            abs(signs.turned(bearing - bearings[each][1])) < 0.012 for each in by_photo[crop.photo]
+        ):
+            continue
+        by_photo[crop.photo].append(name)
+        readings[name], bearings[name] = reading, (camera, bearing)
+        share = (reading.right - reading.left) / crop.pixels * (crop.right - crop.left)
+        sizes[name] = share * camera.width
+        middle, tall = (crop.top + crop.bottom) / 2, (crop.bottom - crop.top) * camera.height
+        seen.append(
+            Sighting(
+                crop.photo,
+                camera.sequence,
+                camera.east,
+                camera.north,
+                bearing,
+                camera.ray((crop.left + crop.right) / 2, middle)[1],
+                tall / resolution(camera),
+                (crop.left, crop.top, crop.right, crop.bottom),
+                name,
+            )
         )
-        if pair is None:
+
+    def alike(one: int, others: Any) -> Any:  # noqa: ANN401
+        here = seen[one]
+        return np.array(
+            [
+                signs.likeness(
+                    readings[here.name],
+                    readings[seen[each].name],
+                    abs(signs.turned(here.bearing - seen[each].bearing)) < math.pi / 2,
+                )
+                for each in others
+            ]
+        )
+
+    # Drives disagree by several metres at first. Each time round they are brought together by the
+    # signs that they share, and then less misplacement is allowed for.
+    found: list[Found] = []
+    alone: list[Sighting] = []
+    for misplaced in (6.0, 4.0, 2.5, 1.5):
+        groups, alone = signs.group(seen, alike, misplaced)
+        found = [
+            Found(
+                each.sightings[0].name,
+                [(view.name, readings[view.name]) for view in each.sightings],
+            )
+            for each in groups
+        ]
+        settled = settle_all(found, bearings, misplaced)
+        for name, (camera, bearing) in bearings.items():
+            bearings[name] = settled.mended(camera), bearing
+        seen = [
+            replace(view, east=bearings[view.name][0].east, north=bearings[view.name][0].north)
+            for view in seen
+        ]
+    settle_all(found, bearings)
+    while True:
+        pairs = [
+            (away, i, j)
+            for i in range(len(found))
+            for j in range(i + 1, len(found))
+            if (away := apart_if_same(found[i], found[j], bearings, roads)) is not None
+        ]
+        if not pairs:
             break
-        one, other = found[pair[0]], found.pop(pair[1])
-        one.readings += other.readings
-        rows = [(0, camera, b) for camera, b in bearings(one)]
-        one.place = signs.settle(rows).get(0, one.place)
-    settle()
+        # The nearest first, and no sign twice before the places are found again.
+        used: set[int] = set()
+        for _, i, j in sorted(pairs):
+            if not {i, j} & used:
+                used |= {i, j}
+                found[i].readings += found[j].readings
+                found[j].readings = []
+        found = [each for each in found if each.readings]
+        settle_all(found, bearings)
+    settle_all(found, bearings)
+    # What only one photograph shows has no place. It is kept if it was read without doubt, and if
+    # no sign that has a place is that way.
+    for view in alone:
+        reading = readings[view.name]
+        if reading.confidence == "high" and not any(
+            explains(each, view, reading, bearings) for each in found
+        ):
+            found.append(Found(view.name, [(view.name, reading)]))
 
     area = shapely.union_all(list(lines))
-    features = []
+    features: list[dict[str, Any]] = []
     for each in found:
         photos = [crops[name]["photo"] for name, _ in each.readings]
         taken = [cameras[photo].captured for photo in photos]
@@ -879,7 +1060,7 @@ def place_signs(
             if at is not None:
                 sums = [0.0, 0.0]
                 for name, _ in fronts:
-                    camera = cameras[crops[name]["photo"]]
+                    camera = bearings[name][0]
                     turn = math.atan2(camera.east - at[0], camera.north - at[1])
                     sums[0] += math.sin(turn)
                     sums[1] += math.cos(turn)
@@ -910,7 +1091,7 @@ def place_signs(
             record["error"] = round(max(at[2], moved + 1.5), 1)
             record["moved_to_verge"] = round(moved, 1)
         record["confidence"] = confidence(record)
-        record["candidate"] = each.candidate
+        record["crop"] = each.first
         features.append({"type": "Feature", "geometry": geometry, "properties": record})
     features.sort(key=lambda each: (each["geometry"] is None, str(each["geometry"])))
     for number, feature in enumerate(features, 1):

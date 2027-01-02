@@ -70,7 +70,13 @@ def add_commands(commands: "Commands") -> None:
         help="metres of each side road to include with --from and --to (default: 100)",
     )
     signs.add_argument("--since", help="ignore photographs before this date, such as 2024-01-01")
-    signs.add_argument("--views", type=int, default=4, help="crops for each candidate (default: 4)")
+    signs.add_argument("--views", type=int, default=6, help="crops for each candidate (default: 6)")
+    signs.add_argument(
+        "--larger-views",
+        type=int,
+        default=3,
+        help="how many of them the larger model reads of a candidate that is unsure (default: 3)",
+    )
     signs.add_argument("--pixels", type=int, default=336, help="size of a crop (default: 336)")
     signs.add_argument(
         "--room", type=float, default=2.2, help="size of a crop for a sign's (default: 2.2)"
@@ -147,17 +153,13 @@ def run(options: argparse.Namespace) -> int:
 def _escalate(work: survey.Work, options: argparse.Namespace) -> None:
     """The unsure candidates read again, and both models' readings put together."""
     why = survey.to_escalate(work, options.readings)
-    crops = work.read("crops")
-    names = [name for name in sorted(crops) if name.split("-")[0] in why]
+    names = survey.largest_views(work, why, options.larger_views)
     print(f"{len(why)} candidates, of {len(names)} crops, go to {options.larger}", flush=True)
     larger = f"{options.readings}-larger"
     survey.read_crops(
         work, names, options.larger, options.effort, larger, options.batch, options.limit
     )
-    again = work.read(larger)
-    final = work.read(options.readings)
-    final.update({name: again[name] for name in names if name in again})
-    work.write(f"{options.readings}-final", final)
+    work.write(f"{options.readings}-final", survey.combine(work, options.readings, larger))
 
 
 def _lines(options: argparse.Namespace, roads: list[Road]) -> list[shapely.LineString]:

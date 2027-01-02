@@ -119,6 +119,7 @@ def test_cameras_are_put_in_the_lane_of_the_way_they_went() -> None:
     for each in moved:
         # The left of the road, which is west going north and east going south.
         assert each.east == pytest.approx(-lane if each.sequence == "up" else lane)
+        assert math.cos(each.travel or 0.0) == pytest.approx(1 if each.sequence == "up" else -1)
     far = [replace(each, east=each.east + 100) for each in drive]
     assert signs.in_lane(far, [NORTHWARD]) == far
 
@@ -196,23 +197,40 @@ def test_a_sign_faces_along_its_road() -> None:
     assert signs.faces(math.radians(270), [NORTHWARD], 5, 50) == 270
 
 
-def test_signs_and_the_slip_of_a_drive_are_solved_together() -> None:
+def test_signs_and_the_slip_of_each_drive_are_solved_together() -> None:
     truth = {0: (5.0, 40.0), 1: (-5.0, 55.0), 2: (6.0, 75.0), 3: (-6.0, 90.0)}
     rows = []
-    for drive, slip in (("good", 0.0), ("fine", 0.0), ("slipped", 2.5)):
-        for north in range(0, 100, 10):
-            at = camera(1.0, north + slip, name=f"{drive}{north}", sequence=drive)
+    for drive, slip, way in (
+        ("up", 6.0, 1),
+        ("down", 6.0, -1),
+        ("good", 0.0, 1),
+        ("back", 0.0, -1),
+    ):
+        for north in range(0, 130, 6):
+            true = (-1.5 * way, float(north))
+            at = camera(true[0], true[1] - slip * way, name=f"{drive}{north}", sequence=drive)
+            at = replace(at, travel=0.0 if way > 0 else math.pi)
             for number, (x, y) in truth.items():
-                if 5 < y - north < 45:
-                    rows.append((number, at, math.atan2(x - 1.0, y - north)))
-    places = signs.settle(rows)
+                if 5 < (y - true[1]) * way < 45:
+                    rows.append((number, at, math.atan2(x - true[0], y - true[1])))
+    found = signs.settle(rows)
     for number, place in truth.items():
-        assert math.dist(places[number][:2], place) < 1.0
-        assert places[number][2] >= signs.LEAST_ERROR
+        assert math.dist(found.places[number][:2], place) < 1.0
+        assert found.places[number][2] >= signs.LEAST_ERROR
+    lagging = next(each for _, each, _ in rows if each.sequence == "down")
+    assert found.mended(lagging).north < lagging.north - 3
 
 
 def test_one_bearing_gives_no_place() -> None:
-    assert signs.settle([(0, camera(), 0.5)]) == {}
+    assert not signs.settle([(0, camera(), 0.5)]).places
+
+
+def test_readings_that_cannot_be_one_sign() -> None:
+    limit, stop = reading("road sign", "670"), reading("road sign", "601.1")
+    assert signs.likeness(limit, limit, same_side=True) == 1
+    assert signs.likeness(limit, stop, same_side=True) == 0
+    # From the other side of the post another sign may be seen.
+    assert signs.likeness(limit, stop, same_side=False) > 0
 
 
 def test_a_route_follows_the_roads() -> None:
@@ -250,3 +268,17 @@ KNOWN = {"670", "671", "602"}.__contains__
 def test_what_a_larger_model_reads_again(readings: list[Reading], why: str | None) -> None:
     found = signs.uncertain(readings, KNOWN)
     assert found is None if why is None else found is not None and why in found
+
+
+def test_a_larger_model_says_what_it_is_and_the_smaller_one_where() -> None:
+    small = reading("road sign", confidence="low")
+    larger = reading("road sign", "670")
+    larger = replace(larger, left=50, right=60, confidence="medium")
+    found = signs.corrected(small, [larger])
+    assert found is not None
+    assert (found.plates, found.left, found.right, found.own) == (larger.plates, 10, 20, False)
+    assert signs.corrected(small, []) == small
+    # A guess that does not fit is dropped, but one that it was sure of may be another sign.
+    assert signs.corrected(reading("road sign", "602", confidence="low"), [larger]) is None
+    sure = reading("road sign", "602")
+    assert signs.corrected(sure, [larger]) == sure
