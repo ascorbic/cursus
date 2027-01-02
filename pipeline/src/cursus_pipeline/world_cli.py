@@ -206,7 +206,9 @@ def add_commands(commands: "Commands", stages: "dict[str, Commands]") -> None:
         ("append", "add new features to the ledger, for review in git", _append),
         ("check", "list what has to be decided before publishing", _problems),
     ):
-        parser = actions.add_parser(name, parents=[files], help=summary, description=f"{summary}.")
+        parser = actions.add_parser(
+            name, parents=[files, tiles], help=summary, description=f"{summary}."
+        )
         parser.set_defaults(command=action)
         if name == "append":
             parser.add_argument(

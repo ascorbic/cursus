@@ -884,6 +884,29 @@ def test_client_fixture_is_what_the_pipeline_makes(built: LayeredStore) -> None:
 # Publishing.
 
 
+def test_only_the_tiles_of_a_world_have_to_be_in_the_ledger(
+    fresh: LayeredStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = synthetic.authored(tmp_path / "authored")
+    files.ledger.unlink()
+    place = ["--data-dir", str(fresh.local.root), "identity"]
+    written = ["--authored-dir", str(files.root)]
+    monkeypatch.setattr(config, "remote_store", lambda: None)
+    assert main([*place, "append", "--tile", "SU14SW", *written]) == 0
+    some = identity.read_ledger(files.ledger)
+    whole = identity.read_ledger(AUTHORED.ledger)
+    assert {each.tile for each in some.entries.values()} == {WEST.ea_name}
+    assert {name: whole.entries[name] for name in some.entries}.keys() == some.entries.keys()
+    # The map has the other tile too, which only matters to a world that has it.
+    for tiles, missing in (([WEST], False), ([WEST, EAST], True)):
+        world = World(fresh, files, "present", Log(), tiles=tiles)
+        found = world.problems(*world.known_features())
+        assert any("not in the ledger" in each for each in found) == missing
+    assert main([*place, "append", *written]) == 0
+    both = identity.read_ledger(files.ledger)
+    assert {each.tile for each in both.entries.values()} == {WEST.ea_name, EAST.ea_name}
+
+
 def test_conflicts_block_publishing_but_not_the_run(copied: LayeredStore, tmp_path: Path) -> None:
     files = synthetic.authored(tmp_path / "authored")
     path = files.root / "overrides" / "names.json"

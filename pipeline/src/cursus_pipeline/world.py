@@ -923,12 +923,19 @@ class World:
         return [row for key in keys for row in self._table(key, Observation)]
 
     def known_features(self) -> tuple[Ledger, dict[str, Known]]:
-        """The ledger, and every feature in the pinned sources and the authored files."""
+        """The ledger, and the features in the pinned sources and the authored files: all that the
+        ledger has, and any others that belong to the tiles of this world."""
         rows = self._founding()
         ledger = read_ledger(self.authored.ledger)
         mapped = {tile.ea_name for tile in self.mapped}
         found = heritage.standing(rows, ledger, mapped)
-        return ledger, identity.known_features(found, self.authored.versions(), ledger)
+        known = identity.known_features(found, self.authored.versions(), ledger)
+        mine = {tile.ea_name for tile in self.tiles}
+        return ledger, {
+            feature: each
+            for feature, each in known.items()
+            if feature in ledger.entries or tables.owner_of(each.geometry).ea_name in mine
+        }
 
     def _founding(self) -> list[Observation]:
         """Every observation that can found a feature, the most trusted source first."""
