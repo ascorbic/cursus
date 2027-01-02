@@ -590,7 +590,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
         "observe-terrain": {"terrain", *shared},
         "observe-canopy": {"canopy", *shared},
         "observe-cover": {"observe_cover", "tables", "tiles"},
-        "observe-osm": {"observe_osm", "osgb", "tables", "tiles"},
+        "observe-osm": {"observe_osm", "osgb", "tables", "tiles", "uses"},
         "observe-bareness": {
             "way_widths",
             "bareness",
@@ -612,6 +612,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             "observe_heritage",
             "tables",
             "tiles",
+            "uses",
         },
         "reconstruct-graph": {"waygraph", "tables", "way_widths"},
         "reconstruct-shaped": {"terrain_edits", "authored", *shared},
@@ -628,7 +629,7 @@ def test_modules_in_the_keys_of_every_task(built: LayeredStore) -> None:
             *shared,
         },
         "reconstruct-ground": {"way_profiles", "decks", "heights", "tables", *shared},
-        "reconstruct-solids": {"solids", "decks", "roofs", "tables", *shared},
+        "reconstruct-solids": {"solids", "uses", "decks", "roofs", "tables", *shared},
         "reconstruct-classes": {
             "way_widths",
             "classes",
