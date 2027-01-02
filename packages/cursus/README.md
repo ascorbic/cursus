@@ -343,7 +343,7 @@ pnpm --filter @demo/viewer check-browsers                                # the l
 pnpm --filter @demo/viewer check-browsers --site http://localhost:4173   # a build
 ```
 
-It looks from eight places in Firefox with WebGPU, in Chromium with WebGPU and in Chromium with WebGL 2, at each level of detail, and fails on any error that is logged. It takes about ten minutes; `--in`, `--detail` and `--views` choose less. It needs a Firefox with WebGPU, and the Chromium that Playwright installs. Firefox is the strictest: it refuses a call such as `mix` or `smoothstep` with nothing but numbers in it, which three.js's nodes come out as if everything that goes into them is a constant. Where a material has none of something, give it a `uniform(0)` and not a `float(0)`.
+It looks from eight places in Firefox with WebGPU, in Chromium with WebGPU and in Chromium with WebGL 2, at each level of detail, and fails on any error that is logged. It takes about ten minutes; `--in`, `--detail` and `--views` choose less. It needs a Firefox with WebGPU, and the Chromium that Playwright installs. Keep a copy of Firefox for it that nobody browses with, and name the program inside it with `CURSUS_FIREFOX`: starting an application can apply an update that is waiting, which breaks a copy of it that is open. It will not start a Firefox that is running; it fails for Firefox and goes on to the other browsers. Firefox is the strictest: it refuses a call such as `mix` or `smoothstep` with nothing but numbers in it, which three.js's nodes come out as if everything that goes into them is a constant. Where a material has none of something, give it a `uniform(0)` and not a `float(0)`.
 
 ### As a Cloudflare Worker
 

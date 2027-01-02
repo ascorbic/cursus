@@ -13,10 +13,11 @@
 //                                     name=easting,northing,height,bearing,pitch
 //   --game patch                      which of the site's worlds
 //
-// Firefox has no WebGPU without a window, so a small one opens behind the others. It looks for
-// a Firefox among the applications, or takes the one that CURSUS_FIREFOX names, and for a Chromium that
-// Playwright has installed, or the one that CURSUS_CHROMIUM names. Each has a new profile, which is
-// deleted afterwards.
+// Firefox has no WebGPU without a window, so a small one opens behind the others. Starting an
+// application can apply an update that is waiting, so name a copy of Firefox that is kept for this, and
+// that nobody browses with, in CURSUS_FIREFOX. Without that it takes one from among the applications.
+// It never starts one that is running. The Chromium is one that Playwright has installed, or the one
+// that CURSUS_CHROMIUM names. Each has a new profile, which is deleted afterwards.
 import { execFileSync, spawn } from "node:child_process";
 import {
 	closeSync,
@@ -31,6 +32,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { findFirefox } from "./choose-firefox.ts";
 
 /** Easting, northing, metres above the ground, bearing and pitch. */
 const VIEWS: Readonly<Record<string, string>> = {
@@ -173,23 +175,6 @@ function findChromium(): string {
 	);
 }
 
-function findFirefox(): string {
-	if (process.env.CURSUS_FIREFOX) return process.env.CURSUS_FIREFOX;
-	const names = ["Firefox", "Firefox Developer Edition", "Firefox Nightly"];
-	const found =
-		process.platform === "darwin"
-			? ["/Applications", join(homedir(), "Applications")].flatMap((folder) =>
-					names.map((name) => join(folder, `${name}.app/Contents/MacOS/firefox`)),
-				)
-			: (process.env.PATH ?? "").split(":").map((folder) => join(folder, "firefox"));
-	const program = found.find((path) => existsSync(path));
-	if (program) return program;
-	throw new Error(
-		"No Firefox was found. Install it from https://www.firefox.com (145 or later on a Mac with " +
-			"Apple silicon, as WebGPU is on from there), or name one with CURSUS_FIREFOX.",
-	);
-}
-
 /** Starts a program in a new profile, and closes it again if whatever comes next fails. */
 async function start(
 	name: string,
@@ -275,6 +260,9 @@ function openChromium(report: Report): Promise<Browser> {
 	});
 }
 
+/** Has the Firefox that is started with it leave alone an update that is waiting. */
+const NO_UPDATE = "MOZ_DISABLE_UPDATE_PROCESSING";
+
 function openFirefox(report: Report): Promise<Browser> {
 	const program = findFirefox();
 	const launch = (profile: string, log: string) => {
@@ -299,11 +287,13 @@ function openFirefox(report: Report): Promise<Browser> {
 		const app = /^(.*\.app)\/Contents\/MacOS\//.exec(program)?.[1];
 		if (app) {
 			// In the background, so that it does not take the keyboard from whoever is at it.
-			execFileSync("open", ["-g", "-n", "-a", app, "--stderr", log, "--args", ...flags]);
+			const quietly = ["-g", "-n", "--env", `${NO_UPDATE}=1`, "--stderr", log];
+			execFileSync("open", [...quietly, "-a", app, "--args", ...flags]);
 			return;
 		}
 		const into = openSync(log, "a");
-		spawn(program, flags, { stdio: ["ignore", "ignore", into] }).on("error", (error) =>
+		const env = { ...process.env, [NO_UPDATE]: "1" };
+		spawn(program, flags, { stdio: ["ignore", "ignore", into], env }).on("error", (error) =>
 			report(String(error)),
 		);
 		closeSync(into);
