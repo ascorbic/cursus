@@ -9,6 +9,7 @@ several stretches can be reviewed together: each sign's name then begins with th
 import csv
 import json
 import textwrap
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -113,7 +114,9 @@ def sheets(
                         f"{number}  {part.name}/{record['id']}",
                         f"{record['status']}  {place[0]}, {place[1]}",
                     ]
-                    for line in describe(record).split("\n"):
+                    # The font has no fractions, so ½ is written 1/2.
+                    spelt = unicodedata.normalize("NFKC", describe(record)).replace("\u2044", "/")
+                    for line in spelt.split("\n"):
                         words += textwrap.wrap(line, 36)
                     draw.multiline_text(
                         (x + 2 * PICTURE + 6, y + 2), "\n".join(words[:15]), fill="black"
