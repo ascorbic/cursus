@@ -143,30 +143,34 @@ describe("CloseDetail", () => {
 		expect(suns).toHaveLength(1);
 	}, 30_000);
 
-	it("draws each batch of trees twice from the same buffers, and before the ground", () => {
-		const near: Mesh[] = [];
+	it("draws leaves twice from the same buffers, first their depths, and before the ground", () => {
+		const depths: Mesh[] = [];
 		const ground: Mesh[] = [];
-		detail.object.traverse((each) => {
-			if (each.name === "near trees" && each.layers.test(camera.layers)) near.push(each as Mesh);
-		});
+		for (const object of [detail.object, standing.object]) {
+			object.traverse((each) => {
+				const { material } = each as Mesh;
+				if (!material || !each.layers.test(camera.layers)) return;
+				if (!(material as Material).colorWrite) depths.push(each as Mesh);
+			});
+		}
 		terrain.object.traverse((each) => {
 			if ((each as Mesh).isMesh) ground.push(each as Mesh);
 		});
-		expect(near.length).toBeGreaterThan(0);
-		const depths = near.filter(({ material }) => !(material as Material).colorWrite);
-		const lit = near.filter(({ material }) => (material as Material).colorWrite);
-		expect(lit).toHaveLength(depths.length);
-		const first = Math.min(...lit.map(({ renderOrder }) => renderOrder));
+		const names = new Set(depths.map((each) => each.name || each.parent!.name));
+		expect(names).toContain("near trees");
+		expect(names).toContain("barriers");
 		for (const each of depths) {
-			expect(each.renderOrder).toBeLessThan(first);
-			expect(lit.filter(({ geometry }) => geometry === each.geometry)).toHaveLength(1);
+			const [lit, ...others] = each.children as Mesh[];
+			expect(others).toEqual([]);
+			expect(lit!.geometry).toBe(each.geometry);
+			expect(lit!.material).toMatchObject({ depthFunc: EqualDepth, depthWrite: false });
+			expect(lit!.castShadow).toBe(false);
+			expect(lit!.renderOrder).toBeGreaterThan(each.renderOrder);
+			for (const { renderOrder } of ground) expect(lit!.renderOrder).toBeLessThan(renderOrder);
 		}
-		for (const { material } of lit) {
-			expect(material).toMatchObject({ depthFunc: EqualDepth, depthWrite: false });
-		}
-		for (const each of near) {
-			for (const { renderOrder } of ground) expect(each.renderOrder).toBeLessThan(renderOrder);
-		}
+		// All depths are there before any of the light.
+		const first = Math.min(...depths.map(({ children }) => children[0]!.renderOrder));
+		expect(Math.max(...depths.map(({ renderOrder }) => renderOrder))).toBeLessThan(first);
 	});
 
 	it("keeps the types of what it has sent to the GPU, which a new material needs", async () => {
