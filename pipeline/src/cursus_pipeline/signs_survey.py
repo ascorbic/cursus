@@ -1,12 +1,11 @@
 """A survey of road signs from street-level photographs: `cursus survey signs`.
 
-Six stages, each of which leaves a file in a working directory and can be run again alone:
+Five stages, each of which leaves a file in a working directory and can be run again alone:
 
 - `candidates` asks Mapillary for the photographs along some roads, and for where its detector saw
   something like a sign in each. `group` works out which boxes are one thing (`signs.py`).
 - `crops` cuts a small square around each candidate from its best few photographs.
-- `read` has a model say what is in each crop. `escalate` has a larger one read again those that
-  the smaller was unsure of.
+- `read` has a small model say what is in each crop, as answers to a closed question.
 - `place` crosses the bearings of what was read, and writes the signs as GeoJSON.
 
 Mapillary's detections are an index of where to look and nothing else: its terms do not allow them
@@ -38,163 +37,41 @@ import shapely
 from shapely.geometry import shape
 from shapely.ops import substring
 
-from cursus_pipeline import osgb, signs, tables
+from cursus_pipeline import osgb, signs, signs_reading, signs_verge, tables
 from cursus_pipeline.errors import CursusError
-from cursus_pipeline.signs import Camera, Crop, Plate, Reading, Road, Sighting
+from cursus_pipeline.signs import Camera, Crop, Road, Sighting
+from cursus_pipeline.signs_reading import INSTRUCTIONS, SCHEMA, Agreed, Reading, View
 
 TOKEN = "MAPILLARY_ACCESS_TOKEN"
 MAPILLARY = "https://graph.mapillary.com/"
 PHOTOGRAPH = "https://www.mapillary.com/app/?pKey={}&focus=photo"
 PUBLIC_ROADS = ("way.road.major", "way.road.minor")
+NAMED = ("name", "reference")
 # Dollars for a million tokens, in and out, and for reading the cache. A batch is half of each.
 PRICES: Mapping[str, tuple[float, float, float]] = {
     "claude-haiku-5-5": (0.10, 0.50, 0.01),
     "claude-sonnet-5-6": (2.00, 10.00, 0.10),
     "claude-opus-5-6": (4.00, 20.00, 0.20),
 }
-SMALL, LARGE = "claude-haiku-5-5", "claude-opus-5-6"
+SMALL = "claude-haiku-5-5"
 # How far from the surveyed roads something may be and still be taken for one of their signs.
 BESIDE = 30.0
-# How far apart two places of one sign can be, when drives disagree.
-SAME = 12.0
+# Photographs from before this, in milliseconds since 1970, have next to no detections: 2024.
+DETECTED = 1_704_067_200_000
+# How far out a camera is taken to be from the others of its own drive, in metres.
+WITHIN_DRIVE = 1.0
+# How far apart along the road drives are taken to put one sign, each time round.
+REACHES = (15.0, 12.0, 10.0, 8.0)
+# How far apart along the road two lots of drives can put one sign.
+FAR = 16.0
+# A place with an error of more metres than this is none, and up to the other one it can be used.
+LOST = 15.0
+SURE = 8.0
 # Requests to the model at the same time.
 AT_ONCE = 16
 IN_BATCH = 500
-# Candidates closer than this are looked at as one. Their readings can still show two signs.
-MERGED = 2.5
-# The least part of the photographs that should show a candidate that do.
-LEAST_SHARE = 0.04
 # A sign that only one photograph shows is looked at if it is at least this many pixels high.
 ALONE = 45.0
-
-DIAGRAMS: Mapping[str, str] = {
-    "504.1": "crossroads",
-    "505.1": "T-junction",
-    "506.1": "side road",
-    "507.1": "staggered junction",
-    "510": "roundabout",
-    "512": "bend",
-    "512.1": "junction on a bend",
-    "512.2": "crossroads on a bend",
-    "513": "double bend",
-    "515": "sharp deviation (a board of black and white chevrons)",
-    "516": "road narrows on both sides",
-    "517": "road narrows on one side",
-    "520": "end of dual carriageway",
-    "521": "two-way traffic",
-    "523.1": "steep hill downwards",
-    "524.1": "steep hill upwards",
-    "528": "hump bridge",
-    "530": "low bridge ahead (height in a triangle)",
-    "543": "traffic signals ahead",
-    "544": "zebra crossing ahead",
-    "544.1": "pedestrians in road",
-    "545": "children",
-    "548": "cattle",
-    "549": "sheep",
-    "550": "wild horses or ponies",
-    "550.1": "accompanied horses or ponies",
-    "551": "wild animals (deer)",
-    "552": "cattle grid",
-    "554": "worded warning in a triangle (such as Ford)",
-    "556": "uneven road",
-    "557": "slippery road",
-    "557.1": "road humps",
-    "559": "falling rocks",
-    "562": "other danger (exclamation mark)",
-    "582": "slow-moving military vehicles (tank)",
-    "583": "slow-moving vehicles (tractor)",
-    "950": "cyclists",
-    "601.1": "stop",
-    "602": "give way",
-    "606": "turn left or right (arrow, blue circle)",
-    "609": "turn ahead (bent arrow, blue circle)",
-    "610": "keep left or right (diagonal arrow, blue circle)",
-    "611.1": "mini-roundabout",
-    "612": "no right turn",
-    "613": "no left turn",
-    "614": "no U-turn",
-    "615": "give way to oncoming vehicles",
-    "616": "no entry",
-    "617": "no vehicles",
-    "619": "no motor vehicles",
-    "622.1A": "goods vehicle weight limit (lorry)",
-    "626.2A": "weak bridge weight limit",
-    "629A": "width limit",
-    "629.2A": "height limit",
-    "632": "no overtaking",
-    "636": "no waiting",
-    "642": "clearway",
-    "670": "speed limit in mph",
-    "671": "national speed limit (white circle with a black diagonal bar)",
-    "674": "20 mph zone",
-    "675": "end of 20 mph zone",
-    "801": "parking",
-    "811": "priority over oncoming vehicles",
-    "816": "no through road",
-    "820": "route unsuitable",
-    "878": "speed camera",
-    "956": "shared cycle and foot path",
-}
-
-INSTRUCTIONS = f"""\
-You are shown one small square cut from a street-level photograph taken in Britain. Say what the \
-sign nearest to its middle is. Take everything on the same post or frame together, and ignore \
-signs on other posts.
-
-what:
-- "road sign": a sign put up for people using the road: warnings, orders, speed limits, \
-chevrons, direction signs, brown tourist signs, village name boards, and byway or footpath fingers.
-- "notice": a board with words or symbols about the land, such as a military, danger, access or \
-parish notice, or a street name plate.
-- "private sign": a sign of a business, farm or house, an advertisement, or an estate agent's \
-board.
-- "not a sign": anything else, such as a post, tree, fence, gate, bin, marker post, vehicle, \
-lamp, window, road marking or temporary roadworks.
-side: "front" if you can see the face, "back" if you see it from behind (usually plain grey), \
-"edge" if it is too side-on to tell.
-plates: one entry for each plate that you can see, from the top, including the plates with words \
-below a sign. Empty if it is not a sign. For each:
-- diagram: its number in the list below if it is there, otherwise "". Direction signs, name \
-boards, fingers and notices have none. From behind, only a stop sign (an octagon) and a give way \
-sign (a triangle pointing down) can be known by their shape: give their number, or "" for others.
-- name: what it is, in a few plain words, with which way it points if it points.
-- text: the words and numbers on it, exactly as written, with " / " between lines. Write only what \
-you can read, and put "..." for what you cannot. Never guess at a word from what such signs \
-usually say.
-left, right: the columns of the picture, in pixels from its left, where the sign begins and ends.
-confidence: "high" if nobody could doubt what it is, "medium" if it is likely, "low" if it is a \
-guess.
-
-Diagram numbers:
-{"\n".join(f"{number} {name}" for number, name in DIAGRAMS.items())}
-"""
-
-SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "what": {"type": "string", "enum": list(signs.WHATS)},
-        "side": {"type": "string", "enum": ["front", "back", "edge"]},
-        "plates": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "diagram": {"type": "string"},
-                    "name": {"type": "string"},
-                    "text": {"type": "string"},
-                },
-                "required": ["diagram", "name", "text"],
-                "additionalProperties": False,
-            },
-        },
-        "left": {"type": "integer"},
-        "right": {"type": "integer"},
-        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
-    },
-    "required": ["what", "side", "plates", "left", "right", "confidence"],
-    "additionalProperties": False,
-}
 
 
 class SurveyError(CursusError):
@@ -247,6 +124,19 @@ def load_roads(data: Path, tiles: Sequence[str], reconstruction: str = "present"
             for each in tables.read(path, tables.Centreline)
             if each.class_ in PUBLIC_ROADS
         ]
+    return found
+
+
+def names_of(data: Path, tiles: Sequence[str], reconstruction: str = "present") -> set[str]:
+    """The names and numbers of roads and places around some tiles, which signs here would have."""
+    found: set[str] = set()
+    for tile in tiles:
+        base = data / f"work/reconstruct/reconstruction={reconstruction}/features"
+        for kind in ("way", "site"):
+            path = base / f"{kind}/tile={tile}/features.parquet"
+            if path.is_file():
+                for each in tables.read(path, tables.Version):
+                    found |= {str(each.attrs[key]) for key in NAMED if each.attrs.get(key)}
     return found
 
 
@@ -360,7 +250,7 @@ def find_candidates(
                 continue
             x0, y0, x1, y1 = box.bounds
             lon, lat = osgb.to_degrees(eastings=[x0, x1], northings=[y0, y1])
-            limits = {"start_captured_at": since} if since else {}
+            limits = {"start_captured_at": f"{since}T00:00:00Z"} if since else {}
             found = mapillary.get(
                 "images",
                 bbox=",".join(f"{each:.6f}" for each in (lon[0], lat[0], lon[1], lat[1])),
@@ -466,51 +356,38 @@ def sightings(
 
 
 def group_candidates(work: Work, lines: Sequence[shapely.LineString], views: int) -> None:
-    """Which boxes are one thing, and which photographs of each to look at."""
+    """Which drives to use, what each of them saw, and which photographs of that to look at."""
     began = time.monotonic()
     stored = work.read("photographs")
     cameras = {each["id"]: camera_from(each) for each in stored["cameras"]}
     pixels = {key: resolution(camera) for key, camera in cameras.items()}
-    seen = sightings(list(cameras.values()), stored["boxes"])
-    groups, alone = signs.group(seen)
-    expected = signs.facing(list(cameras.values()))
-    off = signs.disagreement(groups)
+    drives = signs.choose_drives(
+        # The detector has not been run on most old photographs, and there is nothing to go on.
+        [each for each in cameras.values() if each.captured >= DETECTED],
+        lines,
+    )
     area = shapely.union_all(list(lines))
     candidates: list[dict[str, Any]] = []
-    for found in signs.merged(groups, MERGED):
-        shown = len({each.photo for each in found.sightings})
-        should = expected(found.east, found.north)
-        if shown < max(2, LEAST_SHARE * should):
-            continue
-        if area.distance(shapely.Point(found.east, found.north)) > BESIDE:
-            continue
-        chosen = signs.choose_views(found, pixels, views, off)
-        candidates.append(
-            {
-                "seen_in": shown,
-                "expected": should,
-                "near": [found.east, found.north],
-                "views": [{"photo": each.photo, "box": each.box} for each in chosen],
-            }
-        )
-    for view in alone:
-        # Where there are many photographs, others would have shown it too.
-        ahead = (
-            view.east + 15 * math.sin(view.bearing),
-            view.north + 15 * math.cos(view.bearing),
-        )
-        if view.size * pixels[view.photo] >= ALONE and expected(*ahead) <= 1 / LEAST_SHARE:
-            candidates.append(
-                {"seen_in": 1, "near": None, "views": [{"photo": view.photo, "box": view.box}]}
-            )
+    for drive in sorted(drives):
+        own = [each for each in cameras.values() if each.sequence == drive]
+        groups, alone = signs.group(sightings(own, stored["boxes"]), misplaced=WITHIN_DRIVE)
+        for found in groups:
+            if area.distance(shapely.Point(found.east, found.north)) <= BESIDE:
+                chosen = signs.choose_views(found, pixels, views)
+                candidates.append(
+                    {"drive": drive, "views": [{"photo": v.photo, "box": v.box} for v in chosen]}
+                )
+        candidates += [
+            {"drive": drive, "views": [{"photo": view.photo, "box": view.box}]}
+            for view in alone
+            if view.size * pixels[view.photo] >= ALONE
+        ]
     work.write("candidates", candidates)
-    work.write("drives", [[*part, metres] for part, metres in sorted(off.items())])
+    work.write("drives", drives)
     work.count(
         "groups",
         seconds=time.monotonic() - began,
-        sightings=len(seen),
-        groups=len(groups),
-        alone=len(alone),
+        drives=len(drives),
         candidates=len(candidates),
         views=sum(len(each["views"]) for each in candidates),
     )
@@ -619,23 +496,6 @@ def request_for(image: bytes, size: int, model: str, effort: str, hold: str) -> 
     }
 
 
-def reading_from(answer: Mapping[str, Any], model: str, size: int) -> Reading:
-    left, right = sorted((float(answer["left"]), float(answer["right"])))
-    return Reading(
-        what=answer["what"],
-        side=answer["side"],
-        plates=tuple(
-            Plate(each["diagram"].strip(), each["name"].strip(), each["text"].strip())
-            for each in answer["plates"]
-        ),
-        left=min(max(left, 0), size),
-        right=min(max(right, 0), size),
-        confidence=answer["confidence"],
-        model=model,
-        own=answer.get("own", True),
-    )
-
-
 def dollars(usage: Mapping[str, float], model: str, batch: bool) -> float:
     """What some requests cost. Writing to the cache costs more the longer it is to be held, and a
     batch has it held for an hour."""
@@ -647,40 +507,6 @@ def dollars(usage: Mapping[str, float], model: str, batch: bool) -> float:
         + usage["output"] * out
     ) / 1e6
     return spent / 2 if batch else spent
-
-
-def combine(work: Work, small: str, larger: str) -> dict[str, Any]:
-    """Both models' readings as one: the larger's where it read a crop, and elsewhere the smaller's,
-    corrected by what the larger said of the same side."""
-    one, other, crops = work.read(small), work.read(larger), work.read("crops")
-    cameras = {each["id"]: camera_from(each) for each in work.read("photographs")["cameras"]}
-
-    def direction(name: str) -> float:
-        crop = crops[name]
-        return cameras[crop["photo"]].ray((crop["left"] + crop["right"]) / 2, 0.5)[0]
-
-    again: dict[str, list[str]] = defaultdict(list)
-    for name in sorted(other):
-        again[name.split("-")[0]].append(name)
-    both = {}
-    for name, stored in one.items():
-        if name in other:
-            both[name] = other[name]
-            continue
-        size = crops[name]["pixels"]
-        reading = reading_from(stored, stored["model"], size)
-        if reading.what != "not a sign":
-            same_side = [
-                reading_from(other[each], other[each]["model"], size)
-                for each in again[name.split("-")[0]]
-                if abs(signs.turned(direction(each) - direction(name))) < math.pi / 2
-            ]
-            mended = signs.corrected(reading, same_side)
-            if mended is None:
-                continue
-            stored = asdict(mended)
-        both[name] = stored
-    return both
 
 
 def read_crops(
@@ -722,7 +548,7 @@ def read_crops(
             failed[str(message.stop_reason)] += 1
             return
         text = next(each.text for each in reversed(message.content) if each.type == "text")
-        stored[name] = json.loads(text) | {"model": model}
+        stored[name] = json.loads(text)
 
     # A batch that was sent and not collected, because the command was stopped, is picked up.
     waiting = work.root / f"{store}-batch.txt"
@@ -783,333 +609,438 @@ def read_crops(
         )
 
 
-def by_candidate(readings: Mapping[str, Any], crops: Mapping[str, Any]) -> dict[str, list[str]]:
-    """The names of the crops of each candidate that have a reading."""
-    found: dict[str, list[str]] = defaultdict(list)
-    for name in sorted(crops):
-        if name in readings:
-            found[name.split("-")[0]].append(name)
-    return found
-
-
-def largest_views(work: Work, candidates: Collection[str], most: int) -> list[str]:
-    """The crops of some candidates that a larger model should read: of each, those that were cut
-    from most pixels."""
-    crops = work.read("crops")
-    cameras = {each["id"]: each for each in work.read("photographs")["cameras"]}
-    of: dict[str, list[str]] = defaultdict(list)
-    for name in crops:
-        of[name.split("-")[0]].append(name)
-    found = []
-    for candidate in sorted(candidates):
-        names = sorted(of[candidate])
-        # The first two are the best from each side.
-        found += names[:2]
-        found += sorted(
-            names[2:],
-            key=lambda name: (
-                (crops[name]["left"] - crops[name]["right"])
-                * cameras[crops[name]["photo"]]["width"]
-            ),
-        )[: max(0, most - 2)]
-    return found
-
-
-def to_escalate(work: Work, store: str) -> dict[str, str]:
-    """The candidates that a larger model should read, and why."""
-    stored, crops = work.read(store), work.read("crops")
-    found = {}
-    for candidate, names in by_candidate(stored, crops).items():
-        readings = [
-            reading_from(stored[name], stored[name]["model"], crops[name]["pixels"])
-            for name in names
-        ]
-        why = signs.uncertain(readings, lambda number: number in DIAGRAMS)
-        if why:
-            found[candidate] = why
-    return found
-
-
 # The output
 
 
-@dataclass
-class Found:
-    """A sign, with every reading of it."""
+class Survey:
+    """Everything that was read of some roads, and what it was read from."""
 
-    first: str  # the name of a crop, to find it again during a run
-    readings: list[tuple[str, Reading]]  # crop, reading
-    place: tuple[float, float, float, int] | None = None
-
-
-WEIGHT = {"high": 3.0, "medium": 2.0, "low": 1.0}
-
-
-def best_face(readings: Sequence[tuple[str, Reading]], sizes: Mapping[str, float]) -> Reading:
-    """The reading to believe of several of one face: of the kind that most agree on, the one that
-    saw it largest and read most."""
-    votes: Counter[tuple[str, ...]] = Counter()
-    for name, each in readings:
-        better = 1.0 if each.model == SMALL else 3.0
-        votes[signs.key_of(each)] += (  # type: ignore[assignment]
-            better * WEIGHT[each.confidence] * (1 + min(sizes[name], 200) / 200)
-        )
-    top = votes.most_common(1)[0][0]
-    alike = [(name, each) for name, each in readings if signs.key_of(each) == top]
-    return max(
-        alike,
-        key=lambda pair: (
-            WEIGHT[pair[1].confidence],
-            pair[1].own and pair[1].model != SMALL,
-            sum(len(plate.text.replace("...", "")) for plate in pair[1].plates) > 0,
-            sizes[pair[0]],
-        ),
-    )[1]
-
-
-def bearing_of(name: str, reading: Reading, crops: Mapping[str, Any], camera: Camera) -> float:
-    """The direction of what was read, from where in the crop the model found it."""
-    crop = Crop(**crops[name])
-    across = crop.across((reading.left + reading.right) / 2)
-    return camera.ray(across, (crop.top + crop.bottom) / 2)[0]
-
-
-def apart_if_same(
-    one: Found,
-    other: Found,
-    bearings: Mapping[str, tuple[Camera, float]],
-    roads: Sequence[Road],
-) -> float | None:
-    """How far apart two places are, if they could be of one sign, and otherwise None.
-
-    A drive can be further out along the road than the others allow for, and then what it saw has a
-    place of its own. Across the road it is never far out. So two places some way apart are one sign
-    if they read alike, are on the same side of the road, and were not seen side by side.
-    """
-    if one.place is None or other.place is None:
-        return None
-    away = math.dist(one.place[:2], other.place[:2])
-    if away > SAME:
-        return None
-    alike = 0.0
-    for name, reading in one.readings:
-        camera, bearing = bearings[name]
-        for name2, reading2 in other.readings:
-            camera2, bearing2 = bearings[name2]
-            turn = abs(float(signs.turned(bearing - bearing2)))
-            if camera.id == camera2.id and turn > math.radians(1.5):
-                return None
-            if turn < math.pi / 2:
-                alike = max(alike, signs.likeness(reading, reading2, True))
-    if away < 2.0:
-        return away
-    if alike < 1.0 and not (alike >= 0.5 and away < 5.0):
-        return None
-    if away > 6.0:
-        drives = [
-            {bearings[name][0].sequence for name, _ in each.readings} for each in (one, other)
-        ]
-        if drives[0] & drives[1] and away > 10.0:
-            return None
-        middle = ((one.place[0] + other.place[0]) / 2, (one.place[1] + other.place[1]) / 2)
-        road = signs.nearest_road(roads, *middle)
-        if road is not None:
-            sides = [signs.offset(road[0].line, *each.place[:2])[1] for each in (one, other)]  # type: ignore[index]
-            if min(sides) < 0 < max(sides):
-                return None
-    return away
-
-
-def explains(
-    each: Found, view: Sighting, reading: Reading, bearings: Mapping[str, tuple[Camera, float]]
-) -> bool:
-    """Whether a sign that has a place is what a lone sighting saw."""
-    if each.place is None:
-        return False
-    east, north = each.place[0] - view.east, each.place[1] - view.north
-    away = math.hypot(east, north)
-    off = abs(signs.turned(math.atan2(east, north) - view.bearing))
-    return off < math.hypot(math.radians(3), 5 / max(away, 5)) and any(
-        signs.likeness(reading, other, abs(signs.turned(bearings[name][1] - view.bearing)) < 1.5)
-        >= 0.5
-        for name, other in each.readings
-    )
-
-
-def settle_all(
-    found: Sequence[Found],
-    bearings: Mapping[str, tuple[Camera, float]],
-    off: Mapping[tuple[str, int, int], float],
-    misplaced: float = 1.0,
-) -> signs.Settled:
-    """Give every sign its place."""
-    rows = [(i, *bearings[name]) for i, each in enumerate(found) for name, _ in each.readings]
-    settled = signs.settle(rows, misplaced=misplaced, off=off)
-    for index, each in enumerate(found):
-        each.place = settled.places.get(index)
-    return settled
-
-
-def place_signs(
-    work: Work, store: str, roads: Sequence[Road], lines: Sequence[shapely.LineString]
-) -> dict[str, Any]:
-    """Everything that was read, put in its place, as GeoJSON."""
-    stored, crops = work.read(store), work.read("crops")
-    cameras = {each["id"]: camera_from(each) for each in work.read("photographs")["cameras"]}
-    off = {(name, x, y): metres for name, x, y, metres in work.read("drives")}
-    sizes: dict[str, float] = {}
-    bearings: dict[str, tuple[Camera, float]] = {}
-    readings: dict[str, Reading] = {}
-    seen: list[Sighting] = []
-    by_photo: dict[str, list[str]] = defaultdict(list)
-    order = {"high": 0, "medium": 1, "low": 2}
-    for name in sorted(stored, key=lambda each: (order[stored[each]["confidence"]], each)):
-        crop = Crop(**crops[name])
-        reading = reading_from(stored[name], stored[name]["model"], crop.pixels)
-        if reading.what == "not a sign":
-            continue
-        camera = cameras[crop.photo]
-        bearing = bearing_of(name, reading, crops, camera)
-        # Two candidates can share a crop's sign: one reading of it in one photograph is enough.
-        if any(
-            abs(signs.turned(bearing - bearings[each][1])) < 0.012 for each in by_photo[crop.photo]
-        ):
-            continue
-        by_photo[crop.photo].append(name)
-        readings[name], bearings[name] = reading, (camera, bearing)
-        share = (reading.right - reading.left) / crop.pixels * (crop.right - crop.left)
-        sizes[name] = share * camera.width
-        middle, tall = (crop.top + crop.bottom) / 2, (crop.bottom - crop.top) * camera.height
-        seen.append(
-            Sighting(
+    def __init__(self, work: Work, readings: Mapping[str, Any]) -> None:
+        self.crops = {name: Crop(**each) for name, each in work.read("crops").items()}
+        self.cameras = {
+            each["id"]: camera_from(each) for each in work.read("photographs")["cameras"]
+        }
+        self.drives: Mapping[str, float] = work.read("drives")
+        self.readings: dict[str, Reading] = {}
+        self.bearings: dict[str, tuple[Camera, float]] = {}
+        # How many pixels wide each sign was in its photograph.
+        self.sizes: dict[str, float] = {}
+        self.seen: dict[str, Sighting] = {}
+        by_photo: dict[str, list[str]] = defaultdict(list)
+        order = {"yes": 0, "partly": 1, "no": 2}
+        read = {
+            name: signs_reading.reading_from(answer, self.crops[name].pixels)
+            for name, answer in readings.items()
+        }
+        for name in sorted(read, key=lambda each: (order[read[each].clear], each)):
+            crop, reading = self.crops[name], read[name]
+            if not reading.is_sign:
+                continue
+            camera = self.cameras[crop.photo]
+            across = crop.across((reading.left + reading.right) / 2)
+            bearing, _ = camera.ray(across, (crop.top + crop.bottom) / 2)
+            # Two candidates can share a sign: one reading of it in one photograph is enough.
+            if any(
+                abs(signs.turned(bearing - self.bearings[each][1])) < 0.012
+                for each in by_photo[crop.photo]
+            ):
+                continue
+            by_photo[crop.photo].append(name)
+            self.readings[name], self.bearings[name] = reading, (camera, bearing)
+            share = (reading.right - reading.left) / crop.pixels * (crop.right - crop.left)
+            self.sizes[name] = share * camera.width
+            self.seen[name] = Sighting(
                 crop.photo,
                 camera.sequence,
                 camera.east,
                 camera.north,
                 bearing,
-                camera.ray((crop.left + crop.right) / 2, middle)[1],
-                tall / resolution(camera),
+                camera.ray((crop.left + crop.right) / 2, (crop.top + crop.bottom) / 2)[1],
+                (crop.bottom - crop.top) * camera.height / resolution(camera),
                 (crop.left, crop.top, crop.right, crop.bottom),
                 name,
             )
+
+    def tracks(self, drive: str) -> tuple[list[list[str]], list[str]]:
+        """What one drive saw, as the crops that were cut of each thing and turned out to be signs,
+        and those of which only one did."""
+        of: dict[str, list[str]] = defaultdict(list)
+        for name, seen in self.seen.items():
+            if seen.sequence == drive:
+                of[name.split("-")[0]].append(name)
+        found = [sorted(names) for _, names in sorted(of.items())]
+        return [each for each in found if len(each) > 1], [n[0] for n in found if len(n) == 1]
+
+    def likeness(self, one: Sequence[str], other: Sequence[str]) -> float:
+        """How well two lots of readings of one side go together."""
+        fits = [
+            signs_reading.likeness(self.readings[a], self.readings[b], True)
+            for a in one
+            for b in other
+        ]
+        # One stray reading does not part two that go together, nor join two that do not.
+        ranked = sorted(fits, reverse=True)
+        return (
+            ranked[min(len(ranked) - 1, len(ranked) // 4)] if sum(fits) / len(fits) >= 0.25 else 0.0
         )
 
-    def alike(one: int, others: Any) -> Any:  # noqa: ANN401
-        here = seen[one]
-        return np.array(
-            [
-                signs.likeness(
-                    readings[here.name],
-                    readings[seen[each].name],
-                    abs(signs.turned(here.bearing - seen[each].bearing)) < math.pi / 2,
+    def beside(self, one: Sequence[str], other: Sequence[str]) -> bool:
+        """Whether two things were seen side by side in one photograph, so that they are two."""
+        return any(
+            self.crops[a].photo == self.crops[b].photo
+            and abs(signs.turned(self.bearings[a][1] - self.bearings[b][1])) > 0.026
+            for a in one
+            for b in other
+        )
+
+    def apart(self, one: signs.Track, other: signs.Track) -> bool:
+        """Whether two tracks of one drive are of two signs."""
+        length, width = signs.gap(one, other)
+        near = width < 2.5 and length < 4 + min(signs.LOOSE, one.error + other.error)
+        return (
+            not near
+            or self.likeness(one.names, other.names) < 1
+            or self.beside(one.names, other.names)
+        )
+
+    def view(self, name: str) -> View:
+        camera, _ = self.bearings[name]
+        return View(name, self.readings[name], camera.sequence, self.sizes[name])
+
+
+@dataclass
+class Face:
+    """One side of one sign, as every drive that saw it read it."""
+
+    names: list[str]
+    drives: list[str]
+    place: tuple[float, float, float, int] = (0.0, 0.0, math.inf, 0)
+
+
+def track_of(
+    survey: Survey, drive: str, names: Sequence[str], roads: Sequence[Road], settled: signs.Settled
+) -> signs.Track | None:
+    """Where one drive alone puts something, with the drive moved by what it is known to be out."""
+    at = [settled.mended(survey.bearings[name][0]) for name in names]
+    bearing = np.array([survey.bearings[name][1] for name in names])
+    east, north = np.array([each.east for each in at]), np.array([each.north for each in at])
+    x, y, _, spread = signs.cross(east, north, bearing, misplaced=WITHIN_DRIVE)
+    looked = math.atan2(np.sin(bearing).mean(), np.cos(bearing).mean())
+    if min(np.hypot(x - east, y - north)) > signs.REACH:
+        return None
+    found = signs.nearest_road(roads, x, y, looked)
+    way = looked
+    if found is not None:
+        line = found[0].line
+        _, _, ux, uy = signs.along(line, line.project(shapely.Point(x, y)))
+        way = math.atan2(ux, uy)
+    return signs.Track(drive, x, y, looked, way, tuple(names), min(spread, 50.0))
+
+
+def track_at(survey: Survey, face: Face, roads: Sequence[Road]) -> signs.Track:
+    """A face as a track, where it was found to be."""
+    x, y = face.place[:2]
+    bearing = np.array([survey.bearings[name][1] for name in face.names])
+    looked = math.atan2(np.sin(bearing).mean(), np.cos(bearing).mean())
+    way = looked
+    found = signs.nearest_road(roads, x, y, looked)
+    if found is not None:
+        line = found[0].line
+        _, _, ux, uy = signs.along(line, line.project(shapely.Point(x, y)))
+        way = math.atan2(ux, uy)
+    return signs.Track("", x, y, looked, way, tuple(face.names))
+
+
+def join_tracks(survey: Survey, same: Sequence[signs.Track]) -> list[signs.Track]:
+    """Tracks of one drive, with those put together that are of one sign: in one place, or alike
+    and almost in one, and never seen side by side."""
+    left = list(same)
+    joined = []
+    while left:
+        one = left.pop(0)
+        for other in list(left):
+            if not signs.same_way(one, other):
+                continue
+            length, width = signs.gap(one, other)
+            room = 4 + min(signs.LOOSE, one.error + other.error)
+            fit = survey.likeness(one.names, other.names)
+            if width > 2.5 or length > (room if fit >= 1 else 0.5 * room):
+                continue
+            if not survey.beside(one.names, other.names):
+                one = replace(
+                    min(one, other, key=lambda each: each.error), names=one.names + other.names
                 )
-                for each in others
-            ]
+                left.remove(other)
+        joined.append(one)
+    return joined
+
+
+def find_faces(
+    survey: Survey, roads: Sequence[Road]
+) -> tuple[list[Face], list[str], dict[str, tuple[Camera, float]]]:
+    """Every side of every sign, by matching what the drives saw: with the readings that no sign
+    explains, and the cameras where they turned out to be."""
+    tracks, alone = {}, []
+    for drive in survey.drives:
+        tracks[drive], lone = survey.tracks(drive)
+        alone += lone
+    faces: list[Face] = []
+    settled = signs.Settled({}, {})
+    for reach in REACHES:
+        placed: list[signs.Track] = []
+        for drive, own in tracks.items():
+            here = [track_of(survey, drive, names, roads, settled) for names in own]
+            placed += join_tracks(survey, [each for each in here if each is not None])
+        clusters = signs.link(
+            placed, lambda a, b: survey.likeness(a.names, b.names), reach, survey.apart
         )
-
-    # Drives disagree by several metres at first. Each time round they are brought together by the
-    # signs that they share, and then less misplacement is allowed for.
-    found: list[Found] = []
-    alone: list[Sighting] = []
-    for misplaced in (6.0, 4.0, 2.5, 1.5):
-        groups, alone = signs.group(seen, alike, misplaced)
-        found = [
-            Found(
-                each.sightings[0].name,
-                [(view.name, readings[view.name]) for view in each.sightings],
+        faces = [
+            Face(
+                [name for each in cluster for name in placed[each].names],
+                sorted({placed[each].drive for each in cluster}),
             )
-            for each in groups
+            for cluster in clusters
         ]
-        settled = settle_all(found, bearings, off, misplaced)
-        for name, (camera, bearing) in bearings.items():
-            bearings[name] = settled.mended(camera), bearing
-        seen = [
-            replace(view, east=bearings[view.name][0].east, north=bearings[view.name][0].north)
-            for view in seen
-        ]
-    settle_all(found, bearings, off)
-    while True:
-        pairs = [
-            (away, i, j)
-            for i in range(len(found))
-            for j in range(i + 1, len(found))
-            if (away := apart_if_same(found[i], found[j], bearings, roads)) is not None
-        ]
-        if not pairs:
-            break
-        # The nearest first, and no sign twice before the places are found again.
-        used: set[int] = set()
-        for _, i, j in sorted(pairs):
-            if not {i, j} & used:
-                used |= {i, j}
-                found[i].readings += found[j].readings
-                found[j].readings = []
-        found = [each for each in found if each.readings]
-        settle_all(found, bearings, off)
-    settle_all(found, bearings, off)
-    # What only one photograph shows has no place. It is kept if it was read without doubt, and if
-    # no sign that has a place is that way.
-    for view in alone:
-        reading = readings[view.name]
-        if reading.confidence == "high" and not any(
-            explains(each, view, reading, bearings) for each in found
-        ):
-            found.append(Found(view.name, [(view.name, reading)]))
+        if not faces:
+            return [], alone, survey.bearings
+        settled = settle_posts(survey, faces, roads)
+    faces = gather(survey, faces, roads)
+    settled = settle_posts(survey, faces, roads)
+    mended = {name: (settled.mended(c), bearing) for name, (c, bearing) in survey.bearings.items()}
+    unexplained = [
+        name
+        for name in alone
+        if not any(explains(face, survey.sizes, name, mended) for face in faces)
+    ]
+    return faces, unexplained, mended
 
+
+def main_sign(survey: Survey, face: Face) -> str:
+    """What most of the readings of a face have first, if they say what it is."""
+    found = Counter(
+        plate.sign
+        for name in face.names
+        for plate in survey.readings[name].plates[:1]
+        if plate.sign not in signs_reading.VAGUE
+    )
+    return found.most_common(1)[0][0] if found else ""
+
+
+def posts_of(survey: Survey, faces: Sequence[Face], roads: Sequence[Road]) -> list[list[int]]:
+    """Which faces are on one post."""
+    mains = [main_sign(survey, face) for face in faces]
+    backs = [
+        2 * sum(survey.readings[name].side == "back" for name in face.names) > len(face.names)
+        for face in faces
+    ]
+    tracks = [track_at(survey, face, roads) for face in faces]
+
+    def twins(one: int, other: int) -> bool:
+        return bool(mains[one]) and mains[one] == mains[other] and not (backs[one] or backs[other])
+
+    return signs.posts(tracks, backs, twins)
+
+
+def settle_posts(survey: Survey, faces: Sequence[Face], roads: Sequence[Road]) -> signs.Settled:
+    """Give every face its place, with the two sides of a post in one. That is what ties the drives
+    of one direction to those of the other."""
+    found = signs.settle(
+        [(i, *survey.bearings[n]) for i, each in enumerate(faces) for n in each.names]
+    )
+    for index, face in enumerate(faces):
+        face.place = found.places.get(index, face.place)
+    joined = posts_of(survey, faces, roads)
+    found = signs.settle(
+        [
+            (number, *survey.bearings[name])
+            for number, post in enumerate(joined)
+            for each in post
+            for name in faces[each].names
+        ]
+    )
+    for number, post in enumerate(joined):
+        for each in post:
+            faces[each].place = found.places.get(number, faces[each].place)
+    return found
+
+
+def gather(survey: Survey, faces: Sequence[Face], roads: Sequence[Road]) -> list[Face]:
+    """Faces with those joined that are of one sign, and that two lots of drives put in two places:
+    of one kind, the same way round, on the same side of the road, and not seen apart."""
+    left = sorted(faces, key=lambda each: -len(each.drives))
+    at = {id(face): track_at(survey, face, roads) for face in left}
+    kept: list[Face] = []
+    for face in left:
+        own = at[id(face)]
+        best = None
+        for other in kept:
+            there = at[id(other)]
+            length, width = signs.gap(there, own)
+            if not signs.same_way(there, own) or length > FAR or width > signs.ACROSS:
+                continue
+            if survey.beside(other.names, face.names):
+                continue
+            both = set(face.drives) & set(other.drives)
+            # A drive that has a track in each saw two signs, unless they are almost in one place.
+            if both and length > 5:
+                continue
+            fit = survey.likeness(other.names, face.names)
+            if fit < 1 and not (fit >= 0.35 and length < 5 and len(face.drives) == 1):
+                continue
+            if best is None or length < best[0]:
+                best = (length, other)
+        if best is None:
+            kept.append(face)
+            continue
+        other = best[1]
+        # Where more drives put it is where it stays.
+        other.names = other.names + face.names
+        other.drives = sorted({*other.drives, *face.drives})
+    return kept
+
+
+def explains(
+    face: Face,
+    sizes: Mapping[str, float],
+    name: str,
+    bearings: Mapping[str, tuple[Camera, float]],
+) -> bool:
+    """Whether a lone reading is a bad one of a sign that has a place: in its direction, and not
+    much smaller or larger than that sign would be from there."""
+    camera, bearing = bearings[name]
+    east, north = face.place[0] - camera.east, face.place[1] - camera.north
+    away = max(math.hypot(east, north), 1.0)
+    if away > signs.REACH:
+        return False
+    off = abs(signs.turned(math.atan2(east, north) - bearing))
+    if off > math.hypot(math.radians(3), 5 / max(away, 5)):
+        return False
+    wide = [
+        sizes[each]
+        / resolution(bearings[each][0])
+        * math.hypot(
+            face.place[0] - bearings[each][0].east, face.place[1] - bearings[each][0].north
+        )
+        for each in face.names
+    ]
+    return 0.3 < sizes[name] / resolution(camera) * away / max(float(np.median(wide)), 0.05) < 3
+
+
+def passed(survey: Survey, face: Face) -> int:
+    """How many of the drives that were used went by looking at a face, whether or not they saw it:
+    with at least three photographs that have it ahead, within 40 m."""
+    looked = [survey.bearings[name][1] for name in face.names]
+    toward = math.atan2(
+        sum(map(math.sin, looked)) / len(looked), sum(map(math.cos, looked)) / len(looked)
+    )
+    counts: Counter[str] = Counter()
+    for camera in survey.cameras.values():
+        if camera.sequence not in survey.drives:
+            continue
+        east, north = face.place[0] - camera.east, face.place[1] - camera.north
+        if 5 < math.hypot(east, north) < 40:
+            bearing = math.atan2(east, north)
+            ahead = abs(signs.turned(bearing - camera.ray(0.5, 0.5)[0])) < math.radians(40)
+            if ahead and abs(signs.turned(bearing - toward)) < math.pi / 2:
+                counts[camera.sequence] += 1
+    return sum(count >= 3 for count in counts.values())
+
+
+def place_signs(
+    work: Work,
+    store: str,
+    ground: signs_verge.Ground,
+    lines: Sequence[shapely.LineString],
+    known: Collection[str] = (),
+) -> dict[str, Any]:
+    """Everything that was read, as one record for each post, in its place, as GeoJSON."""
+    survey = Survey(work, work.read(store))
+    roads = ground.roads
+    faces, alone, bearings = find_faces(survey, roads)
+    agreed = [signs_reading.agree([survey.view(n) for n in f.names], known) for f in faces]
     area = shapely.union_all(list(lines))
     features: list[dict[str, Any]] = []
-    for each in found:
-        photos = [crops[name]["photo"] for name, _ in each.readings]
-        taken = [cameras[photo].captured for photo in photos]
-        record: dict[str, Any] = {
-            "faces": [],
+
+    def side(names: Sequence[str], found: Agreed, at: tuple[float, float] | None) -> Any:  # noqa: ANN401
+        facing = None
+        if at is not None:
+            toward = [
+                math.atan2(bearings[n][0].east - at[0], bearings[n][0].north - at[1]) for n in names
+            ]
+            mean = math.atan2(sum(map(math.sin, toward)), sum(map(math.cos, toward)))
+            facing = signs.faces(mean, roads, at[0], at[1])
+        return {
+            "what": Reading(found.side, tuple(found.plates), 0, 0).what,
+            "seen": found.side,
+            "facing": facing,
+            "plates": [
+                {"diagram": plate.diagram, **asdict(plate), "drives": drives, "views": views}
+                for plate, (drives, views) in zip(found.plates, found.support, strict=True)
+            ],
+            "doubts": found.doubts,
+            "views": len(names),
+        }
+
+    def evidence(names: Sequence[str]) -> dict[str, Any]:
+        taken = {
+            (self_camera.captured, self_camera.id)
+            for self_camera in (bearings[name][0] for name in names)
+        }
+        return {
             "photographs": [
                 {"id": photo, "date": datetime.fromtimestamp(when / 1000, UTC).date().isoformat()}
-                for when, photo in sorted(set(zip(taken, photos, strict=True)), reverse=True)
+                for when, photo in sorted(taken, reverse=True)
             ],
-            "read_by": sorted({reading.model for _, reading in each.readings}),
+            "crops": sorted(names),
         }
-        at = each.place
-        for side in split_faces(each, crops, cameras):
-            fronts = [pair for pair in side if pair[1].side == "front"] or side
-            chosen = best_face(fronts, sizes)
-            facing = None
-            if at is not None:
-                sums = [0.0, 0.0]
-                for name, _ in fronts:
-                    camera = bearings[name][0]
-                    turn = math.atan2(camera.east - at[0], camera.north - at[1])
-                    sums[0] += math.sin(turn)
-                    sums[1] += math.cos(turn)
-                toward = math.atan2(*sums)
-                facing = signs.faces(toward, roads, at[0], at[1])
-            record["faces"].append(
-                {
-                    "what": chosen.what,
-                    "seen": chosen.side,
-                    "facing": facing,
-                    "plates": [asdict(plate) for plate in chosen.plates],
-                    "reading": chosen.confidence,
-                    "views": len(side),
-                }
-            )
-        record["faces"].sort(key=lambda face: face["seen"] != "front")
-        if not any(face["seen"] == "front" for face in record["faces"]):
-            record["faces"] = record["faces"][:1]
+
+    for post in posts_of(survey, faces, roads):
+        places = [faces[i].place for i in post]
+        weights = [1 / max(place[2], 0.1) ** 2 for place in places]
+        east = sum(w * place[0] for w, place in zip(weights, places, strict=True)) / sum(weights)
+        north = sum(w * place[1] for w, place in zip(weights, places, strict=True)) / sum(weights)
+        names = [name for i in post for name in faces[i].names]
+        island = any(plate.diagram == "610" for i in post for plate in agreed[i].plates)
+        stand = ground.stand(east, north, island)
+        if area.distance(shapely.Point(stand.east, stand.north)) > BESIDE:
+            continue
+        at = (stand.east, stand.north)
+        drives = {drive for i in post for drive in faces[i].drives}
+        went_by = max(passed(survey, faces[i]) for i in post)
+        error = round(max(min(place[2] for place in places), stand.moved + 1.5), 1)
+        record = {
+            "faces": sorted(
+                (side(faces[i].names, agreed[i], at) for i in post),
+                key=lambda face: (face["seen"] != "front", face["facing"]),
+            ),
+            **evidence(names),
+            "drives": len(drives),
+            "drives_past": went_by,
+            "error": error,
+            "moved": round(stand.moved, 1),
+            "moved_from": stand.was_in,
+            "edge_measured": stand.measured,
+        }
+        record["doubts"] = doubts(record, stand.free)
+        record["status"] = status(record)
+        record["confidence"] = "inferred" if record["doubts"] else "mapped"
         geometry = None
-        if at is not None and at[2] < 20:
-            island = any(
-                plate["diagram"] == "610" for face in record["faces"] for plate in face["plates"]
-            )
-            x, y, moved = signs.verge(roads, at[0], at[1], island)
-            if area.distance(shapely.Point(x, y)) > BESIDE:
-                continue
-            geometry = {"type": "Point", "coordinates": [round(x, 1), round(y, 1)]}
-            record["error"] = round(max(at[2], moved + 1.5), 1)
-            record["moved_to_verge"] = round(moved, 1)
-        record["confidence"] = confidence(record)
-        record["crop"] = each.first
+        if error <= LOST:
+            geometry = {"type": "Point", "coordinates": [round(at[0], 1), round(at[1], 1)]}
         features.append({"type": "Feature", "geometry": geometry, "properties": record})
+    for name in alone:
+        reading = survey.readings[name]
+        if reading.clear != "yes" or reading.side != "front":
+            continue
+        record = {
+            "faces": [side([name], signs_reading.agree([survey.view(name)], known), None)],
+            **evidence([name]),
+            "drives": 1,
+            "doubts": ["no place: seen in one photograph only"],
+            "status": "aside",
+            "confidence": "inferred",
+        }
+        features.append({"type": "Feature", "geometry": None, "properties": record})
     features.sort(key=lambda each: (each["geometry"] is None, str(each["geometry"])))
     for number, feature in enumerate(features, 1):
         feature["properties"] = {"id": f"R{number:03d}", **feature["properties"]}
@@ -1120,24 +1051,43 @@ def place_signs(
     }
 
 
-def split_faces(
-    each: Found, crops: Mapping[str, Any], cameras: Mapping[str, Camera]
-) -> list[list[tuple[str, Reading]]]:
-    """Its readings, by which of its two sides the photograph was taken from."""
-    first = None
-    sides: tuple[list[tuple[str, Reading]], list[tuple[str, Reading]]] = ([], [])
-    for name, reading in each.readings:
-        crop = Crop(**crops[name])
-        bearing = cameras[crop.photo].ray((crop.left + crop.right) / 2, 0.5)[0]
-        first = bearing if first is None else first
-        sides[abs(float(signs.turned(bearing - first))) > math.pi / 2].append((name, reading))
-    return [side for side in sides if side]
+def doubts(record: Mapping[str, Any], free: bool) -> list[str]:
+    """What is not settled about a sign. One with none is `mapped`, in the project's terms."""
+    found = [each for face in record["faces"] for each in face["doubts"]]
+    if not any(face["seen"] == "front" for face in record["faces"]):
+        found.append("its front was not seen")
+    if record["drives"] == 1:
+        found.append(
+            "only one of the drives past it saw it"
+            if record["drives_past"] > 2
+            else "seen by one drive, so its place is not checked"
+        )
+    if record["error"] > 6:
+        found.append("its place is uncertain")
+    if record["moved"] > 3:
+        found.append(f"moved out of {record['moved_from']}")
+    if not free:
+        found.append("there is nowhere near for it to stand")
+    return found
 
 
-def confidence(record: Mapping[str, Any]) -> str:
-    """In the project's terms. `mapped` is a sign whose face was read without doubt, in two
-    photographs or more, and that is placed to within 6 m. Anything less is `inferred`."""
-    front = [face for face in record["faces"] if face["seen"] == "front"]
-    sure = any(face["reading"] == "high" for face in front)
-    placed = record.get("error", math.inf) <= 6.0
-    return "mapped" if sure and placed and len(record["photographs"]) > 1 else "inferred"
+def named(face: Mapping[str, Any]) -> bool:
+    """Whether anything was read on the front of a face."""
+    return face["seen"] == "front" and any(
+        plate["sign"] not in signs_reading.VAGUE for plate in face["plates"]
+    )
+
+
+def status(record: Mapping[str, Any]) -> str:
+    """What to do with a sign: `accepted` if it needs no one, `check` if someone should look,
+    and `aside` if there is too little to ask anyone about.
+
+    What one drive saw, when others went by it with their cameras that way, is usually a mistake
+    or a poor view of a sign that has its own record.
+    """
+    alone = record["drives"] == 1 and record["drives_past"] > 2
+    if record["error"] > LOST or alone or not any(map(named, record["faces"])):
+        return "aside"
+    read = [each for face in record["faces"] if named(face) for each in face["doubts"]]
+    settled = not read and record["drives"] > 1 and record["error"] <= SURE
+    return "accepted" if settled else "check"

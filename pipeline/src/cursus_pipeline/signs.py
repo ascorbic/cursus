@@ -12,7 +12,6 @@ comes only from where our own reading of a crop found the sign.
 import heapq
 import itertools
 import math
-import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -36,15 +35,10 @@ TRIED = 120
 # How wrong a bearing is taken to be: the reading and the heading, then the camera's place.
 ANGLE_ERROR = math.radians(1.2)
 PLACE_ERROR = 1.5
-# The least room between the edge of the tarmac and a post.
-VERGE = 0.6
 # No position is claimed to be better than this. On the 3.5 km that was also surveyed by eye, half
 # of the signs came out within 4.3 m of where that survey put them.
 LEAST_ERROR = 4.5
 
-
-# How far out a drive is taken to be, in metres, if nothing shows it.
-UNKNOWN = 1.5
 # A drive's errors are about the same for this far, in metres.
 STRETCH = 150.0
 
@@ -157,6 +151,8 @@ class Camera:
     convergence: float = 0.0
     # The bearing that the car was going in, where it is known to be on a road.
     travel: float | None = None
+    # How far its recorded position was from where it must have been in its lane.
+    astray: float | None = None
 
     def ray(self, across: float, down: float) -> tuple[float, float]:
         """The grid bearing, clockwise from north, and the elevation of a point of the picture."""
@@ -235,7 +231,8 @@ def in_lane(cameras: Sequence[Camera], roads: Sequence[Road]) -> list[Camera]:
             side = -min(LANE, road.width / 4) * math.copysign(1.0, forward)
             x, y = beside(road.line, distance, side)
             way = math.atan2(ux, uy) if forward > 0 else math.atan2(-ux, -uy)
-            moved.append(replace(camera, east=x, north=y, travel=way))
+            off = math.dist((x, y), (camera.east, camera.north))
+            moved.append(replace(camera, east=x, north=y, travel=way, astray=off))
     return moved
 
 
@@ -412,105 +409,230 @@ def group(
     return groups, alone
 
 
-def merged(groups: Sequence[Group], within: float) -> list[Group]:
-    """Groups with those that are closer than this to a larger one put into it."""
-    kept: list[Group] = []
-    for each in sorted(groups, key=lambda found: -len(found.sightings)):
-        near = [
-            one
-            for one in kept
-            if math.dist((one.east, one.north), (each.east, each.north)) < within
-        ]
-        if near:
-            nearest = min(
-                near, key=lambda one: math.dist((one.east, one.north), (each.east, each.north))
+# Drives, and what each of them saw
+
+
+CELL = 100.0
+# How many drives are wanted that look each way along each `CELL` metres of road, and what the
+# first, the second and so on are worth.
+WANTED = (1.0, 0.8, 0.7, 0.6, 0.5, 0.4)
+
+
+def choose_drives(
+    cameras: Sequence[Camera], lines: Sequence[shapely.LineString], newest: int | None = None
+) -> dict[str, float]:
+    """A few good drives that between them look both ways along every road, and how good each is.
+
+    Many drives that disagree by some metres are worse than a few: what each sees has to be matched
+    with what the others do, and how far out a drive is can only be found if it saw many signs. Good
+    is recent, steady on the road before it was put in its lane, with a lens that is likely, and
+    with a picture that is large.
+    """
+    drives: dict[str, list[Camera]] = defaultdict(list)
+    for camera in cameras:
+        if camera.travel is not None:
+            drives[camera.sequence].append(camera)
+    newest = newest or max((camera.captured for camera in cameras), default=0)
+    good: dict[str, float] = {}
+    shows: dict[str, dict[tuple[int, int, bool], float]] = {}
+    for name, drive in drives.items():
+        years = (newest - float(np.median([each.captured for each in drive]))) / 3.156e10
+        astray = float(np.median([each.astray or 0.0 for each in drive]))
+        lens = 1.0 if all(c.lens is None or 0.35 < c.lens[0] < 1.3 for c in drive) else 0.3
+        width = min(1.0, drive[0].width / 1900)
+        good[name] = 0.6**years / (1 + (astray / 4) ** 2) * lens * math.sqrt(width)
+        cells: dict[tuple[int, int, bool], int] = defaultdict(int)
+        for camera in drive:
+            at = shapely.Point(camera.east, camera.north)
+            number = min(range(len(lines)), key=lambda each: lines[each].distance(at))
+            if lines[number].distance(at) > 10:
+                continue
+            distance = lines[number].project(at)
+            _, _, ux, uy = along(lines[number], distance)
+            axis = camera.ray(0.5, 0.5)[0]
+            ahead = ux * math.sin(axis) + uy * math.cos(axis)
+            if abs(ahead) > 0.5 or camera.lens is None:
+                cells[number, int(distance // CELL), ahead > 0] += 1
+            if camera.lens is None:
+                cells[number, int(distance // CELL), ahead <= 0] += 1
+        # A photograph every 25 m or so shows all there is.
+        shows[name] = {cell: min(1.0, count / 4) for cell, count in cells.items()}
+    chosen: dict[str, float] = {}
+    have: dict[tuple[int, int, bool], float] = defaultdict(float)
+    while True:
+
+        def adds(name: str) -> float:
+            return good[name] * sum(
+                share * (WANTED[int(have[cell])] if have[cell] < len(WANTED) - 0.3 else 0.0)
+                for cell, share in shows[name].items()
             )
-            nearest.sightings += each.sightings
-        else:
-            kept.append(Group(each.east, each.north, list(each.sightings)))
-    return kept
+
+        left = [name for name in shows if name not in chosen]
+        best = max(left, key=lambda name: (adds(name), name), default=None)
+        if best is None or adds(best) < 0.5:
+            return chosen
+        chosen[best] = good[best]
+        for cell, share in shows[best].items():
+            have[cell] += share
 
 
-def facing(cameras: Sequence[Camera], reach: float = 40.0) -> Callable[[float, float], int]:
-    """A count of the photographs that should show something at a place: near it, and with it in
-    the middle 70 degrees of the picture. Only some of them will, as hedges and cars are in the way,
-    but something that hardly any shows is usually a mistake of the detector."""
-    east = np.array([each.east for each in cameras])
-    north = np.array([each.north for each in cameras])
-    axis = np.array([each.ray(0.5, 0.5)[0] for each in cameras])
-    everywhere = np.array([each.lens is None for each in cameras])
-
-    def count(x: float, y: float) -> int:
-        dx, dy = x - east, y - north
-        ahead = np.abs(turned(np.arctan2(dx, dy) - axis)) < math.radians(35)
-        return int(np.count_nonzero((np.hypot(dx, dy) < reach) & (ahead | everywhere)))
-
-    return count
-
-
-def disagreement(groups: Sequence[Group]) -> dict[tuple[str, int, int], float]:
-    """By how many metres each part of each drive disagrees with the others about where things are.
-
-    Some drives have a wrong lens, or positions that wander. It is better to look at a sign in
-    photographs from the good ones, and at many signs from the same ones, as then `settle` has more
-    to go on.
-    """
-    misses: dict[tuple[str, int, int], list[float]] = defaultdict(list)
-    for each in groups:
-        if len({view.sequence for view in each.sightings}) < 3:
-            continue
-        east = np.array([view.east for view in each.sightings])
-        north = np.array([view.north for view in each.sightings])
-        bearing = np.array([view.bearing for view in each.sightings])
-        x, y, error, _ = cross(east, north, bearing)
-        away = np.hypot(x - east, y - north)
-        for view, miss in zip(each.sightings, np.abs(error) * away, strict=True):
-            misses[part_of(view)].append(float(miss))
-    return {part: float(np.median(each)) for part, each in misses.items() if len(each) > 2}
-
-
-def choose_views(
-    found: Group,
-    resolution: Mapping[str, float],
-    most: int = 6,
-    off: Mapping[tuple[str, int, int], float] | None = None,
-) -> list[Sighting]:
-    """The few sightings of a group to look at, with those to read first.
-
-    The one with most pixels on the sign from each side that it is seen from, as the two sides of
-    a sign say different things, and then others that are large, from drives that can be trusted,
-    and from another direction, so that their bearings cross well. `resolution` is each
-    photograph's pixels to the radian.
-    """
+def choose_views(track: Group, resolution: Mapping[str, float], most: int = 4) -> list[Sighting]:
+    """The few sightings of one drive's track to look at: the largest, and then others that are
+    large and from another direction, so that their bearings cross well. `resolution` is each
+    photograph's pixels to the radian."""
 
     def pixels(view: Sighting) -> float:
         return view.size * resolution[view.photo]
 
-    def apart(one: Sighting, other: Sighting) -> float:
-        return abs(float(turned(one.bearing - other.bearing)))
-
     largest: dict[str, Sighting] = {}
-    for view in found.sightings:
+    for view in track.sightings:
         if view.photo not in largest or pixels(view) > pixels(largest[view.photo]):
             largest[view.photo] = view
     rest = sorted(largest.values(), key=lambda view: (-pixels(view), view.photo))
     chosen = [rest.pop(0)]
-    behind = [view for view in rest if apart(view, chosen[0]) > math.pi / 2]
-    if behind and pixels(behind[0]) > 0.25 * pixels(chosen[0]):
-        chosen.append(behind[0])
-        rest.remove(behind[0])
     while rest and len(chosen) < most:
 
         def worth(view: Sighting) -> float:
-            turn = min(min(apart(view, each), math.pi - apart(view, each)) for each in chosen)
-            good = 1 / (1 + (off or {}).get(part_of(view), UNKNOWN) ** 2)
+            turn = min(abs(float(turned(view.bearing - each.bearing))) for each in chosen)
             # Beyond about 60 pixels a larger picture of it says little more.
             clear = math.sqrt(min(pixels(view), 60.0))
-            return clear * (0.1 + min(abs(turn), math.radians(25))) * good
+            return clear * (0.05 + min(turn, math.radians(20)))
 
         chosen.append(max(rest, key=worth))
         rest.remove(chosen[-1])
     return chosen
+
+
+@dataclass(frozen=True)
+class Track:
+    """One thing that one drive saw, from one side, and where that drive alone would put it."""
+
+    drive: str
+    east: float
+    north: float
+    # The bearing that the camera looked in, on average.
+    looked: float
+    # The direction of the road there.
+    road: float
+    names: tuple[str, ...]
+    # How far out it can be, in metres, going by how well its bearings cross.
+    error: float = 0.0
+
+
+def gap(one: Track, other: Track) -> tuple[float, float]:
+    """How far apart two tracks are along the road and across it."""
+    east, north = other.east - one.east, other.north - one.north
+    ux, uy = math.sin(one.road), math.cos(one.road)
+    return abs(east * ux + north * uy), abs(east * uy - north * ux)
+
+
+def same_way(one: Track, other: Track) -> bool:
+    return abs(float(turned(one.looked - other.looked))) < math.pi / 2
+
+
+# How far apart across the road two drives can put one sign.
+ACROSS = 4.0
+# The most that is allowed along it for bearings that cross badly.
+LOOSE = 10.0
+
+
+def link(
+    tracks: Sequence[Track],
+    alike: Callable[[Track, Track], float],
+    reach: float,
+    apart: Callable[[Track, Track], bool] = lambda one, other: True,
+) -> list[list[int]]:
+    """Which tracks of different drives are of one face of one sign.
+
+    A drive is out along the road by more than it is across it, so tracks up to `reach` apart along
+    it can be one, if they are of one kind. But what one drive saw in two places is two signs, if
+    `apart` says that they are. That is what keeps signs that are alike apart, and it is why tracks
+    are made for each drive alone first. The pairs that fit best are joined first.
+    """
+    pairs = []
+    likenesses: dict[tuple[int, int], float] = {}
+    for i, one in enumerate(tracks):
+        for j in range(i + 1, len(tracks)):
+            other = tracks[j]
+            far = 2 * reach + LOOSE
+            if abs(one.east - other.east) > far or abs(one.north - other.north) > far:
+                continue
+            if not same_way(one, other):
+                continue
+            length, width = gap(one, other)
+            # A drive that saw it from nearly one direction only places it badly along the road.
+            room = reach + min(LOOSE, one.error + other.error)
+            if length > 1.5 * room or width > 1.5 * ACROSS:
+                continue
+            fit = likenesses[i, j] = alike(one, other)
+            # What does not read alike has to be as near as the drives can tell.
+            allowed = room if fit >= 1 else 0.6 * room
+            if one.drive == other.drive or fit < 0.3 or length > allowed or width > ACROSS:
+                continue
+            pairs.append((length / room + width / ACROSS + (1 - fit), i, j))
+    of = list(range(len(tracks)))
+    members = {i: [i] for i in of}
+
+    def middle(some: Sequence[int]) -> Track:
+        weights = [1 / (1 + tracks[each].error) ** 2 for each in some]
+        east = sum(w * tracks[each].east for w, each in zip(weights, some, strict=True))
+        north = sum(w * tracks[each].north for w, each in zip(weights, some, strict=True))
+        return replace(tracks[some[0]], east=east / sum(weights), north=north / sum(weights))
+
+    for _, i, j in sorted(pairs):
+        mine, yours = of[i], of[j]
+        if mine == yours:
+            continue
+        if any(
+            tracks[a].drive == tracks[b].drive and apart(tracks[a], tracks[b])
+            for a in members[mine]
+            for b in members[yours]
+        ):
+            continue
+        fits = [
+            likenesses[pair]
+            for a in members[mine]
+            for b in members[yours]
+            if (pair := (min(a, b), max(a, b))) in likenesses
+        ]
+        if sum(fits) / len(fits) < 0.3:
+            continue
+        # By their middles, as the members of each can be a little way apart themselves.
+        length, width = gap(middle(members[mine]), middle(members[yours]))
+        if length > reach + LOOSE / 2 or width > ACROSS:
+            continue
+        members[mine] += members.pop(yours)
+        for each in members[mine]:
+            of[each] = mine
+    return sorted(members.values())
+
+
+def posts(
+    places: Sequence[Track], backs: Sequence[bool], twins: Callable[[int, int], bool]
+) -> list[list[int]]:
+    """Which faces are on one post: those seen from opposite ways, in almost one place.
+
+    Each way puts things some metres beyond where they are, so the two can be up to 14 m apart
+    (measured on boards that are printed on both sides). That much is allowed if they are `twins`,
+    which are two faces that say one thing, and a little less if only the back was seen of one,
+    which is then likely to be the other's. `backs` says of which.
+    """
+    pairs = []
+    for i, one in enumerate(places):
+        for j in range(i + 1, len(places)):
+            if same_way(one, places[j]):
+                continue
+            length, width = gap(one, places[j])
+            reach = 14.0 if twins(i, j) else 10.0 if backs[i] != backs[j] else 5.0
+            if width < 3.0 and length < reach:
+                pairs.append((length / reach + width / 3.0, i, j))
+    joined: list[list[int]] = []
+    used: set[int] = set()
+    for _, i, j in sorted(pairs):
+        if not {i, j} & used:
+            used |= {i, j}
+            joined.append([i, j])
+    return joined + [[i] for i in range(len(places)) if i not in used]
 
 
 # Crops
@@ -554,180 +676,7 @@ def crop_for(
     )
 
 
-# Readings
-
-
-@dataclass(frozen=True)
-class Plate:
-    """One sign of those on a post."""
-
-    diagram: str
-    name: str
-    text: str
-
-
-@dataclass(frozen=True)
-class Reading:
-    """What a model said of one crop."""
-
-    what: str  # one of WHATS
-    side: str  # "front", "back" or "edge"
-    plates: tuple[Plate, ...]
-    left: float  # the sign's edges in the crop, in its pixels
-    right: float
-    confidence: str  # "high", "medium" or "low"
-    model: str = ""
-    # Whether what it says was read from this very crop, and not taken from another view.
-    own: bool = True
-
-
-WHATS = ("road sign", "notice", "private sign", "not a sign")
-DIAGRAM = re.compile(r"\d{2,4}(\.\d+)?[A-Z]?")
-
-
-def key_of(reading: Reading) -> tuple[str, ...]:
-    """What two readings of one face have to share to agree."""
-    if reading.what != "road sign":
-        return (reading.what,)
-    return tuple(sorted({plate.diagram for plate in reading.plates if plate.diagram}))
-
-
-# Words that say nothing about which sign it is.
-COMMON = frozenset(
-    [
-        "the",
-        "and",
-        "for",
-        "with",
-        "sign",
-        "board",
-        "plate",
-        "white",
-        "black",
-        "red",
-        "road",
-        "small",
-        "front",
-        "back",
-        "from",
-        "seen",
-        "post",
-        "below",
-        "left",
-        "right",
-        "pointing",
-        "rectangular",
-        "notice",
-        "text",
-        "words",
-        "unreadable",
-        "dark",
-        "panel",
-    ]
-)
-
-
-def words(reading: Reading) -> set[str]:
-    """The words read on a sign that could tell it from others."""
-    found = re.findall(r"[a-z0-9]{3,}", " ".join(plate.text for plate in reading.plates).lower())
-    return set(found) - COMMON
-
-
-def likeness(one: Reading, other: Reading, same_side: bool) -> float:
-    """How well two readings go together as one thing, from 0, for two that cannot, to 1.
-
-    From opposite sides of a post two different faces are seen, so almost anything goes.
-    """
-    if not same_side:
-        return 0.3 if "private sign" in (one.what, other.what) and one.what != other.what else 0.5
-    numbers = [{plate.diagram for plate in each.plates if plate.diagram} for each in (one, other)]
-    if numbers[0] & numbers[1]:
-        return 1.0
-    said = [words(one), words(other)]
-    if said[0] & said[1]:
-        return 1.0
-    sure = "low" not in (one.confidence, other.confidence)
-    if all(numbers) or (one.side != other.side and "edge" not in (one.side, other.side) and sure):
-        return 0.0
-    if any(numbers):
-        # One view may be too far off for the number, but then it is not sure of anything else.
-        return 0.0 if sure or "private sign" in (one.what, other.what) else 0.3
-    if all(said):
-        return 0.0 if sure else 0.2
-    return 0.6 if one.what == other.what else 0.3
-
-
-def uncertain(readings: Sequence[Reading], known: Callable[[str], bool]) -> str | None:
-    """Why a small model's readings of one candidate should be read again by a larger one, or None.
-
-    A model's own confidence is not enough, as it can be sure and wrong. So its readings also have
-    to agree with each other, and to name signs that exist.
-    """
-    signs = [each for each in readings if each.what != "not a sign"]
-    if not signs:
-        # Worth a second look only if it was not sure that there is nothing.
-        return "unsure that it is nothing" if any(r.confidence == "low" for r in readings) else None
-    if len(signs) * 2 <= len(readings):
-        return "some views show a sign and as many do not"
-    best = [each for each in signs if each.side == "front"]
-    if not best:
-        return "seen only from behind"
-    if all(each.confidence == "low" for each in best):
-        return "low confidence"
-    if any(
-        plate.diagram and not known(plate.diagram)
-        for each in best
-        for plate in each.plates
-        if each.what == "road sign"
-    ):
-        return "a diagram number that is not in the list"
-    if len({each.what for each in best}) > 1:
-        return "views disagree about what it is"
-    numbers = [set(key_of(each)) for each in best]
-    if best[0].what == "road sign" and not any(numbers):
-        return "a road sign without a diagram number"
-    # One view may miss a plate that another has, so a subset agrees.
-    largest = max(numbers, key=len)
-    if any(not each <= largest for each in numbers):
-        return "views disagree about the diagram"
-    return None
-
-
-def corrected(small: Reading, larger: Sequence[Reading]) -> Reading | None:
-    """What to make of a small model's reading when a larger one has read other views of the same
-    side of the same candidate.
-
-    The small one finds where in a picture a sign is as well as the larger, so that is kept, and the
-    larger one's word is taken for what it is. None if it was a guess that does not fit.
-    """
-    best = max(larger, key=lambda each: likeness(small, each, True), default=None)
-    if best is None:
-        return small
-    alike = likeness(small, best, True)
-    if alike > 0 and best.what != "not a sign":
-        return replace(best, left=small.left, right=small.right, own=False)
-    return None if small.confidence == "low" else small
-
-
 # Places
-
-
-def verge(
-    roads: Sequence[Road], east: float, north: float, on_island: bool = False
-) -> tuple[float, float, float]:
-    """A place moved out of the carriageway, to the verge on the side that it is nearer, and how
-    far it moved. A sign on an island stays where it is."""
-    found = nearest_road(roads, east, north)
-    if found is None or on_island:
-        return east, north, 0.0
-    road = found[0]
-    distance, right = offset(road.line, east, north)
-    out = road.width / 2 + VERGE
-    ends = distance < 0.5 or distance > road.line.length - 0.5
-    if abs(right) >= out or (ends and found[1] >= out):
-        return east, north, 0.0
-    x, y = beside(road.line, distance, math.copysign(out, right))
-    return x, y, math.hypot(x - east, y - north)
 
 
 def faces(to_camera: float, roads: Sequence[Road], east: float, north: float) -> float:
@@ -775,10 +724,8 @@ def settle(
     rounds: int = 15,
     misplaced: float = 1.0,
     slips: tuple[float, float, float, float] = SLIPS,
-    off: Mapping[tuple[str, int, int], float] | None = None,
 ) -> Settled:
-    """Places for all signs at once. `bearings` are a sign's number, the camera and the bearing, and
-    `off` is from `disagreement`: a drive that is often out counts for less.
+    """Places for all signs at once. `bearings` are a sign's number, the camera and the bearing.
 
     The positions of a drive are some metres ahead of the truth or behind it, by about the same for
     a while. One drive cannot show that, as it agrees with itself. But drives that see the same
@@ -789,7 +736,6 @@ def settle(
     east = np.array([each.east for each in cameras])
     north = np.array([each.north for each in cameras])
     bearing = np.array([each[2] for each in bearings])
-    out = np.hypot(misplaced, [(off or {}).get(part_of(each), 0.0) for each in cameras])
     going = np.array([each.travel is not None for each in cameras])
     way = np.array([each.travel or 0.0 for each in cameras])
     forward = np.column_stack([np.sin(way), np.cos(way)]) * going[:, None]
@@ -824,7 +770,7 @@ def settle(
             dx, dy = places[each][0] - x[rows], places[each][1] - y[rows]
             away = np.maximum(np.hypot(dx, dy), 2.0)
             miss = turned(np.arctan2(dx, dy) - bearing[rows] - turn[rows])
-            expected = np.hypot(ANGLE_ERROR, out[rows] / away)
+            expected = np.hypot(ANGLE_ERROR, misplaced / away)
             weight = 1 / expected / np.sqrt(1 + (miss / expected / 1.5) ** 2)
             # How the misses change with the sign's place, and with the drive's slip and turn.
             by_place = np.column_stack([dy, -dx]) / away[:, None] ** 2

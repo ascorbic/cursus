@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import shapely
 
 from cursus_pipeline import signs_survey as survey
+from cursus_pipeline import signs_verge
 from cursus_pipeline.config import REPOSITORY_ROOT, data_directory
 from cursus_pipeline.errors import CursusError
 from cursus_pipeline.signs import Road
@@ -17,7 +18,7 @@ from cursus_pipeline.tiles import Tile, parse_tile
 if TYPE_CHECKING:
     type Commands = argparse._SubParsersAction[argparse.ArgumentParser]
 
-STAGES = ("candidates", "group", "crops", "read", "escalate", "place")
+STAGES = ("candidates", "group", "crops", "read", "place")
 
 
 def add_commands(commands: "Commands") -> None:
@@ -70,19 +71,14 @@ def add_commands(commands: "Commands") -> None:
         help="metres of each side road to include with --from and --to (default: 100)",
     )
     signs.add_argument("--since", help="ignore photographs before this date, such as 2024-01-01")
-    signs.add_argument("--views", type=int, default=6, help="crops for each candidate (default: 6)")
     signs.add_argument(
-        "--larger-views",
-        type=int,
-        default=3,
-        help="how many of them the larger model reads of a candidate that is unsure (default: 3)",
+        "--views", type=int, default=4, help="crops that each drive gives of a thing (default: 4)"
     )
     signs.add_argument("--pixels", type=int, default=336, help="size of a crop (default: 336)")
     signs.add_argument(
         "--room", type=float, default=2.2, help="size of a crop for a sign's (default: 2.2)"
     )
     signs.add_argument("--model", default=survey.SMALL, help=f"default: {survey.SMALL}")
-    signs.add_argument("--larger", default=survey.LARGE, help=f"default: {survey.LARGE}")
     signs.add_argument("--effort", default="low", help="how much the models think (default: low)")
     signs.add_argument("--batch", action="store_true", help="half the price, and up to a day")
     signs.add_argument(
@@ -139,29 +135,16 @@ def run(options: argparse.Namespace) -> int:
             options.batch,
             options.limit,
         )
-    if "escalate" in stages:
-        _escalate(work, options)
     if "place" in stages:
-        final = f"{options.readings}-final"
-        store = final if (root / f"{final}.json").is_file() else options.readings
-        signs = survey.place_signs(work, store, roads, lines)
+        area = shapely.union_all(lines).buffer(survey.BESIDE + 20)
+        ground = signs_verge.load(Path(data), [tile.ea_name for tile in options.tile], roads, area)
+        known = survey.names_of(Path(data), [tile.ea_name for tile in options.tile])
+        signs = survey.place_signs(work, options.readings, ground, lines, known)
         options.out.parent.mkdir(parents=True, exist_ok=True)
         options.out.write_text(json.dumps(signs, indent=1, ensure_ascii=False) + "\n")
         placed = sum(each["geometry"] is not None for each in signs["features"])
         print(f"{placed} placed and {len(signs['features']) - placed} not, in {options.out}")
     return 0
-
-
-def _escalate(work: survey.Work, options: argparse.Namespace) -> None:
-    """The unsure candidates read again, and both models' readings put together."""
-    why = survey.to_escalate(work, options.readings)
-    names = survey.largest_views(work, why, options.larger_views)
-    print(f"{len(why)} candidates, of {len(names)} crops, go to {options.larger}", flush=True)
-    larger = f"{options.readings}-larger"
-    survey.read_crops(
-        work, names, options.larger, options.effort, larger, options.batch, options.limit
-    )
-    work.write(f"{options.readings}-final", survey.combine(work, options.readings, larger))
 
 
 def _lines(options: argparse.Namespace, roads: list[Road]) -> list[shapely.LineString]:
