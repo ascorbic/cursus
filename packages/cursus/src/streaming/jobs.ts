@@ -1,3 +1,4 @@
+import { standBehind } from "./roadside.ts";
 import type { ShrubDetail } from "./shrubs.ts";
 import { decodeSamples, type DecodedSamples, type TileLayout } from "../data/tile.ts";
 import type { TreeKinds } from "../data/manifest.ts";
@@ -135,6 +136,7 @@ export function runJob(request: Pick<JobRequest, "name" | "input">): {
 		}
 		case "vectors": {
 			const records = decodeVectors(job.input.buffer);
+			standBehind(records.barriers, records.ways);
 			const mesh = buildSolidMesh(records, job.input.chunkSize);
 			const plan = planBarriers(records);
 			const standing = records.barriers.flatMap((each, k) => (isGarden(each) ? [] : [k]));

@@ -1,7 +1,15 @@
 import type { TileLayout } from "../data/tile.ts";
 import { buildRoadField, FAR, type RoadField } from "./road-field.ts";
 import { buildLines, MINI_ARROWS, type Stroke } from "./road-lines.ts";
-import { joinRoads, nearestOn, type Point, type Road, type RoadInput, STREET } from "./roads.ts";
+import {
+	joinRoads,
+	nearestOn,
+	placeAt,
+	type Point,
+	type Road,
+	type RoadInput,
+	STREET,
+} from "./roads.ts";
 
 // What of roads is drawn as shapes of its own, and not by the ground's material: pavements near the
 // viewer, which stand above the road, and all of a road where the ground has no close-up detail.
@@ -10,7 +18,10 @@ import { joinRoads, nearestOn, type Point, type Road, type RoadInput, STREET } f
 export interface RoadMeshData {
 	positions: Float32Array<ArrayBuffer>;
 	normals: Float32Array<ArrayBuffer>;
-	/** Per vertex: metres from the edge of where vehicles go, and its number in `ROAD_PART`. */
+	/**
+	 * Per vertex: metres from the edge of where vehicles go, its number in `ROAD_PART`, and for a
+	 * pavement metres along the way that it is beside and a number for that way, from 0 to 1.
+	 */
 	looks: Float32Array<ArrayBuffer>;
 	index: Uint32Array<ArrayBuffer>;
 }
@@ -40,6 +51,19 @@ export const KERB_RISE = { whole: 0.1, dropped: 0.02 } as const;
 const LAID = 0.03;
 /** Metres beside a way into somewhere over which a kerb comes back up. */
 const RAMP = 1.3;
+/**
+ * The bank of earth behind a pavement that is higher than the ground there: metres out for
+ * each metre down, and the most that it is.
+ */
+const BANK = { slope: 1.7, most: 1.3 } as const;
+/** Places along a kerb whose heights are averaged for its own, in metres from it, and how much each counts. */
+const EVEN = [
+	[-1.6, 1],
+	[-0.8, 2],
+	[0, 3],
+	[0.8, 2],
+	[1.6, 1],
+] as const;
 /** Metres that faces go into the ground, so that no gap shows beneath them. */
 const SUNK = 0.06;
 /** Metres above the ground at which a road is drawn where the ground has no detail, and paint above that. */
@@ -100,10 +124,12 @@ class Builder {
 		normal: readonly number[],
 		look: number,
 		part: number,
+		along = 0,
+		which = 0,
 	): number {
 		this.positions.push(x, height, -y);
 		this.normals.push(...normal);
-		this.looks.push(look, part);
+		this.looks.push(look, part, along, which);
 		return this.positions.length / 3 - 1;
 	}
 
@@ -165,6 +191,37 @@ function rise(field: Float32Array, size: number, spacing: number, x: number, y: 
 	return [east / length, north / length];
 }
 
+/** Tells the places along a pavement apart, by the way that it is beside and metres along that. */
+function besideWay(roads: readonly Road[]) {
+	const reach = 3;
+	return (x: number, y: number) => {
+		let found: { road: Road; at: number } | undefined;
+		let least = reach;
+		for (const road of roads) {
+			const [west, south, east, north] = road.bounds;
+			const most = road.half + least;
+			if (x < west - most || x > east + most || y < south - most || y > north + most) continue;
+			const { away, at } = nearestOn(road, [x, y]);
+			if (away - road.half >= least) continue;
+			[least, found] = [away - road.half, { road, at }];
+		}
+		if (!found) return { along: () => 0, which: 0 };
+		const { road, at } = found;
+		// From where the way was drawn from, so that it does not depend on how much of the road is loaded.
+		const piece = placeAt(road, at).piece;
+		const { way, reversed } = road.ways[piece]!;
+		let [first, last] = [piece, piece + 1];
+		while (first > 0 && road.ways[first - 1]!.way === way) first--;
+		while (last < road.ways.length && road.ways[last]!.way === way) last++;
+		const [begins, ends] = [road.along[first]!, road.along[last]!];
+		const along = (u: number, v: number) => {
+			const gone = nearestOn(road, [u, v]).at;
+			return Math.max(0, reversed ? ends - gone : gone - begins);
+		};
+		return { along, which: ((Number.parseInt(way.id.slice(-5), 16) || 0) % 997) / 997 };
+	};
+}
+
 /** How far the kerb is dropped at each sample, 0 to 1, for a way into somewhere that crosses it. */
 function droppedKerbs(
 	roads: readonly Road[],
@@ -215,7 +272,7 @@ function droppedKerbs(
 export function buildPavements(
 	roads: readonly Road[],
 	others: readonly Road[],
-	{ edge, carriageway }: Pick<RoadField, "edge" | "carriageway">,
+	{ edge, carriageway, ending }: Pick<RoadField, "edge" | "carriageway" | "ending">,
 	ground: Ground,
 ): RoadMeshData | undefined {
 	const { size, spacing, samples, layout } = ground;
@@ -225,6 +282,8 @@ export function buildPavements(
 	for (let k = 0; k < edge.length && !any; k++) any = edge[k]! < 0 && isPaved(k);
 	if (!any) return undefined;
 	const dropped = droppedKerbs(roads, [...roads, ...others], size, spacing);
+	for (const [k, drop] of ending.entries()) dropped[k] = Math.max(dropped[k]!, drop);
+	const beside = besideWay(roads.filter(({ rank }) => rank >= STREET));
 	const [ROAD, EDGE, DROP] = [2, 3, 4];
 	const wanted = (cell: readonly number[]) =>
 		cell.some((k) => edge[k]! < 0) &&
@@ -239,7 +298,11 @@ export function buildPavements(
 			const from = Math.max(0, corner[ROAD]!);
 			const out = rise(carriageway, size, spacing, x, y);
 			const lift = KERB_RISE.whole + (KERB_RISE.dropped - KERB_RISE.whole) * corner[DROP]!;
-			const beside = groundAt(ground, x - out[0] * from, y - out[1] * from);
+			// A kerb runs evenly, whatever lumps the survey has beside it.
+			const kerb = [x - out[0] * from, y - out[1] * from] as const;
+			const level = EVEN.reduce((sum, [by, share]) => {
+				return sum + share * groundAt(ground, kerb[0] - out[1] * by, kerb[1] + out[0] * by);
+			}, 0);
 			const own = groundAt(ground, x, y);
 			return {
 				x,
@@ -247,12 +310,16 @@ export function buildPavements(
 				from,
 				out,
 				own,
-				top: Math.max(own + LAID * (from > 0.01 ? 1 : 0), beside + lift),
+				top: Math.max(own + LAID * (from > 0.01 ? 1 : 0), level / 9 + lift),
 			};
 		});
+		const middle = [0, 1].map(
+			(axis) => shape.reduce((sum, corner) => sum + corner[axis]!, 0) / shape.length,
+		) as [number, number];
+		const { along, which } = beside(...middle);
 		built.polygon(
 			corners.map(({ x, y, top, from }) =>
-				built.vertex(x, top, y, [0, 1, 0], from, ROAD_PART.pavement),
+				built.vertex(x, top, y, [0, 1, 0], from, ROAD_PART.pavement, along(x, y), which),
 			),
 		);
 		for (const [k, corner] of corners.entries()) {
@@ -261,20 +328,78 @@ export function buildPavements(
 			const isKerb = p[ROAD] === 0 && q[ROAD] === 0;
 			const isBack = !isKerb && p[EDGE] === 0 && q[EDGE] === 0;
 			if (!isKerb && !isBack) continue;
-			if ([before, corner].every(({ top, own }) => top - own < LAID + 0.005)) continue;
-			const part = isKerb ? ROAD_PART.kerb : ROAD_PART.back;
+			if (isBack) {
+				// The corners go round anticlockwise, so what is outside is to the right of this side.
+				const [dx, dy] = [corner.x - before.x, corner.y - before.y];
+				const length = Math.hypot(dx, dy);
+				if (length < 1e-4) continue;
+				const bank = [before, corner].flatMap(({ x, y, top, own }) => {
+					// Of earth and grass, to where it meets the ground.
+					const fall = top - own;
+					const out = Math.min(BANK.most, Math.max(0.05, fall * BANK.slope));
+					const [u, v] = [x + (dy / length) * out, y - (dx / length) * out];
+					const foot = Math.min(top - 0.01, groundAt(ground, u, v) - 0.02);
+					const normal = [(dy / length) * 0.5, 0.86, (dx / length) * 0.5];
+					return [
+						built.vertex(x, top - 0.012, y, normal, 0, ROAD_PART.back),
+						built.vertex(u, foot, v, normal, 1, ROAD_PART.back),
+					];
+				}) as [number, number, number, number];
+				built.polygon([bank[0], bank[1], bank[3], bank[2]]);
+				continue;
+			}
+			const part = ROAD_PART.kerb;
 			const face = [before, corner].flatMap(({ x, y, own, top, out }) => {
-				const sign = isKerb ? -1 : 1;
-				const normal = [out[0] * sign, 0, -out[1] * sign];
+				const normal = [-out[0], 0, out[1]];
+				const at = along(x, y);
 				return [
-					built.vertex(x, top, y, normal, 0, part),
-					built.vertex(x, Math.min(own, top) - SUNK, y, normal, 1, part),
+					built.vertex(x, top, y, normal, 0, part, at, which),
+					built.vertex(x, Math.min(own, top) - SUNK, y, normal, 1, part, at, which),
 				];
 			}) as [number, number, number, number];
 			built.polygon([face[0], face[1], face[3], face[2]]);
 		}
 	}
 	return built.data;
+}
+
+/**
+ * For each sample, how much nearer roads of dark tarmac are than any other, below 0 if they
+ * are, and then the same for good tarmac and what is worn. On both the better one counts.
+ */
+function gradeEdges(roads: readonly Road[], size: number, spacing: number) {
+	const away = [0, 1, 2].map(() => new Float32Array(size * size).fill(FAR));
+	for (const { line, ways, half } of roads) {
+		for (const [k, { way }] of ways.entries()) {
+			const isDark = /^(motorway|trunk)/.test(way.highway ?? "");
+			const mine = away[way.good ? (isDark ? 0 : 1) : 2]!;
+			const [from, to] = [line[k]!, line[k + 1]!];
+			const reach = half + FAR;
+			const range = (axis: 0 | 1) => [
+				Math.max(0, Math.ceil((Math.min(from[axis], to[axis]) - reach) / spacing)),
+				Math.min(size - 1, Math.floor((Math.max(from[axis], to[axis]) + reach) / spacing)),
+			];
+			const [west, east] = range(0) as [number, number];
+			const [south, north] = range(1) as [number, number];
+			const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+			const square = dx * dx + dy * dy || 1;
+			for (let b = south; b <= north; b++) {
+				for (let a = west; a <= east; a++) {
+					const [x, y] = [a * spacing - from[0], b * spacing - from[1]];
+					const t = Math.min(1, Math.max(0, (x * dx + y * dy) / square));
+					const edge = Math.max(0, Math.hypot(x - t * dx, y - t * dy) - half);
+					const at = b * size + a;
+					if (edge < mine[at]!) mine[at] = edge;
+				}
+			}
+		}
+	}
+	const [dark, good, worn] = away as [Float32Array, Float32Array, Float32Array];
+	// A little less, so that where both are 0 it is the better one.
+	return [
+		dark.map((each, k) => each - Math.min(good[k]!, worn[k]!) - 0.01),
+		good.map((each, k) => each - worn[k]! - 0.01),
+	] as const;
 }
 
 export interface PlainRoadInput extends Ground {
@@ -309,24 +434,19 @@ export function buildPlainRoads(input: PlainRoadInput): RoadMeshData | undefined
 		built.polygon(
 			shape.map(([x, y]) => built.vertex(x, groundAt(input, x, y) + RAISED.road, y, up, 0, part)),
 		);
-	/** At its edge a road can be beyond what its class covers, so it is that of the nearest sample that has one. */
-	const gradeOf = (x: number, y: number) => {
-		const [a, b] = [Math.floor(x / spacing), Math.floor(y / spacing)];
-		for (let reach = 0; reach < 4; reach++) {
-			for (let v = Math.max(0, b - reach); v <= Math.min(size - 1, b + reach); v++) {
-				for (let u = Math.max(0, a - reach); u <= Math.min(size - 1, a + reach); u++) {
-					const grade = grades[codes[v * size + u]!]!;
-					if (grade > 0) return grade;
-				}
-			}
-		}
-		return field.good[b * size + a] ? ROAD_PART.good : ROAD_PART.worn;
-	};
+	const [dark, good] = gradeEdges(roads, size, spacing);
 	const wanted = (cell: readonly number[]) =>
 		cell.some((k) => edge[k]! < 0) && cell.some((k) => edge[k]! < FAR) && isThere(cell);
-	for (const half of halves(size, spacing, [carriageway, edge], wanted)) {
+	const layIf = (shape: readonly Corner[], part: number) => {
+		if (shape.length > 2) lay(shape, part);
+	};
+	for (const half of halves(size, spacing, [carriageway, edge, dark, good], wanted)) {
 		const road = below(half, 2, 1);
-		if (road.length > 2) lay(road, gradeOf(half[0]![0], half[0]![1]));
+		// Each grade is cut to where the next one starts, so that they meet in a line.
+		layIf(below(road, 4, 1), ROAD_PART.dark);
+		const rest = below(road, 4, -1);
+		layIf(below(rest, 5, 1), ROAD_PART.good);
+		layIf(below(rest, 5, -1), ROAD_PART.worn);
 		if (half.every((corner) => corner[2]! <= 0)) continue;
 		const pavement = below(below(half, 2, -1), 3, 1);
 		if (pavement.length > 2) lay(pavement, ROAD_PART.pavement);

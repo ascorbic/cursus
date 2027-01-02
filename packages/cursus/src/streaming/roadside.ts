@@ -1,4 +1,4 @@
-import type { WayRecord } from "../data/vectors.ts";
+import type { BarrierRecord, WayRecord } from "../data/vectors.ts";
 import { PAVEMENT, pavementsOf } from "./road-field.ts";
 import { madeOf } from "./road-ways.ts";
 
@@ -15,36 +15,45 @@ export interface RoadPiece {
 	half: number;
 	left: number;
 	right: number;
-	/** Whether tall vehicles go along it, and not only into a yard. */
-	through: boolean;
+	/** Height to which boughs over it are cut back, in metres, or 0 if nobody does. */
+	clear: number;
 }
 
 /** Metres from a road or its pavement to the middle of a trunk, and the furthest that one is moved. */
 const STEM = { clear: 0.5, most: 3 } as const;
 /** How far a trunk can be from where it was found, in metres. */
 export const MOVED_TRUNK = STEM.most;
-/** Height to which boughs over a road are cut back, and the least height of a tree that can have them. */
-const CUT = { height: 5.2, tall: 8 } as const;
+/**
+ * Height to which boughs are cut back over a road or a track, and over a path, and the
+ * least height of a tree that can have them so high.
+ */
+const CUT = { height: 5.2, path: 2.6, tall: 8 } as const;
+/** From the middle of a path to where somebody on it has room, in metres. */
+const PATH = 0.6;
+/** Metres from the far edge of a pavement to a fence or a hedge behind it. */
+const BEHIND = 0.25;
 /** How far over the edge of a road a bush still hangs, in metres, and the least that is left of one, as a share. */
 const BUSH = { over: 0.2, least: 0.35 } as const;
 
-/** The roads of a chunk, in pieces. */
+/** The roads, tracks and paths of a chunk, in pieces. */
 export function roadPieces(ways: readonly WayRecord[]): RoadPiece[] {
 	return ways.flatMap((way) => {
-		if (!way.class.startsWith("way.road.") || way.tunnel) return [];
+		if (way.tunnel) return [];
+		const isPath = way.class.startsWith("way.path");
+		const own = isPath ? PATH : way.width / 200;
 		const [left, right] = pavementsOf({ ...way, good: madeOf(way) === "good" }).map(
-			(side) => way.width / 200 + (side === "no" ? 0 : PAVEMENT),
+			(side) => own + (isPath || side === "no" ? 0 : PAVEMENT),
 		) as [number, number];
-		const through = way.class !== "way.road.service";
+		const clear = way.class === "way.road.service" ? 0 : isPath ? CUT.path : CUT.height;
 		return way.line.slice(1).map(([east, north], k): RoadPiece => {
 			const from = way.line[k]!;
 			return {
 				from: [from[0] / 100, from[1] / 100],
 				to: [east / 100, north / 100],
-				half: way.width / 200,
+				half: own,
 				left,
 				right,
-				through,
+				clear,
 			};
 		});
 	});
@@ -96,11 +105,51 @@ export function cutBack(
 ): { crown: number; lowest: number } {
 	let [wide, lowest] = [crown, 0];
 	for (const road of roads) {
-		if (!road.through) continue;
+		if (road.clear === 0) continue;
 		const room = beside(road, east, north).distance - road.half;
 		if (room >= crown) continue;
-		if (height >= CUT.tall) lowest = Math.min(CUT.height, height * 0.58);
+		if (height >= CUT.tall) lowest = Math.max(lowest, Math.min(road.clear, height * 0.58));
 		else wide = Math.min(wide, Math.max(crown * BUSH.least, room + BUSH.over));
 	}
 	return { crown: wide, lowest };
+}
+
+/**
+ * Moves what stands in a pavement to behind it, in place. Surveys have a fence or a hedge
+ * to a metre or two, and know nothing of pavements. What goes across a road stays as it is.
+ */
+export function standBehind(barriers: readonly BarrierRecord[], ways: readonly WayRecord[]): void {
+	const paved = roadPieces(ways).filter(({ half, left, right }) => Math.max(left, right) > half);
+	if (paved.length === 0) return;
+	for (const { line, bounds } of barriers) {
+		const [west, south, east, north] = bounds.map((each) => each / 100) as [
+			number,
+			number,
+			number,
+			number,
+		];
+		const reach = 8;
+		const near = paved.filter(
+			({ from, to }) =>
+				Math.min(from[0], to[0]) < east + reach &&
+				Math.max(from[0], to[0]) > west - reach &&
+				Math.min(from[1], to[1]) < north + reach &&
+				Math.max(from[1], to[1]) > south - reach,
+		);
+		if (near.length === 0) continue;
+		for (const point of line) {
+			const [x, y] = [point[0] / 100, point[1] / 100];
+			for (const road of near) {
+				const { distance, outX, outY, onLeft } = beside(road, x, y);
+				const wide = onLeft ? road.left : road.right;
+				// On the road itself it is a gate, or goes across.
+				if (wide <= road.half || distance < road.half - 0.3) continue;
+				const short = wide + BEHIND - distance;
+				if (short <= 0) continue;
+				point[0] = Math.round(point[0] + (outX / distance) * short * 100);
+				point[1] = Math.round(point[1] + (outY / distance) * short * 100);
+				break;
+			}
+		}
+	}
 }

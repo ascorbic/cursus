@@ -25,8 +25,13 @@ const LOOK = 12;
 const BUILT_UP = 0.6;
 /** Metres of street that are too little to have a pavement, or to be without one between two. */
 const LEAST_PAVEMENT = 18;
-/** Metres over which a pavement narrows to nothing where it ends beside a street that goes on. */
-const TAPER = 3;
+/**
+ * Metres over which a pavement narrows where it ends beside a street that goes on, and how
+ * wide it still is there, as a share. It ends square: samples a metre apart cannot hold a point.
+ */
+const TAPER = { over: 3, least: 0.6 } as const;
+/** Metres from its end over which a pavement comes down to the road. */
+const RAMP = 1.5;
 /** Furthest beyond a straight pavement that it goes to keep its width around a corner, in metres. */
 const TURN = 0.9;
 
@@ -53,6 +58,8 @@ export interface RoadField {
 	carriageway: Float32Array<ArrayBuffer>;
 	/** How far across the nearest road it is from its middle, as a share of half its width. */
 	across: Float32Array<ArrayBuffer>;
+	/** How far a pavement has come down to the road because it ends here, 0 to 1. */
+	ending: Float32Array<ArrayBuffer>;
 	/** Whether the nearest road is in good repair. */
 	good: Uint8Array<ArrayBuffer>;
 }
@@ -144,6 +151,7 @@ export function buildRoadField(input: FieldInput): RoadField {
 		edge: new Float32Array(count).fill(FAR),
 		carriageway: new Float32Array(count).fill(FAR),
 		across: new Float32Array(count).fill(1),
+		ending: new Float32Array(count),
 		good: new Uint8Array(count),
 	};
 	/** For the nearest two roads to each sample: the distance, that for rounding corners, and which. */
@@ -214,7 +222,12 @@ export function buildRoadField(input: FieldInput): RoadField {
 			}
 		}
 		if (!onDeck) {
-			layPavements(road, { size, spacing, sealedAt, isBuiltUp, metres, inside }, pavement);
+			layPavements(
+				road,
+				{ size, spacing, sealedAt, isBuiltUp, metres, inside },
+				pavement,
+				field.ending,
+			);
 		}
 	}
 
@@ -390,14 +403,15 @@ function without(values: Uint8Array, value: 0 | 1, least: number): void {
 }
 
 /**
- * Adds the distance to the edge of each pavement of a road. They end square with
- * it at its ends and where the map has another way there, and otherwise narrow to
- * nothing.
+ * Adds the distance to the edge of each pavement of a road, and where it comes down at an end. They end square with
+ * it at its ends and where the map has another way there, and otherwise narrow a
+ * little first.
  */
 function layPavements(
 	road: Road,
 	{ size, spacing, metres, sealedAt, isBuiltUp, inside }: Street,
 	pavement: Float32Array,
+	ending: Float32Array,
 ): void {
 	if (road.ways.every(({ way }) => pavementsOf(way).every((side) => side === "no"))) return;
 	const wide = road.half + PAVEMENT;
@@ -440,10 +454,21 @@ function layPavements(
 		const width = new Float32Array(count + 1).fill(1);
 		for (let n = 1; n < count; n++) {
 			if (laid[n - 1] === laid[n] || known[n - 1] !== known[n]) continue;
-			for (let k = 0; k * step < TAPER; k++) {
+			for (let k = 0; k * step < TAPER.over; k++) {
 				const at = laid[n] === 1 ? n + k : n - k;
-				if (at >= 0 && at <= count) width[at] = Math.min(width[at]!, (k * step) / TAPER);
+				const share = TAPER.least + ((1 - TAPER.least) * k * step) / TAPER.over;
+				if (at >= 0 && at <= count) width[at] = Math.min(width[at]!, share);
 			}
+		}
+		/** Metres along the road from its step to the nearest end of the pavement. */
+		const toEnd = new Float32Array(count).fill(Infinity);
+		for (let n = 0; n < count; n++) {
+			const isFirst = n === 0 || !laid[n - 1];
+			toEnd[n] = isFirst ? 0 : toEnd[n - 1]! + step;
+		}
+		for (let n = count - 1; n >= 0; n--) {
+			const isLast = n === count - 1 || !laid[n + 1];
+			toEnd[n] = Math.min(toEnd[n]!, isLast ? 0 : toEnd[n + 1]! + step);
 		}
 		for (let n = 0; n < count; n++) {
 			if (!laid[n]) continue;
@@ -467,7 +492,9 @@ function layPavements(
 				const share = Math.min(1, Math.max(0, t / length));
 				const reach = width[n]! + (width[n + 1]! - width[n]!) * share;
 				const away = Math.max(out - road.half - PAVEMENT * reach, -out, ends);
-				if (away < pavement[k]!) pavement[k] = away;
+				if (away >= pavement[k]!) return;
+				pavement[k] = away;
+				ending[k] = Math.max(0, 1 - toEnd[n]! / RAMP);
 			});
 		}
 	}
