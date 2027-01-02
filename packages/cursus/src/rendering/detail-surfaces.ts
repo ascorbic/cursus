@@ -137,7 +137,7 @@ const CUT_STRIP = 1.1;
 /** Earth and grit beside a road, slabs and kerbs, and paint that has been driven over for years. */
 const ROADSIDE = colour("#6c5f4e");
 const GRIT = colour("#898174");
-const PAVEMENT = colour("#898681");
+const PAVEMENT = colour("#7a7773");
 const KERB = colour("#9b9992");
 const PAINT = colour("#cbcac0");
 

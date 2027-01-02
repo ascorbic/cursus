@@ -284,7 +284,11 @@ function alongRoad(
 				// What is across the end of another road is not this line; see `crossMouth`.
 				if (mine.some(({ from, to }) => at > from && at < to)) return undefined;
 				for (const other of nearby.at(point)) {
-					if (other !== road && nearestOn(other, point).away <= other.half) return undefined;
+					if (other === road) continue;
+					const nearest = nearestOn(other, point);
+					// What is beyond the end of another road is not on it.
+					const isBeyond = nearest.at <= 0 || nearest.at >= other.length;
+					if (!isBeyond && nearest.away <= other.half) return undefined;
 				}
 				return { half: fast ? 0.075 : 0.05, often: 0, phase: 0, painted: 1 };
 			},

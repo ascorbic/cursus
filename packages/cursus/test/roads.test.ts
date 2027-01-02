@@ -819,6 +819,19 @@ describe("buildLines", () => {
 			.filter(([x]) => x > 79 && x < 112 && x !== 80);
 		expect(lanes).toHaveLength(2);
 		for (const [, y] of lanes) expect(Math.abs(Math.abs(y - 100) - 3.65)).toBeLessThan(0.1);
+		// The lines along its sides go on too.
+		const sides = lines(divided(14.6)).filter((each) => isPaint(each) && each.often === 0);
+		for (let x = 40; x < 110; x += 0.5) {
+			for (const sign of [1, -1]) {
+				const near = sides.some(
+					({ from, to }) =>
+						Math.min(from[0], to[0]) <= x &&
+						Math.max(from[0], to[0]) >= x &&
+						Math.abs(from[1] - 100 - sign * (7.3 - EDGE_IN)) < 0.5,
+				);
+				expect(near, `${x}, ${sign}`).toBe(true);
+			}
+		}
 		// They still meet what they met.
 		const ends = roads.flatMap(({ nodes, length }) =>
 			nodes.filter(({ at }) => at > 0.01 && at < length - 0.01),
