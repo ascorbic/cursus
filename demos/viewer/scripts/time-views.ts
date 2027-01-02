@@ -289,7 +289,11 @@ globalThis.goTo = async ([e, n, h, bearing, pitch]) => {
 		requestAnimationFrame: (draw) => { next = draw; channel.port2.postMessage(0); return 1; },
 		cancelAnimationFrame: () => { next = undefined; },
 	};
+	// It draws once as it starts, without saying what time it is, which would put the viewer nowhere at all.
+	const loop = renderer._animation.getAnimationLoop();
+	renderer._animation.setAnimationLoop(null);
 	renderer._animation.start();
+	renderer._animation.setAnimationLoop(loop);
 }
 globalThis.timeFor = async (seconds) => {
 	const { renderer } = cursus, { backend } = renderer, own = renderer.render;
