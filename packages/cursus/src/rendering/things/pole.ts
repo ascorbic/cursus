@@ -319,7 +319,8 @@ export const pole = defineForm<PoleModel>({
 	describe(thing) {
 		if (thing.class === "telephone_pole") return "telephone pole";
 		const layout = layoutOf(wordOf(thing, "carries"));
-		const with_ = thing.attrs["transformer"] === true ? " with a transformer" : "";
-		return `${layout ? `${POWER_LAYOUTS[layout].name} ` : ""}electricity pole${with_}`;
+		const voltage = layout ? ` for ${POWER_LAYOUTS[layout].name}` : "";
+		const transformer = thing.attrs["transformer"] === true ? ", with a transformer" : "";
+		return `electricity pole${voltage}${transformer}`;
 	},
 });

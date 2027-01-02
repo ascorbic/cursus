@@ -128,9 +128,9 @@ describe("pylons, poles and masts", () => {
 
 	it("says what each is", () => {
 		const say = (of: ThingRecord) => formOf(of)!.describe(of);
-		expect(say(kinds[0]![1])).toBe("400,000 volt pylon");
+		expect(say(kinds[0]![1])).toBe("pylon for 400,000 volts");
 		expect(say(thing("power_pole", { attrs: { carries: "11", transformer: true } }))).toBe(
-			"11,000 volt electricity pole with a transformer",
+			"electricity pole for 11,000 volts, with a transformer",
 		);
 		expect(say(thing("power_pole"))).toBe("electricity pole");
 		expect(say(thing("tower", { attrs: { variant: "water" } }))).toBe("water tower");
@@ -138,7 +138,7 @@ describe("pylons, poles and masts", () => {
 
 	it("draws what is mapped as a pylon on a line of poles as a pole", () => {
 		const of = thing("pylon", { height: 920, attrs: { carries: "11" } });
-		expect(formOf(of)!.describe(of)).toBe("11,000 volt electricity pole");
+		expect(formOf(of)!.describe(of)).toBe("electricity pole for 11,000 volts");
 		expect(formOf(of)!.blocks!(of)).toHaveLength(1);
 		expect(build(of).index.length).toBeGreaterThan(0);
 	});

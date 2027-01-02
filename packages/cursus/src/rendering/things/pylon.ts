@@ -284,5 +284,5 @@ export const pylon = defineForm<PylonModel | { pole: unknown }>({
 		return { x: [-half, half], y: [0, heightOf(thing)], z: [-half * 1.5, half * 1.5] };
 	},
 	describe: (thing) =>
-		isPole(thing) ? pole.describe(thing) : `${POWER_LAYOUTS[kindOf(thing)].name} pylon`,
+		isPole(thing) ? pole.describe(thing) : `pylon for ${POWER_LAYOUTS[kindOf(thing)].name}`,
 });

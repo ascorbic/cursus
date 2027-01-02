@@ -150,7 +150,7 @@ export class WireRenderer {
 		);
 		geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
 		const mesh = new Mesh(geometry, this.#material);
-		mesh.castShadow = mesh.receiveShadow = false;
+		mesh.receiveShadow = true;
 		this.object.add(mesh);
 		const arrays = [data.positions, data.alongs, data.sizes, data.index];
 		return {
