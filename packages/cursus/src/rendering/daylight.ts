@@ -19,14 +19,14 @@ import {
 	type Vector4,
 	type WebGPURenderer,
 } from "three/webgpu";
-import { positionView, positionWorld, smoothstep, uniform } from "three/tsl";
+import { positionView, positionWorld, smoothstep, uniform, vertexStage } from "three/tsl";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { SunLightNode } from "three/addons/lights/SunLightNode.js";
 import { SunLightShadow } from "three/addons/lights/SunLightShadow.js";
 import { SunShadowNode } from "three/addons/lights/SunShadowNode.js";
 import { CloudShade } from "./cloud-shade.ts";
 import { FoliageMaterial } from "./foliage-light.ts";
-import { softEdges } from "./shadow-filters.ts";
+import { isSmall, softEdges } from "./shadow-filters.ts";
 import { type CascadeFit, fitCascade, lightAxes, type ViewShape } from "./cascades.ts";
 
 /**
@@ -276,7 +276,9 @@ class CloudedSunNode extends SunLightNode {
 			lightColor: Node<"vec3">;
 		};
 		const { clouds, amongLeaves } = (this as unknown as { light: CloudedSun }).light;
-		const sunlight = direct.lightColor.mul(clouds.sunlight(positionWorld));
+		const clear = clouds.sunlight(positionWorld);
+		// Leaves and grass lie many deep and are small beside a cloud's edge, so their corners will do.
+		const sunlight = direct.lightColor.mul(isSmall(builder) ? vertexStage(clear) : clear);
 		const isLeaves = builder?.material instanceof FoliageMaterial;
 		return { ...direct, lightColor: isLeaves ? sunlight.mul(amongLeaves) : sunlight };
 	}

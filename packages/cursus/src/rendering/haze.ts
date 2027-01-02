@@ -3,8 +3,8 @@ import { exp, float, step, vec3 } from "three/tsl";
 
 /** Haze lies thickest over the ground, and thins with height. */
 export const HAZE = {
-	/** Metres from the viewer at which it begins. */
-	from: 100,
+	/** Metres from the viewer at which it begins: beyond the trees that have leaves, which take most of the drawing. */
+	from: 200,
 	/** Metres above datum at which it has the density that is asked for, and in which it thins to a third. */
 	level: 100,
 	thins: 700,

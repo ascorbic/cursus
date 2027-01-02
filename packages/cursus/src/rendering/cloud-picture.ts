@@ -41,11 +41,17 @@ import { type CloudShade, driftAfter } from "./cloud-shade.ts";
 export interface CloudTier {
 	/** Pixels along a side of the picture. */
 	pixels: number;
-	/** Frames in which all of it is drawn again, each a whole number of pixels of it. */
+	/** Parts that it is drawn in, each a whole number of pixels wide. */
 	strips: number;
 	/** Places along each ray at which the clouds are looked at. */
 	steps: number;
 }
+
+/**
+ * Frames to each strip. Going to draw anywhere else holds up the GPU by some 2 ms, however
+ * little is drawn there, so it is better done seldom.
+ */
+const EVERY = 4;
 
 /** Where the viewer is: metres east and north, as the clouds have them, and above datum. */
 export interface SkyViewer {
@@ -117,7 +123,7 @@ interface Picture {
 /**
  * Clouds with volume, at a small cost that is the same in every frame. They are far away and
  * move slowly, so they are not drawn afresh for each view: rays are marched into a picture of
- * the whole sky, in which a narrow strip is done in each frame. What is seen is a blend from the last
+ * the whole sky, in which a narrow strip is done in every few frames. What is seen is a blend from the last
  * picture to the one after it, each moved along with the wind and against the viewer, so
  * nothing jumps when a new one is ready, and there is no grain.
  */
@@ -133,6 +139,8 @@ export class CloudPicture {
 	#strip: RenderTarget | undefined;
 	#tier: CloudTier | undefined;
 	#done = 0;
+	/** Frames since the last strip. */
+	#waited = 0;
 	#fresh = true;
 
 	/** Of the picture being drawn: see `#march`. */
@@ -197,14 +205,16 @@ export class CloudPicture {
 			this.#fresh = false;
 			// Twice, so that there are two to blend.
 			for (let n = 0; n < 2; n++) this.#drawStrips(renderer, now, tier.strips);
-		} else {
+			this.#waited = 0;
+		} else if (++this.#waited === EVERY) {
+			this.#waited = 0;
 			this.#drawStrips(renderer, now, 1);
 		}
 		for (const n of [0, 1] as const) {
 			this.#shown[n].value = this.#pictures[n]!.target.texture;
 			movedSince(this.#pictures[n]!.from, now, this.#moved[n].value);
 		}
-		this.#blend.value = this.#done / tier.strips;
+		this.#blend.value = (this.#done + this.#waited / EVERY) / tier.strips;
 		this.#over.value = Math.max(50, MIDDLE - viewer.height);
 		this.#beneath.value = Math.min(1, Math.max(0, (CLOUD_LAYER.base - viewer.height) / LEAVING));
 	}

@@ -1,4 +1,4 @@
-import type { DepthTexture, Node } from "three/webgpu";
+import type { DepthTexture, Node, NodeBuilder } from "three/webgpu";
 import { context, Fn, texture, textureSize, vec2 } from "three/tsl";
 
 interface FilterInput {
@@ -39,4 +39,8 @@ export const softEdges = Fn((input: unknown) => {
 const oneLook = Fn((input: unknown) => lit(input as FilterInput)) as unknown as Filter;
 
 /** For the `contextNode` of a material whose shadows need not have smooth edges. */
-export const quickShadows = () => context({ shadowFilter: oneLook });
+export const quickShadows = () => context({ shadowFilter: oneLook, small: true });
+
+/** Whether what is being built is for a material with `quickShadows`. */
+export const isSmall = (builder: NodeBuilder | null | undefined): boolean =>
+	(builder?.context as { small?: boolean } | undefined)?.small === true;
