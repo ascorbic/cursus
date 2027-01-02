@@ -1,0 +1,116 @@
+{
+	"type": "FeatureCollection",
+	"crs": {
+		"type": "name",
+		"properties": {
+			"name": "urn:ogc:def:crs:EPSG::27700"
+		}
+	},
+	"features": [
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4105-n1475",
+				"layer": "osm",
+				"east": 1.41,
+				"north": -1.94,
+				"fit": {
+					"buildings": 16,
+					"spread": [0.21, 0.36],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 17,
+						"good": 16,
+						"off": [2.45, 0.4],
+						"share": [0.661, 0.938],
+						"below": [0.824, 0.0]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[410500.0, 147500.0],
+						[410500.0, 148500.0],
+						[411000.0, 148500.0],
+						[411000.0, 147500.0],
+						[410500.0, 147500.0]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4140-n1485",
+				"layer": "osm",
+				"east": -0.06,
+				"north": -0.48,
+				"fit": {
+					"buildings": 194,
+					"spread": [0.33, 0.32],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 418,
+						"good": 194,
+						"off": [0.62, 0.36],
+						"share": [0.931, 0.94],
+						"below": [0.033, 0.033]
+					},
+					"lean": [0.15, 0.03]
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[414000.0, 148500.0],
+						[414000.0, 149500.0],
+						[414500.0, 149500.0],
+						[414500.0, 150000.0],
+						[415000.0, 150000.0],
+						[415000.0, 148500.0],
+						[414000.0, 148500.0]
+					]
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"properties": {
+				"name": "e4145-n1475",
+				"layer": "osm",
+				"east": -0.21,
+				"north": -0.22,
+				"fit": {
+					"buildings": 13,
+					"spread": [0.29, 0.32],
+					"snapshot": "geofabrik-england-2026-12-31",
+					"survey": 2021,
+					"held_out": {
+						"standing": 24,
+						"good": 13,
+						"off": [0.43, 0.33],
+						"share": [0.928, 0.932],
+						"below": [0.083, 0.083]
+					}
+				}
+			},
+			"geometry": {
+				"type": "Polygon",
+				"coordinates": [
+					[
+						[414500.0, 147500.0],
+						[414500.0, 148000.0],
+						[415000.0, 148000.0],
+						[415000.0, 147500.0],
+						[414500.0, 147500.0]
+					]
+				]
+			}
+		}
+	]
+}
